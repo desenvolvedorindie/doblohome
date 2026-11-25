@@ -8,7 +8,10 @@ export function highlightRaycasterObject(sceneManager: any, target: THREE.Object
   let emissiveColor = 0x38bdf8;
   let emissiveIntensity = 0.55;
 
-  if (d.isLineupPart) {
+  if (d.isCover || d.isMetalonCap) {
+    emissiveColor = 0x38bdf8;
+    emissiveIntensity = 0.75;
+  } else if (d.isLineupPart) {
     emissiveColor = d.isWoodPart ? 0xd97706 : (d.isPvcPart ? 0x0ea5e9 : 0x38bdf8);
     emissiveIntensity = 0.6;
   } else if (d.isElectrical) {

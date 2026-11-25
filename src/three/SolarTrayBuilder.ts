@@ -52,7 +52,8 @@ export class SolarTrayBuilder {
 
     const gapCol = (cols > 1) ? 0.030 : 0.0;
     const gapRow = (rows > 1) ? 0.030 : 0.0;
-    const marginFrame = 0.08;
+    const profileSize = 0.030; // Perfil 30x30 da estrutura em volta da bandeja
+    const marginFrame = profileSize * 2; // Exatamente 2 perfis de 30mm (60mm) para o quadro assentar justo na borda dos painéis, sem espaço vazio
     const trayWidth = (cols * pW) + ((cols - 1) * gapCol) + marginFrame;
     const trayLength = (rows * pL) + ((rows - 1) * gapRow) + marginFrame;
 
@@ -62,8 +63,8 @@ export class SolarTrayBuilder {
       cols,
       rows,
       panelCount,
-      trayWidth: Math.max(0.68, trayWidth),
-      trayLength: Math.max(0.68, trayLength)
+      trayWidth,
+      trayLength
     };
   }
 
@@ -83,7 +84,8 @@ export class SolarTrayBuilder {
     panelThickness: number = 0.003,
     panelSpecs?: any,
     steelProfileUnit: SteelProfileUnit = 'mm',
-    metalonThickness: number = 1.5
+    metalonThickness: number = 1.5,
+    skipPerimeterFrame: boolean = false
   ) {
     return TrayLevelBuilder.buildTrayLevel(
       targetGroup,
@@ -98,7 +100,8 @@ export class SolarTrayBuilder {
       panelThickness,
       panelSpecs,
       steelProfileUnit,
-      metalonThickness
+      metalonThickness,
+      skipPerimeterFrame
     );
   }
 
@@ -134,7 +137,10 @@ export class SolarTrayBuilder {
 
     if (dir === 'fixed') {
       const dims = this.calculateTrayDimensions(panels, orient, panelSpecs);
-      const yFixed = (levelNumber === 2) ? yUpper : yLower;
+      const isL2 = (levelNumber === 2);
+      // Quando Nível 2 é fixo, aproveitamos diretamente a estrutura do berço superior (travessas e longarinas dos pilares),
+      // eliminando o quadro perimetral sobreposto para economizar 30mm de altura e peso.
+      const yFixed = isL2 ? (yUpper - 0.030) : yLower;
       this.buildTrayLevel(
         targetGroupA,
         dims,
@@ -148,7 +154,8 @@ export class SolarTrayBuilder {
         panelSpecs.thickness,
         panelSpecs,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        isL2 // skipPerimeterFrame para o Nível 2
       );
       return { dir: 'fixed', travelA: 0, travelB: 0 };
     }
@@ -171,7 +178,8 @@ export class SolarTrayBuilder {
         structureMaterial,
         aluminumColor,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        refL2Dims
       );
     }
 
@@ -193,7 +201,8 @@ export class SolarTrayBuilder {
         structureMaterial,
         aluminumColor,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        refL2Dims
       );
     }
 

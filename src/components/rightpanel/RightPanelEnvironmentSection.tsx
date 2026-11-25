@@ -16,6 +16,10 @@ export const RightPanelEnvironmentSection: React.FC = () => {
     toggleSound,
     activeCameraPreset,
     setCameraPreset,
+    isQuadView,
+    setQuadView,
+    isWireframe,
+    toggleWireframe,
   } = useSolar();
 
   const formatSunTime = (hour: number) => {
@@ -89,6 +93,15 @@ export const RightPanelEnvironmentSection: React.FC = () => {
           <div className="toggle-indicator"></div>
         </button>
         <button
+          className={`toggle-btn ${isWireframe ? 'active' : ''}`}
+          id="toggle-wireframe"
+          onClick={toggleWireframe}
+          title="Alternar entre modo Sólido e modo Wireframe (Aramado técnico)"
+        >
+          <span>Aramado (Wireframe)</span>
+          <div className="toggle-indicator"></div>
+        </button>
+        <button
           className={`toggle-btn ${isSoundEnabled ? 'active' : ''}`}
           id="toggle-sound"
           onClick={toggleSound}
@@ -100,35 +113,74 @@ export const RightPanelEnvironmentSection: React.FC = () => {
 
       <div className="expansion-widget-divider"></div>
 
-      <div className="expansion-widget-subheader">🎥 CÂMERAS</div>
-      <div className="cam-grid">
+      <div className="expansion-widget-subheader">🎥 CÂMERAS & VISÕES CAD</div>
+
+      {/* Alternador de Modo de Viewport: Perspectiva Única vs Grid de 4 Visões */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginBottom: '8px' }}>
         <button
-          className={`cam-btn ${activeCameraPreset === 'top' ? 'active' : ''}`}
-          onClick={() => setCameraPreset('top')}
+          type="button"
+          className={`cam-btn ${!isQuadView ? 'active' : ''}`}
+          onClick={() => setQuadView(false)}
+          style={{
+            fontSize: '11px',
+            padding: '6px',
+            background: !isQuadView ? 'linear-gradient(135deg, #0ea5e9, #0284c7)' : undefined,
+            color: !isQuadView ? '#ffffff' : undefined,
+            fontWeight: !isQuadView ? 800 : 600
+          }}
+          title="Exibir apenas uma visão perspectiva em tela cheia"
         >
-          📐 Topo
+          🎥 Perspectiva
         </button>
         <button
+          type="button"
+          className={`cam-btn ${isQuadView ? 'active' : ''}`}
+          onClick={() => setQuadView(true)}
+          style={{
+            fontSize: '11px',
+            padding: '6px',
+            background: isQuadView ? 'linear-gradient(135deg, #0ea5e9, #0284c7)' : undefined,
+            color: isQuadView ? '#ffffff' : undefined,
+            fontWeight: isQuadView ? 800 : 600
+          }}
+          title="Subdividir em Grid de 4 Visões (Perspectiva, Planta, Elevação e Perfil)"
+        >
+          🔲 4 Visões (Grid)
+        </button>
+      </div>
+
+      <div className="cam-grid">
+        <button
           className={`cam-btn ${activeCameraPreset === 'iso' ? 'active' : ''}`}
-          onClick={() => setCameraPreset('iso')}
+          onClick={() => { setCameraPreset('iso'); setQuadView(false); }}
+          title="Visão isométrica perspectiva tridimensional livre"
         >
           🔍 Isométrica
         </button>
         <button
-          className={`cam-btn ${activeCameraPreset === 'side' ? 'active' : ''}`}
-          onClick={() => setCameraPreset('side')}
+          className={`cam-btn ${activeCameraPreset === 'top' ? 'active' : ''}`}
+          onClick={() => { setCameraPreset('top'); setQuadView(false); }}
+          title="Vista superior (ou planta): mostra a peça vista de cima"
         >
-          📏 Lateral
+          📐 Topo (Planta)
         </button>
         <button
           className={`cam-btn ${activeCameraPreset === 'front' ? 'active' : ''}`}
-          onClick={() => setCameraPreset('front')}
+          onClick={() => { setCameraPreset('front'); setQuadView(false); }}
+          title="Vista frontal (ou elevação): mostra a frente da peça"
         >
-          🚗 Frontal
+          🚗 Frente (Elevação)
+        </button>
+        <button
+          className={`cam-btn ${activeCameraPreset === 'left' || activeCameraPreset === 'side' ? 'active' : ''}`}
+          onClick={() => { setCameraPreset('left'); setQuadView(false); }}
+          title="Vista lateral esquerda (ou perfil): mostra a peça vista pela lateral esquerda"
+        >
+          📏 Perfil Esquerdo
         </button>
         <button
           className={`cam-btn ${activeCameraPreset === 'panels' ? 'active' : ''}`}
-          onClick={() => setCameraPreset('panels')}
+          onClick={() => { setCameraPreset('panels'); setQuadView(false); }}
           style={{
             gridColumn: 'span 4',
             background: 'rgba(56, 189, 248, 0.12)',

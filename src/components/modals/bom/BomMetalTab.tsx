@@ -369,10 +369,22 @@ export const BomMetalTab: React.FC<BomMetalTabProps> = ({
             <td>Fechamento e proteção das extremidades abertas das bandejas solares e travessas superiores 30×30</td>
           </tr>
           <tr>
-            <td><strong>Sistema Deslizante: Perfil Alumínio + Parafusos Guia</strong></td>
-            <td>Parafusos M8 Inox flangeados + arruelas/buchas deslizantes de Nylon/Teflon entre 2 perfis de alumínio (sem corrediças metálicas)</td>
-            <td>4–8 parafusos guia M8 c/ porcas auto-travantes e arruelas deslizantes</td>
-            <td>Deslizamento suave e livre de oxidação no rack de teto (elimina risco de emperramento por poeira/lama)</td>
+            <td><strong>Trilhos de Alumínio para Janela de Correr (Perfis Guia de Esquadria)</strong></td>
+            <td>Perfil de alumínio extrudado para esquadria de correr com calha guia, crista central de rolamento e batentes limitadores em borracha vulcanizada</td>
+            <td>{barStats?.cutGroups ? (barStats.cutGroups.find((g: any) => g.label.includes('Trilho de Janela'))?.qty ?? 4) : 4} un ({barStats?.cutGroups ? (barStats.cutGroups.find((g: any) => g.label.includes('Trilho de Janela'))?.totalLengthM.toFixed(2) ?? '5.05') : '5.05'} m)</td>
+            <td>Pista de rolagem e guia contínua de alta resistência externa para as bandejas solares deslizantes</td>
+          </tr>
+          <tr>
+            <td><strong>Roldanas de Nylon com Rolamento Blindado Inox (Janela de Correr)</strong></td>
+            <td>Roldana de nylon usinado/injetado Ø24 mm c/ garganta côncava central + rolamento de esferas blindado inox 608ZZ + eixo parafuso M8 flangeado e porca Parlock</td>
+            <td>{barStats?.rackHardware?.find((h: any) => h.name.includes('Roldanas'))?.qty ?? 12} un</td>
+            <td>Deslizamento suave, silencioso e imune a travamentos por areia, lama e água da chuva (com trava anti-descarrilamento)</td>
+          </tr>
+          <tr>
+            <td><strong>Batentes de Fim de Curso em Borracha Vulcanizada (Stoppers)</strong></td>
+            <td>Batente amortecedor de borracha sintética 16×18 mm c/ parafuso de trava em inox</td>
+            <td>{barStats?.rackHardware?.find((h: any) => h.name.includes('Batentes'))?.qty ?? 8} un</td>
+            <td>Amortecimento de parada no final de curso da gaveta solar nas duas pontas do trilho de janela</td>
           </tr>
           <tr>
             <td><strong>Cantoneiras T-Slot / Esquadros Metalon</strong></td>

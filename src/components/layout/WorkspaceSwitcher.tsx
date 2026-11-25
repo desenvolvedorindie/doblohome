@@ -10,7 +10,7 @@ const WORKSPACES: Array<{ id: ViewMode; label: string; title: string }> = [
   },
   {
     id: 'assembled',
-    label: '2. Doblò + Estrutura',
+    label: '2. Doblò',
     title: 'Visualização 3D Completa da Fiat Doblò e Rack Solar Retrátil',
   },
   {

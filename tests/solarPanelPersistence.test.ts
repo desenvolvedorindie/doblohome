@@ -10,9 +10,10 @@ const localStorageMock = {
 (globalThis as any).localStorage = localStorageMock;
 (globalThis as any).window = globalThis;
 
-import { dbClear } from '../src/data/db';
+import { dbClear, dbSet } from '../src/data/db';
 import { SolarPersistence, getSavedConfigSync } from '../src/context/solar/SolarPersistence';
-import { SavedConfig } from '../src/types';
+import { SavedConfig, SolarPanelPreset } from '../src/types';
+import { reconcilePanelPresets } from '../src/data/solarPanelPresets';
 
 describe('Solar Panel Number Persistence', () => {
   beforeEach(async () => {
@@ -172,5 +173,73 @@ describe('Solar Panel Number Persistence', () => {
 
     expect(setLevel1State).toHaveBeenCalledWith(expect.objectContaining({ panels: 3 }));
     expect(setLevel2State).toHaveBeenCalledWith(expect.objectContaining({ panels: 2 }));
+  });
+
+  it('reconcilePanelPresets should auto-inject inohouse-160w-frame even if database had old preset list', () => {
+    const oldSavedPresets: any[] = [
+      { id: 'inohouse-100w', name: 'Old 100W', isDefault: true },
+      { id: 'flex-100w-padrao', name: 'Legacy Padrao', isDefault: true },
+      { id: 'custom-panel-1', name: 'Custom User Panel', powerWatts: 250, isDefault: false }
+    ];
+
+    const reconciled = reconcilePanelPresets(oldSavedPresets);
+    const inohouse160 = reconciled.find(p => p.id === 'inohouse-160w-frame');
+    expect(inohouse160).toBeDefined();
+    expect(inohouse160?.powerWatts).toBe(160);
+    expect(inohouse160?.hasAluminumFrame).toBe(true);
+
+    // Custom panels are preserved
+    const custom = reconciled.find(p => p.id === 'custom-panel-1');
+    expect(custom).toBeDefined();
+    expect(custom?.powerWatts).toBe(250);
+
+    // Legacy discontinued IDs are cleaned up
+    const legacy = reconciled.find(p => p.id === 'flex-100w-padrao');
+    expect(legacy).toBeUndefined();
+  });
+
+  it('restoreConfig should auto-upgrade panel presets in state when database has old presets', async () => {
+    await dbSet('doblo_solar_panel_presets', [
+      { id: 'inohouse-100w', name: 'Old 100W', isDefault: true },
+      { id: 'resun-100w-flex', name: 'Old Resun', isDefault: true }
+    ]);
+
+    const setPanelPresetsState = vi.fn();
+
+    await SolarPersistence.restoreConfig({
+      setStackLevelsState: vi.fn(),
+      setLevel1State: vi.fn(),
+      setLevel2State: vi.fn(),
+      setStructureMaterialState: vi.fn(),
+      setSteelProfileUnitState: vi.fn(),
+      setAluminumColorState: vi.fn(),
+      setMetalonColorState: vi.fn(),
+      setMetalonWallThicknessState: vi.fn(),
+      setMetalonThickness40State: vi.fn(),
+      setMetalonThickness30State: vi.fn(),
+      setCargoBoxState: vi.fn(),
+      setWaterTankState: vi.fn(),
+      setAwningState: vi.fn(),
+      setB2BCharger: vi.fn(),
+      setActivePanelPresetIdState: vi.fn(),
+      setActiveCargoPresetIdState: vi.fn(),
+      setOffsetZState: vi.fn(),
+      setOffsetYState: vi.fn(),
+      setExpansionProgressState: vi.fn(),
+      setPanelPresetsState,
+      setCargoBoxPresetsState: vi.fn(),
+      setInternalGridState: vi.fn(),
+      setInternalBoxesState: vi.fn(),
+      setPartsFilterState: vi.fn(),
+      loadPanelPresets: () => [],
+      loadCargoBoxPresets: () => []
+    });
+
+    expect(setPanelPresetsState).toHaveBeenCalled();
+    const passedPresets: SolarPanelPreset[] = setPanelPresetsState.mock.calls[0][0];
+    const found160 = passedPresets.find(p => p.id === 'inohouse-160w-frame');
+    expect(found160).toBeDefined();
+    expect(found160?.hasAluminumFrame).toBe(true);
+    expect(found160?.powerWatts).toBe(160);
   });
 });

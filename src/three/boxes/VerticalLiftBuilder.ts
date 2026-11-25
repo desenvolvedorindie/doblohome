@@ -202,6 +202,7 @@ export class VerticalLiftBuilder {
           rodMesh.userData = {
             isHardware: true,
             isBar: true,
+            isBaseAnchor: true,
             barLabel: `${box.name} • Barra de Ferro Guia de Ancoragem de Base (${cornerName})`,
             material: 'Aço Galvanizado 18×18mm c/ Bucha Guia Inferior',
             moduleName: box.name

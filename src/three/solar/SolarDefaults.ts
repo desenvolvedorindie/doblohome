@@ -13,7 +13,11 @@ export const DEFAULT_PANEL_SPECS = {
   name: 'Placa Solar Flexível Inohouse 100W (JTN-100W)',
   cellCount: 32,
   cols: 4,
-  rows: 8
+  rows: 8,
+  hasAluminumFrame: false,
+  frameProfileMm: 30,
+  frameWidthMm: 30,
+  frameColor: 'silver' as 'silver' | 'black'
 };
 
 export const DEFAULT_CARGO_BOX_CONFIG: CargoBoxConfig = {

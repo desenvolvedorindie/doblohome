@@ -150,28 +150,31 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
   // Bandejas retráteis dos leitos solares
   const nominalTrays = stackLevels * (isSteel ? 5.2 : isAluTube ? 1.2 : 2.3);
   const traysWeight = +(nominalTrays * k30).toFixed(1);
-  const guideHardwareWeight = Math.max(0, stackLevels - 1) * 0.8; // Parafusos guia M8 inox + arruelas de nylon/teflon + perfil guia
+  const guideHardwareWeight = Math.max(0, stackLevels - 1) * 0.8; // Trilhos de alumínio de janela + roldanas de nylon c/ rolamento inox
   const slidingSystemWeight = +(traysWeight + guideHardwareWeight).toFixed(1);
 
   items.push({
     id: 'sliding_trays_slides',
-    name: 'Bandejas Solares & Guias c/ Parafusos Deslizantes',
-    specification: `${stackLevels} Níveis retráteis c/ perfis guia de alumínio e parafusos guia M8 inox (sem corrediças metálicas)`,
+    name: 'Bandejas Solares & Trilhos de Janela de Correr',
+    specification: `${stackLevels} Níveis retráteis c/ trilhos de alumínio para janela de correr e roldanas de nylon blindadas (sem corrediças metálicas)`,
     category: 'roof',
     categoryLabel: 'Teto & Estrutura',
     location: 'Rack de Teto',
     quantity: 1,
     unitWeightKg: slidingSystemWeight,
     totalWeightKg: slidingSystemWeight,
-    icon: '🔄',
+    icon: '🪟',
   });
 
   // Placas Solares
   const panelUnitKg = activePanelPreset?.weightKg ?? 1.8;
   const panelsTotalKg = +(panelCount * panelUnitKg).toFixed(1);
+  const panelNameLabel = activePanelPreset?.hasAluminumFrame
+    ? 'Painéis Fotovoltaicos com Moldura de Alumínio'
+    : 'Painéis Fotovoltaicos Flexíveis';
   items.push({
     id: 'solar_panels',
-    name: 'Painéis Fotovoltaicos Flexíveis',
+    name: panelNameLabel,
     specification: activePanelPreset ? `${activePanelPreset.name} (${activePanelPreset.powerWatts}W)` : 'Placas Flexíveis 100W',
     category: 'roof',
     categoryLabel: 'Teto & Estrutura',

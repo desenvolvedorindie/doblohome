@@ -188,11 +188,18 @@ export class InternalBoxesBuilder {
 
   /** Quando ativo, paredes/painéis dos módulos ficam translúcidos e só os componentes aparecem sólidos. */
   ghostWalls = false;
+  isTechnicalDrawing = false;
   private lastUpdateArgs: Parameters<InternalBoxesBuilder['update']> | null = null;
 
   setGhostWalls(value: boolean) {
     if (this.ghostWalls === value) return;
     this.ghostWalls = value;
+    if (this.lastUpdateArgs) this.update(...this.lastUpdateArgs);
+  }
+
+  setTechnicalDrawing(value: boolean) {
+    if (this.isTechnicalDrawing === value) return;
+    this.isTechnicalDrawing = value;
     if (this.lastUpdateArgs) this.update(...this.lastUpdateArgs);
   }
 
@@ -321,6 +328,20 @@ export class InternalBoxesBuilder {
         };
         boxContainer.add(hitMesh);
       }
+
+      // Contorno perimetral do módulo (desenho técnico das caixas: 12 arestas exatas W x H x L, sem diagonais)
+      const boxFrameGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(boxWM, boxHM, boxLM));
+      const boxFrameMat = new THREE.LineBasicMaterial({
+        color: isSelected ? 0x38bdf8 : 0x0ea5e9,
+        linewidth: 2,
+        transparent: true,
+        opacity: this.isTechnicalDrawing ? 0.95 : 0.25
+      });
+      const boxFrameLine = new THREE.LineSegments(boxFrameGeo, boxFrameMat);
+      boxFrameLine.name = '__module_box_frame';
+      boxFrameLine.userData = { isModuleBoxFrame: true, boxId: box.id };
+      boxFrameLine.visible = this.isTechnicalDrawing;
+      boxContainer.add(boxFrameLine);
 
       // Material principal do corpo da caixa
       const boxMat = createBoxMaterial(box, isSelected);

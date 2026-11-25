@@ -38,6 +38,31 @@ export function isAncestorVisible(node: THREE.Object3D): boolean {
   return true;
 }
 
+export function findCoverTarget(obj: THREE.Object3D, sceneRoot?: THREE.Object3D): THREE.Object3D | null {
+  if (
+    obj.userData?.isCover ||
+    obj.userData?.isMetalonCap ||
+    obj.name === 'MetalonCapMesh' ||
+    obj.name?.startsWith('MetalonCapMesh') ||
+    obj.name?.startsWith('CeilingLedCap_')
+  ) {
+    return obj.userData?.coverRoot || obj;
+  }
+  let p: THREE.Object3D | null = obj.parent;
+  for (let depth = 0; depth < 5 && p && p !== sceneRoot; depth++, p = p.parent) {
+    if (
+      p.userData?.isCover ||
+      p.userData?.isMetalonCap ||
+      p.name === 'MetalonCapMesh' ||
+      p.name?.startsWith('MetalonCapMesh') ||
+      p.name?.startsWith('CeilingLedCap_')
+    ) {
+      return p.userData?.coverRoot || p;
+    }
+  }
+  return null;
+}
+
 export function findIsolatedBoxWoodHoverTarget(
   sceneManager: any,
   activeContainer: THREE.Object3D
@@ -62,6 +87,9 @@ export function findIsolatedBoxWoodHoverTarget(
     let cur: THREE.Object3D | null = obj;
     while (cur && cur !== activeContainer) {
       const ud = cur.userData || {};
+      if (ud.isCover || ud.isMetalonCap || cur.name === 'MetalonCapMesh' || cur.name?.startsWith('MetalonCapMesh')) {
+        return ud.coverRoot || cur;
+      }
       if (ud.isElectrical) {
         return ud.electricalRoot || cur;
       }
@@ -103,6 +131,7 @@ export function resolveSceneHoverTarget(
     const obj = hit.object;
     if (!isAncestorVisible(obj)) continue;
     if ((obj as any).isSprite || (obj as any).isLine || (obj as any).isLineSegments) continue;
+    if (findCoverTarget(obj, sceneManager.scene)) continue;
     if (sceneManager.viewMode === 'internal_boxes' && isCeilingObject(obj, sceneManager)) continue;
     if (obj.name === '__box_hitbox' || obj.name === '__hitbox' || obj.userData?.isInternalBoxHitbox) continue;
 
@@ -143,6 +172,7 @@ export function resolveSceneHoverTarget(
       const obj = hit.object;
       if (!isAncestorVisible(obj)) continue;
       if ((obj as any).isSprite || (obj as any).isLine || (obj as any).isLineSegments) continue;
+      if (findCoverTarget(obj, sceneManager.scene)) continue;
       if (sceneManager.viewMode === 'internal_boxes' && isCeilingObject(obj, sceneManager)) continue;
       if (obj.name === '__box_hitbox' || obj.name === '__hitbox' || obj.userData?.isInternalBoxHitbox) continue;
 
@@ -179,6 +209,13 @@ export function resolveSceneHoverTarget(
 
       if ((obj as any).isSprite || (obj as any).isLine || (obj as any).isLineSegments) continue;
       if (obj.userData?.isNominalUpholstery) continue;
+
+      const coverHit = findCoverTarget(obj, sceneManager.scene);
+      if (coverHit) {
+        target = coverHit;
+        break;
+      }
+
       if (isCeilingObject(obj, sceneManager)) {
         // Se houver uma caixa ou equipamento interno sob o raio e a câmera estiver acima olhando para baixo, prioriza o módulo interno
         const hasBoxUnderRay = intersects.some((h) => {
@@ -199,6 +236,11 @@ export function resolveSceneHoverTarget(
       }
 
       if (obj.name === '__hitbox') {
+        const coverInHitbox = findCoverTarget(obj, sceneManager.scene);
+        if (coverInHitbox) {
+          target = coverInHitbox;
+          break;
+        }
         if (obj.parent && obj.parent.userData && (obj.parent.userData.isBar || obj.parent.userData.isElectrical)) {
           target = obj.parent.userData.electricalRoot || obj.parent;
           break;

@@ -22,8 +22,11 @@ export class SpacerPostsBuilder {
     aluminumColor: AluminumColor = 'silver',
     steelProfileUnit: SteelProfileUnit = 'mm',
     metalonThickness: number = 1.5,
-    rackWidthInput?: number
+    rackWidthInput?: number,
+    includeUpperCrossbars: boolean = true,
+    upperFrameGroup?: THREE.Group
   ) {
+    const destUpperGroup = upperFrameGroup ?? targetGroup;
     const mats = MaterialLibrary.materials;
     const isTSlot = (structureMaterial === 'aluminum');
     const isAluTube = (structureMaterial === 'aluminum_tube');
@@ -50,7 +53,11 @@ export class SpacerPostsBuilder {
     // Longarinas laterais de apoio sob a bandeja L2
     const trayOuterX = l2Width / 2 - postSize / 2;
     const topRailX = trayOuterX;
-    const pillarX = rackOuterX; // 0.68m
+    const railW = 0.024;
+    // Os pilares de sustentação alinham-se para encostar diretamente na face dos trilhos de esquadria/janela,
+    // garantindo sustentação física sem peças flutuando no ar
+    const railTouchX = (l2Width / 2) + railW + postSize / 2;
+    const pillarX = Math.min(rackOuterX, Math.max(topRailX, railTouchX));
 
     // O berço estrutural de topo (travessas e longarinas superiores) fica
     // imediatamente abaixo da bandeja do Nível 2 (yTo - postSize).
@@ -62,9 +69,9 @@ export class SpacerPostsBuilder {
     const postH = Math.max(0.04, yTopPillar - yFrom);
     const yCenterPillar = yFrom + postH / 2;
 
-    // Desvio longitudinal de 8cm para livre saída das gavetas
-    const zPillarFront = zCenter + (l2Length / 2 + 0.08);
-    const zPillarRear = zCenter - (l2Length / 2 + 0.08);
+    // Alinhamento longitudinal perfeito com as travessas dianteira e traseira da bandeja L2
+    const zPillarFront = zCenter + (l2Length / 2 - postSize / 2);
+    const zPillarRear = zCenter - (l2Length / 2 - postSize / 2);
 
     // 1. Pilares Verticais nos 4 cantos (encurtados para receber a travessa superior por cima)
     const pillarsConfig = [
@@ -95,38 +102,39 @@ export class SpacerPostsBuilder {
     });
 
     // 2. Travessas Transversais Inteiriças no TOPO (Dianteira e Traseira)
-    // Passam por cima dos pilares e se projetam 25 mm para fora de cada pilar ("passando")
-    const transOverhang = 0.025; // 25 mm de sobra além da face externa de cada pilar
-    const transLen = (pillarX + postSize / 2 + transOverhang) * 2; // 1.44 m
-    const transCenterX = 0;
+    // Berço estrutural que recebe a bandeja L2 cobrindo toda a sua largura
+    if (includeUpperCrossbars) {
+      const transLen = Math.max(rackWidth, l2Width);
+      const transCenterX = 0;
 
-    const transPositions = [
-      { z: zPillarFront, label: 'Dianteira' },
-      { z: zPillarRear, label: 'Traseira' }
-    ];
+      const transPositions = [
+        { z: zPillarFront, label: 'Dianteira' },
+        { z: zPillarRear, label: 'Traseira' }
+      ];
 
-    transPositions.forEach(tp => {
-      let transMesh;
-      if (isTSlot) {
-        transMesh = AluminumExtrusionFactory.createProfileMesh(transLen, postMat, { axis: 'x', size: postSize, showCutFace: true, addCaps: true });
-      } else {
-        transMesh = MetalonTubeFactory.createTubeMesh(transLen, postMat, { axis: 'x', size: postSize, thickness: thicknessM, showCutFace: true, addCaps: true });
-      }
-      transMesh.position.set(transCenterX, yTopRail, tp.z);
-      transMesh.castShadow = true;
-      transMesh.userData = {
-        isBar: true,
-        barLength: transLen,
-        barLabel: `Travessa Superior (${tp.label})`,
-        profileSpec: profileSpec30
-      };
-      targetGroup.add(transMesh);
-    });
+      transPositions.forEach(tp => {
+        let transMesh;
+        if (isTSlot) {
+          transMesh = AluminumExtrusionFactory.createProfileMesh(transLen, postMat, { axis: 'x', size: postSize, showCutFace: true, addCaps: true });
+        } else {
+          transMesh = MetalonTubeFactory.createTubeMesh(transLen, postMat, { axis: 'x', size: postSize, thickness: thicknessM, showCutFace: true, addCaps: true });
+        }
+        transMesh.position.set(transCenterX, yTopRail, tp.z);
+        transMesh.castShadow = true;
+        transMesh.userData = {
+          isBar: true,
+          barLength: transLen,
+          barLabel: `Travessa Superior (${tp.label})`,
+          profileSpec: profileSpec30
+        };
+        destUpperGroup.add(transMesh);
+      });
+    }
 
     // 3. Longarinas Longitudinais Superiores (Esquerda e Direita)
-    // Encurtadas para conectar diretamente entre a face interna da travessa traseira e da dianteira
-    const zLongStart = zPillarRear + postSize / 2;
-    const zLongEnd = zPillarFront - postSize / 2;
+    // Conectam os pilares ao longo do eixo Z oferecendo berço longitudinal direto para a bandeja L2
+    const zLongStart = includeUpperCrossbars ? (zPillarRear + postSize / 2) : (zPillarRear - postSize / 2);
+    const zLongEnd = includeUpperCrossbars ? (zPillarFront - postSize / 2) : (zPillarFront + postSize / 2);
     const longLen = Math.max(0.05, zLongEnd - zLongStart);
     const longCenterZ = (zLongStart + zLongEnd) / 2;
 
@@ -136,12 +144,12 @@ export class SpacerPostsBuilder {
     ];
 
     longSides.forEach(side => {
-      const xPos = side.xSign * topRailX;
+      const xPos = side.xSign * (includeUpperCrossbars ? topRailX : pillarX);
       let longMesh;
       if (isTSlot) {
         longMesh = AluminumExtrusionFactory.createProfileMesh(longLen, postMat, { axis: 'z', size: postSize, showCutFace: true });
       } else {
-        longMesh = MetalonTubeFactory.createTubeMesh(longLen, postMat, { axis: 'z', size: postSize, thickness: thicknessM });
+        longMesh = MetalonTubeFactory.createTubeMesh(longLen, postMat, { axis: 'z', size: postSize, thickness: thicknessM, showCutFace: true });
       }
       longMesh.position.set(xPos, yTopRail, longCenterZ);
       longMesh.castShadow = true;
@@ -151,7 +159,7 @@ export class SpacerPostsBuilder {
         barLabel: `Longarina Superior (${side.label})`,
         profileSpec: profileSpec30
       };
-      targetGroup.add(longMesh);
+      destUpperGroup.add(longMesh);
     });
   }
 }

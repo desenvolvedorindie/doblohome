@@ -9,7 +9,22 @@ import type {
 import type { AwningConfig } from './awning';
 import type { InternalBoxItem, InternalGridConfig } from './internalBoxes';
 
-export type CameraPreset = 'iso' | 'top' | 'front' | 'side' | 'panels';
+export type CameraPreset = 'iso' | 'top' | 'front' | 'side' | 'left' | 'panels';
+
+export type RackLayerMask = 'all' | 'lower' | 'upper';
+
+export type HumanFigureGender = 'man' | 'woman' | 'child';
+
+export interface HumanFigureItem {
+  id: string;
+  type: HumanFigureGender;
+  heightM: number;
+  label?: string;
+}
+
+export const DEFAULT_HUMAN_FIGURES: HumanFigureItem[] = [
+  { id: 'fig-1', type: 'man', heightM: 1.75, label: 'Homem' }
+];
 
 export interface CargoBoxConfig {
   enabled: boolean;
@@ -109,6 +124,10 @@ export interface SolarPanelPreset {
   features?: string[];
   description?: string;
   isDefault?: boolean;
+  hasAluminumFrame?: boolean; // Se possui estrutura / moldura de alumínio (painel rígido ou com armação)
+  frameProfileMm?: number;    // Altura / espessura do perfil de alumínio em mm (ex: 30mm, 35mm)
+  frameWidthMm?: number;      // Largura da borda/aba da moldura em mm (ex: 30mm)
+  frameColor?: 'silver' | 'black'; // Cor da moldura de alumínio ('silver' | 'black')
 }
 
 export interface SavedConfig {

@@ -40,7 +40,7 @@ type MenuKey = 'arquivo' | 'editar' | 'cadastros' | 'energia' | 'visualizar' | '
 
 const WORKSPACE_SUBTITLES: Record<ViewMode, string> = {
   internal_boxes: 'Módulos',
-  assembled: 'Doblò + Estrutura',
+  assembled: 'Doblò',
   bars_lineup: 'Peças & Corte',
   electrical_planar: 'Elétrica 2D',
   hydraulic_planar: 'Hidráulica 2D',
@@ -73,6 +73,14 @@ export const Header: React.FC<HeaderProps> = ({
     selectedBoxId,
     setSelectedBoxId,
     removeInternalBox,
+    isQuadView,
+    setQuadView,
+    isTechnicalDrawing,
+    toggleTechnicalDrawing,
+    rackLayerMask,
+    setRackLayerMask,
+    isWireframe,
+    toggleWireframe,
   } = useSolar();
 
   const {
@@ -566,6 +574,112 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
+          {/* Menu: Visualizar */}
+          <div className="ide-menu-wrapper" onMouseEnter={() => hoverMenu('visualizar')}>
+            <button
+              type="button"
+              className={`ide-menu-trigger ${openMenu === 'visualizar' ? 'open' : ''}`}
+              onClick={() => toggleMenu('visualizar')}
+            >
+              Visualizar
+            </button>
+            {openMenu === 'visualizar' && (
+              <div className="ide-menu-dropdown">
+                {(['internal_boxes', 'assembled', 'bars_lineup', 'electrical_planar', 'hydraulic_planar', 'weights'] as ViewMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className="ide-menu-item"
+                    onClick={() => {
+                      setViewMode(mode);
+                      closeMenu();
+                    }}
+                  >
+                    <span>{mode === viewMode ? '✓ ' : '  '}{WORKSPACE_SUBTITLES[mode]}</span>
+                  </button>
+                ))}
+                <div className="ide-menu-separator" />
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    setQuadView(false);
+                    closeMenu();
+                  }}
+                >
+                  <span>{!isQuadView ? '✓ ' : '  '}🎥 Visão Perspectiva Única</span>
+                </button>
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    setQuadView(true);
+                    closeMenu();
+                  }}
+                >
+                  <span>{isQuadView ? '✓ ' : '  '}🔲 Grid 4 Visões (CAD)</span>
+                </button>
+                <div className="ide-menu-separator" />
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    toggleTechnicalDrawing();
+                    closeMenu();
+                  }}
+                >
+                  <span>{isTechnicalDrawing ? '✓ ' : '  '}📐 Modo Desenho Técnico (CAD)</span>
+                </button>
+                <div className="ide-menu-separator" />
+                <div style={{ padding: '4px 12px', fontSize: '10.5px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Fatiamento do Rack
+                </div>
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    setRackLayerMask('all');
+                    closeMenu();
+                  }}
+                >
+                  <span>{rackLayerMask === 'all' ? '✓ ' : '  '}🏢 Estrutura Completa (Tudo)</span>
+                </button>
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    setRackLayerMask('lower');
+                    closeMenu();
+                  }}
+                >
+                  <span>{rackLayerMask === 'lower' ? '✓ ' : '  '}⬇️ Camada Inferior (Base do Rack)</span>
+                </button>
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    setRackLayerMask('upper');
+                    closeMenu();
+                  }}
+                >
+                  <span>{rackLayerMask === 'upper' ? '✓ ' : '  '}⬆️ Camada Superior (Bandejas Solares)</span>
+                </button>
+                <div className="ide-menu-separator" />
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    toggleFullscreen();
+                    closeMenu();
+                  }}
+                >
+                  <span>{isFullscreen ? 'Sair da Tela Cheia' : 'Tela Cheia'}</span>
+                  <span className="ide-menu-shortcut">F11</span>
+                </button>
+              </div>
+            )}
+          </div>
+
           {/* Menu: Cadastros & Presets */}
           <div className="ide-menu-wrapper" onMouseEnter={() => hoverMenu('cadastros')}>
             <button
@@ -723,46 +837,6 @@ export const Header: React.FC<HeaderProps> = ({
                   }}
                 >
                   <span>🔌 Fonte Usina (Rede Externa)</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Menu: Visualizar */}
-          <div className="ide-menu-wrapper" onMouseEnter={() => hoverMenu('visualizar')}>
-            <button
-              type="button"
-              className={`ide-menu-trigger ${openMenu === 'visualizar' ? 'open' : ''}`}
-              onClick={() => toggleMenu('visualizar')}
-            >
-              Visualizar
-            </button>
-            {openMenu === 'visualizar' && (
-              <div className="ide-menu-dropdown">
-                {(['internal_boxes', 'assembled', 'bars_lineup', 'electrical_planar', 'hydraulic_planar', 'weights'] as ViewMode[]).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className="ide-menu-item"
-                    onClick={() => {
-                      setViewMode(mode);
-                      closeMenu();
-                    }}
-                  >
-                    <span>{mode === viewMode ? '✓ ' : '  '}{WORKSPACE_SUBTITLES[mode]}</span>
-                  </button>
-                ))}
-                <div className="ide-menu-separator" />
-                <button
-                  type="button"
-                  className="ide-menu-item"
-                  onClick={() => {
-                    toggleFullscreen();
-                    closeMenu();
-                  }}
-                >
-                  <span>{isFullscreen ? 'Sair da Tela Cheia' : 'Tela Cheia'}</span>
-                  <span className="ide-menu-shortcut">F11</span>
                 </button>
               </div>
             )}

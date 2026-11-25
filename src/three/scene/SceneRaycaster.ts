@@ -28,13 +28,34 @@ export class SceneRaycaster {
   }
 
   static updateBarHover(sceneManager: any, screenX: number, screenY: number) {
-    const rect = sceneManager.renderer.domElement.getBoundingClientRect();
-    sceneManager.mouse.x = ((screenX - rect.left) / rect.width) * 2 - 1;
-    sceneManager.mouse.y = -((screenY - rect.top) / rect.height) * 2 + 1;
-
-    sceneManager.raycaster.setFromCamera(sceneManager.mouse, sceneManager.camera);
+    if (sceneManager.getPointerCameraAndNdc) {
+      const { camera, ndc } = sceneManager.getPointerCameraAndNdc(screenX, screenY);
+      sceneManager.mouse.copy(ndc);
+      sceneManager.raycaster.setFromCamera(ndc, camera);
+    } else {
+      const rect = sceneManager.renderer.domElement.getBoundingClientRect();
+      sceneManager.mouse.x = ((screenX - rect.left) / rect.width) * 2 - 1;
+      sceneManager.mouse.y = -((screenY - rect.top) / rect.height) * 2 + 1;
+      sceneManager.raycaster.setFromCamera(sceneManager.mouse, sceneManager.camera);
+    }
 
     const activeBoxId = sceneManager.viewMode !== 'bars_lineup' ? getIsolatedBoxId(sceneManager) : null;
+
+    // Caso 0: Quando há uma barra solada, preserva o solo e a transparência dos outros objetos
+    if (sceneManager.soloedBar) {
+      const activeRoots: THREE.Object3D[] = [];
+      if (sceneManager.viewMode === 'bars_lineup') {
+        if (sceneManager.barsLineupGroup) activeRoots.push(sceneManager.barsLineupGroup);
+      } else {
+        if (sceneManager.solarSystem?.group) activeRoots.push(sceneManager.solarSystem.group);
+      }
+      const intersects = activeRoots.length > 0 ? sceneManager.raycaster.intersectObjects(activeRoots, true) : [];
+      const hasBar = intersects.some((h: any) => h.object.userData?.isBar || h.object.parent?.userData?.isBar);
+      if (sceneManager.renderer?.domElement && !sceneManager.internalBoxesRuler?.isActive) {
+        sceneManager.renderer.domElement.style.cursor = hasBar ? 'pointer' : 'grab';
+      }
+      return;
+    }
 
     // Caso 1: Quando estamos dentro de um módulo, nenhum outro elemento pode sofrer hover;
     // apenas as peças individuais de madeira (`isWoodPart`) pertencentes ao módulo ativo recebem hover.

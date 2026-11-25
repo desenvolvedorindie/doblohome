@@ -28,7 +28,8 @@ export class TrayMotionHandler {
     structureMaterial: StructureMaterial,
     aluminumColor: AluminumColor,
     steelProfileUnit: SteelProfileUnit,
-    metalonThickness: number
+    metalonThickness: number,
+    refL2Dims?: any
   ): MotionPlan {
     let frontCount = 0;
     let rearCount = 0;
@@ -77,7 +78,11 @@ export class TrayMotionHandler {
         +1,
         baseTopY
       );
-      travelFront = Math.max(0.20, frontDims.trayLength + 0.10);
+      // Margem precisa (35mm) para garantir que a placa saia totalmente da projeção da bandeja superior sem avanço excessivo
+      const l2Length = (refL2Dims && refL2Dims.trayLength) ? refL2Dims.trayLength : (frontDims.trayLength * 2);
+      const clearMargin = 0.035;
+      const targetTravelFront = (l2Length / 2) - (centerGap / 2) + clearMargin;
+      travelFront = Math.max(0.20, +targetTravelFront.toFixed(4));
 
       TrayLevelBuilder.buildTrayLevel(
         targetGroupB,
@@ -106,7 +111,8 @@ export class TrayMotionHandler {
         -1,
         baseTopY
       );
-      travelRear = Math.max(0.20, rearDims.trayLength + 0.10);
+      const targetTravelRear = (l2Length / 2) - (centerGap / 2) + clearMargin;
+      travelRear = Math.max(0.20, +targetTravelRear.toFixed(4));
 
       return { dir: 'longitudinal', travelA: travelFront, travelB: travelRear };
     }
@@ -141,7 +147,10 @@ export class TrayMotionHandler {
         +1,
         baseTopY
       );
-      travelFront = Math.max(0.20, frontDims.trayLength + 0.14);
+      const l2Length = (refL2Dims && refL2Dims.trayLength) ? refL2Dims.trayLength : frontDims.trayLength;
+      const clearMargin = 0.035;
+      const targetTravelFront = (l2Length / 2) + (frontDims.trayLength / 2) + clearMargin;
+      travelFront = Math.max(0.20, +targetTravelFront.toFixed(4));
     }
 
     if (rearCount > 0) {
@@ -174,7 +183,10 @@ export class TrayMotionHandler {
         -1,
         baseTopY
       );
-      travelRear = Math.max(0.20, rearDims.trayLength + 0.14);
+      const l2Length = (refL2Dims && refL2Dims.trayLength) ? refL2Dims.trayLength : rearDims.trayLength;
+      const clearMargin = 0.035;
+      const targetTravelRear = (l2Length / 2) + (rearDims.trayLength / 2) + clearMargin;
+      travelRear = Math.max(0.20, +targetTravelRear.toFixed(4));
     }
 
     return { dir: 'longitudinal', travelA: travelFront, travelB: travelRear };
@@ -197,7 +209,8 @@ export class TrayMotionHandler {
     structureMaterial: StructureMaterial,
     aluminumColor: AluminumColor,
     steelProfileUnit: SteelProfileUnit,
-    metalonThickness: number
+    metalonThickness: number,
+    refL2Dims?: any
   ): MotionPlan {
     let leftCount = 0;
     let rightCount = 0;
@@ -245,7 +258,6 @@ export class TrayMotionHandler {
         -1,
         baseTopY
       );
-      travelLeft = Math.max(0.20, leftDims.trayWidth + 0.10);
 
       TrayLevelBuilder.buildTrayLevel(
         targetGroupB,
@@ -274,7 +286,18 @@ export class TrayMotionHandler {
         +1,
         baseTopY
       );
-      travelRight = Math.max(0.20, rightDims.trayWidth + 0.10);
+
+      // Deslocamento lateral com margem pequena precisa (evita que a placa voe ou fique flutuando fora do rack)
+      const clearanceMargin = 0.035; // 35mm de folga livre além da cobertura central
+      const coverHalfWidth = (refL2Dims && refL2Dims.trayWidth)
+        ? (refL2Dims.trayWidth / 2)
+        : (leftDims.trayWidth / 2);
+
+      // A borda interna parte de centerGapX / 2 e precisa chegar em coverHalfWidth + clearanceMargin
+      const targetTravel = Math.max(0.18, (coverHalfWidth + clearanceMargin) - (centerGapX / 2));
+      // Garante engaste mecânico seguro sobre os perfis guia (evita desengate)
+      travelLeft = Math.min(targetTravel, leftDims.trayWidth * 0.80);
+      travelRight = Math.min(targetTravel, rightDims.trayWidth * 0.80);
 
       return { dir: 'lateral', travelA: travelLeft, travelB: travelRight };
     }
@@ -309,7 +332,11 @@ export class TrayMotionHandler {
         -1,
         baseTopY
       );
-      travelLeft = Math.max(0.20, leftDims.trayWidth + 0.14);
+      const clearanceMargin = 0.035;
+      const coverHalfWidth = (refL2Dims && refL2Dims.trayWidth)
+        ? (refL2Dims.trayWidth / 2)
+        : (leftDims.trayWidth / 2);
+      travelLeft = Math.min(coverHalfWidth + clearanceMargin, leftDims.trayWidth * 0.80);
     }
 
     if (rightCount > 0) {
@@ -342,7 +369,11 @@ export class TrayMotionHandler {
         +1,
         baseTopY
       );
-      travelRight = Math.max(0.20, rightDims.trayWidth + 0.14);
+      const clearanceMargin = 0.035;
+      const coverHalfWidth = (refL2Dims && refL2Dims.trayWidth)
+        ? (refL2Dims.trayWidth / 2)
+        : (rightDims.trayWidth / 2);
+      travelRight = Math.min(coverHalfWidth + clearanceMargin, rightDims.trayWidth * 0.80);
     }
 
     return { dir: 'lateral', travelA: travelLeft, travelB: travelRight };
@@ -365,7 +396,8 @@ export class TrayMotionHandler {
     structureMaterial: StructureMaterial,
     aluminumColor: AluminumColor,
     steelProfileUnit: SteelProfileUnit,
-    metalonThickness: number
+    metalonThickness: number,
+    refL2Dims?: any
   ): MotionPlan {
     const dims = calcDims(panels, orient, panelSpecs);
     if (dir === 'rear_only') {

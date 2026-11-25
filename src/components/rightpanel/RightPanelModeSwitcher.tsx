@@ -58,7 +58,7 @@ export const RightPanelModeSwitcher: React.FC = () => {
           boxShadow: viewMode === 'assembled' ? '0 2px 10px rgba(14, 165, 233, 0.45)' : 'none'
         }}
       >
-        🚐 2. Doblò + Estrutura
+        🚐 2. Doblò
       </button>
       <button
         onClick={() => setViewMode('bars_lineup')}

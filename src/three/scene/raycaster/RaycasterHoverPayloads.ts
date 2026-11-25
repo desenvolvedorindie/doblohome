@@ -89,6 +89,19 @@ export function buildHardwareHoverPayload(d: Record<string, any>, fallbackName: 
 
 export function buildTargetHoverPayload(target: THREE.Object3D): BarMeasurementData {
   const d = target.userData || {};
+  if (d.isCover || d.isMetalonCap) {
+    const sizeMm = d.capSizeMm || (d.capProfileSize ? Number(d.capProfileSize) : undefined);
+    const sizeText = sizeMm ? `${sizeMm}×${sizeMm} mm` : undefined;
+    return {
+      name: d.name || d.partLabel || (sizeText ? `Cover / Ponteira Plástica (${sizeText})` : 'Cover / Ponteira Plástica'),
+      category: d.category || '🛡️ Cover / Acabamento',
+      isCover: true,
+      isMetalonCap: d.isMetalonCap,
+      barProfile: d.barProfile || (sizeText ? `${sizeText} (Encaixe Interno com Aletas)` : 'Ponteira de Acabamento'),
+      material: d.material || 'Polietileno de Alta Densidade (PEAD)',
+      purpose: d.purpose || 'Cover / Ponteira plástica de proteção contra cortes e vedação de perfis tubulares'
+    };
+  }
   if (d.isLineupPart) {
     return {
       name: d.name || 'Peça da Bancada',

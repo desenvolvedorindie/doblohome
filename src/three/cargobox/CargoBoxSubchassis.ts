@@ -35,6 +35,7 @@ export class CargoBoxSubchassis {
   static build(params: SubchassisBuildParams) {
     const {
       boxL,
+      boxW,
       boxH,
       pivotElevationY,
       pivotX,
@@ -103,10 +104,6 @@ export class CargoBoxSubchassis {
     targetGroup.add(longRight);
 
     // 2. Travessas Transversais de Apoio ao Baú (em X)
-    const crossBarLength = width - pSize * 2;
-    const zFrontCross = zCenter + length / 2 - pSize / 2;
-    const zRearCross = zCenter - length / 2 + pSize / 2;
-
     const isWaterTank = params.waterTankEnabled ?? true;
     const diameterMm = Math.max(80, Math.min(350, Math.round(params.waterTankDiameterMm || 200)));
     const pipeRadiusM = (diameterMm / 2) / 1000;
@@ -127,29 +124,51 @@ export class CargoBoxSubchassis {
     const safeSupportHalfFront = Math.max(0.12, Math.min(boxSupportHalf, zPipeClearFront - boxCenterZ - pSize / 2));
     const safeSupportHalfRear = Math.max(0.12, Math.min(boxSupportHalf, boxCenterZ - zPipeClearRear - pSize / 2));
 
-    const zPositionsRaw = [
-      zFrontCross,
-      Math.min(zPipeClearFront - pSize / 2, boxCenterZ + safeSupportHalfFront),
-      boxCenterZ,
-      Math.max(zPipeClearRear + pSize / 2, boxCenterZ - safeSupportHalfRear),
-      (Math.max(zPipeClearRear + pSize / 2, boxCenterZ - safeSupportHalfRear) + zRearCross) / 2,
-      zRearCross
-    ];
+    const fullCrossLength = width - pSize * 2;
 
-    const zPositions: number[] = [];
-    zPositionsRaw.sort((a, b) => a - b).forEach(z => {
-      if (zPositions.length === 0 || Math.abs(z - zPositions[zPositions.length - 1]) > 0.06) {
-        zPositions.push(z);
-      }
+    const zFrontCross = zCenter + length / 2 - pSize / 2;
+    const zRearCross = zCenter - length / 2 + pSize / 2;
+
+    const crossbarsConfig: { z: number; length: number; label: string }[] = [];
+
+    // Travessa dianteira de extremidade do subchassi (inteiriça)
+    crossbarsConfig.push({
+      z: zFrontCross,
+      length: fullCrossLength,
+      label: 'Travessa do Subchassi (Dianteira)'
     });
 
-    zPositions.forEach(z => {
+    // 2 travessas dedicadas de apoio ao baú (dianteira e traseira da cuba do baú, onde prendem os U-Bolts)
+    // Inteiriças de ponta a ponta: o cano de água apoia-se acima delas sem cortar as barras
+    const zBoxFront = Math.min(zPipeClearFront - pSize / 2, boxCenterZ + safeSupportHalfFront);
+    const zBoxRear = Math.max(zPipeClearRear + pSize / 2, boxCenterZ - safeSupportHalfRear);
+
+    crossbarsConfig.push({
+      z: zBoxFront,
+      length: fullCrossLength,
+      label: 'Travessa do Subchassi de Apoio ao Baú (Dianteira)'
+    });
+
+    crossbarsConfig.push({
+      z: zBoxRear,
+      length: fullCrossLength,
+      label: 'Travessa do Subchassi de Apoio ao Baú (Traseira)'
+    });
+
+    // Travessa traseira de extremidade do subchassi (inteiriça)
+    crossbarsConfig.push({
+      z: zRearCross,
+      length: fullCrossLength,
+      label: 'Travessa do Subchassi (Traseira)'
+    });
+
+    crossbarsConfig.forEach(cfg => {
       const cross = isTSlot
-        ? AluminumExtrusionFactory.createProfileMesh(crossBarLength, frameMat, { axis: 'x' })
-        : MetalonTubeFactory.createTubeMesh(crossBarLength, frameMat, { axis: 'x', size: pSize, thickness: thickness40M });
-      cross.position.set(0, yBase, z);
+        ? AluminumExtrusionFactory.createProfileMesh(cfg.length, frameMat, { axis: 'x' })
+        : MetalonTubeFactory.createTubeMesh(cfg.length, frameMat, { axis: 'x', size: pSize, thickness: thickness40M });
+      cross.position.set(0, yBase, cfg.z);
       cross.castShadow = true;
-      cross.userData = { isBar: true, barLength: crossBarLength, barLabel: 'Travessa do Subchassi de Apoio ao Baú', profileSpec: profileSpec40 };
+      cross.userData = { isBar: true, barLength: cfg.length, barLabel: cfg.label, profileSpec: profileSpec40 };
       targetGroup.add(cross);
     });
 
@@ -194,9 +213,12 @@ export class CargoBoxSubchassis {
     const pinHoleMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
 
     const maxTowerHalf = (length / 2) - pSize;
-    const towerHalfZ = Math.min(maxTowerHalf, boxL / 2 + 0.12);
-    const frontTowerZ = Math.min(boxCenterZ + towerHalfZ, zPipeClearFront - pSize / 2);
-    const rearTowerZ = Math.max(boxCenterZ - towerHalfZ, zPipeClearRear + pSize / 2);
+    const towerHalfZ = Math.min(maxTowerHalf, boxL / 2 + 0.14);
+    // As torres fixas de sustentação ficam nas longarinas externas (fora da área central dos canos de PVC)
+    // e avançam para a frente até a altura das sapatas dianteiras de ancoragem (zCenter + 0.85m),
+    // garantindo apoio rígido, firme e direto sobre os pontos de fixação do teto do veículo.
+    const frontTowerZ = Math.min(zInnerFront - pSize / 2, Math.min(boxCenterZ + towerHalfZ, zCenter + 0.85));
+    const rearTowerZ = Math.max(zInnerRear + pSize / 2, isRear ? (zPipeClearRear + pSize / 2) : (boxCenterZ - (boxL / 2 + 0.12)));
     const towerZCoords = [rearTowerZ, frontTowerZ];
 
     const buildTower = (xPos: number, zPos: number, roleLabel: string, outwardSign: number, destGroup: THREE.Group = targetGroup) => {

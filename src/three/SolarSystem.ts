@@ -8,7 +8,8 @@ import {
   StackLevels,
   CargoBoxConfig,
   WaterTankConfig,
-  AwningConfig
+  AwningConfig,
+  RackLayerMask
 } from '../types';
 import { CargoBoxSystem } from './CargoBox';
 import { MotionPlan, TrayDimensions } from './SolarTrayBuilder';
@@ -90,6 +91,7 @@ export class SolarSystem {
   assignedElectronics: Set<string> = new Set();
   slidingLayers: THREE.Group[];
   rackMeshes: THREE.Mesh[];
+  rackLayerMask: RackLayerMask = 'all';
   currentTrayDims?: TrayDimensions;
   groupOffsetZ: number = -1.20;
   groupOffsetY: number = -0.14;
@@ -121,7 +123,7 @@ export class SolarSystem {
     const yLevel1 = curBaseY + 0.040;
     this.Y_LEVEL1_LOWER = yLevel1;
     this.Y_LEVEL1_UPPER = yLevel1;
-    this.Y_LEVEL2 = yLevel1 + 0.070;
+    this.Y_LEVEL2 = yLevel1 + 0.066;
 
     this.stackLevels = 2;
     this.level1 = { ...DEFAULT_LEVEL1_CONFIG };
@@ -485,5 +487,40 @@ export class SolarSystem {
 
   clearGroup(grp: THREE.Group) {
     SolarGroupManager.clearGroup(grp);
+  }
+
+  setRackLayerMask(mask: RackLayerMask) {
+    this.rackLayerMask = mask;
+    this.applyRackLayerMask();
+  }
+
+  applyRackLayerMask() {
+    const showLower = this.rackLayerMask === 'all' || this.rackLayerMask === 'lower';
+    const showUpper = this.rackLayerMask === 'all' || this.rackLayerMask === 'upper';
+
+    if (this.fixedFrameGroup) this.fixedFrameGroup.visible = showLower;
+    if (this.weldGussetsGroup) this.weldGussetsGroup.visible = showLower;
+    if (this.aluminumBracketsGroup) this.aluminumBracketsGroup.visible = showLower;
+
+    if (this.upperLayerGroup) this.upperLayerGroup.visible = showUpper;
+    if (this.slidingLayerGroup1) this.slidingLayerGroup1.visible = showUpper;
+    if (this.slidingLayerGroup2) this.slidingLayerGroup2.visible = showUpper;
+    if (this.slidingLayerGroup3) this.slidingLayerGroup3.visible = showUpper;
+    if (this.intermediateRailsGroup1) this.intermediateRailsGroup1.visible = showUpper;
+    if (this.intermediateRailsGroup2) this.intermediateRailsGroup2.visible = showUpper;
+    if (this.intermediateRailsGroup3) this.intermediateRailsGroup3.visible = showUpper;
+    if (this.intermediateRailsGroup4) this.intermediateRailsGroup4.visible = showUpper;
+
+    if (this.cargoBoxSystem && this.cargoBoxConfig && this.cargoBoxConfig.enabled) {
+      if (this.cargoBoxSystem.subchassisGroup) {
+        this.cargoBoxSystem.subchassisGroup.visible = showLower;
+      }
+      if (this.cargoBoxSystem.boxGroup) {
+        this.cargoBoxSystem.boxGroup.visible = showUpper;
+      }
+      if (this.cargoBoxSystem.boxLidGroup) {
+        this.cargoBoxSystem.boxLidGroup.visible = showUpper;
+      }
+    }
   }
 }

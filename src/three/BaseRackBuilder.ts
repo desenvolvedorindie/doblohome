@@ -25,12 +25,14 @@ export class BaseRackBuilder {
     steelProfileUnit: SteelProfileUnit = 'mm',
     metalonThickness: number = 2.0,
     rackWidthInput?: number,
-    rackLengthInput?: number
+    rackLengthInput?: number,
+    includeOverhangRibs: boolean = false,
+    includeBedRibs: boolean = false
   ) {
     const mats = MaterialLibrary.materials;
     const rack = new THREE.Group();
 
-    const length = rackLengthInput ?? 2.20;
+    const length = rackLengthInput ?? 1.80;
     const width = rackWidthInput ?? 1.40;
     const profileSize = 0.04;
     const thicknessM = Math.max(0.0005, (metalonThickness || 2.0) / 1000);
@@ -100,39 +102,47 @@ export class BaseRackBuilder {
     });
 
     // 2.1 Segmentos Longitudinais Centrais de Apoio e Leito das Gavetas
+    // Otimizado: remove ferragens ociosas nos balanços dianteiro e traseiro, mantendo apenas o leito sob a bandeja
     const midX = Math.max(0.34, +((width - profileSize * 2) * 0.25).toFixed(3));
     const midXPositions = [-midX, midX];
-    const longitudinalSpans = [
-      {
-        len: (zFront - profileSize / 2) - (zMidFront + profileSize / 2),
-        z: ((zFront - profileSize / 2) + (zMidFront + profileSize / 2)) / 2
-      },
+    const longitudinalSpans: { len: number; z: number }[] = [
       {
         len: (zMidFront - profileSize / 2) - (zMidRear + profileSize / 2),
         z: ((zMidFront - profileSize / 2) + (zMidRear + profileSize / 2)) / 2
-      },
-      {
-        len: (zMidRear - profileSize / 2) - (zRear + profileSize / 2),
-        z: ((zMidRear - profileSize / 2) + (zRear + profileSize / 2)) / 2
       }
     ];
 
-    midXPositions.forEach(mx => {
-      longitudinalSpans.forEach(span => {
-        if (span.len <= 0.02) return;
-        let midBar;
-        if (isTSlot) {
-          midBar = AluminumExtrusionFactory.createProfileMesh(span.len, frameMat, { axis: 'z' });
-        } else {
-          midBar = MetalonTubeFactory.createTubeMesh(span.len, frameMat, { axis: 'z', size: profileSize, thickness: thicknessM });
+    if (includeOverhangRibs) {
+      longitudinalSpans.push(
+        {
+          len: (zFront - profileSize / 2) - (zMidFront + profileSize / 2),
+          z: ((zFront - profileSize / 2) + (zMidFront + profileSize / 2)) / 2
+        },
+        {
+          len: (zMidRear - profileSize / 2) - (zRear + profileSize / 2),
+          z: ((zMidRear - profileSize / 2) + (zRear + profileSize / 2)) / 2
         }
-        midBar.position.set(mx, curBaseY, span.z);
-        midBar.castShadow = true;
-        midBar.userData = { isBar: true, barLength: span.len, barLabel: 'Longarina Central de Apoio do Leito', profileSpec: profileSpec40 };
-        rack.add(midBar);
-        rackMeshes.push(midBar);
+      );
+    }
+
+    if (includeBedRibs) {
+      midXPositions.forEach(mx => {
+        longitudinalSpans.forEach(span => {
+          if (span.len <= 0.02) return;
+          let midBar;
+          if (isTSlot) {
+            midBar = AluminumExtrusionFactory.createProfileMesh(span.len, frameMat, { axis: 'z' });
+          } else {
+            midBar = MetalonTubeFactory.createTubeMesh(span.len, frameMat, { axis: 'z', size: profileSize, thickness: thicknessM });
+          }
+          midBar.position.set(mx, curBaseY, span.z);
+          midBar.castShadow = true;
+          midBar.userData = { isBar: true, barLength: span.len, barLabel: 'Longarina Central de Apoio do Leito', profileSpec: profileSpec40 };
+          rack.add(midBar);
+          rackMeshes.push(midBar);
+        });
       });
-    });
+    }
 
     // 3. Cantoneiras com parafusos Allen (apenas para perfil T-Slot)
     if (isTSlot) {

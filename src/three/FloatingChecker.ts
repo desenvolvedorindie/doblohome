@@ -94,11 +94,15 @@ export const FloatingChecker = {
       box.getCenter(center);
 
       const label = obj.userData.barLabel || obj.name || 'Perfil';
+      const labelLower = label.toLowerCase();
       const isSubchassis = Boolean(
         obj.userData?.isSubchassis ||
+        obj.userData?.isBaseAnchor ||
         obj.parent?.name === 'SubchassisBase' ||
-        label.toLowerCase().includes('subchassi') ||
-        label.toLowerCase().includes('sapata')
+        labelLower.includes('subchassi') ||
+        labelLower.includes('sapata') ||
+        labelLower.includes('ancoragem de base') ||
+        labelLower.includes('ancoragem base')
       );
 
       bars.push({
@@ -115,7 +119,7 @@ export const FloatingChecker = {
     const supported = new Set<BarNode>();
     let baseCount = 0;
 
-    // 1. A base (subchassi) é a raiz de sustentação — não precisa checar peça abaixo
+    // 1. A base (subchassi no teto ou ancoragens na base/piso) é a raiz de sustentação
     bars.forEach((b) => {
       if (b.isSubchassis) {
         supported.add(b);
@@ -162,6 +166,19 @@ export const FloatingChecker = {
             const dx = Math.abs(a.center.x - b.center.x);
             const dz = Math.abs(a.center.z - b.center.z);
             if (dy <= 0.020 && (dx <= 0.035 || dz <= 0.035)) {
+              supported.add(a);
+              changed = true;
+              break;
+            }
+          }
+
+          // Condição D: Acoplamento concêntrico vertical de guia telescópica (tubo interno/haste e tubo externo/coluna)
+          const isConcentricVertical = Math.hypot(a.center.x - b.center.x, a.center.z - b.center.z) <= 0.030;
+          if (isConcentricVertical) {
+            const yOverlapConcentric = Math.min(a.box.max.y, b.box.max.y) - Math.max(a.box.min.y, b.box.min.y);
+            const yProximity = Math.abs(a.box.min.y - b.box.max.y);
+            const yBaseProximity = Math.abs(a.box.min.y - b.box.min.y);
+            if (yOverlapConcentric > 0.010 || yProximity <= 0.050 || yBaseProximity <= 0.050) {
               supported.add(a);
               changed = true;
               break;

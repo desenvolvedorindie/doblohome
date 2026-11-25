@@ -544,8 +544,16 @@ export interface MetalonCapSummary {
   purpose: string;
 }
 
+export interface RackHardwareSummary {
+  name: string;
+  spec: string;
+  qty: number;
+  purpose: string;
+  icon?: string;
+}
+
 /**
- * Extrai todas as barras metálicas estruturais (Perfis T-Slot / Metalon) e seus CAPs / Ponteiras
+ * Extrai todas as barras metálicas estruturais (Perfis T-Slot / Metalon / Trilhos de Janela), ferragens e CAPs / Ponteiras
  */
 export function extractBarStats(sceneManager: any): {
   totalPieces: number;
@@ -557,10 +565,13 @@ export function extractBarStats(sceneManager: any): {
   cutThicknessGroups: CutGroupThicknessSection[];
   metalonCaps: MetalonCapSummary[];
   totalCaps: number;
+  rackHardware: RackHardwareSummary[];
 } {
   const groupsMap = new Map<string, BarCutGroup>();
   const profileMap = new Map<string, ProfileSummary>();
   const capCounts: Record<'40x40' | '30x30', number> = { '40x40': 0, '30x30': 0 };
+  let windowRollersCount = 0;
+  let windowRailsCount = 0;
   let totalPieces = 0;
   let totalMeters = 0;
 
@@ -569,6 +580,11 @@ export function extractBarStats(sceneManager: any): {
     const cargoGroup = sceneManager.solarSystem.cargoBoxSystem?.group;
 
     sceneManager.solarSystem.group.traverse((obj: any) => {
+      // Coleta ferragens móveis (Roldanas de Janela com rolamento inox)
+      if (obj.userData?.isWindowRoller || obj.userData?.isBoltGuide) {
+        windowRollersCount += 1;
+      }
+
       if (!obj.isMesh || !obj.userData || !obj.userData.isBar) return;
 
       if (cargoDisabled && cargoGroup) {
@@ -577,6 +593,10 @@ export function extractBarStats(sceneManager: any): {
           if (p === cargoGroup) return;
           p = p.parent;
         }
+      }
+
+      if (obj.userData?.isWindowRail || (obj.userData?.isRailGuide && String(obj.userData?.barLabel).includes('Trilho de Janela'))) {
+        windowRailsCount += 1;
       }
 
       const lengthM = Number(obj.userData.barLength) || 0;
@@ -651,7 +671,9 @@ export function extractBarStats(sceneManager: any): {
       p.profileSpec.includes('T-Slot') ||
       p.profileSpec.includes('Metalon') ||
       p.profileSpec.includes('Tubo Retangular') ||
-      p.profileSpec.includes('Tubo Telescópico')
+      p.profileSpec.includes('Tubo Telescópico') ||
+      p.profileSpec.includes('Perfil Alumínio') ||
+      p.profileSpec.includes('Trilho')
     )
     .reduce((acc, p) => acc + p.bars6m, 0);
 
@@ -678,6 +700,33 @@ export function extractBarStats(sceneManager: any): {
   }
   const totalCaps = capCounts['40x40'] + capCounts['30x30'];
 
+  const rackHardware: RackHardwareSummary[] = [];
+  if (windowRollersCount > 0) {
+    rackHardware.push({
+      name: 'Roldanas de Nylon c/ Rolamento Blindado Inox (Janela de Correr)',
+      spec: 'Roda Nylon Ø24mm c/ canal côncavo + rolamento blindado inox 608ZZ',
+      qty: windowRollersCount,
+      purpose: 'Deslizamento suave e rolagem das bandejas solares sobre os trilhos de esquadria de janela',
+      icon: '🪟'
+    });
+    rackHardware.push({
+      name: 'Eixos Parafuso M8 Inox c/ Porca Auto-Travante Parlock',
+      spec: 'Parafuso M8 Inox A2 flangeado + Porca Parlock autotravante de nylon',
+      qty: windowRollersCount,
+      purpose: 'Fixação e articulação giratória central das roldanas nas abas da bandeja móvel',
+      icon: '🔩'
+    });
+  }
+  if (windowRailsCount > 0) {
+    rackHardware.push({
+      name: 'Batentes de Fim de Curso em Borracha Vulcanizada (Stoppers)',
+      spec: 'Borracha vulcanizada anti-impacto 16×18mm c/ parafuso de trava',
+      qty: windowRailsCount * 2,
+      purpose: 'Amortecimento de impacto e travamento de fim de curso das gavetas nos trilhos de janela',
+      icon: '🛑'
+    });
+  }
+
   return {
     totalPieces,
     totalMeters,
@@ -687,7 +736,8 @@ export function extractBarStats(sceneManager: any): {
     thicknessGroups,
     cutThicknessGroups,
     metalonCaps,
-    totalCaps
+    totalCaps,
+    rackHardware
   };
 }
 

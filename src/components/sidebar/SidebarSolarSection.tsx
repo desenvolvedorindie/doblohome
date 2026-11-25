@@ -38,7 +38,7 @@ export const SidebarSolarSection: React.FC = () => {
   return (
       <div className="panel-section">
         <div className="section-label">
-          <span>⚡ SISTEMA SOLAR FLEXÍVEL ({panelW}W)</span>
+          <span>⚡ SISTEMA SOLAR {activePanelPreset.hasAluminumFrame ? 'C/ MOLDURA' : 'FLEXÍVEL'} ({panelW}W)</span>
           <button
             className="btn-compact primary"
             onClick={() => openModal('panel-presets')}
@@ -58,13 +58,14 @@ export const SidebarSolarSection: React.FC = () => {
           >
             {panelPresets.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} ({p.powerWatts}W • {Math.round(p.width * 1000)}×{Math.round(p.length * 1000)}mm)
+                {p.hasAluminumFrame ? '🔲 ' : '🍃 '}
+                {p.name} ({p.powerWatts}W • {Math.round(p.width * 1000)}×{Math.round(p.length * 1000)}mm{p.hasAluminumFrame ? ` • Perfil ${p.frameProfileMm || 30}mm` : ''})
               </option>
             ))}
           </select>
         </div>
 
-        {/* Ficha Técnica do Painel Flexível Selecionado */}
+        {/* Ficha Técnica do Painel Selecionado */}
         <div className="panel-spec-badge">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <strong>{activePanelPreset.name}</strong>
@@ -75,7 +76,7 @@ export const SidebarSolarSection: React.FC = () => {
           <div className="panel-spec-grid">
             <span>📐 {panelCmW} cm × {(activePanelPreset.length).toFixed(2)} m ({Math.round(activePanelPreset.thickness * 1000)}mm)</span>
             <span>⚡ Voc: {activePanelPreset.voc}V | Vmp: {activePanelPreset.vmp}V</span>
-            <span>🔩 {activePanelPreset.cellType}</span>
+            <span>🔩 {activePanelPreset.hasAluminumFrame ? `Estrutura Alumínio ${activePanelPreset.frameProfileMm || 30}mm (${activePanelPreset.frameColor === 'black' ? 'Preto' : 'Prata'})` : activePanelPreset.cellType}</span>
             <span>⛓️ Eficiência: {activePanelPreset.efficiencyPercent}%</span>
           </div>
         </div>
@@ -149,34 +150,61 @@ export const SidebarSolarSection: React.FC = () => {
           <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px', fontWeight: 600 }}>
             Direção de Abertura / Movimento:
           </div>
-          <div className="config-btn-grid" style={{ gridTemplateColumns: '1fr 1fr', marginBottom: '8px' }}>
+          <div className="config-btn-grid" style={{ gridTemplateColumns: '1fr', gap: '5px', marginBottom: '8px' }}>
             <button
               className={`cfg-btn ${level1.direction === 'longitudinal' ? 'active' : ''}`}
               onClick={() => setLevel1Direction('longitudinal')}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '7px 16px 7px 10px', textAlign: 'left' }}
             >
-              <span>🔄 Frente / Trás</span>
-              <small>Bipartido simétrico</small>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '13px' }}>🔄</span>
+                <span style={{ fontWeight: 700, fontSize: '11.5px' }}>Frente / Trás</span>
+              </div>
+              <small style={{ opacity: 0.75, fontSize: '9.5px' }}>Bipartido simétrico</small>
             </button>
             <button
-              className={`cfg-btn ${level1.direction === 'lateral' ? 'active' : ''}`}
-              onClick={() => setLevel1Direction('lateral')}
+              className={`cfg-btn ${level1.direction === 'front_only' ? 'active' : ''}`}
+              onClick={() => setLevel1Direction('front_only')}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '7px 16px 7px 10px', textAlign: 'left' }}
             >
-              <span>↔️ Lateral Duplo</span>
-              <small>Asas para os lados</small>
-            </button>
-            <button
-              className={`cfg-btn ${level1.direction === 'fixed' ? 'active' : ''}`}
-              onClick={() => setLevel1Direction('fixed')}
-            >
-              <span>🔒 Fixo</span>
-              <small>No centro do rack</small>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '13px' }}>⬆️</span>
+                <span style={{ fontWeight: 700, fontSize: '11.5px' }}>Só pra Frente</span>
+              </div>
+              <small style={{ opacity: 0.75, fontSize: '9.5px' }}>Desliza para dianteira</small>
             </button>
             <button
               className={`cfg-btn ${level1.direction === 'rear_only' ? 'active' : ''}`}
               onClick={() => setLevel1Direction('rear_only')}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '7px 16px 7px 10px', textAlign: 'left' }}
             >
-              <span>⬇️ Apenas Trás</span>
-              <small>Desliza para traseira</small>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '13px' }}>⬇️</span>
+                <span style={{ fontWeight: 700, fontSize: '11.5px' }}>Apenas Trás</span>
+              </div>
+              <small style={{ opacity: 0.75, fontSize: '9.5px' }}>Desliza para traseira</small>
+            </button>
+            <button
+              className={`cfg-btn ${level1.direction === 'lateral' ? 'active' : ''}`}
+              onClick={() => setLevel1Direction('lateral')}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '7px 16px 7px 10px', textAlign: 'left' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '13px' }}>↔️</span>
+                <span style={{ fontWeight: 700, fontSize: '11.5px' }}>Lateral Duplo</span>
+              </div>
+              <small style={{ opacity: 0.75, fontSize: '9.5px' }}>Asas para os lados</small>
+            </button>
+            <button
+              className={`cfg-btn ${level1.direction === 'fixed' ? 'active' : ''}`}
+              onClick={() => setLevel1Direction('fixed')}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '7px 16px 7px 10px', textAlign: 'left' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '13px' }}>🔒</span>
+                <span style={{ fontWeight: 700, fontSize: '11.5px' }}>Fixo</span>
+              </div>
+              <small style={{ opacity: 0.75, fontSize: '9.5px' }}>No centro do rack</small>
             </button>
           </div>
 
@@ -245,34 +273,61 @@ export const SidebarSolarSection: React.FC = () => {
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px', fontWeight: 600 }}>
               Direção de Abertura / Movimento:
             </div>
-            <div className="config-btn-grid" style={{ gridTemplateColumns: '1fr 1fr', marginBottom: '8px' }}>
+            <div className="config-btn-grid" style={{ gridTemplateColumns: '1fr', gap: '5px', marginBottom: '8px' }}>
               <button
                 className={`cfg-btn ${level2.direction === 'fixed' ? 'active' : ''}`}
                 onClick={() => setLevel2Direction('fixed')}
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '7px 16px 7px 10px', textAlign: 'left' }}
               >
-                <span>🔒 Fixo no Topo</span>
-                <small>No centro elevado</small>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '13px' }}>🔒</span>
+                  <span style={{ fontWeight: 700, fontSize: '11.5px' }}>Fixo no Topo</span>
+                </div>
+                <small style={{ opacity: 0.75, fontSize: '9.5px' }}>No centro elevado</small>
               </button>
               <button
                 className={`cfg-btn ${level2.direction === 'longitudinal' ? 'active' : ''}`}
                 onClick={() => setLevel2Direction('longitudinal')}
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '7px 16px 7px 10px', textAlign: 'left' }}
               >
-                <span>🔄 Frente / Trás</span>
-                <small>Bipartido simétrico</small>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '13px' }}>🔄</span>
+                  <span style={{ fontWeight: 700, fontSize: '11.5px' }}>Frente / Trás</span>
+                </div>
+                <small style={{ opacity: 0.75, fontSize: '9.5px' }}>Bipartido simétrico</small>
               </button>
               <button
-                className={`cfg-btn ${level2.direction === 'lateral' ? 'active' : ''}`}
-                onClick={() => setLevel2Direction('lateral')}
+                className={`cfg-btn ${level2.direction === 'front_only' ? 'active' : ''}`}
+                onClick={() => setLevel2Direction('front_only')}
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '7px 16px 7px 10px', textAlign: 'left' }}
               >
-                <span>↔️ Lateral Duplo</span>
-                <small>Asas para os lados</small>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '13px' }}>⬆️</span>
+                  <span style={{ fontWeight: 700, fontSize: '11.5px' }}>Só pra Frente</span>
+                </div>
+                <small style={{ opacity: 0.75, fontSize: '9.5px' }}>Desliza para dianteira</small>
               </button>
               <button
                 className={`cfg-btn ${level2.direction === 'rear_only' ? 'active' : ''}`}
                 onClick={() => setLevel2Direction('rear_only')}
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '7px 16px 7px 10px', textAlign: 'left' }}
               >
-                <span>⬇️ Apenas Trás</span>
-                <small>Desliza para traseira</small>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '13px' }}>⬇️</span>
+                  <span style={{ fontWeight: 700, fontSize: '11.5px' }}>Apenas Trás</span>
+                </div>
+                <small style={{ opacity: 0.75, fontSize: '9.5px' }}>Desliza para traseira</small>
+              </button>
+              <button
+                className={`cfg-btn ${level2.direction === 'lateral' ? 'active' : ''}`}
+                onClick={() => setLevel2Direction('lateral')}
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '7px 16px 7px 10px', textAlign: 'left' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '13px' }}>↔️</span>
+                  <span style={{ fontWeight: 700, fontSize: '11.5px' }}>Lateral Duplo</span>
+                </div>
+                <small style={{ opacity: 0.75, fontSize: '9.5px' }}>Asas para os lados</small>
               </button>
             </div>
 

@@ -276,7 +276,7 @@ describe('Reorganização Estrutural e Prevenção de Colisão entre Canos d\'Á
       const subW = cargoBox.subchassisWidth;
       const subL = cargoBox.subchassisLength;
       expect(subW).toBeGreaterThanOrEqual(1.40);
-      expect(subL).toBeGreaterThanOrEqual(2.20);
+      expect(subL).toBeGreaterThanOrEqual(1.80);
 
       // 1. Testa em repouso (0°)
       cargoBox.setTiltAngle(0);
@@ -333,6 +333,85 @@ describe('Reorganização Estrutural e Prevenção de Colisão entre Canos d\'Á
           expect(s.y).toBeLessThan(3.5);
           expect(s.z).toBeLessThan(3.5);
         }
+      });
+    });
+  });
+
+  it('7. Travessas do subchassi NÃO devem atravessar ou colidir com os canos de água (frontal e traseira)', () => {
+    const configs: ('front' | 'rear')[] = ['front', 'rear'];
+
+    configs.forEach((pos) => {
+      const cargoBox = new CargoBoxSystem(
+        defaultCargoBoxConfig,
+        2.06,
+        0.40,
+        'steel',
+        'silver',
+        'mm',
+        true,
+        200,
+        2.0,
+        1.5,
+        pos
+      );
+
+      const waterGroup = new THREE.Group();
+      PowerStorageBuilder.buildWaterTankPipes(
+        waterGroup,
+        true,
+        2200,
+        2.06,
+        0.40,
+        undefined,
+        200,
+        true,
+        cargoBox.config.length / 1000,
+        pos,
+        'center',
+        0,
+        'transverse',
+        'middle',
+        0,
+        cargoBox.subchassisWidth,
+        cargoBox.subchassisLength,
+        (cargoBox.config.width || 1000) / 1000
+      );
+
+      // 1. As travessas do subchassi são inteiriças (não foram cortadas)
+      const crossbars = cargoBox.subchassisGroup.children.filter(
+        (c) => c.userData?.isBar && c.userData?.barLabel?.includes('Travessa')
+      );
+      expect(crossbars.length).toBe(4); // 2 de extremidade + 2 de apoio ao baú
+      crossbars.forEach((c) => {
+        expect(c.userData.barLength).toBeCloseTo(cargoBox.subchassisWidth - 0.08, 3);
+      });
+
+      // 2. Os canos apoiam-se sobre as travessas sem que a barra corte o interior do cano
+      // (a barra fica em Y <= 2.08m e o cano em Y >= 2.08m, encostando na face superior)
+      const pipeMeshes: THREE.Mesh[] = [];
+      waterGroup.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          pipeMeshes.push(obj as THREE.Mesh);
+        }
+      });
+
+      crossbars.forEach((c) => {
+        const cBox = new THREE.Box3().setFromObject(c);
+        // Face superior da travessa é 2.08m
+        expect(cBox.max.y).toBeCloseTo(2.08, 3);
+
+        pipeMeshes.forEach((mesh) => {
+          const pb = new THREE.Box3().setFromObject(mesh);
+          const overlapX = Math.min(cBox.max.x, pb.max.x) - Math.max(cBox.min.x, pb.min.x);
+          const overlapZ = Math.min(cBox.max.z, pb.max.z) - Math.max(cBox.min.z, pb.min.z);
+          const overlapY = Math.min(cBox.max.y, pb.max.y) - Math.max(cBox.min.y, pb.min.y);
+
+          // Se há sobreposição horizontal (X e Z), verifica que a barra não invade o cano
+          if (overlapX > 0 && overlapZ > 0) {
+            // Apenas tolerância de folga externa de bolsa/colar (<= 8mm), nunca invasão de barra (40mm)
+            expect(overlapY).toBeLessThanOrEqual(0.008);
+          }
+        });
       });
     });
   });

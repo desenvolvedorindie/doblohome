@@ -13,7 +13,9 @@ import { ProjectManager } from '../../data/projectManager';
 
 import {
   loadActivePresetId,
-  saveActivePresetId
+  saveActivePresetId,
+  reconcilePanelPresets,
+  savePanelPresets
 } from '../../data/solarPanelPresets';
 import {
   loadActiveCargoPresetId,
@@ -208,7 +210,11 @@ export class SolarPersistence {
               name: found.name,
               cellCount: found.cellCount,
               cols: found.cols,
-              rows: found.rows
+              rows: found.rows,
+              hasAluminumFrame: found.hasAluminumFrame,
+              frameProfileMm: found.frameProfileMm,
+              frameWidthMm: found.frameWidthMm,
+              frameColor: found.frameColor
             });
           }
         }
@@ -317,9 +323,9 @@ export class SolarPersistence {
     try {
       // 1. Carrega sempre as listas globais de presets (cadastráveis pertencem à conta)
       const savedPanelPresets = await dbGet<SolarPanelPreset[]>('doblo_solar_panel_presets');
-      if (savedPanelPresets && Array.isArray(savedPanelPresets) && savedPanelPresets.length > 0) {
-        handlers.setPanelPresetsState(savedPanelPresets);
-      }
+      const reconciledPanels = reconcilePanelPresets(savedPanelPresets);
+      handlers.setPanelPresetsState(reconciledPanels);
+      savePanelPresets(reconciledPanels);
       const savedCargoPresets = await dbGet<CargoBoxPreset[]>('doblo_cargo_box_presets');
       if (savedCargoPresets && Array.isArray(savedCargoPresets) && savedCargoPresets.length > 0) {
         handlers.setCargoBoxPresetsState(savedCargoPresets);

@@ -55,6 +55,9 @@ export class SceneCameraManager {
       case 'side':
         targetPos.set(5.5, 2.2, 0);
         break;
+      case 'left':
+        targetPos.set(-5.5, 2.2, 0);
+        break;
       case 'panels':
         targetPos.set(1.6, 2.7, -1.2);
         targetLookAt.set(0, 2.1, -0.68);

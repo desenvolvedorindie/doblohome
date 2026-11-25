@@ -34,7 +34,11 @@ export const DEFAULT_SOLAR_PANEL_PRESETS: SolarPanelPreset[] = [
     ],
     description:
       'A Placa Solar Flexível Inohouse 100W é uma solução leve, fina e versátil para aplicações onde painéis rígidos tradicionais não são a melhor opção. Fabricada com células de silício monocristalino e revestimento ETFE, oferece boa eficiência, resistência e flexibilidade para instalação em superfícies curvas ou com limitação de peso. É indicada para motorhomes, trailers, embarcações, vans, telhados leves e sistemas off-grid, permitindo instalação por cola, amarração ou parafusos, conforme a aplicação. Compacta e fácil de instalar, é uma excelente opção para quem busca geração solar com baixo peso e maior liberdade de aplicação.',
-    isDefault: true
+    isDefault: true,
+    hasAluminumFrame: false,
+    frameProfileMm: 30,
+    frameWidthMm: 30,
+    frameColor: 'silver'
   },
   {
     id: 'inohouse-200w',
@@ -68,6 +72,165 @@ export const DEFAULT_SOLAR_PANEL_PRESETS: SolarPanelPreset[] = [
     ],
     description:
       'Placa solar FLEXÍVEL 200W MONOCRISTALINO com maior eficiência do mercado (22,3%). Feita de ETFE, melhor material do mercado e maior durabilidade. Características mecânicas: 27 células monocristalinas, dimensões 1145 × 880 mm, peso de 4 kg, caixa de conexão IP67, cabo 4mm² de 30cm e conector MC4 ou compatível.',
+    isDefault: true,
+    hasAluminumFrame: false,
+    frameProfileMm: 30,
+    frameWidthMm: 30,
+    frameColor: 'silver'
+  },
+  {
+    id: 'resun-150w-frame',
+    name: 'Painel Solar Rígido Resun 150W Moldura Alumínio',
+    brand: 'Resun Solar',
+    model: 'RSM-150P',
+    powerWatts: 150,
+    vmp: 18.4,
+    imp: 8.16,
+    voc: 22.5,
+    isc: 8.75,
+    maxSystemVoltage: 1000,
+    efficiencyPercent: 19.8,
+    cellType: 'Silício Monocristalino',
+    cellCount: 36,
+    cols: 4,
+    rows: 9,
+    material: 'Vidro Temperado e Alumínio',
+    width: 0.670,     // 670 mm
+    length: 1.020,    // 1020 mm
+    thickness: 0.030, // 30 mm
+    weightKg: 8.5,
+    connector: 'MC4',
+    features: [
+      'Potência Nominal: 150W | Moldura perimetral em alumínio anodizado 30mm',
+      'Vmp: 18,4V | Imp: 8,16A | Voc: 22,5V | Isc: 8,75A',
+      'Estrutura em alumínio anodizado de alta resistência mecânica',
+      'Vidro temperado solar antirreflexo de 3,2 mm',
+      'Caixa de junção selada IP67 com diodos de bypass e conectores MC4'
+    ],
+    description:
+      'Painel solar fotovoltaico de 150W estruturado com moldura reforçada de alumínio anodizado de 30mm. Ideal para montagens fixas e gavetas retráteis que exigem rigidez contra flexão por vento e intempéries em alta velocidade rodoviária.',
+    isDefault: true,
+    hasAluminumFrame: true,
+    frameProfileMm: 30,
+    frameWidthMm: 30,
+    frameColor: 'silver'
+  },
+  {
+    id: 'inohouse-160w-frame',
+    name: 'Placa Solar 160W Monocristalino INMETRO Inohouse',
+    brand: 'Inohouse',
+    model: 'INOHOUSE-160W',
+    powerWatts: 160,
+    vmp: 18.0,
+    imp: 8.89,
+    voc: 21.06,
+    isc: 9.51,
+    maxSystemVoltage: 1500,
+    efficiencyPercent: 19.3,
+    cellType: 'Silício Monocristalino',
+    cellCount: 32,
+    cols: 4,
+    rows: 8,
+    material: 'Vidro Temperado e Alumínio',
+    width: 0.760,     // 760 mm
+    length: 0.990,    // 990 mm
+    thickness: 0.030, // 30 mm
+    weightKg: 7.5,
+    hasAluminumFrame: true,
+    frameProfileMm: 30,
+    frameWidthMm: 30,
+    frameColor: 'silver',
+    connector: 'MC4 ou compatível MC4 (Cabo 4mm² 85cm | Caixa IP67)',
+    features: [
+      'Potência Máxima (Pmax): 160W | Eficiência do módulo: 19,3%',
+      'Tensão Voc: 21,06V | Vmp: 18,0V | Corrente Imp: 8,89A | Isc: 9,51A',
+      'Certificação INMETRO | Tensão máxima do sistema: 1500VDC',
+      'Estrutura reforçada em liga de alumínio anodizado 30mm',
+      'Vidro frontal temperado de 3,2 mm de alta resistência',
+      'Caixa de junção IP67 com 3 diodos de bypass e cabo 4mm² de 85cm',
+      'Dimensões: 990 × 760 × 30 mm | Peso: 7,5 kg | Geração até 24 kWh/mês'
+    ],
+    description:
+      'Painel Solar Monocristalino 160W INOHOUSE de alta eficiência com certificação INMETRO. Compacto, robusto e de alta performance, ideal para motorhomes, campers, embarcações e sistemas off-grid. Fabricado com células monocristalinas de alta eficiência (19,3%), estrutura reforçada em alumínio anodizado de 30mm e vidro temperado de alta resistência.',
+    isDefault: true
+  },
+  {
+    id: 'solarborn-150w-slb72m9',
+    name: 'Placa Painel Energia Solar Monocristalina 150W PERC C/ Inmetro (SolarBorn SLB72M9-150)',
+    brand: 'SolarBorn',
+    model: 'SLB72M9-150',
+    powerWatts: 150,
+    vmp: 20.10,
+    imp: 7.48,
+    voc: 23.90,
+    isc: 7.91,
+    maxSystemVoltage: 1000,
+    efficiencyPercent: 18.12,
+    cellType: 'Silício Monocristalino PERC',
+    cellCount: 72,
+    cols: 4,
+    rows: 18,
+    material: 'Vidro Temperado e Alumínio',
+    width: 0.770,     // 770 mm (77 cm)
+    length: 1.075,    // 1075 mm (107,5 cm)
+    thickness: 0.030, // 30 mm (3 cm)
+    weightKg: 9.11,   // 9,11 kg
+    hasAluminumFrame: true,
+    frameProfileMm: 30,
+    frameWidthMm: 30,
+    frameColor: 'silver',
+    connector: 'MC4 ou compatível MC4 (Cabo 4mm² 30cm | Caixa IP67)',
+    features: [
+      'Potência Máxima (Pmax): 150W (tolerância 0~+5W) | Eficiência energética: 18,12% (Classe A INMETRO)',
+      'Tensão Voc: 23,90V | Vmp: 20,10V | Corrente Imp: 7,48A | Isc: 7,91A',
+      'Certificação INMETRO: 008273/2021 | Tensão máxima do sistema: 1000VCD',
+      'Tecnologia: 72 células (4x18) Silício Monocristalino PERC de alta eficiência',
+      'Estrutura em liga de alumínio anodizado 30mm suportando até 5400Pa de carga mecânica',
+      'Vidro temperado 3,2mm de aluminossilicato com revestimento antirreflexo de nitreto de silício',
+      'Caixa de junção selada IP67 com diodos de alta qualidade e cabo 4mm² de 30cm com conector MC4',
+      'Dimensões: 1075 × 770 × 30 mm | Peso: 9,11 kg | Geração até 18,75 kWh/mês'
+    ],
+    description:
+      'Painel Solar Fotovoltaico 150W Monocristalino PERC SolarBorn SLB72M9-150 com registro INMETRO 008273/2021 (Classificação A). Equipado com 72 células (4x18) de alta eficiência (18,12%), gerando até 18,75 kWh/mês com garantia linear de até 25 anos. Construído com moldura perimetral em alumínio anodizado de 30mm resistente a cargas de até 5400Pa, vidro temperado de aluminossilicato antirreflexo de 3,2mm com revestimento de nitreto de silício e caixa de junção IP67. Compacto (107,5cm x 77cm) e leve (9,11kg), ideal para sistemas off-grid com baterias em motorhomes, campers e bombeamento solar.',
+    isDefault: true
+  },
+  {
+    id: 'resun-200w-rsm200m',
+    name: 'Painel Placa Solar 200W 12V Monocristalino Resun Solar (RSM200M)',
+    brand: 'Resun Solar',
+    model: 'RSM200M',
+    powerWatts: 200,
+    vmp: 18.2,
+    imp: 11.0,
+    voc: 22.0,
+    isc: 11.8,
+    maxSystemVoltage: 1000,
+    efficiencyPercent: 20.1,
+    cellType: 'Silício Monocristalino',
+    cellCount: 32,
+    cols: 4,
+    rows: 8,
+    material: 'Vidro Temperado e Alumínio',
+    width: 0.880,     // 880 mm (88 cm)
+    length: 1.130,    // 1130 mm (1.13 m)
+    thickness: 0.030, // 30 mm (3 cm)
+    weightKg: 10.0,   // 10 kg
+    hasAluminumFrame: true,
+    frameProfileMm: 30,
+    frameWidthMm: 30,
+    frameColor: 'silver',
+    connector: 'MC4 ou compatível MC4',
+    features: [
+      'Potência Máxima (Pmax): 200W | Eficiência energética: 20,1% (Classe A)',
+      'Tensão Voc: 22,0V | Vmp: 18,2V | Corrente Imp: 11,0A | Isc: 11,8A',
+      'Certificação INMETRO: 007316/2026 | Tensão máxima do sistema: 1000VDC',
+      'Tecnologia: Células monocristalinas de alta pureza (32 células)',
+      'Vidro frontal temperado resistente e moldura reforçada em alumínio anodizado 30mm',
+      'Dimensões: 1130 × 880 × 30 mm | Peso: 10 kg',
+      'Aplicação: Motorhomes, campers, embarcações e sistemas off-grid 12V'
+    ],
+    description:
+      'O Painel Solar Resun RSM200M de 200W é indicado para geração de energia em sistemas fotovoltaicos, oferecendo eficiência (20,1%), resistência mecânica e fácil instalação. Possui células monocristalinas, moldura reforçada de alumínio anodizado de 30mm e vidro frontal temperado resistente, proporcionando proteção ideal para uso externo em motorhomes, barcos e sistemas off-grid. Certificado pelo INMETRO com registro 007316/2026.',
     isDefault: true
   }
 ];
@@ -75,6 +238,42 @@ export const DEFAULT_SOLAR_PANEL_PRESETS: SolarPanelPreset[] = [
 const PRESETS_STORAGE_KEY = 'doblo_solar_panel_presets';
 const ACTIVE_PRESET_KEY = 'doblo_solar_active_preset_id';
 const LEGACY_DEFAULT_IDS = new Set(['flex-100w-padrao', 'resun-100w-flex', 'flex-200w-inmetro']);
+
+export function reconcilePanelPresets(savedPresets: SolarPanelPreset[] | null | undefined): SolarPanelPreset[] {
+  if (!savedPresets || !Array.isArray(savedPresets) || savedPresets.length === 0) {
+    return [...DEFAULT_SOLAR_PANEL_PRESETS];
+  }
+
+  const defaultMap = new Map(DEFAULT_SOLAR_PANEL_PRESETS.map(d => [d.id, d]));
+  const seenIds = new Set<string>();
+  const merged: SolarPanelPreset[] = [];
+
+  // 1. Sempre inclui e atualiza todos os presets padrão oficiais canônicos
+  DEFAULT_SOLAR_PANEL_PRESETS.forEach(def => {
+    merged.push({ ...def });
+    seenIds.add(def.id);
+  });
+
+  // 2. Preserva presets customizados criados pelo usuário (não legados e não sobrescritos por padrão)
+  savedPresets.forEach(p => {
+    if (!p || !p.id) return;
+    if (LEGACY_DEFAULT_IDS.has(p.id)) return;
+    if (defaultMap.has(p.id)) return;
+
+    if (!seenIds.has(p.id)) {
+      merged.push({ ...p, isDefault: false });
+      seenIds.add(p.id);
+    }
+  });
+
+  return merged;
+}
+
+export function resetPanelPresets(): SolarPanelPreset[] {
+  const defaults = [...DEFAULT_SOLAR_PANEL_PRESETS];
+  savePanelPresets(defaults);
+  return defaults;
+}
 
 let memoryPanelPresets: SolarPanelPreset[] = [...DEFAULT_SOLAR_PANEL_PRESETS];
 let memoryActivePresetId: string = DEFAULT_SOLAR_PANEL_PRESETS[0].id;
@@ -85,13 +284,7 @@ if (typeof window !== 'undefined' && window.localStorage) {
     const rawPresets = window.localStorage.getItem(PRESETS_STORAGE_KEY);
     if (rawPresets) {
       const data = JSON.parse(rawPresets);
-      if (data && Array.isArray(data) && data.length > 0) {
-        const defaultIds = new Set(DEFAULT_SOLAR_PANEL_PRESETS.map(d => d.id));
-        const customOnly = data.filter(
-          (p: SolarPanelPreset) => !p.isDefault && !defaultIds.has(p.id) && !LEGACY_DEFAULT_IDS.has(p.id)
-        );
-        memoryPanelPresets = [...DEFAULT_SOLAR_PANEL_PRESETS, ...customOnly];
-      }
+      memoryPanelPresets = reconcilePanelPresets(data);
     }
     const rawActive = window.localStorage.getItem(ACTIVE_PRESET_KEY);
     if (rawActive) {
@@ -105,34 +298,37 @@ if (typeof window !== 'undefined' && window.localStorage) {
 if (typeof window !== 'undefined') {
   dbGet<SolarPanelPreset[]>(PRESETS_STORAGE_KEY).then((data) => {
     if (data && Array.isArray(data) && data.length > 0) {
-      const defaultIds = new Set(DEFAULT_SOLAR_PANEL_PRESETS.map(d => d.id));
-      const customOnly = data.filter(
-        (p: SolarPanelPreset) => !p.isDefault && !defaultIds.has(p.id) && !LEGACY_DEFAULT_IDS.has(p.id)
-      );
-      memoryPanelPresets = [...DEFAULT_SOLAR_PANEL_PRESETS, ...customOnly];
+      memoryPanelPresets = reconcilePanelPresets(data);
+      savePanelPresets(memoryPanelPresets);
     }
-  });
+  }).catch(() => {});
 
   dbGet<string>(ACTIVE_PRESET_KEY).then((id) => {
     if (id === 'flex-200w-inmetro') memoryActivePresetId = 'inohouse-200w';
     else if (id && LEGACY_DEFAULT_IDS.has(id)) memoryActivePresetId = 'inohouse-100w';
     else if (id) memoryActivePresetId = id;
-  });
+  }).catch(() => {});
 }
 
 /**
  * Carrega a lista de presets salvos no banco de dados
  */
 export function loadPanelPresets(): SolarPanelPreset[] {
-  return [...memoryPanelPresets];
+  return reconcilePanelPresets(memoryPanelPresets);
 }
 
 /**
  * Salva a lista de presets no banco de dados (IndexedDB)
  */
 export function savePanelPresets(presets: SolarPanelPreset[]): void {
-  memoryPanelPresets = presets;
-  dbSet(PRESETS_STORAGE_KEY, presets);
+  const reconciled = reconcilePanelPresets(presets);
+  memoryPanelPresets = reconciled;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(reconciled));
+    }
+  } catch {}
+  dbSet(PRESETS_STORAGE_KEY, reconciled).catch(() => {});
 }
 
 /**
@@ -147,6 +343,11 @@ export function loadActivePresetId(): string {
  */
 export function saveActivePresetId(id: string): void {
   memoryActivePresetId = id;
-  dbSet(ACTIVE_PRESET_KEY, id);
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(ACTIVE_PRESET_KEY, id);
+    }
+  } catch {}
+  dbSet(ACTIVE_PRESET_KEY, id).catch(() => {});
 }
 

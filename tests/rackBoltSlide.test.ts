@@ -4,11 +4,11 @@ import { TelescopicRailsBuilder } from '../src/three/TelescopicRails';
 import { MaterialLibrary } from '../src/three/Materials';
 import { calculateWeightBalance } from '../src/utils/weightCalculator';
 
-describe('Sistema Deslizante do Rack por Perfis de Alumínio e Parafusos Guia', () => {
+describe('Sistema Deslizante do Rack por Trilhos de Janela de Correr e Roldanas de Nylon', () => {
   MaterialLibrary.materials.telescopicRail = new THREE.MeshStandardMaterial({ color: 0xe2e8f0 });
   MaterialLibrary.materials.flexiblePanelSubstrate = new THREE.MeshStandardMaterial({ color: 0xffffff });
 
-  it('constrói guias longitudinais com perfis de alumínio e parafusos guia M8 inox', () => {
+  it('constrói trilhos de janela longitudinais com perfis de esquadria e roldanas de nylon blindadas', () => {
     const fixedGroup = new THREE.Group();
     const interGroup = new THREE.Group();
     const movingGroup = new THREE.Group();
@@ -26,16 +26,16 @@ describe('Sistema Deslizante do Rack por Perfis de Alumínio e Parafusos Guia', 
       0.40  // baseTopY
     );
 
-    // 1. Verifica perfis de alumínio fixos no rack base
+    // 1. Verifica trilhos de janela de alumínio fixos no rack base
     const fixedBars: THREE.Mesh[] = [];
     fixedGroup.traverse((obj: any) => {
-      if (obj.isMesh && obj.userData?.isBar) fixedBars.push(obj);
+      if (obj.userData?.isRailGuide || obj.userData?.isWindowRail) fixedBars.push(obj);
     });
     expect(fixedBars.length).toBeGreaterThanOrEqual(2);
     const fixedGuide = fixedBars.find((b) => b.userData?.isRailGuide);
     expect(fixedGuide).toBeDefined();
-    expect(fixedGuide!.userData.barLabel).toContain('Perfil Alumínio Guia');
-    expect(fixedGuide!.userData.profileSpec).toContain('Perfil Alumínio Guia 20x20 c/ Canal');
+    expect(fixedGuide!.userData.barLabel).toContain('Trilho de Janela de Correr em Alumínio');
+    expect(fixedGuide!.userData.profileSpec).toContain('Perfil Alumínio Guia 20x20 c/ Canal de Janela');
 
     // 2. Verifica perfis de alumínio deslizantes na bandeja móvel
     const movingBars: THREE.Mesh[] = [];
@@ -45,21 +45,21 @@ describe('Sistema Deslizante do Rack por Perfis de Alumínio e Parafusos Guia', 
     expect(movingBars.length).toBeGreaterThanOrEqual(2);
     const movingRunner = movingBars.find((b) => b.userData?.isRailRunner);
     expect(movingRunner).toBeDefined();
-    expect(movingRunner!.userData.barLabel).toContain('Perfil Alumínio Deslizante da Bandeja');
+    expect(movingRunner!.userData.barLabel).toContain('Perfil Alumínio Deslizante da Bandeja sobre Trilho de Janela');
 
-    // 3. Verifica parafusos guia deslizantes M8 inox c/ arruela de teflon
-    const boltGuides: THREE.Object3D[] = [];
+    // 3. Verifica roldanas de nylon com rolamento inox blindado
+    const rollers: THREE.Object3D[] = [];
     movingGroup.traverse((obj: any) => {
-      if (obj.userData?.isBoltGuide) boltGuides.push(obj);
+      if (obj.userData?.isWindowRoller || obj.userData?.isBoltGuide) rollers.push(obj);
     });
-    expect(boltGuides.length).toBeGreaterThanOrEqual(4);
-    expect(boltGuides[0].userData.barLabel).toContain('Parafuso Guia Deslizante M8 Inox c/ Arruela Teflon');
+    expect(rollers.length).toBeGreaterThanOrEqual(4);
+    expect(rollers[0].userData.barLabel).toContain('Roldana de Nylon com Rolamento Inox p/ Trilho de Janela');
 
     // 4. Garante que não há braços pesados de corrediça telescópica de gaveta no interGroup
     expect(interGroup.children.length).toBe(0);
   });
 
-  it('constrói guias laterais com perfis de alumínio transversais e parafusos guia', () => {
+  it('constrói guias laterais com trilhos de janela transversais e roldanas', () => {
     const fixedGroup = new THREE.Group();
     const interGroup = new THREE.Group();
     const movingGroup = new THREE.Group();
@@ -79,20 +79,20 @@ describe('Sistema Deslizante do Rack por Perfis de Alumínio e Parafusos Guia', 
 
     const fixedBars: THREE.Mesh[] = [];
     fixedGroup.traverse((obj: any) => {
-      if (obj.isMesh && obj.userData?.isBar) fixedBars.push(obj);
+      if (obj.userData?.isRailGuide || obj.userData?.isWindowRail) fixedBars.push(obj);
     });
     const fixedGuide = fixedBars.find((b) => b.userData?.isRailGuide);
     expect(fixedGuide).toBeDefined();
-    expect(fixedGuide!.userData.barLabel).toContain('Perfil Alumínio Guia Transversal');
+    expect(fixedGuide!.userData.barLabel).toContain('Trilho de Janela Transversal');
 
-    const boltGuides: THREE.Object3D[] = [];
+    const rollers: THREE.Object3D[] = [];
     movingGroup.traverse((obj: any) => {
-      if (obj.userData?.isBoltGuide) boltGuides.push(obj);
+      if (obj.userData?.isWindowRoller || obj.userData?.isBoltGuide) rollers.push(obj);
     });
-    expect(boltGuides.length).toBeGreaterThanOrEqual(4);
+    expect(rollers.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('calcula peso do sistema deslizante de forma otimizada sem corrediças pesadas de aço', () => {
+  it('calcula peso do sistema deslizante de forma otimizada com trilhos de janela e roldanas de nylon', () => {
     const weightResult = calculateWeightBalance({
       panelCount: 4,
       stackLevels: 2,
@@ -148,8 +148,62 @@ describe('Sistema Deslizante do Rack por Perfis de Alumínio e Parafusos Guia', 
 
     const slidingItem = weightResult.items.find((it) => it.id === 'sliding_trays_slides');
     expect(slidingItem).toBeDefined();
-    expect(slidingItem!.name).toContain('Guias c/ Parafusos Deslizantes');
+    expect(slidingItem!.name).toContain('Trilhos de Janela de Correr');
     expect(slidingItem!.specification).toContain('sem corrediças metálicas');
     expect(slidingItem!.totalWeightKg).toBeLessThan(10);
+  });
+
+  it('garante trilho de janela estendido e configuração anti-tombamento (2 roldanas na traseira e 1 na dianteira)', () => {
+    const fixedGroup = new THREE.Group();
+    const interGroup = new THREE.Group();
+    const movingGroup = new THREE.Group();
+
+    const trayLength = 1.20;
+    const zCenter = 0.50;
+    const dirSign = +1;
+
+    TelescopicRailsBuilder.addLongitudinalRails(
+      fixedGroup,
+      interGroup,
+      movingGroup,
+      0.90,       // width
+      trayLength, // length
+      0,          // xCenter
+      0.45,       // yLevel
+      zCenter,    // zCenter
+      dirSign,    // directionSign
+      0.40        // baseTopY
+    );
+
+    // 1. O trilho fixo deve ser estendido além do comprimento nominal da gaveta para cobrir o curso das roldanas
+    const fixedBars: THREE.Object3D[] = [];
+    fixedGroup.traverse((obj: any) => {
+      if (obj.userData?.isRailGuide || obj.userData?.isWindowRail) fixedBars.push(obj);
+    });
+    expect(fixedBars.length).toBe(2); // L e R
+    expect(fixedBars[0].userData.barLength).toBeGreaterThan(trayLength);
+
+    // 2. As roldanas de janela devem ser exatamente 6 (3 por lado): 2 na extremidade traseira e 1 na extremidade dianteira
+    const rollers: THREE.Object3D[] = [];
+    movingGroup.traverse((obj: any) => {
+      if (obj.userData?.isWindowRoller || obj.userData?.isBoltGuide) rollers.push(obj);
+    });
+    expect(rollers.length).toBe(6);
+
+    // Agrupa por lado (X positivo e X negativo)
+    const leftRollers = rollers.filter((b) => b.position.x < 0).sort((a, b) => a.position.z - b.position.z);
+    expect(leftRollers.length).toBe(3);
+
+    // Com dirSign = +1 (frente):
+    // As 2 roldanas traseiras estão em Z menor (extremidade de engaste, oposta ao sentido de abertura)
+    // A 1 roldana dianteira está em Z maior (extremidade de fim de curso)
+    const [t1, t2, f1] = leftRollers;
+    expect(t1.position.z).toBeCloseTo(zCenter - dirSign * (trayLength / 2 - 0.05), 3);
+    expect(t2.position.z).toBeCloseTo(zCenter - dirSign * (trayLength / 2 - 0.18), 3);
+    expect(f1.position.z).toBeCloseTo(zCenter + dirSign * (trayLength / 2 - 0.05), 3);
+
+    // Distância de engaste (braço de alavanca anti-tombamento) entre as 2 roldanas traseiras deve ser ~13cm
+    const torqueArm = Math.abs(t2.position.z - t1.position.z);
+    expect(torqueArm).toBeCloseTo(0.13, 2);
   });
 });

@@ -13,6 +13,7 @@ export function useRackWeightAndHeight() {
     cargoBox,
     activeCargoBoxPreset,
     awning,
+    level2,
   } = useSolar();
 
   const [isWaterWeightFull, setIsWaterWeightFull] = useState<boolean>(true);
@@ -46,8 +47,8 @@ export function useRackWeightAndHeight() {
     const nominalTraysWeight = stackLevels * (isSteel ? 5.2 : isAluTube ? 1.2 : 2.3);
     const traysWeight = +(nominalTraysWeight * k30).toFixed(1);
 
-    // Corrediças telescópicas industriais reforçadas (pares de trilhos pesados de aço para gavetas)
-    const slidesWeight = Math.max(0, stackLevels - 1) * 3.4;
+    // Trilhos de alumínio para janela de correr + roldanas de nylon com rolamento blindado
+    const slidesWeight = Math.max(0, stackLevels - 1) * 0.8;
     const structureWeight = +(baseWeight + traysWeight + slidesWeight).toFixed(1);
 
     // 2. Placas Fotovoltaicas
@@ -168,7 +169,8 @@ export function useRackWeightAndHeight() {
       verticalLiftMm = isTelescopic ? Math.min(maxLiftMm, Math.max(0, cargoBox.verticalLiftMm || 0)) : 0;
     }
 
-    const solarTraysH_Mm = stackLevels === 2 ? 75 : 30;
+    const isL2Fixed = !level2?.direction || level2.direction === 'fixed' || (level2 as any).slideDirection === 'fixed';
+    const solarTraysH_Mm = stackLevels === 2 ? (isL2Fixed ? 45 : 75) : 30;
     const panelThicknessMm = Math.round((activePanelPreset?.thickness ?? 0.003) * 1000);
 
     const totalRackHeightMm = baseProfileMm + cargoBoxH_Mm + clearanceHingesMm + verticalLiftMm + solarTraysH_Mm + panelThicknessMm;
@@ -209,7 +211,17 @@ export function useRackWeightAndHeight() {
       totalVehicleHeightM,
       totalVehicleHeightCm
     };
-  }, [cargoBox.enabled, cargoBox.height, cargoBox.verticalLiftMm, cargoBox.isTelescopic, stackLevels, activePanelPreset?.thickness]);
+  }, [
+    cargoBox.enabled,
+    cargoBox.height,
+    cargoBox.verticalLiftMm,
+    cargoBox.isTelescopic,
+    stackLevels,
+    activePanelPreset?.thickness,
+    level2,
+    level2?.direction,
+    (level2 as any)?.slideDirection
+  ]);
 
   return {
     isWaterWeightFull,

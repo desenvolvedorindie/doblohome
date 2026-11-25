@@ -64,6 +64,7 @@ export interface BarMeasurementData {
   quantity?: number;
   purpose?: string;
   level?: string;
+  isCover?: boolean;
   isMetalonCap?: boolean;
   capProfileSize?: 30 | 40;
   isElectrical?: boolean;

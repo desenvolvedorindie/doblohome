@@ -270,12 +270,34 @@ export function attachEndCapsToMesh(
 ): void {
   const mat = capMaterial || MaterialLibrary.materials?.metalonCap;
   const sizeMm = Math.round(Math.max(width, height) * 1000);
+  const sizeText = `${Math.round(width * 1000)}×${Math.round(height * 1000)} mm`;
 
   const capPos = buildMetalonCapMesh(width, height, wallThickness, mat, { centered: false });
-  capPos.userData = { isMetalonCap: true, capSizeMm: sizeMm };
-
   const capNeg = buildMetalonCapMesh(width, height, wallThickness, mat, { centered: false });
-  capNeg.userData = { isMetalonCap: true, capSizeMm: sizeMm };
+
+  const capData = {
+    isCover: true,
+    isMetalonCap: true,
+    capSizeMm: sizeMm,
+    name: `Cover / Ponteira Plástica (${sizeText})`,
+    partLabel: `Cover / Ponteira Plástica (${sizeText})`,
+    category: '🛡️ Cover / Acabamento',
+    barProfile: `${sizeText} (Encaixe Interno com Aletas)`,
+    material: 'Polietileno de Alta Densidade (PEAD)',
+    purpose: 'Cover / Ponteira plástica de proteção contra cortes e vedação de perfis tubulares'
+  };
+
+  capPos.name = 'MetalonCapMesh';
+  capPos.userData = { ...capData, coverRoot: capPos };
+  capPos.traverse((child) => {
+    child.userData = { ...child.userData, isCover: true, isMetalonCap: true, coverRoot: capPos };
+  });
+
+  capNeg.name = 'MetalonCapMesh';
+  capNeg.userData = { ...capData, coverRoot: capNeg };
+  capNeg.traverse((child) => {
+    child.userData = { ...child.userData, isCover: true, isMetalonCap: true, coverRoot: capNeg };
+  });
 
   if (axis === 'z') {
     capPos.position.set(0, 0, length / 2);
@@ -310,6 +332,22 @@ export function buildMetalonCapMesh(
   const group = new THREE.Group();
   group.name = 'MetalonCapMesh';
 
+  const sizeMm = Math.round(Math.max(width, height) * 1000);
+  const sizeText = `${Math.round(width * 1000)}×${Math.round(height * 1000)} mm`;
+  const capData = {
+    isCover: true,
+    isMetalonCap: true,
+    capSizeMm: sizeMm,
+    name: `Cover / Ponteira Plástica (${sizeText})`,
+    partLabel: `Cover / Ponteira Plástica (${sizeText})`,
+    category: '🛡️ Cover / Acabamento',
+    barProfile: `${sizeText} (Encaixe Interno com Aletas)`,
+    material: 'Polietileno de Alta Densidade (PEAD)',
+    purpose: 'Cover / Ponteira plástica de proteção contra cortes e vedação de perfis tubulares',
+    coverRoot: group
+  };
+  group.userData = { ...capData };
+
   const capMat = material || MaterialLibrary.materials?.metalonCap || new THREE.MeshStandardMaterial({
     color: 0x181a1f,
     roughness: 0.62,
@@ -335,6 +373,7 @@ export function buildMetalonCapMesh(
   const hitbox = new THREE.Mesh(hitGeo, hitMat);
   hitbox.name = '__hitbox';
   hitbox.position.set(0, 0, hitZ);
+  hitbox.userData = { isCover: true, isMetalonCap: true, coverRoot: group };
   group.add(hitbox);
 
   // Flange frontal externa
@@ -344,6 +383,7 @@ export function buildMetalonCapMesh(
   flange.castShadow = true;
   flange.receiveShadow = true;
   flange.position.set(0, 0, flangeZ);
+  flange.userData = { isCover: true, isMetalonCap: true, coverRoot: group };
   group.add(flange);
 
   // Haste de encaixe interno (Shank)
@@ -351,6 +391,7 @@ export function buildMetalonCapMesh(
   const shank = new THREE.Mesh(shankGeo, capMat);
   shank.name = 'MetalonCap_Shank';
   shank.position.set(0, 0, shankZ);
+  shank.userData = { isCover: true, isMetalonCap: true, coverRoot: group };
   group.add(shank);
 
   // 3 Aletas de retenção (Ribs)
@@ -360,6 +401,7 @@ export function buildMetalonCapMesh(
     const rib = new THREE.Mesh(ribGeo, capMat);
     rib.name = `MetalonCap_Rib_${idx + 1}`;
     rib.position.set(0, 0, shankZ + zRel);
+    rib.userData = { isCover: true, isMetalonCap: true, coverRoot: group };
     group.add(rib);
   });
 

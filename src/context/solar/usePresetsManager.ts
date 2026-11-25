@@ -4,7 +4,8 @@ import {
   loadPanelPresets,
   savePanelPresets,
   loadActivePresetId,
-  saveActivePresetId
+  saveActivePresetId,
+  resetPanelPresets
 } from '../../data/solarPanelPresets';
 import {
   loadCargoBoxPresets,
@@ -137,7 +138,11 @@ export function usePresetsManager(
         name: found.name,
         cellCount: found.cellCount,
         cols: found.cols,
-        rows: found.rows
+        rows: found.rows,
+        hasAluminumFrame: found.hasAluminumFrame,
+        frameProfileMm: found.frameProfileMm,
+        frameWidthMm: found.frameWidthMm,
+        frameColor: found.frameColor
       });
       sceneManager.audio.playLockClick();
       updateCalculations();
@@ -178,7 +183,11 @@ export function usePresetsManager(
           name: updated.name,
           cellCount: updated.cellCount,
           cols: updated.cols,
-          rows: updated.rows
+          rows: updated.rows,
+          hasAluminumFrame: updated.hasAluminumFrame,
+          frameProfileMm: updated.frameProfileMm,
+          frameWidthMm: updated.frameWidthMm,
+          frameColor: updated.frameColor
         });
         updateCalculations();
       }
@@ -196,6 +205,13 @@ export function usePresetsManager(
       selectPanelPreset(next[0].id);
     }
     flashToast('🗑️ Preset de placa removido');
+  };
+
+  const resetPanelPresetsList = () => {
+    const defaults = resetPanelPresets();
+    setPanelPresetsState(defaults);
+    selectPanelPreset(defaults[0].id);
+    flashToast('🔄 Presets de placas solares restaurados para os padrões!');
   };
 
   const selectCargoBoxPreset = (id: string) => {
@@ -724,6 +740,7 @@ export function usePresetsManager(
     addPanelPreset,
     updatePanelPreset,
     removePanelPreset,
+    resetPanelPresets: resetPanelPresetsList,
     cargoBoxPresets,
     setCargoBoxPresetsState,
     activeCargoPresetId,

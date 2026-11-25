@@ -72,7 +72,15 @@ export class SolarAssemblyBuilder {
     const yLevel1 = curBaseY + 0.040;
     sys.Y_LEVEL1_LOWER = yLevel1;
     sys.Y_LEVEL1_UPPER = yLevel1;
-    sys.Y_LEVEL2 = yLevel1 + 0.070;
+
+    // Folga vertical entre bandejas:
+    // Nível 1 está em yLevel1. A face superior da bandeja/placa fica nivelada em yLevel1 + 0.015.
+    // O perfil inferior do berço superior (face inferior das travessas) fica em yLevel1 + 0.015 + folga (6mm).
+    // Como yTopRail fica a 15mm acima da face inferior das travessas e Y_LEVEL2 = yTopRail + 0.030,
+    // o delta compacto total é 0.015 + 0.006 + 0.015 + 0.030 = 0.066m.
+    const minSlidingGap = 0.006; // 6mm de folga livre de deslizamento sem vão excessivo
+    const requiredTrayDeltaY = 0.015 + minSlidingGap + 0.015 + 0.030;
+    sys.Y_LEVEL2 = yLevel1 + requiredTrayDeltaY;
 
     // 1. Dimensões geométricas das bandejas
     const trayDimsL1 = SolarTrayBuilder.calculateTrayDimensions(sys.level1.panels, sys.level1.orientation, sys.PANEL_SPECS);
@@ -87,7 +95,7 @@ export class SolarAssemblyBuilder {
       : 1.40;
     const rackL = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
       ? sys.cargoBoxSystem.subchassisLength
-      : 2.20;
+      : Math.max(1.80, trayDimsL2.trayLength);
 
     BaseRackBuilder.buildBaseRack(
       sys.fixedFrameGroup,
@@ -161,6 +169,9 @@ export class SolarAssemblyBuilder {
 
     sys.updateExpansion(sys.expansionProgress);
     sys.updateExploded(sys.explodedProgress);
+    if (typeof sys.applyRackLayerMask === 'function') {
+      sys.applyRackLayerMask();
+    }
   }
 
   static buildStackStructure(sys: any, dimsL2: TrayDimensions) {
@@ -168,7 +179,10 @@ export class SolarAssemblyBuilder {
     const yLevel1_Lower = sys.Y_LEVEL1_LOWER;
     const yLevel1_Upper = sys.Y_LEVEL1_UPPER;
     const yLevel2 = sys.Y_LEVEL2;
-    sys.UPPER_TRAY_Y = (sys.stackLevels === 2) ? yLevel2 : yLevel1_Upper;
+    const isL2Fixed = !sys.level2?.slideDirection || sys.level2.slideDirection === 'fixed' || (sys.level2 as any).direction === 'fixed';
+    const yTopRail = yLevel2 - 0.030;
+    const effectiveL2Y = isL2Fixed ? yTopRail : yLevel2;
+    sys.UPPER_TRAY_Y = (sys.stackLevels === 2) ? effectiveL2Y : yLevel1_Upper;
 
     const baseTopY = sys.currentBaseY + sys.BASE_PROFILE_H / 2;
 
@@ -198,7 +212,7 @@ export class SolarAssemblyBuilder {
       sys.level2Motion = SolarTrayBuilder.buildLevel(
         2,
         sys.level2,
-        yLevel2,
+        effectiveL2Y,
         yLevel2,
         sys.upperLayerGroup,
         sys.slidingLayerGroup3,
@@ -230,7 +244,9 @@ export class SolarAssemblyBuilder {
         sys.aluminumColor,
         sys.steelProfileUnit,
         sys.metalonThickness30,
-        rackW
+        rackW,
+        true,
+        isL2Fixed ? sys.upperLayerGroup : sys.fixedFrameGroup
       );
     } else {
       sys.level2Motion = { dir: 'fixed', travelA: 0, travelB: 0 };

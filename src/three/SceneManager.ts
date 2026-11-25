@@ -5,7 +5,7 @@ import { MechanicalAudio } from './Audio';
 import { DobloVehicle } from './DobloModel';
 import { SolarSystem } from './SolarSystem';
 import { SolarSimulation } from './SolarSimulation';
-import { BarMeasurementData, CameraPreset, ViewMode, PartsGroupFilter, InternalBoxItem, InternalGridConfig, InternalBoxesPreviewOptions, RulerLiveState } from '../types';
+import { BarMeasurementData, CameraPreset, ViewMode, PartsGroupFilter, RackLayerMask, InternalBoxItem, InternalGridConfig, InternalBoxesPreviewOptions, RulerLiveState } from '../types';
 import { CollisionChecker, CollisionSummary } from './CollisionChecker';
 import { ModuleCollisionChecker, ModuleCollisionSummary } from './boxes/ModuleCollisionChecker';
 import { FloatingChecker, FloatingSummary } from './FloatingChecker';
@@ -16,12 +16,25 @@ import { BarsLineupBuilder } from './scene/BarsLineupBuilder';
 import { SceneCameraManager } from './scene/SceneCameraManager';
 import { SceneEnvironment } from './scene/SceneEnvironment';
 import { HumanFigureBuilder } from './HumanFigureBuilder';
+import { buildTargetHoverPayload } from './scene/raycaster/RaycasterHoverPayloads';
 
 export class SceneManager {
   container: HTMLElement;
   scene!: THREE.Scene;
   renderer!: THREE.WebGLRenderer;
   camera!: THREE.PerspectiveCamera;
+  cameraTop!: THREE.OrthographicCamera;
+  cameraFront!: THREE.OrthographicCamera;
+  cameraSide!: THREE.OrthographicCamera;
+  isQuadView: boolean = false;
+  isTechnicalDrawing: boolean = false;
+  rackLayerMask: RackLayerMask = 'all';
+  get isWireframe(): boolean {
+    return this.isTechnicalDrawing;
+  }
+  set isWireframe(val: boolean) {
+    this.isTechnicalDrawing = val;
+  }
   controls!: OrbitControls;
   clock: THREE.Clock;
 
@@ -35,6 +48,7 @@ export class SceneManager {
   viewMode: ViewMode = 'assembled';
   barsLineupGroup: THREE.Group;
   currentLineupFilter: PartsGroupFilter = 'all';
+  showDimensions: boolean = true;
   savedVehicleVisible: boolean = true;
   humanFigure: HumanFigureBuilder;
 
@@ -50,7 +64,10 @@ export class SceneManager {
   mouse: THREE.Vector2;
   hoveredObject: THREE.Object3D | null = null;
   hoveredOriginalMaterials: Map<THREE.Mesh, THREE.Material | THREE.Material[]> = new Map();
+  soloedBar: THREE.Object3D | null = null;
+  soloOriginalMaterials: Map<THREE.Mesh, THREE.Material | THREE.Material[]> = new Map();
   onBarHoverChange?: (data: BarMeasurementData | null, screenX: number, screenY: number) => void;
+  onSoloBarChange?: (data: BarMeasurementData | null) => void;
   onExpansionChange?: (progress: number) => void;
   onBoxSelect?: (boxId: string | null) => void;
   onBoxDoubleClick?: (boxId: string | null) => void;
@@ -111,6 +128,9 @@ export class SceneManager {
 
     const origBuildSystem = this.solarSystem.buildSystem.bind(this.solarSystem);
     this.solarSystem.buildSystem = () => {
+      if (this.soloedBar) {
+        this.clearSoloBar(false);
+      }
       origBuildSystem();
       if (this.viewMode === 'bars_lineup') {
         this.buildBarsLineup();
@@ -143,6 +163,27 @@ export class SceneManager {
 
   initCamera() {
     this.camera = SceneCameraManager.createCamera(this.container);
+
+    const aspect = (this.container.clientWidth || 800) / (this.container.clientHeight || 600);
+    const target = new THREE.Vector3(0, 1.85, 0);
+
+    // 1. Vista Superior (Planta) - Olhando de cima para baixo
+    this.cameraTop = new THREE.OrthographicCamera(-3.2 * aspect, 3.2 * aspect, 3.2, -3.2, 0.1, 100);
+    this.cameraTop.position.set(0, 15, 0);
+    this.cameraTop.up.set(0, 0, 1);
+    this.cameraTop.lookAt(target);
+
+    // 2. Vista Frontal (Elevação) - Frente da peça / Doblò (+Z)
+    this.cameraFront = new THREE.OrthographicCamera(-2.0 * aspect, 2.0 * aspect, 2.0, -2.0, 0.1, 100);
+    this.cameraFront.position.set(0, 1.85, 15);
+    this.cameraFront.up.set(0, 1, 0);
+    this.cameraFront.lookAt(target);
+
+    // 3. Vista Lateral Esquerda (Perfil) - Lateral esquerda (-X, lado do motorista)
+    this.cameraSide = new THREE.OrthographicCamera(-2.4 * aspect, 2.4 * aspect, 2.4, -2.4, 0.1, 100);
+    this.cameraSide.position.set(-15, 1.85, 0);
+    this.cameraSide.up.set(0, 1, 0);
+    this.cameraSide.lookAt(target);
   }
 
   initControls() {
@@ -155,7 +196,348 @@ export class SceneManager {
 
   onWindowResize() {
     if (!this.container || this.isDisposed) return;
-    SceneCameraManager.onResize(this.container, this.camera, this.renderer);
+    const width = this.container.clientWidth || window.innerWidth || 800;
+    const height = this.container.clientHeight || window.innerHeight || 600;
+
+    if (!this.isQuadView) {
+      SceneCameraManager.onResize(this.container, this.camera, this.renderer);
+    } else {
+      this.renderer.setSize(width, height);
+      const wHalf = Math.floor(width / 2);
+      const hHalf = Math.floor(height / 2);
+      const wRest = width - wHalf;
+      const hRest = height - hHalf;
+
+      this.camera.aspect = wHalf / hRest;
+      this.camera.updateProjectionMatrix();
+
+      this.updateOrthoCamera(this.cameraTop, wRest, hRest, 3.2);
+      this.updateOrthoCamera(this.cameraFront, wHalf, hHalf, 2.0);
+      this.updateOrthoCamera(this.cameraSide, wRest, hHalf, 2.4);
+    }
+  }
+
+  setQuadView(enabled: boolean) {
+    this.isQuadView = enabled;
+    if (!this.container || this.isDisposed) return;
+    const width = this.container.clientWidth || window.innerWidth || 800;
+    const height = this.container.clientHeight || window.innerHeight || 600;
+
+    if (!enabled) {
+      this.renderer.setScissorTest(false);
+      this.renderer.setViewport(0, 0, width, height);
+      this.camera.aspect = width / height;
+      this.camera.updateProjectionMatrix();
+      this.controls.enabled = true;
+    } else {
+      this.onWindowResize();
+    }
+  }
+
+  setTechnicalDrawing(enabled: boolean) {
+    this.isTechnicalDrawing = enabled;
+    if (this.internalBoxesBuilder) {
+      this.internalBoxesBuilder.setTechnicalDrawing(enabled);
+    }
+    this.applyTechnicalDrawing();
+  }
+
+  setRackLayerMask(mask: RackLayerMask) {
+    if (this.soloedBar) {
+      this.clearSoloBar();
+    }
+    this.rackLayerMask = mask;
+    if (this.solarSystem) {
+      this.solarSystem.setRackLayerMask(mask);
+    }
+  }
+
+  setWireframe(enabled: boolean) {
+    this.setTechnicalDrawing(enabled);
+  }
+
+  applyTechnicalDrawing() {
+    const enabled = this.isTechnicalDrawing;
+
+    // Garante que o Three.js NUNCA use mat.wireframe = true (que desenha as arestas diagonais de triangulação)
+    if (MaterialLibrary.materials) {
+      Object.values(MaterialLibrary.materials).forEach((mat: any) => {
+        if (mat && 'wireframe' in mat) {
+          mat.wireframe = false;
+        }
+      });
+    }
+
+    if (this.scene) {
+      this.scene.traverse((obj: THREE.Object3D) => {
+        if (obj.name === '__module_box_frame') {
+          obj.visible = enabled;
+          return;
+        }
+
+        if ((obj as any).isGridHelper || (obj as any).isAxesHelper) return;
+
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          if (mesh.name?.includes('Hitbox') || mesh.name?.includes('hit')) return;
+
+          const applyMat = (mat: any) => {
+            if (mat && 'wireframe' in mat) {
+              mat.wireframe = false;
+            }
+            if (mat) {
+              mat.polygonOffset = enabled;
+              mat.polygonOffsetFactor = 1;
+              mat.polygonOffsetUnits = 1;
+            }
+          };
+
+          if (Array.isArray(mesh.material)) {
+            mesh.material.forEach(applyMat);
+          } else if (mesh.material) {
+            applyMat(mesh.material);
+          }
+
+          // Arestas de desenho técnico (EdgesGeometry com threshold = 20° para omitir arestas coplanares diagonais)
+          if (enabled) {
+            if (!mesh.userData.__technicalEdgesLine && mesh.geometry) {
+              try {
+                const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 20);
+                const edgesMat = new THREE.LineBasicMaterial({
+                  color: 0x0f172a,
+                  linewidth: 1,
+                  transparent: true,
+                  opacity: 0.75
+                });
+                const line = new THREE.LineSegments(edgesGeo, edgesMat);
+                line.name = '__technical_edges';
+                mesh.add(line);
+                mesh.userData.__technicalEdgesLine = line;
+              } catch (_) {}
+            } else if (mesh.userData.__technicalEdgesLine) {
+              mesh.userData.__technicalEdgesLine.visible = true;
+            }
+          } else {
+            if (mesh.userData.__technicalEdgesLine) {
+              mesh.userData.__technicalEdgesLine.visible = false;
+            }
+          }
+        }
+      });
+    }
+  }
+
+  applyWireframe() {
+    this.applyTechnicalDrawing();
+  }
+
+  private updateOrthoCamera(cam: THREE.OrthographicCamera, w: number, h: number, d: number) {
+    const aspect = w / h;
+    cam.left = -d * aspect;
+    cam.right = d * aspect;
+    cam.top = d;
+    cam.bottom = -d;
+    cam.updateProjectionMatrix();
+  }
+
+  panOrthoCamera(cam: THREE.OrthographicCamera, dx: number, dy: number) {
+    if (!this.renderer?.domElement) return;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const wHalf = Math.floor(rect.width / 2);
+    const hHalf = Math.floor(rect.height / 2);
+
+    const viewW = cam === this.cameraFront ? wHalf : rect.width - wHalf;
+    const viewH = cam === this.cameraTop ? rect.height - hHalf : hHalf;
+
+    const worldW = (cam.right - cam.left) / cam.zoom;
+    const worldH = (cam.top - cam.bottom) / cam.zoom;
+
+    const factorX = worldW / Math.max(1, viewW);
+    const factorY = worldH / Math.max(1, viewH);
+
+    cam.updateMatrixWorld();
+    const camRight = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+    const camUp = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+
+    cam.position.addScaledVector(camRight, -dx * factorX);
+    cam.position.addScaledVector(camUp, dy * factorY);
+
+    // Trava estrita dos eixos fixos
+    if (cam === this.cameraTop) {
+      cam.position.y = 15;
+    } else if (cam === this.cameraFront) {
+      cam.position.z = 15;
+    } else if (cam === this.cameraSide) {
+      cam.position.x = -15;
+    }
+  }
+
+  zoomOrthoCamera(cam: THREE.OrthographicCamera, factor: number, screenX?: number, screenY?: number) {
+    const prevZoom = cam.zoom;
+    const newZoom = Math.max(0.15, Math.min(25.0, prevZoom * factor));
+    if (Math.abs(newZoom - prevZoom) < 1e-4) return;
+
+    if (screenX !== undefined && screenY !== undefined) {
+      const { ndc } = this.getPointerCameraAndNdc(screenX, screenY);
+      cam.updateMatrixWorld();
+      const pointBefore = new THREE.Vector3(ndc.x, ndc.y, 0).unproject(cam);
+
+      cam.zoom = newZoom;
+      cam.updateProjectionMatrix();
+      cam.updateMatrixWorld();
+
+      const pointAfter = new THREE.Vector3(ndc.x, ndc.y, 0).unproject(cam);
+      cam.position.add(pointBefore.sub(pointAfter));
+    } else {
+      cam.zoom = newZoom;
+      cam.updateProjectionMatrix();
+    }
+
+    // Trava estrita dos eixos fixos
+    if (cam === this.cameraTop) {
+      cam.position.y = 15;
+    } else if (cam === this.cameraFront) {
+      cam.position.z = 15;
+    } else if (cam === this.cameraSide) {
+      cam.position.x = -15;
+    }
+  }
+
+  resetOrthoCamera(cameraType: 'top' | 'front' | 'side' | 'all') {
+    const target = new THREE.Vector3(0, 1.85, 0);
+
+    if (cameraType === 'top' || cameraType === 'all') {
+      this.cameraTop.position.set(0, 15, 0);
+      this.cameraTop.up.set(0, 0, 1);
+      this.cameraTop.lookAt(target);
+      this.cameraTop.zoom = 1.0;
+      this.cameraTop.updateProjectionMatrix();
+    }
+
+    if (cameraType === 'front' || cameraType === 'all') {
+      this.cameraFront.position.set(0, 1.85, 15);
+      this.cameraFront.up.set(0, 1, 0);
+      this.cameraFront.lookAt(target);
+      this.cameraFront.zoom = 1.0;
+      this.cameraFront.updateProjectionMatrix();
+    }
+
+    if (cameraType === 'side' || cameraType === 'all') {
+      this.cameraSide.position.set(-15, 1.85, 0);
+      this.cameraSide.up.set(0, 1, 0);
+      this.cameraSide.lookAt(target);
+      this.cameraSide.zoom = 1.0;
+      this.cameraSide.updateProjectionMatrix();
+    }
+  }
+
+  private renderQuadView(width: number, height: number) {
+    this.renderer.setScissorTest(true);
+
+    const wHalf = Math.floor(width / 2);
+    const hHalf = Math.floor(height / 2);
+    const wRest = width - wHalf;
+    const hRest = height - hHalf;
+
+    const showDims = this.solarSystem?.showDimensions ?? true;
+
+    // 1. Top-Left: Visão Perspectiva (3D Isométrica Livre) - Labels visíveis
+    if (this.solarSystem?.dimensionsGroup) {
+      this.solarSystem.dimensionsGroup.visible = showDims;
+    }
+    this.camera.aspect = wHalf / hRest;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setViewport(0, hHalf, wHalf, hRest);
+    this.renderer.setScissor(0, hHalf, wHalf, hRest);
+    this.renderer.render(this.scene, this.camera);
+
+    // Oculta labels e cotas 3D nas outras 3 visões técnicas (Top, Front, Side)
+    if (this.solarSystem?.dimensionsGroup) {
+      this.solarSystem.dimensionsGroup.visible = false;
+    }
+
+    // 2. Top-Right: Vista Superior (Planta)
+    this.updateOrthoCamera(this.cameraTop, wRest, hRest, 3.2);
+    this.renderer.setViewport(wHalf, hHalf, wRest, hRest);
+    this.renderer.setScissor(wHalf, hHalf, wRest, hRest);
+    this.renderer.render(this.scene, this.cameraTop);
+
+    // 3. Bottom-Left: Vista Frontal (Elevação)
+    this.updateOrthoCamera(this.cameraFront, wHalf, hHalf, 2.0);
+    this.renderer.setViewport(0, 0, wHalf, hHalf);
+    this.renderer.setScissor(0, 0, wHalf, hHalf);
+    this.renderer.render(this.scene, this.cameraFront);
+
+    // 4. Bottom-Right: Vista Lateral Esquerda (Perfil)
+    this.updateOrthoCamera(this.cameraSide, wRest, hHalf, 2.4);
+    this.renderer.setViewport(wHalf, 0, wRest, hHalf);
+    this.renderer.setScissor(wHalf, 0, wRest, hHalf);
+    this.renderer.render(this.scene, this.cameraSide);
+
+    // Restaura a visibilidade original dos labels
+    if (this.solarSystem?.dimensionsGroup) {
+      this.solarSystem.dimensionsGroup.visible = showDims;
+    }
+  }
+
+  getPointerCameraAndNdc(screenX: number, screenY: number): { camera: THREE.Camera; ndc: THREE.Vector2 } {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const width = rect.width;
+    const height = rect.height;
+    const localX = screenX - rect.left;
+    const localY = screenY - rect.top;
+
+    if (!this.isQuadView) {
+      return {
+        camera: this.camera,
+        ndc: new THREE.Vector2(
+          (localX / width) * 2 - 1,
+          -(localY / height) * 2 + 1
+        )
+      };
+    }
+
+    const wHalf = Math.floor(width / 2);
+    const hHalf = Math.floor(height / 2);
+
+    // Top-Left (Perspectiva)
+    if (localX < wHalf && localY < hHalf) {
+      return {
+        camera: this.camera,
+        ndc: new THREE.Vector2(
+          (localX / wHalf) * 2 - 1,
+          -(localY / hHalf) * 2 + 1
+        )
+      };
+    }
+    // Top-Right (Superior / Planta)
+    if (localX >= wHalf && localY < hHalf) {
+      return {
+        camera: this.cameraTop,
+        ndc: new THREE.Vector2(
+          ((localX - wHalf) / (width - wHalf)) * 2 - 1,
+          -(localY / hHalf) * 2 + 1
+        )
+      };
+    }
+    // Bottom-Left (Frontal / Elevação)
+    if (localX < wHalf && localY >= hHalf) {
+      return {
+        camera: this.cameraFront,
+        ndc: new THREE.Vector2(
+          (localX / wHalf) * 2 - 1,
+          -((localY - hHalf) / (height - hHalf)) * 2 + 1
+        )
+      };
+    }
+    // Bottom-Right (Lateral Esquerda / Perfil)
+    return {
+      camera: this.cameraSide,
+      ndc: new THREE.Vector2(
+        ((localX - wHalf) / (width - wHalf)) * 2 - 1,
+        -((localY - hHalf) / (height - hHalf)) * 2 + 1
+      )
+    };
   }
 
   cancelCurrentAnimation() {
@@ -255,22 +637,68 @@ export class SceneManager {
     let isMouseDown = false;
     let downX = 0;
     let downY = 0;
+    let lastDragX = 0;
+    let lastDragY = 0;
     let didDrag = false;
+    let activeOrthoCam: THREE.OrthographicCamera | null = null;
 
     const el = this.renderer.domElement;
+
+    // Zoom nos eixos ortogonais interceptado na fase de captura
+    el.addEventListener(
+      'wheel',
+      (e) => {
+        if (!this.isQuadView) return;
+        const { camera } = this.getPointerCameraAndNdc(e.clientX, e.clientY);
+        if (camera instanceof THREE.OrthographicCamera) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          const zoomFactor = e.deltaY < 0 ? 1.12 : 0.893;
+          this.zoomOrthoCamera(camera, zoomFactor, e.clientX, e.clientY);
+        }
+      },
+      { passive: false, capture: true }
+    );
 
     el.addEventListener('mousedown', (e) => {
       isMouseDown = true;
       didDrag = false;
       downX = e.clientX;
       downY = e.clientY;
+      lastDragX = e.clientX;
+      lastDragY = e.clientY;
       this.clearBarHover();
+
+      if (this.isQuadView) {
+        const { camera } = this.getPointerCameraAndNdc(e.clientX, e.clientY);
+        if (camera instanceof THREE.OrthographicCamera) {
+          this.controls.enabled = false;
+          activeOrthoCam = camera;
+          el.style.cursor = 'grabbing';
+        } else {
+          this.controls.enabled = true;
+          activeOrthoCam = null;
+        }
+      } else {
+        this.controls.enabled = true;
+        activeOrthoCam = null;
+      }
     });
 
     el.addEventListener('mouseup', (e: MouseEvent) => {
       const wasDrag = didDrag || Math.hypot(e.clientX - downX, e.clientY - downY) > 4;
       isMouseDown = false;
       didDrag = false;
+      activeOrthoCam = null;
+
+      if (this.isQuadView) {
+        this.controls.enabled = true;
+        const { camera } = this.getPointerCameraAndNdc(e.clientX, e.clientY);
+        el.style.cursor = camera instanceof THREE.OrthographicCamera ? 'grab' : 'default';
+      } else {
+        el.style.cursor = 'default';
+      }
+
       if (!wasDrag && this.viewMode === 'internal_boxes' && this.internalBoxesRuler.isActive) {
         if (e.button === 0) {
           this.internalBoxesRuler.handleClick(e.clientX, e.clientY, e.shiftKey);
@@ -292,6 +720,21 @@ export class SceneManager {
         if (this.viewMode === 'internal_boxes' && this.internalBoxesRuler.isActive) {
           return;
         }
+        if (this.isQuadView) {
+          const { camera } = this.getPointerCameraAndNdc(e.clientX, e.clientY);
+          if (camera === this.cameraTop) {
+            this.resetOrthoCamera('top');
+            return;
+          }
+          if (camera === this.cameraFront) {
+            this.resetOrthoCamera('front');
+            return;
+          }
+          if (camera === this.cameraSide) {
+            this.resetOrthoCamera('side');
+            return;
+          }
+        }
         this.handleCanvasDoubleClick(e.clientX, e.clientY);
       }
     });
@@ -302,6 +745,18 @@ export class SceneManager {
           didDrag = true;
         }
         this.clearBarHover();
+
+        if (this.isQuadView && activeOrthoCam) {
+          const dx = e.clientX - lastDragX;
+          const dy = e.clientY - lastDragY;
+          lastDragX = e.clientX;
+          lastDragY = e.clientY;
+
+          if (dx !== 0 || dy !== 0) {
+            this.panOrthoCamera(activeOrthoCam, dx, dy);
+          }
+          return;
+        }
         return;
       }
       if (this.viewMode === 'internal_boxes' && this.internalBoxesRuler.isActive) {
@@ -309,6 +764,16 @@ export class SceneManager {
         this.internalBoxesRuler.handleMouseMove(e.clientX, e.clientY, e.shiftKey);
         return;
       }
+
+      if (this.isQuadView) {
+        const { camera } = this.getPointerCameraAndNdc(e.clientX, e.clientY);
+        if (camera instanceof THREE.OrthographicCamera) {
+          el.style.cursor = 'grab';
+        } else {
+          el.style.cursor = 'default';
+        }
+      }
+
       // Hover só acontece quando não estiver arrastando (botão solto)
       this.updateBarHover(e.clientX, e.clientY);
     });
@@ -316,9 +781,54 @@ export class SceneManager {
     el.addEventListener('mouseleave', () => {
       isMouseDown = false;
       didDrag = false;
+      activeOrthoCam = null;
       this.clearBarHover();
       this.internalBoxesRuler.handleMouseLeave();
     });
+
+    // Suporte a Touch para telas touch e trackpads
+    let touchCam: THREE.OrthographicCamera | null = null;
+    let lastTouchX = 0;
+    let lastTouchY = 0;
+
+    el.addEventListener(
+      'touchstart',
+      (e: TouchEvent) => {
+        if (!this.isQuadView || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        const { camera } = this.getPointerCameraAndNdc(touch.clientX, touch.clientY);
+        if (camera instanceof THREE.OrthographicCamera) {
+          touchCam = camera;
+          lastTouchX = touch.clientX;
+          lastTouchY = touch.clientY;
+        }
+      },
+      { passive: true }
+    );
+
+    el.addEventListener(
+      'touchmove',
+      (e: TouchEvent) => {
+        if (!this.isQuadView || !touchCam || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        const dx = touch.clientX - lastTouchX;
+        const dy = touch.clientY - lastTouchY;
+        lastTouchX = touch.clientX;
+        lastTouchY = touch.clientY;
+        if (dx !== 0 || dy !== 0) {
+          this.panOrthoCamera(touchCam, dx, dy);
+        }
+      },
+      { passive: true }
+    );
+
+    el.addEventListener(
+      'touchend',
+      () => {
+        touchCam = null;
+      },
+      { passive: true }
+    );
   }
 
   handleCanvasClick(screenX: number, screenY: number) {
@@ -356,6 +866,7 @@ export class SceneManager {
   ) {
     this.clearBarHover();
     this.internalBoxesBuilder.update(grid, boxes, selectedBoxId, previewOpen, isolatedBoxId);
+    if (this.isWireframe) this.applyWireframe();
 
     // Sincroniza componentes elétricos instalados nos módulos para evitar duplicatas flutuantes
     const assigned = new Set<string>();
@@ -458,8 +969,32 @@ export class SceneManager {
     return BarsLineupBuilder.createBarLengthSprite(rank, lengthM, widthM, areaM2, type, customLabel);
   }
 
+  setDimensionsVisible(visible: boolean): void {
+    this.showDimensions = visible;
+    if (this.solarSystem) {
+      this.solarSystem.setDimensionsVisible(visible);
+    }
+    this.updateBarsLineupLabelsVisibility(visible);
+  }
+
+  updateBarsLineupLabelsVisibility(visible?: boolean): void {
+    const isVisible = visible !== undefined ? visible : (this.showDimensions ?? this.solarSystem?.showDimensions ?? true);
+    if (this.barsLineupGroup) {
+      this.barsLineupGroup.traverse((child: any) => {
+        if (child.isSprite || child.userData?.isLineupLabel || child.name?.includes('Sprite')) {
+          child.visible = isVisible;
+        }
+      });
+    }
+  }
+
   buildBarsLineup(filter: PartsGroupFilter = this.currentLineupFilter): number {
-    return BarsLineupBuilder.build(this.barsLineupGroup, this.solarSystem, this.internalBoxesBuilder, filter, this);
+    const result = BarsLineupBuilder.build(this.barsLineupGroup, this.solarSystem, this.internalBoxesBuilder, filter, this);
+    if (this.isWireframe) this.applyWireframe();
+    if (typeof this.updateBarsLineupLabelsVisibility === 'function') {
+      this.updateBarsLineupLabelsVisibility();
+    }
+    return result;
   }
 
   // ─── Verificação Estrutural de Colisões ────────────────────────────────────
@@ -548,10 +1083,126 @@ export class SceneManager {
       }
     }
 
-    this.renderer.render(this.scene, this.camera);
+    if (!this.isQuadView) {
+      this.renderer.setScissorTest(false);
+      this.renderer.setViewport(0, 0, this.container.clientWidth, this.container.clientHeight);
+      this.renderer.render(this.scene, this.camera);
+    } else {
+      this.renderQuadView(this.container.clientWidth, this.container.clientHeight);
+    }
+  }
+
+  // ─── Modo Solo / Transparência de Barras do Rack ─────────────────────────────
+
+  clearSoloBar(notify: boolean = true): void {
+    if (this.soloOriginalMaterials.size > 0) {
+      this.soloOriginalMaterials.forEach((origMat, mesh) => {
+        if (mesh && origMat) {
+          mesh.material = origMat;
+        }
+      });
+      this.soloOriginalMaterials.clear();
+    }
+    this.soloedBar = null;
+    if (notify && this.onSoloBarChange) {
+      this.onSoloBarChange(null);
+    }
+  }
+
+  toggleSoloBar(bar: THREE.Object3D): void {
+    if (this.soloedBar === bar) {
+      this.clearSoloBar();
+    } else {
+      this.setSoloBar(bar);
+    }
+  }
+
+  setSoloBar(targetBar: THREE.Object3D | null): void {
+    if (!targetBar) {
+      this.clearSoloBar();
+      return;
+    }
+
+    if (this.soloOriginalMaterials.size > 0) {
+      this.soloOriginalMaterials.forEach((origMat, mesh) => {
+        if (mesh && origMat) {
+          mesh.material = origMat;
+        }
+      });
+      this.soloOriginalMaterials.clear();
+    }
+
+    this.soloedBar = targetBar;
+
+    const soloMeshes = new Set<THREE.Object3D>();
+    targetBar.traverse((child) => {
+      if ((child as any).isMesh) {
+        soloMeshes.add(child);
+      }
+    });
+
+    const rootGroups: THREE.Object3D[] = [];
+    if (this.viewMode === 'bars_lineup') {
+      rootGroups.push(this.barsLineupGroup);
+    } else {
+      if (this.solarSystem?.group) rootGroups.push(this.solarSystem.group);
+      if (this.vehicle?.group) rootGroups.push(this.vehicle.group);
+    }
+
+    rootGroups.forEach((group) => {
+      group.traverse((child: any) => {
+        if (child.isMesh && child.material) {
+          if (
+            child.name === '__box_hitbox' ||
+            child.name === '__hitbox' ||
+            child.name === '__pvc_hitbox' ||
+            child.userData?.isInternalBoxHitbox
+          ) {
+            return;
+          }
+
+          if (soloMeshes.has(child)) {
+            if (!this.soloOriginalMaterials.has(child)) {
+              this.soloOriginalMaterials.set(child, child.material);
+            }
+            const cloneActive = (m: any) => {
+              const clone = m.clone();
+              if (clone.emissive) {
+                clone.emissive.setHex(0x38bdf8);
+                clone.emissiveIntensity = 0.45;
+              }
+              return clone;
+            };
+            child.material = Array.isArray(child.material)
+              ? child.material.map(cloneActive)
+              : cloneActive(child.material);
+          } else {
+            if (!this.soloOriginalMaterials.has(child)) {
+              this.soloOriginalMaterials.set(child, child.material);
+            }
+            const cloneGhost = (m: any) => {
+              const clone = m.clone();
+              clone.transparent = true;
+              clone.opacity = Math.min(typeof clone.opacity === 'number' ? clone.opacity : 1, 0.20);
+              clone.depthWrite = false;
+              return clone;
+            };
+            child.material = Array.isArray(child.material)
+              ? child.material.map(cloneGhost)
+              : cloneGhost(child.material);
+          }
+        }
+      });
+    });
+
+    const payload = buildTargetHoverPayload(targetBar);
+    if (this.onSoloBarChange) {
+      this.onSoloBarChange(payload);
+    }
   }
 
   dispose() {
+    this.clearSoloBar(false);
     this.isDisposed = true;
     window.removeEventListener('resize', this.onWindowResize);
     this.resizeObserver?.disconnect();

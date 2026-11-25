@@ -90,6 +90,9 @@ export class BarsLineupBuilder {
         ? caller.createGroupHeaderSprite(row.title, row.subtitle, headerColor)
         : BarsLineupBuilder.createGroupHeaderSprite(row.title, row.subtitle, headerColor);
       headerSprite.position.set(0, 0.45, rowBaselineZ - 0.28);
+      headerSprite.userData = { isLineupLabel: true, isHeaderSprite: true };
+      const showLabels = caller?.showDimensions ?? caller?.solarSystem?.showDimensions ?? true;
+      headerSprite.visible = showLabels;
       barsLineupGroup.add(headerSprite);
 
       // Renderização das peças lado a lado nesta linha
@@ -116,10 +119,13 @@ export class BarsLineupBuilder {
             { centered: true }
           );
           capObj.userData = {
+            isCover: true,
             isMetalonCap: true,
+            isLineupPart: true,
             profileSpec: item.profileSpec,
-            purpose: 'Ponteira Plástica / CAP Protetor de Perfil Alumínio/Ferro',
-            name: item.name
+            category: '🛡️ Cover / Acabamento',
+            purpose: 'Cover / Ponteira plástica de proteção contra cortes e vedação de perfis',
+            name: item.name ? (item.name.toLowerCase().includes('cover') ? item.name : `Cover / ${item.name}`) : `Cover / Ponteira Plástica (${item.profileSpec || ''})`
           };
           partObj = capObj;
         } else if (item.type === 'pvc') {
@@ -261,6 +267,7 @@ export class BarsLineupBuilder {
           isBar: item.type === 'metal' || item.type === 'awning',
           isAwningPart: item.type === 'awning',
           isMetalonCap: item.isMetalonCap,
+          isCover: Boolean(item.isMetalonCap || item.pvcFittingType === 'cap'),
           isWoodPart: item.type === 'wood',
           isUpholstery: item.type === 'upholstery',
           isPvcPart: item.type === 'pvc',
@@ -285,13 +292,13 @@ export class BarsLineupBuilder {
           purpose: item.type === 'awning'
             ? 'Perfil de Alumínio Estrutural do Toldo Retrátil Overland'
             : item.isMetalonCap
-            ? 'Ponteira Plástica / CAP Protetor do Rack'
+            ? 'Cover / Ponteira plástica de proteção contra cortes e vedação de perfis tubulares'
             : isFitting
             ? (item.pvcFittingType === 'elbow_90'
               ? 'Conexão 90° de alta resistência com bolsas para fusão soldável a frio na tubulação de água limpa'
               : item.pvcFittingType === 'tee_90'
                 ? 'Conexão Tê 90° central com 3 bolsas reforçadas para unir as metades transversais e elevar o bocal de abastecimento'
-                : 'Vedação estanque final com ponto rosqueado para inspeção, dreno ou bocal de abastecimento')
+                : 'Cover / Vedação estanque final com ponto rosqueado para inspeção, dreno ou bocal de abastecimento')
             : item.type === 'upholstery'
               ? `${item.woodMaterial || 'Espuma D33 (Colchão)'}${item.hasCabinetCutout ? ' (com Recorte Especial para Armário Aéreo)' : ''} | Área: ${item.area.toFixed(2)} m² (${Math.round(item.width * 1000)} × ${Math.round(item.length * 1000)} × ${item.thicknessMm} mm)`
               : `${item.isPerforated ? (item.hasCabinetExclusion ? '🍃 Vazado CNC c/ Apoio Maciço p/ Armário Aéreo | ' : '🍃 Vazado CNC (-35% peso / Aeração) | ') : ''}Área: ${item.area >= 0.1 ? item.area.toFixed(2) + ' m²' : Math.round(item.area * 10000) + ' cm²'} (${Math.round(item.width * 1000)} × ${Math.round(item.length * 1000)} mm)`
@@ -304,14 +311,17 @@ export class BarsLineupBuilder {
           : item.pvcFittingType === 'tee_90'
             ? 'Tê 90°'
             : item.pvcFittingType === 'cap'
-              ? 'CAP Tampão'
+              ? 'Cover / CAP'
               : item.isMetalonCap
-                ? `CAP ${item.capProfileSize || 40}×${item.capProfileSize || 40}`
+                ? `Cover ${item.capProfileSize || 40}×${item.capProfileSize || 40}`
                 : undefined;
         const labelSprite = (typeof caller?.createBarLengthSprite === 'function')
           ? caller.createBarLengthSprite(idx + 1, item.length, item.width, item.area, item.type, customLabel)
           : BarsLineupBuilder.createBarLengthSprite(idx + 1, item.length, item.width, item.area, item.type, customLabel);
         labelSprite.position.set(xPos, yPos + 0.05, rowBaselineZ + item.length + 0.05);
+        labelSprite.userData = { isLineupLabel: true, isLengthSprite: true };
+        const showLabels = caller?.showDimensions ?? caller?.solarSystem?.showDimensions ?? true;
+        labelSprite.visible = showLabels;
         barsLineupGroup.add(labelSprite);
       });
 

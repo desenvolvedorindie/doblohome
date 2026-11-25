@@ -35,9 +35,9 @@ export class CargoBoxSystem {
   waterTankConnectionPosition: 'front' | 'rear' = 'front';
 
   readonly DEFAULT_SUBCHASSIS_WIDTH = 1.40;
-  readonly DEFAULT_SUBCHASSIS_LENGTH = 2.20;
+  readonly DEFAULT_SUBCHASSIS_LENGTH = 1.80;
   subchassisWidth: number = 1.40;
-  subchassisLength: number = 2.20;
+  subchassisLength: number = 1.80;
   readonly PROFILE_SIZE = 0.04;
 
   get SUBCHASSIS_WIDTH(): number {
@@ -114,7 +114,7 @@ export class CargoBoxSystem {
     const isWaterTank = this.waterTankEnabled ?? true;
     if (!isWaterTank) {
       const minW = Math.max(this.DEFAULT_SUBCHASSIS_WIDTH, boxW + 2 * this.PROFILE_SIZE + 0.06);
-      const minL = Math.max(this.DEFAULT_SUBCHASSIS_LENGTH, boxL * 1.025 + 2 * this.PROFILE_SIZE + 0.06);
+      const minL = Math.max(this.DEFAULT_SUBCHASSIS_LENGTH, boxL * 1.025 + 2 * this.PROFILE_SIZE + 0.035);
       return { width: minW, length: minL };
     }
 
@@ -127,7 +127,7 @@ export class CargoBoxSystem {
     const width = Math.max(this.DEFAULT_SUBCHASSIS_WIDTH, +requiredWidth.toFixed(3));
 
     // Comprimento da estrutura: se expande caso o baú + cano transversal e joelhos excedam o comprimento padrão
-    const requiredLength = boxL * 1.025 + 2 * pipeRadiusM + 2 * this.PROFILE_SIZE + 0.060;
+    const requiredLength = boxL * 1.025 + 2 * pipeRadiusM + 2 * this.PROFILE_SIZE + 0.035;
     const length = Math.max(this.DEFAULT_SUBCHASSIS_LENGTH, +requiredLength.toFixed(3));
 
     return { width, length };
@@ -150,8 +150,8 @@ export class CargoBoxSystem {
 
     const isWaterTank = this.waterTankEnabled ?? true;
     if (!isWaterTank) {
-      const desiredCenterZ = (zInnerFront - 0.030) - halfL;
-      const minCenterZ = zInnerRear + halfL + 0.02;
+      const desiredCenterZ = (zInnerFront - 0.020) - halfL;
+      const minCenterZ = zInnerRear + halfL + 0.015;
       const boxCenterZ = Math.max(desiredCenterZ, minCenterZ);
       return { effectiveL, effectiveW, boxCenterZ };
     }
@@ -161,8 +161,8 @@ export class CargoBoxSystem {
     const isRear = this.waterTankConnectionPosition === 'rear';
 
     const zTransversePipe = isRear ? (zInnerRear + pipeRadiusM) : (zInnerFront - pipeRadiusM);
-    const zPipeObstacleFront = isRear ? (zInnerFront - 0.020) : (zTransversePipe - pipeRadiusM - 0.025);
-    const zPipeObstacleRear = isRear ? (zTransversePipe + pipeRadiusM + 0.025) : (zInnerRear + 0.020);
+    const zPipeObstacleFront = isRear ? (zInnerFront - 0.018) : (zTransversePipe - pipeRadiusM - 0.018);
+    const zPipeObstacleRear = isRear ? (zTransversePipe + pipeRadiusM + 0.018) : (zInnerRear + 0.018);
 
     let boxCenterZ: number;
     if (isRear) {

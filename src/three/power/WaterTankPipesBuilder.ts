@@ -93,14 +93,15 @@ export class WaterTankPipesBuilder {
 
     // A estrutura se expande para manter o baú em seu tamanho nominal integral + canos de PVC laterais + folgas
     const defaultSubchassisW = 1.40;
-    const defaultSubchassisL = BASE_MAX_MM / 1000;
+    const defaultSubchassisL = 1.80;
     const subchassisW = subchassisWidthInput ?? (cargoBoxEnabled ? Math.max(defaultSubchassisW, (cargoBoxWidthM || 1.00) + 4 * radiusM + 0.08 + 0.030) : defaultSubchassisW);
-    const subchassisL = subchassisLengthInput ?? (cargoBoxEnabled ? Math.max(defaultSubchassisL, (cargoBoxLengthM || 1.60) * 1.025 + 2 * radiusM + 0.08 + 0.060) : defaultSubchassisL);
+    const subchassisL = subchassisLengthInput ?? (cargoBoxEnabled ? Math.max(defaultSubchassisL, (cargoBoxLengthM || 1.60) * 1.025 + 2 * radiusM + 0.08 + 0.035) : defaultSubchassisL);
 
     const baseHalfWidth = subchassisW / 2;
     const frameInnerX = baseHalfWidth - 0.04;
     const pipeOffsetX = frameInnerX - radiusM;
-    const pipeCenterY = baseY + 0.02;
+    // O cano de PVC apoia-se diretamente sobre as travessas do subchassi, encostando na face superior (baseY + 0.02m)
+    const pipeCenterY = baseY + 0.02 + radiusM;
 
     const zFrontFrame = zCenter + subchassisL / 2;
     const zRearFrame = zCenter - subchassisL / 2;

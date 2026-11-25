@@ -295,8 +295,8 @@ describe('Ceiling / Forro do Campervan System', () => {
       expect(size.z).toBeGreaterThan(1.5);
       expect(size.z).toBeGreaterThan(size.x * 10);
 
-      // Visível por baixo (face inferior abaixo das ripas) e sem ultrapassar o topo
-      expect(box.min.y).toBeLessThan(bottomSurfaceY - 0.002);
+      // Visível e nivelado por baixo (face inferior faceada com a face inferior do forro) e sem ultrapassar o topo
+      expect(box.min.y).toBeCloseTo(bottomSurfaceY, 2);
       expect(box.max.y).toBeLessThan(topSurfaceY);
       expect(strip.rotation.z).toBeCloseTo(rotZ, 4);
 
@@ -341,8 +341,9 @@ describe('Ceiling / Forro do Campervan System', () => {
       const bottomSurfaceY = topSurfaceY - 0.006;
       const box = new THREE.Box3().setFromObject(strip);
 
-      expect(box.min.y).toBeLessThan(bottomSurfaceY - 0.002);
-      expect(box.max.y).toBeLessThan(topSurfaceY);
+      // Nivelado com a face inferior do forro
+      expect(box.min.y).toBeCloseTo(bottomSurfaceY, 2);
+      expect(box.max.y).toBeLessThan(topSurfaceY + 0.001);
     });
   });
 
@@ -385,8 +386,9 @@ describe('Ceiling / Forro do Campervan System', () => {
       const bottomSurfaceY = topSurfaceY - 0.009;
       const box = new THREE.Box3().setFromObject(spot);
 
-      expect(box.min.y).toBeLessThan(bottomSurfaceY - 0.002);
-      expect(box.max.y).toBeLessThan(topSurfaceY);
+      // Nivelado com a face inferior do forro
+      expect(box.min.y).toBeCloseTo(bottomSurfaceY, 2);
+      expect(box.max.y).toBeLessThan(topSurfaceY + 0.001);
     });
 
     // 6 spots em teto ripado curvo: duas linhas longitudinais na face inferior
@@ -421,16 +423,17 @@ describe('Ceiling / Forro do Campervan System', () => {
       const bottomSurfaceY = topSurfaceY - 0.012;
       const box = new THREE.Box3().setFromObject(spot);
 
-      expect(box.min.y).toBeLessThan(bottomSurfaceY - 0.002);
-      expect(box.max.y).toBeLessThan(topSurfaceY);
+      // Nivelado com a face inferior do forro
+      expect(box.min.y).toBeCloseTo(bottomSurfaceY, 2);
+      expect(box.max.y).toBeLessThan(topSurfaceY + 0.001);
       expect(spot.rotation.z).toBeCloseTo(rotZ, 4);
 
-      // Lente emissiva deve estar mais baixa que o bezel metálico para ficar visível por baixo
+      // Lente emissiva e bezel metálico assentados no mesmo nível
       const bezel = spot.children[0] as THREE.Mesh;
       const lens = spot.children[1] as THREE.Mesh;
       const bezelBox = new THREE.Box3().setFromObject(bezel);
       const lensBox = new THREE.Box3().setFromObject(lens);
-      expect(lensBox.min.y).toBeLessThan(bezelBox.min.y);
+      expect(lensBox.min.y).toBeCloseTo(bezelBox.min.y, 2);
     });
   });
 });

@@ -11,6 +11,13 @@ export const BarTooltip: React.FC = () => {
 
   const isElect = hoveredBar.isElectrical;
   const isAppliance = hoveredBar.isAppliance;
+  const isCover = Boolean(
+    hoveredBar.isCover ||
+    hoveredBar.isMetalonCap ||
+    hoveredBar.category?.includes('🛡️') ||
+    hoveredBar.name?.toLowerCase().includes('cover') ||
+    hoveredBar.name?.includes('CAP')
+  );
 
   // Cor temática baseada no componente
   let accentColor = '#38bdf8'; // Azul padrão
@@ -46,12 +53,12 @@ export const BarTooltip: React.FC = () => {
       accentColor = '#0284c7';
       icon = '🚽';
     }
+  } else if (isCover) {
+    accentColor = '#38bdf8';
+    icon = '🛡️';
   } else if (hoveredBar.category?.includes('🪵') || hoveredBar.name?.includes('Compensado')) {
     accentColor = '#f59e0b';
     icon = '🪵';
-  } else if (hoveredBar.isMetalonCap || hoveredBar.category?.includes('🛡️') || hoveredBar.name?.includes('CAP')) {
-    accentColor = '#38bdf8';
-    icon = '🛡️';
   } else if (hoveredBar.category?.includes('📦') || hoveredBar.category?.includes('🧰')) {
     accentColor = '#38bdf8';
     icon = hoveredBar.category.includes('📦') ? '📦' : '🧰';
@@ -161,6 +168,28 @@ export const BarTooltip: React.FC = () => {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px' }}>
+          {isCover && (
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                alignSelf: 'flex-start',
+                padding: '2px 8px',
+                borderRadius: '4px',
+                background: 'rgba(56, 189, 248, 0.16)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                color: '#38bdf8',
+                fontSize: '10px',
+                fontWeight: 700,
+                letterSpacing: '0.04em',
+                marginBottom: '2px'
+              }}
+            >
+              <span>🛡️</span>
+              <span>COVER / ACABAMENTO & PROTEÇÃO</span>
+            </div>
+          )}
           {hoveredBar.barLength !== undefined && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <span style={{ color: '#94a3b8' }}>Comprimento:</span>
@@ -173,7 +202,7 @@ export const BarTooltip: React.FC = () => {
           )}
           {hoveredBar.barProfile && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
-              <span style={{ color: '#94a3b8' }}>{isAppliance ? 'Dimensões:' : 'Perfil:'}</span>
+              <span style={{ color: '#94a3b8' }}>{isCover ? 'Compatibilidade / Medida:' : isAppliance ? 'Dimensões:' : 'Perfil:'}</span>
               <span style={{ fontWeight: 600, color: '#10b981' }}>{hoveredBar.barProfile}</span>
             </div>
           )}

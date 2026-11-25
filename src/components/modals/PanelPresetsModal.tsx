@@ -20,7 +20,11 @@ const emptyForm = (): Omit<SolarPanelPreset, 'id' | 'isDefault'> => ({
   weightKg: 1.8,
   connector: 'MC4',
   features: [],
-  description: ''
+  description: '',
+  hasAluminumFrame: false,
+  frameProfileMm: 30,
+  frameWidthMm: 30,
+  frameColor: 'silver'
 });
 
 export const PanelPresetsModal: React.FC = () => {
@@ -32,7 +36,8 @@ export const PanelPresetsModal: React.FC = () => {
     selectPanelPreset,
     addPanelPreset,
     updatePanelPreset,
-    removePanelPreset
+    removePanelPreset,
+    resetPanelPresets
   } = useSolar();
 
   const [view, setView] = useState<'list' | 'new' | 'edit'>('list');
@@ -76,6 +81,8 @@ export const PanelPresetsModal: React.FC = () => {
 
   const accentColors: Record<number, string> = {
     100: '#10b981',
+    150: '#06b6d4',
+    160: '#f59e0b',
     200: '#3b82f6',
   };
   const accent = (w: number) => accentColors[w] ?? '#f59e0b';
@@ -90,25 +97,47 @@ export const PanelPresetsModal: React.FC = () => {
         {/* Header */}
         <div className="modal-header">
           <div className="modal-title">
-            ☀️ Presets de Placa Solar Flexível
+            ☀️ Presets de Placas Solares (Flexíveis e Rígidas)
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {view === 'list' && (
-              <button
-                onClick={startNew}
-                style={{
-                  background: 'rgba(16, 185, 129, 0.15)',
-                  border: '1px solid rgba(16, 185, 129, 0.5)',
-                  color: '#10b981',
-                  borderRadius: '6px',
-                  padding: '5px 12px',
-                  fontSize: '12px',
-                  cursor: 'pointer',
-                  fontWeight: 700
-                }}
-              >
-                + Novo Preset
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={resetPanelPresets}
+                  title="Restaura a lista oficial de presets padrão (Inohouse 100W, 160W Alumínio, 200W, Resun 150W)"
+                  style={{
+                    background: 'rgba(245, 158, 11, 0.12)',
+                    border: '1px solid rgba(245, 158, 11, 0.4)',
+                    color: '#f59e0b',
+                    borderRadius: '6px',
+                    padding: '5px 10px',
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px'
+                  }}
+                >
+                  ↺ Restaurar Padrões
+                </button>
+                <button
+                  onClick={startNew}
+                  style={{
+                    background: 'rgba(16, 185, 129, 0.15)',
+                    border: '1px solid rgba(16, 185, 129, 0.5)',
+                    color: '#10b981',
+                    borderRadius: '6px',
+                    padding: '5px 12px',
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                    fontWeight: 700
+                  }}
+                >
+                  + Novo Preset
+                </button>
+              </>
             )}
             {view !== 'list' && (
               <button
@@ -134,8 +163,8 @@ export const PanelPresetsModal: React.FC = () => {
         {view === 'list' && (
           <div style={{ padding: '0 4px' }}>
             <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '14px', lineHeight: 1.5 }}>
-              Selecione uma placa para usar no sistema ou cadastre novos modelos.
-              As placas padrão (Inohouse 100W e Flexível 200W) não podem ser removidas.
+              Selecione uma placa fotovoltaica para usar no sistema ou cadastre novos modelos flexíveis ou rígidos com estrutura de alumínio.
+              Os modelos padrão não podem ser removidos.
             </p>
             <div style={{ display: 'grid', gap: '10px' }}>
               {panelPresets.map(p => {
@@ -179,6 +208,31 @@ export const PanelPresetsModal: React.FC = () => {
                               fontWeight: 700
                             }}>PADRÃO</span>
                           )}
+                          {p.hasAluminumFrame ? (
+                            <span style={{
+                              background: 'rgba(56, 189, 248, 0.15)',
+                              border: '1px solid rgba(56, 189, 248, 0.4)',
+                              color: '#38bdf8',
+                              borderRadius: '4px',
+                              padding: '1px 7px',
+                              fontSize: '9.5px',
+                              fontWeight: 700
+                            }}>
+                              🔲 Moldura Alumínio ({p.frameProfileMm || 30}mm)
+                            </span>
+                          ) : (
+                            <span style={{
+                              background: 'rgba(234, 179, 8, 0.12)',
+                              border: '1px solid rgba(234, 179, 8, 0.3)',
+                              color: '#eab308',
+                              borderRadius: '4px',
+                              padding: '1px 7px',
+                              fontSize: '9.5px',
+                              fontWeight: 700
+                            }}>
+                              🍃 Flexível
+                            </span>
+                          )}
                           <span style={{ fontWeight: 800, fontSize: '13px', color: '#f8fafc' }}>
                             {p.name}
                           </span>
@@ -189,6 +243,11 @@ export const PanelPresetsModal: React.FC = () => {
                             {Math.round(p.width * 1000)} × {Math.round(p.length * 1000)} mm
                           </span>
                           <span style={{ fontSize: '11px', color: '#94a3b8' }}>{p.weightKg} kg</span>
+                          {p.hasAluminumFrame && (
+                            <span style={{ fontSize: '11px', color: '#38bdf8', fontWeight: 600 }}>
+                              Perfil {p.frameProfileMm || 30}mm ({p.frameColor === 'black' ? 'Preto' : 'Prata'})
+                            </span>
+                          )}
                           <span style={{ fontSize: '11px', color: '#94a3b8' }}>Voc {p.voc}V</span>
                           <span style={{ fontSize: '11px', color: '#94a3b8' }}>Vmp {p.vmp}V</span>
                           <span style={{ fontSize: '11px', color: '#94a3b8' }}>Imp {p.imp}A</span>
@@ -247,6 +306,113 @@ export const PanelPresetsModal: React.FC = () => {
               <div>
                 <label style={labelStyle}>Modelo (SKU)</label>
                 <input value={form.model ?? ''} onChange={e => f('model', e.target.value)} placeholder="Ex: JTN-150W" style={inputStyle} />
+              </div>
+
+              {/* Seção Estrutura / Moldura de Alumínio */}
+              <div style={{
+                gridColumn: '1 / -1',
+                background: form.hasAluminumFrame ? 'rgba(56, 189, 248, 0.08)' : 'rgba(15, 23, 42, 0.4)',
+                border: `1px solid ${form.hasAluminumFrame ? 'rgba(56, 189, 248, 0.35)' : 'rgba(100, 116, 139, 0.2)'}`,
+                borderRadius: '8px',
+                padding: '12px 14px',
+                margin: '2px 0 6px 0'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '12.5px', color: form.hasAluminumFrame ? '#38bdf8' : '#e2e8f0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span>🔲</span> Possui Estrutura / Moldura de Alumínio?
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '2px', lineHeight: 1.4 }}>
+                      Marque caso o painel possua moldura de alumínio perimetral (painéis rígidos tradicionais ou flexíveis estruturados). O modelo 3D renderizará a moldura física e considerará a espessura na folga das bandejas retráteis.
+                    </div>
+                  </div>
+                  <label style={{ position: 'relative', display: 'inline-block', width: '42px', height: '24px', flexShrink: 0, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={!!form.hasAluminumFrame}
+                      onChange={e => {
+                        const checked = e.target.checked;
+                        f('hasAluminumFrame', checked);
+                        if (checked) {
+                          const profMm = form.frameProfileMm && form.frameProfileMm >= 15 ? form.frameProfileMm : 30;
+                          f('frameProfileMm', profMm);
+                          f('frameWidthMm', form.frameWidthMm && form.frameWidthMm >= 15 ? form.frameWidthMm : 30);
+                          f('frameColor', form.frameColor || 'silver');
+                          f('thickness', profMm / 1000);
+                        } else {
+                          f('thickness', 0.003);
+                        }
+                      }}
+                      style={{ opacity: 0, width: 0, height: 0 }}
+                    />
+                    <span style={{
+                      position: 'absolute',
+                      cursor: 'pointer',
+                      top: 0, left: 0, right: 0, bottom: 0,
+                      backgroundColor: form.hasAluminumFrame ? '#38bdf8' : '#334155',
+                      transition: '.2s',
+                      borderRadius: '24px'
+                    }}>
+                      <span style={{
+                        position: 'absolute',
+                        content: '""',
+                        height: '18px',
+                        width: '18px',
+                        left: form.hasAluminumFrame ? '20px' : '3px',
+                        bottom: '3px',
+                        backgroundColor: '#fff',
+                        transition: '.2s',
+                        borderRadius: '50%'
+                      }} />
+                    </span>
+                  </label>
+                </div>
+
+                {form.hasAluminumFrame && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px', marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(56, 189, 248, 0.2)' }}>
+                    <div>
+                      <label style={labelStyle}>Altura do Perfil / Moldura (mm) *</label>
+                      <input
+                        type="number"
+                        min="15"
+                        max="60"
+                        value={form.frameProfileMm || 30}
+                        onChange={e => {
+                          const val = Number(e.target.value);
+                          f('frameProfileMm', val);
+                          f('thickness', val / 1000);
+                        }}
+                        placeholder="Ex: 30"
+                        style={inputStyle}
+                      />
+                      <span style={{ fontSize: '9px', color: '#64748b' }}>Padrão mercado: 30mm ou 35mm</span>
+                    </div>
+                    <div>
+                      <label style={labelStyle}>Largura da Borda / Aba (mm)</label>
+                      <input
+                        type="number"
+                        min="15"
+                        max="50"
+                        value={form.frameWidthMm || 30}
+                        onChange={e => f('frameWidthMm', Number(e.target.value))}
+                        placeholder="Ex: 30"
+                        style={inputStyle}
+                      />
+                      <span style={{ fontSize: '9px', color: '#64748b' }}>Largura da aba perimetral</span>
+                    </div>
+                    <div>
+                      <label style={labelStyle}>Acabamento da Moldura</label>
+                      <select
+                        value={form.frameColor || 'silver'}
+                        onChange={e => f('frameColor', e.target.value as 'silver' | 'black')}
+                        style={{ ...inputStyle, cursor: 'pointer' }}
+                      >
+                        <option value="silver">Alumínio Prata (Anodizado Natural)</option>
+                        <option value="black">Alumínio Preto (Black Frame)</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Dimensões físicas */}

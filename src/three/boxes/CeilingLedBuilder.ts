@@ -92,8 +92,8 @@ export class CeilingLedBuilder {
       const baseWall = 0.0014; // 1.4mm base superior de dissipação térmica
       const toothW = 0.0006; // 0.6mm dente de retenção do difusor
       const toothY = 0.0022; // 2.2mm do plano inferior aberto
-      const bottomProtrusionM = 0.003; // Saliência inferior de 3mm abaixo da face inferior do teto
-      const effectiveProfH = Math.min(profH, Math.max(0.005, ceilingThicknessM + bottomProtrusionM - 0.001));
+      const bottomProtrusionM = 0; // 0mm para encaixe 100% embutido e faceado na estrutura em volta (mesmo nível)
+      const effectiveProfH = Math.min(profH, Math.max(0.005, ceilingThicknessM));
 
       // 1. Perfil de Alumínio Linear conforme Desenho Técnico (U-channel com leito de dissipação e trilhos snap-in)
       const uShape = new THREE.Shape();
@@ -126,9 +126,9 @@ export class CeilingLedBuilder {
 
       // 3. Capa Difusora Extrudada de Policarbonato Leitoso com Garras de Travamento Snap-in
       const diffShape = new THREE.Shape();
-      const diffProtrusion = 0.0012; // 1.2mm de projeção inferior translúcida para difusão ampla
-      diffShape.moveTo(-profW / 2 + 0.0006, -diffProtrusion);
-      diffShape.lineTo(profW / 2 - 0.0006, -diffProtrusion);
+      const diffProtrusion = 0; // 0mm de saliência: 100% alinhado no mesmo nível da estrutura do teto
+      diffShape.moveTo(-profW / 2 + 0.0006, 0);
+      diffShape.lineTo(profW / 2 - 0.0006, 0);
       diffShape.lineTo(profW / 2 - 0.0006, 0);
       diffShape.lineTo(profW / 2 - wall + 0.0002, 0);
       diffShape.lineTo(profW / 2 - wall + 0.0002, toothY - 0.0004);
@@ -150,8 +150,8 @@ export class CeilingLedBuilder {
 
       // 4. Ponteiras de acabamento plástico moldadas com passa-fio Ø3.0mm
       const capShape = new THREE.Shape();
-      capShape.moveTo(-profW / 2, -diffProtrusion);
-      capShape.lineTo(profW / 2, -diffProtrusion);
+      capShape.moveTo(-profW / 2, 0);
+      capShape.lineTo(profW / 2, 0);
       capShape.lineTo(profW / 2, effectiveProfH);
       capShape.lineTo(-profW / 2, effectiveProfH);
       capShape.closePath();
@@ -220,16 +220,31 @@ export class CeilingLedBuilder {
         aluMesh.userData = partData;
         diffMesh.userData = {
           ...partData,
-          partLabel: `Difusor Leitoso Policarbonato Snap-in (${Math.round(stripL * 1000)} mm)`,
-          name: 'Capa Difusora Leitosa Policarbonato 16mm'
+          isCover: true,
+          partLabel: `Cover / Difusor Leitoso Policarbonato Snap-in (${Math.round(stripL * 1000)} mm)`,
+          name: `Cover / Capa Difusora Leitosa Policarbonato 16mm (${Math.round(stripL * 1000)} mm)`,
+          category: '🛡️ Cover / Difusor LED',
+          barProfile: 'Trilho Snap-in 16×10mm',
+          material: 'Policarbonato Opalino Difusor',
+          purpose: 'Cover / Capa difusora de encaixe por pressão (snap-in) para dispersão homogênea da fita LED COB'
         };
-        capFront.userData = { isHardware: true, partLabel: 'Ponteira Plástica com Passa-fio Ø3mm', category: '💡 Acessórios Plásticos LED' };
-        capRear.userData = { isHardware: true, partLabel: 'Ponteira Plástica com Passa-fio Ø3mm', category: '💡 Acessórios Plásticos LED' };
+        const capData = {
+          isCover: true,
+          isHardware: true,
+          name: 'Cover / Ponteira Plástica com Passa-fio Ø3mm',
+          partLabel: 'Cover / Ponteira Plástica com Passa-fio Ø3mm',
+          category: '🛡️ Cover / Ponteira LED',
+          barProfile: 'Perfil LED 16×10mm',
+          material: 'Termoplástico ABS Preto / Anti-chama',
+          purpose: 'Cover / Ponteira plástica de acabamento e proteção com passa-fio Ø3.0mm para alimentação elétrica'
+        };
+        capFront.userData = { ...capData };
+        capRear.userData = { ...capData };
 
         // Posiciona na face inferior do teto curvo acompanhando o arco e a inclinação transversal
         const { yDrop, rotZ } = getCeilingArchOffset(x, w, archM);
         const bottomSurfaceY = ceilingY - ceilingThicknessM + yDrop;
-        stripContainer.position.set(x, bottomSurfaceY - bottomProtrusionM + effectiveProfH / 2, centerZ);
+        stripContainer.position.set(x, bottomSurfaceY + effectiveProfH / 2, centerZ);
         stripContainer.rotation.z = rotZ;
         this.ceilingGroup.add(stripContainer);
       });
@@ -300,7 +315,7 @@ export class CeilingLedBuilder {
         // Posiciona na face inferior do teto curvo acompanhando o arco e a inclinação rotacional em Z
         const { yDrop, rotZ } = getCeilingArchOffset(loc.x, w, archM);
         const bottomSurfaceY = ceilingY - ceilingThicknessM + yDrop;
-        spotGroup.position.set(loc.x, bottomSurfaceY - spotH / 2 + 0.001, loc.z);
+        spotGroup.position.set(loc.x, bottomSurfaceY + spotH / 2, loc.z);
         spotGroup.rotation.z = rotZ;
         this.ceilingGroup.add(spotGroup);
       });

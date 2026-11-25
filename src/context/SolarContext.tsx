@@ -202,7 +202,11 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         name: presetsMgr.activePanelPreset.name,
         cellCount: presetsMgr.activePanelPreset.cellCount,
         cols: presetsMgr.activePanelPreset.cols,
-        rows: presetsMgr.activePanelPreset.rows
+        rows: presetsMgr.activePanelPreset.rows,
+        hasAluminumFrame: presetsMgr.activePanelPreset.hasAluminumFrame,
+        frameProfileMm: presetsMgr.activePanelPreset.frameProfileMm,
+        frameWidthMm: presetsMgr.activePanelPreset.frameWidthMm,
+        frameColor: presetsMgr.activePanelPreset.frameColor
       });
     }
 
@@ -237,6 +241,11 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     sceneManager.solarSystem.setMetalonColor(structureMgr.metalonColor);
     sceneManager.solarSystem.setMetalonThickness(structureMgr.metalonThickness40, structureMgr.metalonThickness30);
 
+    if (typeof sceneManager.setDimensionsVisible === 'function') {
+      sceneManager.setDimensionsVisible(viewMgr.isDimensionsVisible);
+    } else if (sceneManager.solarSystem?.setDimensionsVisible) {
+      sceneManager.solarSystem.setDimensionsVisible(viewMgr.isDimensionsVisible);
+    }
     sceneManager.solarSystem.setGroupOffsetZ(structureMgr.offsetZ);
     sceneManager.solarSystem.setGroupOffsetY(structureMgr.offsetY);
     sceneManager.setExpansion(structureMgr.expansionProgress);
@@ -251,6 +260,10 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     sceneManager.onBarHoverChange = (data, x, y) => {
       viewMgr.setHoveredBar(data);
       viewMgr.setHoverPos({ x, y });
+    };
+
+    sceneManager.onSoloBarChange = (data) => {
+      viewMgr.setSoloBarState(data);
     };
 
     sceneManager.onExpansionChange = (prog) => {
@@ -413,21 +426,33 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         viewMode: viewMgr.viewMode,
         partsFilter: viewMgr.partsFilter,
         activeCameraPreset: viewMgr.activeCameraPreset,
+        isQuadView: viewMgr.isQuadView,
+        isTechnicalDrawing: viewMgr.isTechnicalDrawing,
+        isWireframe: viewMgr.isWireframe,
+        rackLayerMask: viewMgr.rackLayerMask,
         sunHour: viewMgr.sunHour,
         hoveredBar: viewMgr.hoveredBar,
         hoverPos: viewMgr.hoverPos,
+        soloBar: viewMgr.soloBar,
+        clearSoloBar: viewMgr.clearSoloBar,
         activeModal: viewMgr.activeModal,
         toastMessage,
         humanFigureVisible: viewMgr.humanFigureVisible,
         humanFigureHeightM: viewMgr.humanFigureHeightM,
+        humanFigures: viewMgr.humanFigures,
         toggleHumanFigure: viewMgr.toggleHumanFigure,
         setHumanFigureHeight: viewMgr.setHumanFigureHeight,
+        addHumanFigure: viewMgr.addHumanFigure,
+        removeHumanFigure: viewMgr.removeHumanFigure,
+        updateHumanFigure: viewMgr.updateHumanFigure,
+        setHumanFigures: viewMgr.setHumanFigures,
         panelPresets: presetsMgr.panelPresets,
         activePanelPreset: presetsMgr.activePanelPreset,
         selectPanelPreset: presetsMgr.selectPanelPreset,
         addPanelPreset: presetsMgr.addPanelPreset,
         updatePanelPreset: presetsMgr.updatePanelPreset,
         removePanelPreset: presetsMgr.removePanelPreset,
+        resetPanelPresets: presetsMgr.resetPanelPresets,
         cargoBoxPresets: presetsMgr.cargoBoxPresets,
         activeCargoBoxPreset: presetsMgr.activeCargoBoxPreset,
         selectCargoBoxPreset: presetsMgr.selectCargoBoxPreset,
@@ -587,6 +612,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         clearFloating: viewMgr.clearFloating,
         toggleVehicle: viewMgr.toggleVehicle,
         toggleDimensions: viewMgr.toggleDimensions,
+        setDimensionsVisible: viewMgr.setDimensionsVisible,
         toggleChain: viewMgr.toggleChain,
         toggleTransparency: viewMgr.toggleTransparency,
         toggleSound: viewMgr.toggleSound,
@@ -598,6 +624,12 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         retract: structureMgr.retract,
         rewind: structureMgr.rewind,
         setCameraPreset: viewMgr.setCameraPreset,
+        setQuadView: viewMgr.setQuadView,
+        toggleTechnicalDrawing: viewMgr.toggleTechnicalDrawing,
+        setTechnicalDrawing: viewMgr.setTechnicalDrawing,
+        toggleWireframe: viewMgr.toggleWireframe,
+        setWireframe: viewMgr.setWireframe,
+        setRackLayerMask: viewMgr.setRackLayerMask,
         setSunHour: viewMgr.setSunHour,
         takeScreenshot: viewMgr.takeScreenshot,
         openModal: viewMgr.openModal,

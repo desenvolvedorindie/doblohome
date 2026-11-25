@@ -11,6 +11,9 @@ import {
   ViewMode,
   PartsGroupFilter,
   CameraPreset,
+  RackLayerMask,
+  HumanFigureGender,
+  HumanFigureItem,
   LevelConfig,
   CargoBoxConfig,
   CargoBoxPreset,
@@ -85,14 +88,21 @@ export interface SolarContextType {
   activeCameraPreset: CameraPreset;
   sunHour: number;
 
-  // Boneco de referência humana
+  // Bonecos de referência humana (até 3 bonecos: homem, mulher, criança)
   humanFigureVisible: boolean;
   humanFigureHeightM: number;
+  humanFigures: HumanFigureItem[];
   toggleHumanFigure: () => void;
   setHumanFigureHeight: (heightM: number) => void;
+  addHumanFigure: (type?: HumanFigureGender) => void;
+  removeHumanFigure: (id: string) => void;
+  updateHumanFigure: (id: string, updates: Partial<HumanFigureItem>) => void;
+  setHumanFigures: (figures: HumanFigureItem[]) => void;
 
   hoveredBar: BarMeasurementData | null;
   hoverPos: { x: number; y: number };
+  soloBar: BarMeasurementData | null;
+  clearSoloBar: () => void;
   activeModal: 'loads' | 'battery' | 'mppt' | 'bom' | 'b2b' | 'usina' | 'panel-presets' | 'cargo-presets' | 'fridge-presets' | 'portapotti-presets' | 'stove-presets' | 'battery-presets' | 'mppt-presets' | 'b2b-presets' | 'help' | 'about' | null;
   toastMessage: string | null;
 
@@ -102,6 +112,7 @@ export interface SolarContextType {
   addPanelPreset: (preset: Omit<SolarPanelPreset, 'id' | 'isDefault'>) => void;
   updatePanelPreset: (id: string, updates: Partial<SolarPanelPreset>) => void;
   removePanelPreset: (id: string) => void;
+  resetPanelPresets: () => void;
 
   cargoBoxPresets: CargoBoxPreset[];
   activeCargoBoxPreset: CargoBoxPreset;
@@ -223,6 +234,7 @@ export interface SolarContextType {
 
   toggleVehicle: () => void;
   toggleDimensions: () => void;
+  setDimensionsVisible: (visible: boolean) => void;
   toggleChain: () => void;
   toggleTransparency: () => void;
   toggleSound: () => void;
@@ -235,6 +247,16 @@ export interface SolarContextType {
   retract: () => void;
   rewind: () => void;
   setCameraPreset: (preset: CameraPreset) => void;
+  isQuadView: boolean;
+  setQuadView: (enabled: boolean) => void;
+  isTechnicalDrawing: boolean;
+  toggleTechnicalDrawing: () => void;
+  setTechnicalDrawing: (enabled: boolean) => void;
+  isWireframe: boolean;
+  toggleWireframe: () => void;
+  setWireframe: (enabled: boolean) => void;
+  rackLayerMask: RackLayerMask;
+  setRackLayerMask: (mask: RackLayerMask) => void;
   setSunHour: (hour: number) => void;
   takeScreenshot: () => void;
 

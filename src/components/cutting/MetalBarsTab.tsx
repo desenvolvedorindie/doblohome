@@ -197,6 +197,62 @@ export const MetalBarsTab: React.FC<MetalBarsTabProps> = ({
         </div>
       )}
 
+      {/* Roldanas de Janela & Ferragens do Sistema Deslizante */}
+      {barStats.rackHardware && barStats.rackHardware.length > 0 && (
+        <div
+          style={{
+            background: 'rgba(15, 23, 42, 0.75)',
+            border: '1px solid rgba(56, 189, 248, 0.3)',
+            borderRadius: '8px',
+            padding: '10px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px'
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <strong style={{ fontSize: '11.5px', color: '#38bdf8' }}>
+              🪟 Roldanas de Janela & Ferragens do Sistema Deslizante
+            </strong>
+            <span style={{ fontSize: '10px', color: '#4ade80', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+              {barStats.rackHardware.reduce((sum, h) => sum + h.qty, 0)} itens de esquadria
+            </span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '6px' }}>
+            {barStats.rackHardware.map((hw) => (
+              <div
+                key={hw.name}
+                style={{
+                  padding: '6px 8px',
+                  borderRadius: '5px',
+                  background: 'rgba(30, 41, 59, 0.55)',
+                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '3px'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                  <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span>{hw.icon || '🔩'}</span>
+                    <span>{hw.name}</span>
+                  </span>
+                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+                    {hw.qty} un
+                  </span>
+                </div>
+                <div style={{ fontSize: '9.5px', color: '#94a3b8' }}>
+                  {hw.spec}
+                </div>
+                <div style={{ fontSize: '9px', color: '#64748b', fontStyle: 'italic' }}>
+                  {hw.purpose}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Tabela de Ferragens, Dobradiças & Acessórios Mecânicos do Rack e Baú */}
       {cargoBox?.enabled && (
         <div
