@@ -42,15 +42,31 @@ export const CATEGORY_THEME: Record<
   }
 };
 
-export function renderPortDotStyle(port: ElectricalPort): React.CSSProperties {
+export function renderPortDotStyle(
+  port: ElectricalPort,
+  highlightColor?: string | null
+): React.CSSProperties {
   const meta = POLARITY_META[port.polarity] || POLARITY_META.pos;
+  if (highlightColor) {
+    return {
+      width: 14,
+      height: 14,
+      background: highlightColor,
+      border: '2.5px solid #ffffff',
+      borderRadius: '50%',
+      boxShadow: `0 0 0 3px ${highlightColor}88, 0 0 12px 3px ${highlightColor}`,
+      zIndex: 12,
+      transition: 'all 0.14s ease'
+    };
+  }
   return {
     width: 11,
     height: 11,
     background: meta.color,
     border: `2px solid ${meta.handleBorder}`,
     borderRadius: '50%',
-    boxShadow: '0 0 0 2px rgba(15, 23, 42, 0.9)'
+    boxShadow: '0 0 0 2px rgba(15, 23, 42, 0.9)',
+    transition: 'all 0.14s ease'
   };
 }
 

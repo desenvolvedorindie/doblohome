@@ -16,7 +16,6 @@ export const PlannerSlatBedSection: React.FC<PlannerSlatBedProps> = ({ selectedB
   if (!isBedActive) {
     return (
       <div style={{
-        marginTop: '10px',
         padding: '10px',
         background: 'rgba(15, 23, 42, 0.5)',
         border: '1px dashed rgba(56, 189, 248, 0.35)',
@@ -75,7 +74,7 @@ export const PlannerSlatBedSection: React.FC<PlannerSlatBedProps> = ({ selectedB
   return (
     <>
       {/* Configuração da Cama (Ripas ou Dobradiça) */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px', padding: '10px', background: 'rgba(15, 23, 42, 0.55)', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '8px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px', background: 'rgba(15, 23, 42, 0.55)', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '8px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8' }}>
             🛏️ Cama / Sofá-Cama Instalada

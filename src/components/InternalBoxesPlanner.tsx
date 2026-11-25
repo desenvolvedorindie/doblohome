@@ -101,7 +101,6 @@ export const InternalBoxesPlanner: React.FC<InternalBoxesPlannerProps> = ({
         <>
           <PlannerActionBar
             onRequestClear={handleRequestClear}
-            onRequestPreset={handleRequestPreset}
             hasUpperCabinets={hasUpperCabinets}
           />
 

@@ -9,9 +9,13 @@ import {
   ElectricalPortDirection,
   ElectricalPortPolarity,
   ElectricalPortSide,
-  POLARITY_META
+  POLARITY_META,
+  STANDARD_ELECTRICAL_VOLTAGES
 } from '../../../types/electricalPlanar';
 import { COPPER_WIRE_TABLE, suggestConnectorForPort } from '../../../utils/electricalCalculations';
+import { buildSolarPanelDataFromPreset, buildSolarPanelPorts } from '../../../utils/electricalCatalog';
+import { buildMc4SplitterPorts } from '../../../types/electrical/infrastructureCatalog';
+import { useSolar } from '../../../context/SolarContext';
 import { NodeProtectionConfig } from './NodeProtectionConfig';
 import { ConnectorIllustration } from '../schematic/ConnectorIllustration';
 
@@ -42,13 +46,126 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
   onDeleteEdge,
   onSelectEdge
 }) => {
+  const { panelPresets, energyStats, openModal } = useSolar();
+
   const [newPortLabel, setNewPortLabel] = useState('');
+  const [newPortVoltage, setNewPortVoltage] = useState<string>('');
   const [newPortPolarity, setNewPortPolarity] = useState<ElectricalPortPolarity>('pos');
   const [newPortSide, setNewPortSide] = useState<ElectricalPortSide>('right');
   const [newPortDir, setNewPortDir] = useState<ElectricalPortDirection>('bidirectional');
   const [editingPortId, setEditingPortId] = useState<string | null>(null);
 
   const isBusbar = selectedNode.data.kind === 'busbar';
+  const isSolarPanelNode =
+    selectedNode.data.systemKey === 'solar_panels' ||
+    selectedNode.data.catalogId === 'sys_solar_panels';
+  const selectedSolarPreset = selectedNode.data.solarPanelPresetId
+    ? panelPresets.find((p) => p.id === selectedNode.data.solarPanelPresetId)
+    : undefined;
+
+  const effectivePanelCount =
+    selectedNode.data.solarPanelQty ?? energyStats.panelCount ?? 8;
+  const isIndividualSolar =
+    selectedNode.data.solarOutputMode === 'individual' ||
+    (selectedNode.data.ports && selectedNode.data.ports.length > 2);
+
+  const handleToggleSolarOutputMode = (mode: 'combined' | 'individual') => {
+    const totalWatts = selectedNode.data.watts || energyStats.nominalPowerW || 800;
+    const totalVoc = selectedNode.data.voltage || parseFloat(energyStats.voc || '44.56') || 36;
+    const totalAmps = selectedNode.data.amps || +(totalWatts / Math.max(12, totalVoc * 0.82)).toFixed(1);
+    const newPorts = buildSolarPanelPorts(
+      effectivePanelCount,
+      mode,
+      totalWatts,
+      totalVoc,
+      totalAmps
+    );
+    onUpdateNodeData(selectedNode.id, (prev) => ({
+      ...prev,
+      solarOutputMode: mode,
+      ports: newPorts
+    }));
+  };
+
+  const isMc4Splitter =
+    selectedNode.data.catalogId === 'mc4_splitter' ||
+    selectedNode.data.catalogId === 'mc4_splitter_8' ||
+    selectedNode.data.catalogId?.startsWith('mc4_splitter');
+  const currentMc4Ways =
+    selectedNode.data.ports?.filter((p) => p.direction === 'in').length || 4;
+  const currentMc4Polarity: ElectricalPortPolarity =
+    selectedNode.data.ports?.find((p) => p.direction === 'in')?.polarity === 'neg' ? 'neg' : 'pos';
+
+  const handleSetMc4Ways = (ways: number) => {
+    const ports = buildMc4SplitterPorts(ways, currentMc4Polarity);
+    const is8Plus = ways >= 8;
+    onUpdateNodeData(selectedNode.id, (prev) => ({
+      ...prev,
+      catalogId: is8Plus ? 'mc4_splitter_8' : 'mc4_splitter',
+      label: `Conector MC4 Ramo Y (${ways} Vias)`,
+      subtitle: `${currentMc4Polarity === 'pos' ? 'Positivo' : 'Negativo'} / Paralelo ${ways}T`,
+      amps: is8Plus ? 60 : 35,
+      ports
+    }));
+  };
+
+  const handleSetMc4Polarity = (pol: 'pos' | 'neg') => {
+    onUpdateNodeData(selectedNode.id, (prev) => ({
+      ...prev,
+      subtitle: `${pol === 'pos' ? 'Positivo' : 'Negativo'} / Paralelo ${currentMc4Ways}T`,
+      ports: prev.ports.map((p) => ({
+        ...p,
+        polarity: pol
+      }))
+    }));
+  };
+
+  const applySolarPresetSelection = (
+    presetId: string,
+    qty: number,
+    wiring: 'parallel' | 'series'
+  ) => {
+    if (!presetId) {
+      const solarWatts = energyStats.nominalPowerW || 400;
+      const solarVoc = parseFloat(energyStats.voc || '44.56') || 44.56;
+      const solarAmps = +(solarWatts / Math.max(12, solarVoc * 0.82)).toFixed(1);
+      onUpdateNodeData(selectedNode.id, (prev) => ({
+        ...prev,
+        solarPanelPresetId: undefined,
+        solarPanelQty: undefined,
+        solarPanelWiring: undefined,
+        label: `Placas Solares (${energyStats.panelCount}x)`,
+        subtitle: `Arranjo Teto ${solarWatts}W · Voc ${solarVoc.toFixed(1)}V`,
+        voltage: +solarVoc.toFixed(1),
+        watts: solarWatts,
+        amps: solarAmps,
+        ports: prev.ports.map((p) => ({
+          ...p,
+          maxAmps: Math.max(20, Math.ceil(solarAmps * 1.5))
+        }))
+      }));
+      return;
+    }
+
+    const preset = panelPresets.find((p) => p.id === presetId);
+    if (!preset) return;
+    const next = buildSolarPanelDataFromPreset(preset, qty, wiring);
+    onUpdateNodeData(selectedNode.id, (prev) => ({
+      ...prev,
+      label: next.label,
+      subtitle: next.subtitle,
+      voltage: next.voltage,
+      watts: next.watts,
+      amps: next.amps,
+      solarPanelPresetId: next.solarPanelPresetId,
+      solarPanelQty: next.solarPanelQty,
+      solarPanelWiring: next.solarPanelWiring,
+      ports: prev.ports.map((p) => ({
+        ...p,
+        maxAmps: next.suggestedMaxAmps
+      }))
+    }));
+  };
 
   const connectedEdges = edges.filter(
     (e) => e.source === selectedNode.id || e.target === selectedNode.id
@@ -76,18 +193,21 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
   const handleAddPort = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPortLabel.trim()) return;
+    const parsedVoltage = newPortVoltage ? parseFloat(newPortVoltage) : undefined;
     const port: ElectricalPort = {
       id: `port_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       label: newPortLabel.trim(),
       polarity: newPortPolarity,
       side: isBusbar ? 'left' : newPortSide,
-      direction: isBusbar ? 'bidirectional' : newPortDir
+      direction: isBusbar ? 'bidirectional' : newPortDir,
+      voltage: parsedVoltage && parsedVoltage > 0 ? parsedVoltage : undefined
     };
     onUpdateNodeData(selectedNode.id, (prev) => ({
       ...prev,
       ports: [...prev.ports, port]
     }));
     setNewPortLabel('');
+    setNewPortVoltage('');
   };
 
   return (
@@ -124,6 +244,329 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
             🗑️ Excluir
           </button>
         </div>
+
+        {isSolarPanelNode && (
+          <div
+            style={{
+              padding: '8px',
+              borderRadius: '6px',
+              background: 'rgba(245, 158, 11, 0.08)',
+              border: '1px solid rgba(245, 158, 11, 0.35)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '10px', fontWeight: 800, color: '#fbbf24' }}>
+                ☀️ Preset da Placa Solar
+              </span>
+              <button
+                type="button"
+                onClick={() => openModal('panel-presets')}
+                title="Abrir catálogo / criar presets de placas solares"
+                style={{
+                  background: 'rgba(245, 158, 11, 0.16)',
+                  border: '1px solid rgba(245, 158, 11, 0.4)',
+                  color: '#fde68a',
+                  borderRadius: '4px',
+                  padding: '2px 6px',
+                  fontSize: '9px',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                ⚙️ Presets...
+              </button>
+            </div>
+
+            <select
+              value={selectedNode.data.solarPanelPresetId || ''}
+              onChange={(e) => {
+                const pid = e.target.value;
+                applySolarPresetSelection(
+                  pid,
+                  selectedNode.data.solarPanelQty ?? 1,
+                  selectedNode.data.solarPanelWiring ?? 'parallel'
+                );
+              }}
+              style={{
+                width: '100%',
+                padding: '5px 6px',
+                borderRadius: '5px',
+                background: 'rgba(2, 6, 23, 0.9)',
+                border: '1px solid rgba(245, 158, 11, 0.4)',
+                color: '#fef3c7',
+                fontSize: '10.5px',
+                fontWeight: 600
+              }}
+            >
+              <option value="">
+                🏠 Arranjo do Teto ({energyStats.panelCount}x · {energyStats.nominalPowerW}W)
+              </option>
+              {panelPresets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  ☀️ {p.name} ({p.powerWatts}W · {p.vmp}V · {p.imp}A)
+                </option>
+              ))}
+            </select>
+
+            {selectedSolarPreset && (
+              <>
+                <div style={{ display: 'grid', gridTemplateColumns: '0.8fr 1.2fr', gap: '5px' }}>
+                  <label style={{ fontSize: '9px', color: '#cbd5e1' }}>
+                    Qtd. Placas
+                    <input
+                      type="number"
+                      min="1"
+                      max="24"
+                      step="1"
+                      value={selectedNode.data.solarPanelQty ?? 1}
+                      onChange={(e) => {
+                        const qty = Math.max(1, Math.min(24, parseInt(e.target.value) || 1));
+                        applySolarPresetSelection(
+                          selectedSolarPreset.id,
+                          qty,
+                          selectedNode.data.solarPanelWiring ?? 'parallel'
+                        );
+                      }}
+                      style={{
+                        width: '100%',
+                        marginTop: '2px',
+                        padding: '3px 5px',
+                        borderRadius: '4px',
+                        background: 'rgba(2, 6, 23, 0.9)',
+                        border: '1px solid rgba(148, 163, 184, 0.25)',
+                        color: '#fff',
+                        fontSize: '10.5px'
+                      }}
+                    />
+                  </label>
+                  <label style={{ fontSize: '9px', color: '#cbd5e1' }}>
+                    Ligação do Grupo
+                    <select
+                      value={selectedNode.data.solarPanelWiring ?? 'parallel'}
+                      disabled={(selectedNode.data.solarPanelQty ?? 1) <= 1}
+                      onChange={(e) => {
+                        const wiring = e.target.value as 'parallel' | 'series';
+                        applySolarPresetSelection(
+                          selectedSolarPreset.id,
+                          selectedNode.data.solarPanelQty ?? 1,
+                          wiring
+                        );
+                      }}
+                      style={{
+                        width: '100%',
+                        marginTop: '2px',
+                        padding: '3px 4px',
+                        borderRadius: '4px',
+                        background: 'rgba(2, 6, 23, 0.9)',
+                        border: '1px solid rgba(148, 163, 184, 0.25)',
+                        color: '#fff',
+                        fontSize: '10px',
+                        opacity: (selectedNode.data.solarPanelQty ?? 1) <= 1 ? 0.5 : 1
+                      }}
+                    >
+                      <option value="parallel">Paralelo (soma A)</option>
+                      <option value="series">Série (soma V)</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div
+                  style={{
+                    fontSize: '9px',
+                    color: '#fde68a',
+                    background: 'rgba(2, 6, 23, 0.55)',
+                    padding: '4px 6px',
+                    borderRadius: '4px',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '6px'
+                  }}
+                >
+                  <span>Vmp: <strong>{selectedSolarPreset.vmp}V</strong></span>
+                  <span>Voc: <strong>{selectedSolarPreset.voc}V</strong></span>
+                  <span>Imp: <strong>{selectedSolarPreset.imp}A</strong></span>
+                  <span>Isc: <strong>{selectedSolarPreset.isc}A</strong></span>
+                </div>
+              </>
+            )}
+
+            {/* Modo de Saída MC4 */}
+            <div
+              style={{
+                marginTop: '4px',
+                paddingTop: '6px',
+                borderTop: '1px dashed rgba(245, 158, 11, 0.3)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '5px'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '9.5px', fontWeight: 700, color: '#fde68a' }}>
+                  Conexões MC4 ({effectivePanelCount} Painéis):
+                </span>
+                <span style={{ fontSize: '8.5px', color: isIndividualSolar ? '#4ade80' : '#94a3b8' }}>
+                  {isIndividualSolar ? `${effectivePanelCount}x Pares MC4` : '1 Par Combinado'}
+                </span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                <button
+                  type="button"
+                  onClick={() => handleToggleSolarOutputMode('individual')}
+                  style={{
+                    padding: '5px 4px',
+                    borderRadius: '4px',
+                    fontSize: '9.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: isIndividualSolar
+                      ? 'rgba(245, 158, 11, 0.35)'
+                      : 'rgba(2, 6, 23, 0.6)',
+                    border: isIndividualSolar
+                      ? '1.5px solid #fbbf24'
+                      : '1px solid rgba(148, 163, 184, 0.3)',
+                    color: isIndividualSolar ? '#fef3c7' : '#94a3b8'
+                  }}
+                >
+                  ⚡ {effectivePanelCount}x Conexões MC4
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleSolarOutputMode('combined')}
+                  style={{
+                    padding: '5px 4px',
+                    borderRadius: '4px',
+                    fontSize: '9.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: !isIndividualSolar
+                      ? 'rgba(56, 189, 248, 0.3)'
+                      : 'rgba(2, 6, 23, 0.6)',
+                    border: !isIndividualSolar
+                      ? '1.5px solid #38bdf8'
+                      : '1px solid rgba(148, 163, 184, 0.3)',
+                    color: !isIndividualSolar ? '#e0f2fe' : '#94a3b8'
+                  }}
+                >
+                  🔗 1 Par Combinado
+                </button>
+              </div>
+              <div style={{ fontSize: '8.5px', color: '#94a3b8', lineHeight: '1.25' }}>
+                {isIndividualSolar
+                  ? `Fornece ${effectivePanelCount} saídas (+ Placa 1..${effectivePanelCount}) e ${effectivePanelCount} saídas (- Placa 1..${effectivePanelCount}) MC4 individuais (~${Math.round((selectedNode.data.watts || 800) / effectivePanelCount)}W cada), prontas para ligar no Conector MC4 Ramo Y.`
+                  : 'Fornece apenas 1 par combinado (+ FV Solar e - FV Solar) com toda a potência consolidada do arranjo.'}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {isMc4Splitter && (
+          <div
+            style={{
+              padding: '8px',
+              borderRadius: '6px',
+              background: 'rgba(56, 189, 248, 0.08)',
+              border: '1px solid rgba(56, 189, 248, 0.35)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px'
+            }}
+          >
+            <span style={{ fontSize: '10px', fontWeight: 800, color: '#38bdf8' }}>
+              🔀 Configuração do Conector MC4 Ramo Y
+            </span>
+
+            {/* Vias */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+              <span style={{ fontSize: '9px', color: '#cbd5e1' }}>
+                Entradas (Vias em Paralelo):
+              </span>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px' }}>
+                {[2, 4, 6, 8].map((ways) => (
+                  <button
+                    key={ways}
+                    type="button"
+                    onClick={() => handleSetMc4Ways(ways)}
+                    style={{
+                      padding: '4px 2px',
+                      borderRadius: '4px',
+                      fontSize: '9.5px',
+                      fontWeight: currentMc4Ways === ways ? 800 : 600,
+                      cursor: 'pointer',
+                      background:
+                        currentMc4Ways === ways
+                          ? 'rgba(56, 189, 248, 0.35)'
+                          : 'rgba(2, 6, 23, 0.6)',
+                      border:
+                        currentMc4Ways === ways
+                          ? '1.5px solid #38bdf8'
+                          : '1px solid rgba(148, 163, 184, 0.25)',
+                      color: currentMc4Ways === ways ? '#ffffff' : '#94a3b8'
+                    }}
+                  >
+                    {ways} Vias
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Polaridade */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+              <span style={{ fontSize: '9px', color: '#cbd5e1' }}>
+                Polaridade deste Conector:
+              </span>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                <button
+                  type="button"
+                  onClick={() => handleSetMc4Polarity('pos')}
+                  style={{
+                    padding: '4px',
+                    borderRadius: '4px',
+                    fontSize: '9.5px',
+                    fontWeight: currentMc4Polarity === 'pos' ? 800 : 600,
+                    cursor: 'pointer',
+                    background:
+                      currentMc4Polarity === 'pos'
+                        ? 'rgba(239, 68, 68, 0.3)'
+                        : 'rgba(2, 6, 23, 0.6)',
+                    border:
+                      currentMc4Polarity === 'pos'
+                        ? '1.5px solid #ef4444'
+                        : '1px solid rgba(148, 163, 184, 0.25)',
+                    color: currentMc4Polarity === 'pos' ? '#fca5a5' : '#94a3b8'
+                  }}
+                >
+                  + Positivo (Vermelho)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetMc4Polarity('neg')}
+                  style={{
+                    padding: '4px',
+                    borderRadius: '4px',
+                    fontSize: '9.5px',
+                    fontWeight: currentMc4Polarity === 'neg' ? 800 : 600,
+                    cursor: 'pointer',
+                    background:
+                      currentMc4Polarity === 'neg'
+                        ? 'rgba(59, 130, 246, 0.3)'
+                        : 'rgba(2, 6, 23, 0.6)',
+                    border:
+                      currentMc4Polarity === 'neg'
+                        ? '1.5px solid #3b82f6'
+                        : '1px solid rgba(148, 163, 184, 0.25)',
+                    color: currentMc4Polarity === 'neg' ? '#93c5fd' : '#94a3b8'
+                  }}
+                >
+                  - Negativo (Preto)
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <label style={{ fontSize: '10px', color: '#94a3b8' }}>
           Nome
@@ -366,9 +809,26 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                       </div>
                     </div>
 
-                    {/* Edição rápida de Bitola, Comprimento e Polaridade direto no Componente */}
+                    {edge.data?.isOverloaded && edge.data.overloadWarning && (
+                      <div
+                        style={{
+                          padding: '4px 6px',
+                          borderRadius: '4px',
+                          background: 'rgba(239, 68, 68, 0.2)',
+                          border: '1px solid rgba(239, 68, 68, 0.5)',
+                          color: '#fecaca',
+                          fontSize: '9px',
+                          fontWeight: 700,
+                          lineHeight: 1.3
+                        }}
+                      >
+                        ⚠️ {edge.data.overloadWarning}
+                      </div>
+                    )}
+
+                    {/* Edição rápida de Bitola, Comprimento, Tensão e Polaridade direto no Componente */}
                     {onUpdateEdgeData && (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.9fr 1fr', gap: '4px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
                         <label style={{ fontSize: '8.5px', color: '#94a3b8' }}>
                           Bitola (mm²)
                           <select
@@ -427,6 +887,47 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                               fontSize: '9.5px'
                             }}
                           />
+                        </label>
+
+                        <label style={{ fontSize: '8.5px', color: '#94a3b8' }}>
+                          Tensão (V)
+                          <select
+                            value={edge.data?.isManualVoltage ? String(edge.data.voltage) : 'auto'}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              if (raw === 'auto') {
+                                onUpdateEdgeData(edge.id, (prev) => ({
+                                  ...prev,
+                                  isManualVoltage: false
+                                }));
+                              } else {
+                                const v = parseFloat(raw) || 12;
+                                onUpdateEdgeData(edge.id, (prev) => ({
+                                  ...prev,
+                                  voltage: v,
+                                  isManualVoltage: true
+                                }));
+                              }
+                            }}
+                            style={{
+                              width: '100%',
+                              marginTop: '1px',
+                              padding: '2px 3px',
+                              borderRadius: '4px',
+                              background: 'rgba(2, 6, 23, 0.9)',
+                              border: `1px solid ${edge.data?.hasVoltageMismatch ? 'rgba(239, 68, 68, 0.7)' : 'rgba(148, 163, 184, 0.25)'}`,
+                              color: edge.data?.hasVoltageMismatch ? '#fca5a5' : '#fbbf24',
+                              fontSize: '9.5px',
+                              fontWeight: 700
+                            }}
+                          >
+                            <option value="auto">Auto ({edge.data?.voltage ?? 12.8}V)</option>
+                            {STANDARD_ELECTRICAL_VOLTAGES.map((v) => (
+                              <option key={v.value} value={String(v.value)}>
+                                {v.label}
+                              </option>
+                            ))}
+                          </select>
                         </label>
 
                         <label style={{ fontSize: '8.5px', color: '#94a3b8' }}>
@@ -531,6 +1032,21 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                         }}
                       />
                       <span style={{ color: '#e2e8f0', fontWeight: isEditing ? 700 : 500 }}>{port.label}</span>
+                      {port.voltage && port.voltage > 0 && (
+                        <span
+                          style={{
+                            color: '#fbbf24',
+                            background: 'rgba(245, 158, 11, 0.14)',
+                            border: '1px solid rgba(245, 158, 11, 0.35)',
+                            borderRadius: '3px',
+                            padding: '0 4px',
+                            fontSize: '8.5px',
+                            fontWeight: 700
+                          }}
+                        >
+                          {port.voltage}V
+                        </span>
+                      )}
                       {port.connectorType && (
                         <span
                           style={{
@@ -636,20 +1152,49 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                         borderTop: '1px solid rgba(148, 163, 184, 0.15)'
                       }}
                     >
-                      <input
-                        type="text"
-                        value={port.label}
-                        onChange={(e) => handleUpdatePort(port.id, { label: e.target.value })}
-                        placeholder="Nome do terminal"
-                        style={{
-                          padding: '3px 6px',
-                          borderRadius: '4px',
-                          background: 'rgba(2, 6, 23, 0.9)',
-                          border: '1px solid rgba(56, 189, 248, 0.35)',
-                          color: '#fff',
-                          fontSize: '10px'
-                        }}
-                      />
+                      <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '4px' }}>
+                        <input
+                          type="text"
+                          value={port.label}
+                          onChange={(e) => handleUpdatePort(port.id, { label: e.target.value })}
+                          placeholder="Nome do terminal"
+                          style={{
+                            padding: '3px 6px',
+                            borderRadius: '4px',
+                            background: 'rgba(2, 6, 23, 0.9)',
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            color: '#fff',
+                            fontSize: '10px',
+                            minWidth: 0
+                          }}
+                        />
+                        <select
+                          value={port.voltage ? String(port.voltage) : 'auto'}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            handleUpdatePort(port.id, {
+                              voltage: raw === 'auto' ? undefined : parseFloat(raw)
+                            });
+                          }}
+                          title="Tensão nominal deste pino/terminal"
+                          style={{
+                            padding: '3px',
+                            borderRadius: '4px',
+                            background: 'rgba(2, 6, 23, 0.9)',
+                            border: '1px solid rgba(245, 158, 11, 0.35)',
+                            color: '#fbbf24',
+                            fontSize: '9.5px',
+                            fontWeight: 700
+                          }}
+                        >
+                          <option value="auto">Auto ({selectedNode.data.voltage}V)</option>
+                          {STANDARD_ELECTRICAL_VOLTAGES.map((v) => (
+                            <option key={v.value} value={String(v.value)}>
+                              {v.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                       <div style={{ display: 'grid', gridTemplateColumns: isBusbar ? '1fr' : '1fr 1fr 1fr', gap: '4px' }}>
                         <select
                           value={port.polarity}
@@ -767,20 +1312,44 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
               paddingTop: '6px'
             }}
           >
-            <input
-              type="text"
-              placeholder="Novo pino (ex: + 12V Aux)"
-              value={newPortLabel}
-              onChange={(e) => setNewPortLabel(e.target.value)}
-              style={{
-                padding: '4px 6px',
-                borderRadius: '4px',
-                background: 'rgba(15, 23, 42, 0.9)',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
-                color: '#fff',
-                fontSize: '10px'
-              }}
-            />
+            <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '4px' }}>
+              <input
+                type="text"
+                placeholder="Novo pino (ex: + 12V Aux)"
+                value={newPortLabel}
+                onChange={(e) => setNewPortLabel(e.target.value)}
+                style={{
+                  padding: '4px 6px',
+                  borderRadius: '4px',
+                  background: 'rgba(15, 23, 42, 0.9)',
+                  border: '1px solid rgba(148, 163, 184, 0.25)',
+                  color: '#fff',
+                  fontSize: '10px',
+                  minWidth: 0
+                }}
+              />
+              <select
+                value={newPortVoltage}
+                onChange={(e) => setNewPortVoltage(e.target.value)}
+                title="Voltagem do novo pino"
+                style={{
+                  padding: '4px 4px',
+                  borderRadius: '4px',
+                  background: 'rgba(15, 23, 42, 0.9)',
+                  border: '1px solid rgba(245, 158, 11, 0.35)',
+                  color: '#fbbf24',
+                  fontSize: '9.5px',
+                  fontWeight: 700
+                }}
+              >
+                <option value="">Auto ({selectedNode.data.voltage}V)</option>
+                {STANDARD_ELECTRICAL_VOLTAGES.map((v) => (
+                  <option key={v.value} value={String(v.value)}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: isBusbar ? '1fr' : '1fr 1fr 1fr', gap: '4px' }}>
               <select
                 value={newPortPolarity}

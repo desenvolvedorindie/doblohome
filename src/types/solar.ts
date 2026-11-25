@@ -27,7 +27,12 @@ export interface WaterTankConfig {
   enabled: boolean;    // Checkbox: inclui 2 canos de 200mm (1 de cada lado)
   lengthMm: number;    // Comprimento de cada cano em mm (limite máx = 2200mm, comprimento da base da estrutura)
   diameterMm: number;  // Diâmetro do cano em mm (200mm)
-  connectionPosition?: 'front' | 'rear'; // Posição da conexão/bocal: 'front' (dianteira) | 'rear' (traseira)
+  connectionPosition?: 'front' | 'rear'; // Posição da conexão/curva U: 'front' (dianteira) | 'rear' (traseira)
+  inletLocation?: 'transverse' | 'lateral'; // Local do cano T: 'transverse' (travessa frontal/traseira) | 'lateral' (no cano lateral)
+  connectionSide?: 'left' | 'center' | 'right'; // Lado da entrada de água (cano T): 'left' (motorista) | 'center' (centro) | 'right' (passageiro)
+  teeOffsetMm?: number; // Ajuste fino opcional de posição lateral do Tê em mm (-X esquerda, +X direita)
+  lateralTeePosition?: 'front' | 'middle' | 'rear'; // Posição ao longo da lateral: 'front' (dianteira) | 'middle' (meio) | 'rear' (traseira)
+  lateralTeeOffsetMm?: number; // Ajuste fino longitudinal no cano lateral em mm
 }
 
 export interface CargoBoxPreset {

@@ -1,13 +1,93 @@
 import * as THREE from 'three';
-import { InternalBoxItem, BoxSlideDirection } from '../../types';
+import { InternalBoxItem, BoxSlideDirection, getAvailableSlideDirections } from '../../types';
 import {
   getBoxThickness,
   getWoodMaterialName,
   getUpperCabinetExclusionZones,
   addPerforatedPanel,
+  addTopPanel,
   addPanel,
   buildHollowBox
 } from './BoxGeometryHelpers';
+
+function createDrawerHandleGroup(
+  widthM: number,
+  direction: BoxSlideDirection,
+  posX: number,
+  posY: number,
+  posZ: number,
+  box: InternalBoxItem,
+  container: THREE.Group
+): THREE.Group {
+  const handleGroup = new THREE.Group();
+  handleGroup.name = `DrawerHandle_${box.id}`;
+  handleGroup.position.set(posX, posY, posZ);
+
+  const handleMat = new THREE.MeshStandardMaterial({
+    color: 0xdbeafe,
+    metalness: 0.88,
+    roughness: 0.22
+  });
+
+  const isTransverse = direction === 'left' || direction === 'right';
+  const span = Math.max(0.12, Math.min(0.24, widthM * 0.45));
+  const standoffDist = 0.024; // 24mm de projeção ergonômica
+  const barThick = 0.014;
+  const postThick = 0.012;
+  const halfSpan = span / 2 - postThick / 2;
+
+  // Barra de pega
+  const barGeo = isTransverse
+    ? new THREE.BoxGeometry(barThick, barThick, span)
+    : new THREE.BoxGeometry(span, barThick, barThick);
+  const barMesh = new THREE.Mesh(barGeo, handleMat);
+
+  // Dois postes/suportes de ancoragem
+  const postGeo = isTransverse
+    ? new THREE.BoxGeometry(standoffDist, postThick, postThick)
+    : new THREE.BoxGeometry(postThick, postThick, standoffDist);
+  const post1 = new THREE.Mesh(postGeo, handleMat);
+  const post2 = new THREE.Mesh(postGeo, handleMat);
+
+  if (direction === 'rear') {
+    barMesh.position.set(0, 0, -standoffDist);
+    post1.position.set(halfSpan, 0, -standoffDist / 2);
+    post2.position.set(-halfSpan, 0, -standoffDist / 2);
+  } else if (direction === 'front') {
+    barMesh.position.set(0, 0, standoffDist);
+    post1.position.set(halfSpan, 0, standoffDist / 2);
+    post2.position.set(-halfSpan, 0, standoffDist / 2);
+  } else if (direction === 'left') {
+    barMesh.position.set(standoffDist, 0, 0);
+    post1.position.set(standoffDist / 2, 0, halfSpan);
+    post2.position.set(standoffDist / 2, 0, -halfSpan);
+  } else {
+    barMesh.position.set(-standoffDist, 0, 0);
+    post1.position.set(-standoffDist / 2, 0, halfSpan);
+    post2.position.set(-standoffDist / 2, 0, -halfSpan);
+  }
+
+  const uData = {
+    isInternalBox: true,
+    isHardware: true,
+    boxId: box.id,
+    boxRoot: container,
+    moduleName: box.name,
+    partLabel: `${box.name} • Puxador Metálico Náutico`,
+    category: '🔩 Ferragens de Gaveteiros e Bandejas'
+  };
+
+  handleGroup.userData = uData;
+  barMesh.userData = uData;
+  post1.userData = uData;
+  post2.userData = uData;
+
+  handleGroup.add(barMesh);
+  handleGroup.add(post1);
+  handleGroup.add(post2);
+
+  return handleGroup;
+}
 
 export class DrawerBuilder {
   buildDrawerModule(
@@ -18,7 +98,8 @@ export class DrawerBuilder {
     mat: THREE.Material,
     box: InternalBoxItem,
     isSelected: boolean,
-    isOpen: boolean
+    isOpen: boolean,
+    allBoxes?: InternalBoxItem[]
   ) {
     const tConfig = getBoxThickness(box);
     const tTop = tConfig.top;
@@ -48,7 +129,12 @@ export class DrawerBuilder {
     });
 
     const isSlideTray = box.type === 'slide_tray' || box.drawerMode === 'slide_tray';
-    const slideDir: BoxSlideDirection = box.slideDirection || 'rear';
+    let slideDir: BoxSlideDirection = box.slideDirection || 'rear';
+    if (!box.slideDirection && allBoxes && allBoxes.length > 0) {
+      const availableDirs = getAvailableSlideDirections(box, allBoxes);
+      const firstFree = availableDirs.find((d) => d.isAvailable)?.direction;
+      if (firstFree) slideDir = firstFree;
+    }
     const isTransverse = slideDir === 'left' || slideDir === 'right';
 
     const hasTop = box.panels?.top ?? true;
@@ -114,16 +200,11 @@ export class DrawerBuilder {
       const hasCabExcl = exclusionZones.length > 0;
       const topLabel = hasCabExcl
         ? `${box.name} • Tampo Superior Vazado CNC c/ Apoio do Aéreo (${tTopMm}mm)`
-        : `${box.name} • Tampo Superior Vazado (${tTopMm}mm)`;
-      if (box.topPerforated) {
-        addPerforatedPanel(container, topBottomW, tTop, panelLengthZ, topBottomX, h / 2 - tTop / 2, backOffsetZ, cabinetMat, edgeMat, box.id, container, topLabel, box, {
-          thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top'
-        });
-      } else {
-        addPanel(container, topBottomW, tTop, panelLengthZ, topBottomX, h / 2 - tTop / 2, backOffsetZ, cabinetMat, edgeMat, box.id, container, `${box.name} • Tampo Superior (${Math.round(topBottomW * 1000)}×${Math.round(panelLengthZ * 1000)}×${tTopMm}mm)`, {
-          thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
-        });
-      }
+        : `${box.name} • Tampo Superior (${Math.round(topBottomW * 1000)}×${Math.round(panelLengthZ * 1000)}×${tTopMm}mm)`;
+
+      addTopPanel(container, topBottomW, tTop, panelLengthZ, topBottomX, h / 2 - tTop / 2, backOffsetZ, cabinetMat, edgeMat, box.id, container, topLabel, box, {
+        thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
+      });
     }
     // Fundo inferior próprio da carcaça
     if (hasBottom) {
@@ -178,29 +259,36 @@ export class DrawerBuilder {
     const drawerGroup = new THREE.Group();
     drawerGroup.name = 'DrawerSlide';
 
-    const clearance = 0.012;
+    // Padrão técnico industrial e de marcenaria para corrediças telescópicas (H45 / H35 / H53 reforçada):
+    // Cada corrediça telescópica tem espessura de 12.7 mm (1/2"), exigindo folga de trabalho de 13 mm em cada lado.
+    // Folga total descontada da carcaça para a bandeja/gaveta = 26 mm (13 mm de cada lado).
+    const SLIDE_CLEARANCE_PER_SIDE = 0.013; // 13 mm por lado
+    const SLIDE_CLEARANCE_TOTAL = SLIDE_CLEARANCE_PER_SIDE * 2; // 26 mm total
+    const VERTICAL_CLEARANCE = 0.012; // 12 mm de folga vertical para deslizamento suave sem atrito no piso/tampo
+    const DEPTH_CLEARANCE = 0.015; // 15 mm de recuo de profundidade para o batente/fundo
+
     let slideOffsetX = 0;
     let slideOffsetZ = 0;
     let dW = 0;
     let dL = 0;
-    const dH = Math.max(0.05, sideH - clearance);
+    const dH = Math.max(0.05, sideH - VERTICAL_CLEARANCE);
 
     if (slideDir === 'rear') {
       slideOffsetZ = isOpen ? -l * 0.75 : 0;
-      dW = Math.max(0.05, cabInnerW - clearance);
-      dL = Math.max(0.05, cabInnerL - 0.01);
+      dW = Math.max(0.05, cabInnerW - SLIDE_CLEARANCE_TOTAL);
+      dL = Math.max(0.05, cabInnerL - DEPTH_CLEARANCE);
     } else if (slideDir === 'front') {
       slideOffsetZ = isOpen ? l * 0.75 : 0;
-      dW = Math.max(0.05, cabInnerW - clearance);
-      dL = Math.max(0.05, cabInnerL - 0.01);
+      dW = Math.max(0.05, cabInnerW - SLIDE_CLEARANCE_TOTAL);
+      dL = Math.max(0.05, cabInnerL - DEPTH_CLEARANCE);
     } else if (slideDir === 'left') {
       slideOffsetX = isOpen ? w * 0.75 : 0;
-      dW = Math.max(0.05, cabInnerW - 0.01);
-      dL = Math.max(0.05, cabInnerL - clearance);
+      dW = Math.max(0.05, cabInnerW - DEPTH_CLEARANCE);
+      dL = Math.max(0.05, cabInnerL - SLIDE_CLEARANCE_TOTAL);
     } else { // 'right'
       slideOffsetX = isOpen ? -w * 0.75 : 0;
-      dW = Math.max(0.05, cabInnerW - 0.01);
-      dL = Math.max(0.05, cabInnerL - clearance);
+      dW = Math.max(0.05, cabInnerW - DEPTH_CLEARANCE);
+      dL = Math.max(0.05, cabInnerL - SLIDE_CLEARANCE_TOTAL);
     }
 
     drawerGroup.position.set(slideOffsetX, 0, slideOffsetZ);
@@ -260,63 +348,88 @@ export class DrawerBuilder {
         thicknessMm: tTrayMm, woodMaterial: woodMat, moduleName: box.name, partType: 'tray', material: `${woodMat} ${tTrayMm}mm`
       });
 
-      // Puxador embutido na aba frontal de abertura
-      const handleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.2 });
-      let handleMesh: THREE.Mesh;
-      if (slideDir === 'rear') {
-        const handleGeo = new THREE.BoxGeometry(Math.min(0.20, dW * 0.4), 0.020, 0.015);
-        handleMesh = new THREE.Mesh(handleGeo, handleMat);
-        handleMesh.position.set(0, trayY + tTray / 2 + lipH / 2, -dL / 2 - 0.01);
-      } else if (slideDir === 'front') {
-        const handleGeo = new THREE.BoxGeometry(Math.min(0.20, dW * 0.4), 0.020, 0.015);
-        handleMesh = new THREE.Mesh(handleGeo, handleMat);
-        handleMesh.position.set(0, trayY + tTray / 2 + lipH / 2, dL / 2 + 0.01);
-      } else if (slideDir === 'left') {
-        const handleGeo = new THREE.BoxGeometry(0.015, 0.020, Math.min(0.20, dL * 0.4));
-        handleMesh = new THREE.Mesh(handleGeo, handleMat);
-        handleMesh.position.set(dW / 2 + 0.01, trayY + tTray / 2 + lipH / 2, 0);
-      } else { // 'right'
-        const handleGeo = new THREE.BoxGeometry(0.015, 0.020, Math.min(0.20, dL * 0.4));
-        handleMesh = new THREE.Mesh(handleGeo, handleMat);
-        handleMesh.position.set(-dW / 2 - 0.01, trayY + tTray / 2 + lipH / 2, 0);
+      // Puxador náutico metálico montado na aba de abertura da bandeja (opcional, padrão true)
+      const hasHandle = box.drawerHandle ?? true;
+      if (hasHandle) {
+        let handleGroup: THREE.Group;
+        const handleY = trayY + tTray / 2 + lipH / 2;
+        if (slideDir === 'rear') {
+          handleGroup = createDrawerHandleGroup(dW, 'rear', 0, handleY, -dL / 2, box, container);
+        } else if (slideDir === 'front') {
+          handleGroup = createDrawerHandleGroup(dW, 'front', 0, handleY, dL / 2, box, container);
+        } else if (slideDir === 'left') {
+          handleGroup = createDrawerHandleGroup(dL, 'left', dW / 2, handleY, 0, box, container);
+        } else { // 'right'
+          handleGroup = createDrawerHandleGroup(dL, 'right', -dW / 2, handleY, 0, box, container);
+        }
+        drawerBodyGroup.add(handleGroup);
       }
-      handleMesh.userData = {
-        isInternalBox: true,
-        isHardware: true,
-        boxId: box.id,
-        boxRoot: container,
-        moduleName: box.name,
-        partLabel: `${box.name} • Puxador Metálico Embutido`,
-        category: '🔩 Ferragens de Gaveteiros e Bandejas'
-      };
-      drawerBodyGroup.add(handleMesh);
 
-      // Par de corrediças telescópicas pesadas com trava de fim de curso
+      // Par de corrediças telescópicas pesadas H45 com trava (espessura 12.7mm no vão de 13mm)
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.92, roughness: 0.28 });
+      const railAccentMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.4 });
+      const railThickness = 0.0127; // 12.7mm (1/2" padrão industrial de corrediça telescópica pesada)
+      const railHeight = 0.045; // 45mm de altura (perfil H45)
+      const railY = trayY + lipH / 2;
+
       if (!isTransverse) {
-        [-dW / 2 - 0.005, dW / 2 + 0.005].forEach((railX, idx) => {
-          const railGeo = new THREE.BoxGeometry(0.008, 0.035, dL);
-          const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.3 });
+        // Deslizamento Longitudinal: corrediças nas laterais esquerda e direita alojadas no vão de 13mm
+        [-1, 1].forEach((dir, idx) => {
+          const railGroup = new THREE.Group();
+          railGroup.name = `TelescopicSlide_${dir === -1 ? 'Right' : 'Left'}`;
+
+          const posX = dir * (dW / 2 + SLIDE_CLEARANCE_PER_SIDE / 2);
+          railGroup.position.set(posX, railY, 0);
+
+          // Perfil de aço zincado
+          const railGeo = new THREE.BoxGeometry(railThickness, railHeight, dL);
           const railMesh = new THREE.Mesh(railGeo, railMat);
-          railMesh.position.set(railX, trayY + 0.02, 0);
-          railMesh.userData = {
+          railGroup.add(railMesh);
+
+          // Canaleta interna com rolamentos de esferas
+          const grooveGeo = new THREE.BoxGeometry(0.002, railHeight * 0.35, dL);
+          const grooveMesh = new THREE.Mesh(grooveGeo, railAccentMat);
+          grooveMesh.position.set(dir * 0.004, 0, 0);
+          railGroup.add(grooveMesh);
+
+          // Gatilho de trava de fim de curso
+          const lockTriggerGeo = new THREE.BoxGeometry(0.006, 0.018, 0.020);
+          const lockTriggerMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.2, roughness: 0.6 });
+          const lockTriggerMesh = new THREE.Mesh(lockTriggerGeo, lockTriggerMat);
+          lockTriggerMesh.position.set(0, -railHeight * 0.2, slideDir === 'rear' ? -dL / 2 + 0.015 : dL / 2 - 0.015);
+          railGroup.add(lockTriggerMesh);
+
+          railGroup.userData = {
             isHardware: true,
-            partLabel: `Par de Corrediças Telescópicas Reforçadas 45kg c/ Trava (${idx === 0 ? 'Esq.' : 'Dir.'})`,
+            partLabel: `Par de Corrediças Telescópicas Reforçadas 45kg c/ Trava (${idx === 0 ? 'Dir.' : 'Esq.'}) • Folga 13mm`,
             category: '🔩 Ferragens de Gaveteiros e Bandejas'
           };
-          drawerBodyGroup.add(railMesh);
+          drawerBodyGroup.add(railGroup);
         });
       } else {
-        [-dL / 2 - 0.005, dL / 2 + 0.005].forEach((railZ, idx) => {
-          const railGeo = new THREE.BoxGeometry(dW, 0.035, 0.008);
-          const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.3 });
+        // Deslizamento Transversal: corrediças na frente e atrás alojadas no vão de 13mm
+        [-1, 1].forEach((dir, idx) => {
+          const railGroup = new THREE.Group();
+          railGroup.name = `TelescopicSlide_${dir === -1 ? 'Rear' : 'Front'}`;
+
+          const posZ = dir * (dL / 2 + SLIDE_CLEARANCE_PER_SIDE / 2);
+          railGroup.position.set(0, railY, posZ);
+
+          const railGeo = new THREE.BoxGeometry(dW, railHeight, railThickness);
           const railMesh = new THREE.Mesh(railGeo, railMat);
-          railMesh.position.set(0, trayY + 0.02, railZ);
-          railMesh.userData = {
+          railGroup.add(railMesh);
+
+          const grooveGeo = new THREE.BoxGeometry(dW, railHeight * 0.35, 0.002);
+          const grooveMesh = new THREE.Mesh(grooveGeo, railAccentMat);
+          grooveMesh.position.set(0, 0, dir * 0.004);
+          railGroup.add(grooveMesh);
+
+          railGroup.userData = {
             isHardware: true,
-            partLabel: `Par de Corrediças Telescópicas Reforçadas 45kg c/ Trava (${idx === 0 ? 'Trás' : 'Frente'})`,
+            partLabel: `Par de Corrediças Telescópicas Reforçadas 45kg c/ Trava (${idx === 0 ? 'Trás' : 'Frente'}) • Folga 13mm`,
             category: '🔩 Ferragens de Gaveteiros e Bandejas'
           };
-          drawerBodyGroup.add(railMesh);
+          drawerBodyGroup.add(railGroup);
         });
       }
     } else {
@@ -356,12 +469,8 @@ export class DrawerBuilder {
         }
       });
 
-      // Frente externa da gaveta e puxador na direção correspondente
-      const handleMat = new THREE.MeshStandardMaterial({
-        color: 0xe2e8f0,
-        metalness: 0.9,
-        roughness: 0.2
-      });
+      // Frente externa da gaveta e puxador náutico na direção correspondente (puxador opcional, padrão true)
+      const hasHandle = box.drawerHandle ?? true;
 
       if (slideDir === 'rear') {
         addPanel(
@@ -379,19 +488,10 @@ export class DrawerBuilder {
           `${box.name} • Frente Externa Gaveta (${tDoorMm}mm)`,
           { thicknessMm: tDoorMm, woodMaterial: woodMat, moduleName: box.name, partType: 'door', material: `${woodMat} ${tDoorMm}mm` }
         );
-        const handleGeo = new THREE.BoxGeometry(Math.min(0.24, dW * 0.5), 0.024, 0.02);
-        const handleMesh = new THREE.Mesh(handleGeo, handleMat);
-        handleMesh.position.set(0, 0, -l / 2 - tDoor - 0.01);
-        handleMesh.userData = {
-          isInternalBox: true,
-          isHardware: true,
-          boxId: box.id,
-          boxRoot: container,
-          moduleName: box.name,
-          partLabel: `${box.name} • Puxador Metálico Embutido`,
-          category: '🔩 Ferragens de Gaveteiros e Bandejas'
-        };
-        drawerGroup.add(handleMesh);
+        if (hasHandle) {
+          const handleGroup = createDrawerHandleGroup(dW, 'rear', 0, 0, -l / 2 - tDoor, box, container);
+          drawerGroup.add(handleGroup);
+        }
       } else if (slideDir === 'front') {
         addPanel(
           drawerGroup,
@@ -408,19 +508,10 @@ export class DrawerBuilder {
           `${box.name} • Frente Externa Gaveta (${tDoorMm}mm)`,
           { thicknessMm: tDoorMm, woodMaterial: woodMat, moduleName: box.name, partType: 'door', material: `${woodMat} ${tDoorMm}mm` }
         );
-        const handleGeo = new THREE.BoxGeometry(Math.min(0.24, dW * 0.5), 0.024, 0.02);
-        const handleMesh = new THREE.Mesh(handleGeo, handleMat);
-        handleMesh.position.set(0, 0, l / 2 + tDoor + 0.01);
-        handleMesh.userData = {
-          isInternalBox: true,
-          isHardware: true,
-          boxId: box.id,
-          boxRoot: container,
-          moduleName: box.name,
-          partLabel: `${box.name} • Puxador Metálico Embutido`,
-          category: '🔩 Ferragens de Gaveteiros e Bandejas'
-        };
-        drawerGroup.add(handleMesh);
+        if (hasHandle) {
+          const handleGroup = createDrawerHandleGroup(dW, 'front', 0, 0, l / 2 + tDoor, box, container);
+          drawerGroup.add(handleGroup);
+        }
       } else if (slideDir === 'left') {
         const doorLeft = box.panelThickness?.door !== undefined ? tDoor : tLeft;
         const doorLeftMm = Math.round(doorLeft * 1000);
@@ -439,19 +530,10 @@ export class DrawerBuilder {
           `${box.name} • Frente Externa Gaveta (${doorLeftMm}mm)`,
           { thicknessMm: doorLeftMm, woodMaterial: woodMat, moduleName: box.name, partType: 'door', material: `${woodMat} ${doorLeftMm}mm` }
         );
-        const handleGeo = new THREE.BoxGeometry(0.02, 0.024, Math.min(0.24, dL * 0.5));
-        const handleMesh = new THREE.Mesh(handleGeo, handleMat);
-        handleMesh.position.set(w / 2 + doorLeft + 0.01, 0, 0);
-        handleMesh.userData = {
-          isInternalBox: true,
-          isHardware: true,
-          boxId: box.id,
-          boxRoot: container,
-          moduleName: box.name,
-          partLabel: `${box.name} • Puxador Metálico Embutido`,
-          category: '🔩 Ferragens de Gaveteiros e Bandejas'
-        };
-        drawerGroup.add(handleMesh);
+        if (hasHandle) {
+          const handleGroup = createDrawerHandleGroup(dL, 'left', w / 2 + doorLeft, 0, 0, box, container);
+          drawerGroup.add(handleGroup);
+        }
       } else { // 'right'
         const doorRight = box.panelThickness?.door !== undefined ? tDoor : tRight;
         const doorRightMm = Math.round(doorRight * 1000);
@@ -470,19 +552,10 @@ export class DrawerBuilder {
           `${box.name} • Frente Externa Gaveta (${doorRightMm}mm)`,
           { thicknessMm: doorRightMm, woodMaterial: woodMat, moduleName: box.name, partType: 'door', material: `${woodMat} ${doorRightMm}mm` }
         );
-        const handleGeo = new THREE.BoxGeometry(0.02, 0.024, Math.min(0.24, dL * 0.5));
-        const handleMesh = new THREE.Mesh(handleGeo, handleMat);
-        handleMesh.position.set(-w / 2 - doorRight - 0.01, 0, 0);
-        handleMesh.userData = {
-          isInternalBox: true,
-          isHardware: true,
-          boxId: box.id,
-          boxRoot: container,
-          moduleName: box.name,
-          partLabel: `${box.name} • Puxador Metálico Embutido`,
-          category: '🔩 Ferragens de Gaveteiros e Bandejas'
-        };
-        drawerGroup.add(handleMesh);
+        if (hasHandle) {
+          const handleGroup = createDrawerHandleGroup(dL, 'right', -w / 2 - doorRight, 0, 0, box, container);
+          drawerGroup.add(handleGroup);
+        }
       }
     }
 

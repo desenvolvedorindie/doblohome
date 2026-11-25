@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { useRackWeightAndHeight } from '../rightpanel/useRackWeightAndHeight';
+import { SyncBadge } from '../auth/SyncBadge';
 import { ViewMode } from '../../types';
 
 const WORKSPACE_NAMES: Record<ViewMode, string> = {
@@ -48,8 +49,7 @@ export const StatusBar: React.FC = () => {
       <div className="ide-statusbar-section">
         <button
           type="button"
-          className="ide-statusbar-btn"
-          style={{ color: '#e5e5e5', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          className="ide-statusbar-btn ide-statusbar-brand"
           onClick={() => openModal('about')}
           title="Sobre o DoblóHome Studio (v1.0.0)"
         >
@@ -68,7 +68,7 @@ export const StatusBar: React.FC = () => {
 
         <div className="ide-statusbar-divider" />
 
-        <div className="ide-statusbar-item" style={{ color: '#a5b4fc' }}>
+        <div className="ide-statusbar-item ide-statusbar-workspace">
           <span>{WORKSPACE_NAMES[viewMode]}</span>
         </div>
 
@@ -77,14 +77,14 @@ export const StatusBar: React.FC = () => {
         {viewMode === 'internal_boxes' ? (
           <div className="ide-statusbar-item">
             <span>
-              Módulos: <strong style={{ color: '#e5e5e5' }}>{internalBoxes.length}</strong>
+              Módulos: <strong>{internalBoxes.length}</strong>
               {selectedBox ? ` · Selecionado: ${selectedBox.name}` : ''}
             </span>
           </div>
         ) : (
           <div className="ide-statusbar-item">
             <span>
-              {materialLabel} · Expansão: <strong style={{ color: '#e5e5e5' }}>{Math.round(expansionProgress * 100)}%</strong>
+              {materialLabel} · Expansão: <strong>{Math.round(expansionProgress * 100)}%</strong>
             </span>
           </div>
         )}
@@ -94,24 +94,20 @@ export const StatusBar: React.FC = () => {
       <div className="ide-statusbar-section">
         <button
           type="button"
-          className="ide-statusbar-btn"
+          className={`ide-statusbar-btn statusbar-b2b ${b2bCharger.isEngineRunning ? 'on' : 'off'}`}
           onClick={toggleB2BEngine}
           title={`Alternar Ignição / Alternador Doblò (B2B ${activeB2bPreset.chargingAmps}A)`}
-          style={{
-            color: b2bCharger.isEngineRunning ? '#4ade80' : '#a3a3a3',
-          }}
         >
-          <span>{b2bCharger.isEngineRunning ? `🚗⚡ Motor +${activeB2bPreset.chargingAmps}A` : '🚗 Motor Off'}</span>
+          <span>{b2bCharger.isEngineRunning ? `🚗⚡ Motor Ligado (+${activeB2bPreset.chargingAmps}A)` : '🚗 Motor Desligado'}</span>
         </button>
 
         <div className="ide-statusbar-divider" />
 
         <button
           type="button"
-          className="ide-statusbar-btn"
+          className="ide-statusbar-btn statusbar-solar"
           onClick={() => openModal('mppt')}
           title="Detalhes do Arranjo Solar e Controlador MPPT"
-          style={{ color: '#fbbf24' }}
         >
           <span>☀️ {energyStats.effectiveWatts}W / {energyStats.nominalPowerW}Wp</span>
         </button>
@@ -120,10 +116,9 @@ export const StatusBar: React.FC = () => {
 
         <button
           type="button"
-          className="ide-statusbar-btn"
+          className="ide-statusbar-btn statusbar-loads"
           onClick={() => openModal('loads')}
           title="Abrir Editor de Consumo Diário"
-          style={{ color: '#38bdf8' }}
         >
           <span>⚡ {loadsSummary.totalKWh} kWh/d</span>
         </button>
@@ -132,10 +127,9 @@ export const StatusBar: React.FC = () => {
 
         <button
           type="button"
-          className="ide-statusbar-btn"
+          className="ide-statusbar-btn statusbar-battery"
           onClick={() => openModal('battery')}
           title="Abrir Banco de Baterias (Trocar / Cadastrar)"
-          style={{ color: '#34d399' }}
         >
           <span>🔋 {activeBatteryPreset.capacityAh}Ah · {batteryPerformance.percent}%</span>
         </button>
@@ -144,20 +138,22 @@ export const StatusBar: React.FC = () => {
 
         <button
           type="button"
-          className="ide-statusbar-btn"
+          className={`ide-statusbar-btn statusbar-bom ${
+            rackWeightStats.pctDynamic > 100
+              ? 'status-alert'
+              : rackWeightStats.pctDynamic > 80
+                ? 'status-warn'
+                : 'status-normal'
+          }`}
           onClick={() => openModal('bom')}
           title="Abrir Lista de Materiais (BOM)"
-          style={{
-            color:
-              rackWeightStats.pctDynamic > 100
-                ? '#f87171'
-                : rackWeightStats.pctDynamic > 80
-                  ? '#fbbf24'
-                  : '#cbd5e1',
-          }}
         >
           <span>⚖️ Rack {rackWeightStats.activeTotal}kg ({rackWeightStats.pctDynamic}%)</span>
         </button>
+
+        <div className="ide-statusbar-divider" />
+
+        <SyncBadge />
       </div>
     </footer>
   );

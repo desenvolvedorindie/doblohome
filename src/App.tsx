@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSolar } from './context/SolarContext';
 import { useProject } from './context/ProjectContext';
+import { useAppTheme } from './hooks/useAppTheme';
 import { CanvasViewport } from './components/CanvasViewport';
 import { Header } from './components/Header';
 import { WorkspaceSwitcher } from './components/layout/WorkspaceSwitcher';
@@ -32,6 +33,7 @@ import { WeightsView } from './components/weights/WeightsView';
 export const App: React.FC = () => {
   const { viewMode, activeModal, closeModal } = useSolar();
   const { currentProject } = useProject();
+  const { theme, setTheme } = useAppTheme();
   const [leftSidebarVisible, setLeftSidebarVisible] = useState<boolean>(true);
   const [rightSidebarVisible, setRightSidebarVisible] = useState<boolean>(true);
 
@@ -48,6 +50,8 @@ export const App: React.FC = () => {
         rightSidebarVisible={rightSidebarVisible}
         onToggleLeftSidebar={toggleLeftSidebar}
         onToggleRightSidebar={toggleRightSidebar}
+        theme={theme}
+        setTheme={setTheme}
       />
 
       {!currentProject ? (

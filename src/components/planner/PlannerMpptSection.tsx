@@ -164,7 +164,6 @@ export const PlannerMpptSection: React.FC<PlannerMpptSectionProps> = ({
   return (
     <div
       style={{
-        marginTop: '12px',
         padding: '12px',
         background: isMpptActive
           ? 'linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(2, 132, 199, 0.08))'

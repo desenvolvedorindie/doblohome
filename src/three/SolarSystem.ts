@@ -173,7 +173,7 @@ export class SolarSystem {
       const isTelescopic = (this.cargoBoxConfig.isTelescopic !== false);
       const maxLiftM = isTelescopic ? Math.max(0.06, boxH - 0.10) : 0;
       const liftM = isTelescopic ? Math.min(maxLiftM, Math.max(0, (this.cargoBoxConfig.verticalLiftMm || 0) / 1000)) : 0;
-      return this.BASE_Y + this.BASE_PROFILE_H / 2 + boxH + 0.015 + 0.008 + liftM;
+      return this.BASE_Y + this.BASE_PROFILE_H / 2 + boxH + 0.015 + 0.008 + this.BASE_PROFILE_H / 2 + liftM;
     }
     return this.BASE_Y;
   }

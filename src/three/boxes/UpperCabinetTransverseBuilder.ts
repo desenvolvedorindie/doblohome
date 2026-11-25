@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { addPanel } from './BoxGeometryHelpers';
 import { UpperCabinetContext } from './UpperCabinetContext';
+import { GasStrutBuilder } from './accessories/GasStrutBuilder';
 
 export class UpperCabinetTransverseBuilder {
   buildTransverseCabinet(ctx: UpperCabinetContext) {
@@ -436,6 +437,21 @@ export class UpperCabinetTransverseBuilder {
             category: '🔩 Ferragens Marítimas & Camper'
           };
           doorPivot.add(knobMesh);
+
+          // Pistão a Gás Pneumático 80N para sustentação da porta basculante
+          const gasStrut = GasStrutBuilder.createGasStrutMesh(box, {
+            forceN: 80,
+            label: 'Pistão a Gás Pneumático 80N para Porta Basculante',
+            isOpen
+          });
+          const strutX = -innerW / 2 + 0.04;
+          const strutZ = frontZ + (side === 'rear' ? -t - 0.015 : t + 0.015);
+          const strutY = interiorBottomY + 0.02;
+          gasStrut.position.set(strutX, strutY, strutZ);
+          if (isOpen) {
+            gasStrut.rotation.x = side === 'rear' ? -0.35 : 0.35;
+          }
+          upperGroup.add(gasStrut);
 
           upperGroup.add(doorPivot);
         } else {

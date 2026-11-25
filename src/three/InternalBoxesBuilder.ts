@@ -230,6 +230,8 @@ export class InternalBoxesBuilder {
     const isOptionsObj = typeof previewOpen === 'object' && previewOpen !== null;
     const globalCabinetsOpen = isOptionsObj ? Boolean(previewOpen.openCabinets) : Boolean(previewOpen);
     const globalBedOpen = isOptionsObj ? Boolean(previewOpen.openBed) : Boolean(previewOpen);
+    const globalDrawersOpen = isOptionsObj ? Boolean(previewOpen.openDrawers) : Boolean(previewOpen);
+    const globalChestsOpen = isOptionsObj ? Boolean(previewOpen.openChests) : Boolean(previewOpen);
     const showMattress = isOptionsObj ? (previewOpen.showMattress ?? true) : true;
 
     const activeFocusBoxId = isolatedBoxId || selectedBoxId;
@@ -268,8 +270,8 @@ export class InternalBoxesBuilder {
       const isGhost = isolatedBoxId ? box.id !== isolatedBoxId : false;
       const isSelected = selectedBoxId ? box.id === selectedBoxId : false;
 
-      const isDrawerOpen = (box.type === 'drawer' || box.type === 'slide_tray') && Boolean(box.isOpen);
-      const isChestOpen = box.type === 'chest' && Boolean(box.isOpen);
+      const isDrawerOpen = (box.type === 'drawer' || box.type === 'slide_tray' || box.drawerMode === 'slide_tray') && Boolean(box.isOpen || globalDrawersOpen);
+      const isChestOpen = box.type === 'chest' && Boolean(box.isOpen || globalChestsOpen);
       // Quando qualquer cama está aberta, os módulos elevatórios verticais permanecem recolhidos/ocultos
       const isLiftOpen = !isAnyBedOpen && box.type === 'vertical_lift' && Boolean(box.isOpen);
       const isUpperCabinetOpen = globalCabinetsOpen || Boolean(box.isUpperCabinetOpen);
@@ -325,7 +327,7 @@ export class InternalBoxesBuilder {
 
       if (box.type === 'drawer' || box.type === 'slide_tray') {
         // --- MÓDULO GAVETÃO DESLIZANTE OU BANDEJA CORREDIÇA ---
-        this.drawerBuilder.buildDrawerModule(boxContainer, boxWM, boxLM, boxHM, boxMat, box, isSelected, isDrawerOpen);
+        this.drawerBuilder.buildDrawerModule(boxContainer, boxWM, boxLM, boxHM, boxMat, box, isSelected, isDrawerOpen, boxes);
       } else if (box.type === 'slat_bed') {
         // --- MÓDULO CAMA RETRÁTIL COM RIPAS ---
         this.slatBedBuilder.buildSlatBedModule(boxContainer, boxWM, boxLM, boxHM, boxMat, box, isSelected, isBedOpen, cellWM, cellLM, showMattress, boxes, grid);
@@ -386,8 +388,14 @@ export class InternalBoxesBuilder {
         this.upperCabinetBuilder.buildUpperCabinet(boxContainer, boxWM, boxLM, boxHM, box, isSelected, isUpperCabinetOpen, grid);
       }
 
+      // --- TRAVAMENTO INSTANTÂNEO DE PISO SEM FERRAMENTAS (FECHO RÁPIDO TOGGLE CLAMP GH-4001) ---
+      this.accessoriesBuilder.buildBoxToggleClamps(boxContainer, boxWM, boxLM, boxHM, box, isSelected);
+
+      // --- CANTONEIRAS L INOX 90° (UNIÃO DAS ABAS VERTICAIS DE MARCENARIA C/ NERVURA E 4 FUROS) ---
+      this.accessoriesBuilder.buildBoxCornerBrackets(boxContainer, boxWM, boxLM, boxHM, box, isSelected);
+
       // --- PERFIL DE QUINA LED NA PARTE DE BAIXO DO MÓDULO ---
-      if (box.hasLedCorner || box.ledCorner?.enabled) {
+      if (grid.ledVisibleIn3D !== false && (box.hasLedCorner || box.ledCorner?.enabled)) {
         this.accessoriesBuilder.buildBoxLedCorner(boxContainer, boxWM, boxLM, boxHM, box, isSelected);
       }
 
@@ -424,6 +432,20 @@ export class InternalBoxesBuilder {
       // --- FOGAREIRO PORTÁTIL (NTK DUO CERAMIK) EMBARCADO ---
       if (box.hasStove) {
         this.accessoriesBuilder.buildStoveAppliance(
+          boxContainer,
+          boxWM,
+          boxLM,
+          boxHM,
+          box,
+          isSelected,
+          isDrawerOpen || isChestOpen || isLiftOpen,
+          isBedOpen
+        );
+      }
+
+      // --- CUBA / PIA (REDONDA OU RETANGULAR) EMBARCADA ---
+      if (box.hasSink) {
+        this.accessoriesBuilder.buildSinkAppliance(
           boxContainer,
           boxWM,
           boxLM,

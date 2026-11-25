@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -14,6 +14,7 @@ import {
   HydraulicEdgeStyle
 } from '../../types/hydraulicPlanar';
 import { formatDiameterLabel } from '../../utils/hydraulicCalculations';
+import { usePlanarEdgeHover } from '../layout/PlanarEdgeHoverContext';
 
 type HydraulicPipeEdgeType = Edge<
   HydraulicEdgeData & { edgeStyle?: HydraulicEdgeStyle },
@@ -31,6 +32,10 @@ function getStrokeWidthFromDiameter(diameterMm: number, isControl: boolean): num
 
 export const HydraulicPipeEdge: React.FC<EdgeProps<HydraulicPipeEdgeType>> = ({
   id,
+  source,
+  target,
+  sourceHandleId,
+  targetHandleId,
   sourceX,
   sourceY,
   targetX,
@@ -40,6 +45,8 @@ export const HydraulicPipeEdge: React.FC<EdgeProps<HydraulicPipeEdgeType>> = ({
   data,
   selected
 }) => {
+  const [hovered, setHovered] = useState(false);
+  const { setHoveredEdge, clearHoveredEdge } = usePlanarEdgeHover();
   const edgeStyle = data?.edgeStyle || 'smoothstep';
   const pathParams = {
     sourceX,
@@ -69,31 +76,63 @@ export const HydraulicPipeEdge: React.FC<EdgeProps<HydraulicPipeEdgeType>> = ({
 
   const strokeWidth = getStrokeWidthFromDiameter(diameterMm, isControl);
   const diameterShort = formatDiameterLabel(diameterMm).split(' ')[0]; // ex: 12mm
+  const highlightAccent = isOverloaded ? '#ef4444' : strokeColor;
+
+  const handleMouseEnter = useCallback(() => {
+    setHovered(true);
+    setHoveredEdge({
+      edgeId: id,
+      sourceNodeId: source,
+      sourceHandleId,
+      targetNodeId: target,
+      targetHandleId,
+      accentColor: highlightAccent
+    });
+  }, [id, source, sourceHandleId, target, targetHandleId, highlightAccent, setHoveredEdge]);
+
+  const handleMouseLeave = useCallback(() => {
+    setHovered(false);
+    clearHoveredEdge(id);
+  }, [id, clearHoveredEdge]);
+
+  useEffect(() => {
+    return () => {
+      clearHoveredEdge(id);
+    };
+  }, [id, clearHoveredEdge]);
 
   return (
     <>
-      {selected && (
-        <path
-          d={edgePath}
-          fill="none"
-          stroke="#ffffff"
-          strokeOpacity={0.35}
-          strokeWidth={strokeWidth + 5}
-          strokeLinecap="round"
+      <g
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+      >
+        {(selected || hovered) && (
+          <path
+            d={edgePath}
+            fill="none"
+            stroke="#ffffff"
+            strokeOpacity={selected ? 0.35 : 0.2}
+            strokeWidth={strokeWidth + 5}
+            strokeLinecap="round"
+            style={{ pointerEvents: 'none' }}
+          />
+        )}
+        <BaseEdge
+          id={id}
+          path={edgePath}
+          style={{
+            stroke: isOverloaded ? '#ef4444' : strokeColor,
+            strokeWidth: selected || hovered ? strokeWidth + 1.2 : strokeWidth,
+            strokeDasharray: isDashed ? '5 4' : isOverloaded ? '7 4' : undefined,
+            filter: selected || hovered ? `drop-shadow(0 0 6px ${strokeColor})` : undefined
+          }}
         />
-      )}
-      <BaseEdge
-        id={id}
-        path={edgePath}
-        style={{
-          stroke: isOverloaded ? '#ef4444' : strokeColor,
-          strokeWidth: selected ? strokeWidth + 1.2 : strokeWidth,
-          strokeDasharray: isDashed ? '5 4' : isOverloaded ? '7 4' : undefined,
-          filter: selected ? `drop-shadow(0 0 6px ${strokeColor})` : undefined
-        }}
-      />
+      </g>
       <EdgeLabelRenderer>
         <div
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
           style={{
             position: 'absolute',
             transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,

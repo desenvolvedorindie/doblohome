@@ -7,8 +7,32 @@ import {
   buildPortaPottiApplianceAccessory
 } from './accessories/FridgePortaPottiBuilder';
 import { buildStoveApplianceAccessory } from './accessories/StoveApplianceBuilder';
+import { buildSinkApplianceAccessory } from './accessories/SinkApplianceBuilder';
+import { BoxCornerBracketBuilder } from './accessories/BoxCornerBracketBuilder';
+import { BoxToggleClampBuilder } from './accessories/BoxToggleClampBuilder';
 
 export class BoxAccessoriesBuilder {
+  buildBoxToggleClamps(
+    container: THREE.Group,
+    w: number,
+    l: number,
+    h: number,
+    box: InternalBoxItem,
+    isSelected: boolean
+  ) {
+    BoxToggleClampBuilder.buildModuleFloorToggleClamps(container, w, l, h, box, isSelected);
+  }
+
+  buildBoxCornerBrackets(
+    container: THREE.Group,
+    w: number,
+    l: number,
+    h: number,
+    box: InternalBoxItem,
+    isSelected: boolean
+  ) {
+    BoxCornerBracketBuilder.buildModuleCornerBrackets(container, w, l, h, box, isSelected);
+  }
   buildRearFoldShelf(
     container: THREE.Group,
     w: number,
@@ -65,5 +89,18 @@ export class BoxAccessoriesBuilder {
     isBedOpen: boolean = false
   ) {
     buildStoveApplianceAccessory(container, w, l, h, box, isSelected, isOpen, isBedOpen);
+  }
+
+  buildSinkAppliance(
+    container: THREE.Group,
+    w: number,
+    l: number,
+    h: number,
+    box: InternalBoxItem,
+    isSelected: boolean,
+    isOpen: boolean = false,
+    isBedOpen: boolean = false
+  ) {
+    buildSinkApplianceAccessory(container, w, l, h, box, isSelected, isOpen, isBedOpen);
   }
 }

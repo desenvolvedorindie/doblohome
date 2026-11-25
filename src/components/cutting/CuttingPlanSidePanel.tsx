@@ -201,7 +201,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
   // Extração de estatísticas hidráulicas dos tubos e conexões PVC da caixa d'água em U
   const pvcStats = useMemo(() => {
     return extractPvcCutStats(waterTank);
-  }, [waterTank.enabled, waterTank.lengthMm, waterTank.diameterMm, waterTank.connectionPosition]);
+  }, [waterTank.enabled, waterTank.lengthMm, waterTank.diameterMm, waterTank.connectionPosition, waterTank.connectionSide, waterTank.teeOffsetMm, waterTank.inletLocation, waterTank.lateralTeePosition, waterTank.lateralTeeOffsetMm]);
 
   // Extração de estatísticas e plano de corte separado da ferragem do toldo overland
   const awningStats = useMemo(() => {
@@ -545,6 +545,8 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         <WoodPiecesTab
           woodStats={woodOnlyStats}
           woodCategories={woodOnlyCategories}
+          internalBoxes={internalBoxes}
+          woodCutGroups={woodOnlyStats.cutGroups}
           selectedPieceKey={selectedPieceKey}
           setSelectedPieceKey={setSelectedPieceKey}
           setActiveGroupKey={setActiveGroupKey}
@@ -567,6 +569,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         <MetalBarsTab
           barStats={barStats}
           weldedJointsReport={weldedJointsReport}
+          cargoBox={cargoBox}
         />
       )}
 

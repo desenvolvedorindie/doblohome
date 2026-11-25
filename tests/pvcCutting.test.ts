@@ -100,5 +100,108 @@ describe('extractPvcCutStats - PVC Pipe Cutting Plan for Water Tank', () => {
     expect(defaultStats.enabled).toBe(true);
     expect(defaultStats.diameterMm).toBe(200);
     expect(defaultStats.connectionPosition).toBe('front');
+    expect(defaultStats.connectionSide).toBe('center');
+  });
+
+  it('allows choosing water inlet (T pipe) on the left side (motorista) or right side (passageiro)', () => {
+    const statsLeft = extractPvcCutStats({
+      enabled: true,
+      lengthMm: 2200,
+      diameterMm: 200,
+      connectionPosition: 'front',
+      connectionSide: 'left'
+    });
+
+    expect(statsLeft.connectionSide).toBe('left');
+    const transLeft = statsLeft.cutItems.find((c) => c.key === 'pvc_transverse_left')!;
+    const transRight = statsLeft.cutItems.find((c) => c.key === 'pvc_transverse_right')!;
+
+    // No lado esquerdo, o cano esquerdo fica curto e o direito longo
+    expect(transLeft.lengthMm).toBeLessThan(transRight.lengthMm);
+    // A soma dos dois canos transversais continua sendo 700mm (350 + 350)
+    expect(transLeft.lengthMm + transRight.lengthMm).toBe(700);
+
+    const statsRight = extractPvcCutStats({
+      enabled: true,
+      lengthMm: 2200,
+      diameterMm: 200,
+      connectionPosition: 'front',
+      connectionSide: 'right'
+    });
+
+    expect(statsRight.connectionSide).toBe('right');
+    const transLeftR = statsRight.cutItems.find((c) => c.key === 'pvc_transverse_left')!;
+    const transRightR = statsRight.cutItems.find((c) => c.key === 'pvc_transverse_right')!;
+
+    // No lado direito, o cano direito fica curto e o esquerdo longo
+    expect(transRightR.lengthMm).toBeLessThan(transLeftR.lengthMm);
+    expect(transLeftR.lengthMm + transRightR.lengthMm).toBe(700);
+
+    // Com teeOffsetMm customizado
+    const statsOffset = extractPvcCutStats({
+      enabled: true,
+      lengthMm: 2200,
+      diameterMm: 200,
+      connectionPosition: 'rear',
+      teeOffsetMm: 150
+    });
+    expect(statsOffset.connectionPosition).toBe('rear');
+    const transLeftOff = statsOffset.cutItems.find((c) => c.key === 'pvc_transverse_left')!;
+    const transRightOff = statsOffset.cutItems.find((c) => c.key === 'pvc_transverse_right')!;
+    expect(transLeftOff.lengthMm).toBe(350 + 150);
+    expect(transRightOff.lengthMm).toBe(350 - 150);
+  });
+
+  it('supports water inlet on lateral pipes (motorista/passageiro) with front/middle/rear longitudinal positions', () => {
+    const statsLateralLeft = extractPvcCutStats({
+      enabled: true,
+      lengthMm: 2200,
+      diameterMm: 200,
+      connectionPosition: 'front',
+      inletLocation: 'lateral',
+      connectionSide: 'left',
+      lateralTeePosition: 'middle'
+    });
+
+    expect(statsLateralLeft.inletLocation).toBe('lateral');
+    expect(statsLateralLeft.connectionSide).toBe('left');
+    expect(statsLateralLeft.lateralTeePosition).toBe('middle');
+    expect(statsLateralLeft.totalPieces).toBe(5);
+
+    // Na lateral, a travessa é inteiriça (vão livre entre joelhos = 850mm)
+    const transPiece = statsLateralLeft.cutItems.find((c) => c.key === 'pvc_transverse');
+    expect(transPiece).toBeDefined();
+    expect(transPiece!.lengthMm).toBe(850);
+
+    // O lado oposto (direito) é um cano inteiriço
+    const oppositePiece = statsLateralLeft.cutItems.find((c) => c.key === 'pvc_lateral_opposite');
+    expect(oppositePiece).toBeDefined();
+    expect(oppositePiece!.lengthMm).toBe(1885);
+    expect(oppositePiece!.label).toContain('Direito');
+
+    // O lado escolhido (esquerdo) é dividido em 2 segmentos pelo Tê
+    const segFront = statsLateralLeft.cutItems.find((c) => c.key === 'pvc_lateral_seg_front');
+    const segRear = statsLateralLeft.cutItems.find((c) => c.key === 'pvc_lateral_seg_rear');
+    expect(segFront).toBeDefined();
+    expect(segRear).toBeDefined();
+    expect(segFront!.label).toContain('Esquerdo');
+    expect(segRear!.label).toContain('Esquerdo');
+
+    // A soma dos segmentos desconta o comprimento efetivo do Tê com encaixe das bolsas
+    expect(segFront!.lengthMm + segRear!.lengthMm).toBe(1736);
+
+    // Quando posicionado na dianteira ('front'), o segmento frontal fica mais curto
+    const statsLateralFront = extractPvcCutStats({
+      enabled: true,
+      lengthMm: 2200,
+      diameterMm: 200,
+      connectionPosition: 'front',
+      inletLocation: 'lateral',
+      connectionSide: 'right',
+      lateralTeePosition: 'front'
+    });
+    const segFrontF = statsLateralFront.cutItems.find((c) => c.key === 'pvc_lateral_seg_front')!;
+    const segRearF = statsLateralFront.cutItems.find((c) => c.key === 'pvc_lateral_seg_rear')!;
+    expect(segFrontF.lengthMm).toBeLessThan(segRearF.lengthMm);
   });
 });

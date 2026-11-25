@@ -1,6 +1,7 @@
 import React from 'react';
 import { HydraulicEdgeStyle } from '../../../types/hydraulicPlanar';
 import { calculateHydraulicBom } from '../../../utils/hydraulicCalculations';
+import { DiagramEditMenu } from '../../layout/DiagramEditMenu';
 
 type HydraulicBomResult = ReturnType<typeof calculateHydraulicBom>;
 
@@ -10,6 +11,16 @@ interface HydraulicCanvasToolbarProps {
   bomSummary: HydraulicBomResult;
   edgeStyle: HydraulicEdgeStyle;
   confirmClear: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  hasSelection: boolean;
+  hasClipboard: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  onCopy: () => void;
+  onCut: () => void;
+  onPaste: () => void;
+  onSelectAll: () => void;
   onEdgeStyleChange: (style: HydraulicEdgeStyle) => void;
   onFitView: () => void;
   onClearCanvas: () => void;
@@ -21,6 +32,16 @@ export const HydraulicCanvasToolbar: React.FC<HydraulicCanvasToolbarProps> = ({
   bomSummary,
   edgeStyle,
   confirmClear,
+  canUndo,
+  canRedo,
+  hasSelection,
+  hasClipboard,
+  onUndo,
+  onRedo,
+  onCopy,
+  onCut,
+  onPaste,
+  onSelectAll,
   onEdgeStyleChange,
   onFitView,
   onClearCanvas
@@ -55,6 +76,33 @@ export const HydraulicCanvasToolbar: React.FC<HydraulicCanvasToolbarProps> = ({
         }}
       >
         <span style={{ fontWeight: 800, color: '#38bdf8' }}>💧 Esquemático Hidráulico</span>
+        <div
+          style={{
+            width: '1px',
+            height: '16px',
+            background: 'rgba(148, 163, 184, 0.25)'
+          }}
+        />
+        <DiagramEditMenu
+          canUndo={canUndo}
+          canRedo={canRedo}
+          hasSelection={hasSelection}
+          hasClipboard={hasClipboard}
+          hasNodes={nodeCount > 0}
+          onUndo={onUndo}
+          onRedo={onRedo}
+          onCopy={onCopy}
+          onCut={onCut}
+          onPaste={onPaste}
+          onSelectAll={onSelectAll}
+        />
+        <div
+          style={{
+            width: '1px',
+            height: '16px',
+            background: 'rgba(148, 163, 184, 0.25)'
+          }}
+        />
         <span style={{ color: '#94a3b8' }}>
           {nodeCount} nós · {edgeCount} linhas · <strong style={{ color: '#f1f5f9' }}>{bomSummary.totalPipeMeters}m</strong>
         </span>

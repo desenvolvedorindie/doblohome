@@ -8,7 +8,7 @@ export class SceneCameraManager {
   static createCamera(container: HTMLElement): THREE.PerspectiveCamera {
     const width = container.clientWidth || window.innerWidth || 800;
     const height = container.clientHeight || window.innerHeight || 600;
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 250);
     camera.position.set(3.4, 3.2, 4.2);
     return camera;
   }
@@ -18,7 +18,7 @@ export class SceneCameraManager {
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.minDistance = 1.2;
-    controls.maxDistance = 18;
+    controls.maxDistance = 55;
     controls.maxPolarAngle = Math.PI * 0.85;
     controls.target.set(0, 1.85, 0);
     controls.update();

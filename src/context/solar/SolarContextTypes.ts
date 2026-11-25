@@ -20,6 +20,7 @@ import {
   FridgePreset,
   PortaPottiPreset,
   StovePreset,
+  SinkPreset,
   BatteryPreset,
   MpptPreset,
   B2bPreset,
@@ -192,6 +193,12 @@ export interface SolarContextType {
   setWaterTankLength: (lengthMm: number) => void;
   setWaterTankRadius: (radiusMm: number) => void;
   setWaterTankConnectionPosition: (position: 'front' | 'rear') => void;
+  setWaterTankInletLocation: (location: 'transverse' | 'lateral') => void;
+  setWaterTankInletPipe: (pipe: 'left' | 'transverse' | 'right') => void;
+  setWaterTankConnectionSide: (side: 'left' | 'center' | 'right') => void;
+  setWaterTankTeeOffset: (offsetMm: number) => void;
+  setWaterTankLateralTeePosition: (position: 'front' | 'middle' | 'rear') => void;
+  setWaterTankLateralTeeOffset: (offsetMm: number) => void;
 
   // Ações do Carregador Inteligente DC-DC B2B1230
   setB2BEnabled: (enabled: boolean) => void;
@@ -264,6 +271,16 @@ export interface SolarContextType {
   updateStovePreset: (id: string, updates: Partial<StovePreset>) => void;
   removeStovePreset: (id: string) => void;
   resetStovePresets: () => void;
+
+  // Presets de Cubas / Pias de Bancada
+  sinkPresets: SinkPreset[];
+  activeSinkPresetId: string;
+  activeSinkPreset: SinkPreset;
+  selectSinkPreset: (id: string) => void;
+  addSinkPreset: (presetData: Omit<SinkPreset, 'id' | 'isDefault'>) => void;
+  updateSinkPreset: (id: string, updates: Partial<SinkPreset>) => void;
+  removeSinkPreset: (id: string) => void;
+  resetSinkPresets: () => void;
 
   // Presets de Bateria LiFePO4
   batteryPresets: BatteryPreset[];

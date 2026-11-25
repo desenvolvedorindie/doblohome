@@ -51,7 +51,7 @@
 .auth-error { background: #3b1219; color: #fca5a5; border: 1px solid #7f1d1d; }
 .auth-info { background: #0c2a1f; color: #86efac; border: 1px solid #166534; }
 
-.sync-badge { display: inline-flex; gap: 6px; align-items: center; }
+.sync-badge { display: inline-flex; gap: 2px; align-items: center; height: 100%; }
 .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; display: inline-block; }
 .sync-synced .sync-dot { background: #22c55e; }
 .sync-syncing .sync-dot { background: #38bdf8; animation: sync-pulse 1s infinite; }

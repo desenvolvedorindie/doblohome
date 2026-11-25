@@ -1,10 +1,15 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import {
   FLUID_META,
   HydraulicNodeData,
   HydraulicPort
 } from '../../types/hydraulicPlanar';
+import {
+  isNodeHighlightedByEdge,
+  isPortHighlightedForNode,
+  usePlanarEdgeHover
+} from '../layout/PlanarEdgeHoverContext';
 
 type HydraulicSchematicNodeType = Node<HydraulicNodeData, 'hydraulicSchematic'>;
 
@@ -38,24 +43,118 @@ const CATEGORY_THEME: Record<
   }
 };
 
-function renderPortDotStyle(port: HydraulicPort): React.CSSProperties {
+function renderPortDotStyle(
+  port: HydraulicPort,
+  highlightColor?: string | null
+): React.CSSProperties {
   const meta = FLUID_META[port.fluidType] || FLUID_META.cold;
+  if (highlightColor) {
+    return {
+      width: 14,
+      height: 14,
+      background: highlightColor,
+      border: '2.5px solid #ffffff',
+      borderRadius: '50%',
+      boxShadow: `0 0 0 3px ${highlightColor}88, 0 0 12px 3px ${highlightColor}`,
+      zIndex: 12,
+      transition: 'all 0.14s ease'
+    };
+  }
   return {
     width: 11,
     height: 11,
     background: meta.color,
     border: `2px solid ${meta.handleBorder}`,
     borderRadius: '50%',
-    boxShadow: '0 0 0 2px rgba(15, 23, 42, 0.9)'
+    boxShadow: '0 0 0 2px rgba(15, 23, 42, 0.9)',
+    transition: 'all 0.14s ease'
+  };
+}
+
+function getPortLabelStyle(
+  baseColor: string,
+  highlightColor?: string | null,
+  fontSize = '10px',
+  baseFontWeight = 600
+): React.CSSProperties {
+  if (highlightColor) {
+    return {
+      fontSize,
+      fontWeight: 800,
+      color: '#ffffff',
+      whiteSpace: 'nowrap',
+      background: `${highlightColor}40`,
+      boxShadow: `0 0 0 1px ${highlightColor}, 0 0 10px ${highlightColor}80`,
+      borderRadius: '4px',
+      padding: '0 4px',
+      textShadow: `0 0 8px ${highlightColor}`,
+      transition: 'all 0.14s ease'
+    };
+  }
+  return {
+    fontSize,
+    fontWeight: baseFontWeight,
+    color: baseColor,
+    whiteSpace: 'nowrap',
+    padding: '0 4px',
+    borderRadius: '4px',
+    transition: 'all 0.14s ease'
+  };
+}
+
+function getConnectionSpecStyle(
+  highlightColor?: string | null,
+  extra?: React.CSSProperties
+): React.CSSProperties {
+  if (highlightColor) {
+    return {
+      fontSize: '8px',
+      fontFamily: 'var(--font-mono)',
+      fontWeight: 700,
+      color: '#ffffff',
+      background: `${highlightColor}55`,
+      border: `1px solid ${highlightColor}`,
+      padding: '0 4px',
+      borderRadius: '3px',
+      whiteSpace: 'nowrap',
+      transition: 'all 0.14s ease',
+      ...extra
+    };
+  }
+  return {
+    fontSize: '8px',
+    fontFamily: 'var(--font-mono)',
+    color: '#94a3b8',
+    background: 'rgba(148, 163, 184, 0.12)',
+    padding: '0 4px',
+    borderRadius: '3px',
+    whiteSpace: 'nowrap',
+    transition: 'all 0.14s ease',
+    ...extra
   };
 }
 
 export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeType>> = ({
+  id,
   data,
   selected
 }) => {
+  const { activeEdge } = usePlanarEdgeHover();
   const theme = CATEGORY_THEME[data.category] || CATEGORY_THEME.custom;
   const ports = data.ports || [];
+
+  const isEdgeHighlighted = isNodeHighlightedByEdge(activeEdge, id);
+  const edgeAccent = isEdgeHighlighted ? activeEdge?.accentColor : undefined;
+  const highlightedPortIds = useMemo(() => {
+    if (!isEdgeHighlighted || !activeEdge) return undefined;
+    const matched = new Set<string>();
+    for (const port of ports) {
+      if (isPortHighlightedForNode(activeEdge, id, port.id, ports.length)) {
+        matched.add(port.id);
+      }
+    }
+    return matched.size > 0 ? matched : undefined;
+  }, [isEdgeHighlighted, activeEdge, id, ports]);
 
   const topPorts = ports.filter((p) => p.side === 'top');
   const bottomPorts = ports.filter((p) => p.side === 'bottom');
@@ -69,15 +168,22 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
       style={{
         minWidth,
         background: 'rgba(15, 23, 42, 0.95)',
-        border: selected ? '2px solid #f8fafc' : `1.5px solid ${theme.border}`,
+        border: selected
+          ? '2px solid #f8fafc'
+          : edgeAccent
+            ? `1.5px solid ${edgeAccent}`
+            : `1.5px solid ${theme.border}`,
         borderRadius: '10px',
         boxShadow: selected
           ? `0 0 0 3px ${theme.badgeBg}, 0 10px 28px rgba(0,0,0,0.65)`
-          : '0 8px 20px rgba(0, 0, 0, 0.5)',
+          : edgeAccent
+            ? `0 0 0 2px ${edgeAccent}44, 0 0 18px ${edgeAccent}55, 0 8px 20px rgba(0, 0, 0, 0.5)`
+            : '0 8px 20px rgba(0, 0, 0, 0.5)',
         color: '#f1f5f9',
         fontFamily: 'var(--font-sans)',
         position: 'relative',
-        overflow: 'visible'
+        overflow: 'visible',
+        transition: 'border-color 0.14s ease, box-shadow 0.14s ease'
       }}
     >
       {/* Handles no TOPO */}
@@ -97,6 +203,7 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
         >
           {topPorts.map((port) => {
             const meta = FLUID_META[port.fluidType] || FLUID_META.cold;
+            const portHighlight = highlightedPortIds?.has(port.id) ? edgeAccent : undefined;
             return (
               <div
                 key={port.id}
@@ -113,35 +220,17 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
                   type={port.direction === 'in' ? 'target' : 'source'}
                   position={Position.Top}
                   style={{
-                    ...renderPortDotStyle(port),
-                    top: -10,
+                    ...renderPortDotStyle(port, portHighlight),
+                    top: portHighlight ? -11 : -10,
                     left: '50%',
                     transform: 'translateX(-50%)'
                   }}
                 />
-                <span
-                  style={{
-                    fontSize: '9.5px',
-                    fontWeight: 700,
-                    color: meta.handleBorder,
-                    whiteSpace: 'nowrap'
-                  }}
-                >
+                <span style={getPortLabelStyle(meta.handleBorder, portHighlight, '9.5px', 700)}>
                   {port.label}
                 </span>
                 {port.connectionSpec && (
-                  <span
-                    style={{
-                      fontSize: '8px',
-                      fontFamily: 'var(--font-mono)',
-                      color: '#94a3b8',
-                      background: 'rgba(148, 163, 184, 0.12)',
-                      padding: '0 4px',
-                      borderRadius: '3px',
-                      marginTop: '1px',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
+                  <span style={getConnectionSpecStyle(portHighlight, { marginTop: '1px' })}>
                     {port.connectionSpec}
                   </span>
                 )}
@@ -316,6 +405,7 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', flex: 1 }}>
             {leftPorts.map((port) => {
               const meta = FLUID_META[port.fluidType] || FLUID_META.cold;
+              const portHighlight = highlightedPortIds?.has(port.id) ? edgeAccent : undefined;
               return (
                 <div
                   key={port.id}
@@ -324,7 +414,7 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
                     display: 'flex',
                     alignItems: 'center',
                     gap: '5px',
-                    paddingLeft: '11px',
+                    paddingLeft: '9px',
                     minHeight: '18px'
                   }}
                 >
@@ -333,22 +423,20 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
                     type={port.direction === 'out' ? 'source' : 'target'}
                     position={Position.Left}
                     style={{
-                      ...renderPortDotStyle(port),
-                      left: -6,
+                      ...renderPortDotStyle(port, portHighlight),
+                      left: portHighlight ? -7 : -6,
                       top: '50%',
                       transform: 'translateY(-50%)'
                     }}
                   />
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 600,
-                      color: meta.handleBorder,
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
+                  <span style={getPortLabelStyle(meta.handleBorder, portHighlight, '10px', 600)}>
                     {port.label}
                   </span>
+                  {port.connectionSpec && (
+                    <span style={getConnectionSpecStyle(portHighlight, { fontSize: '8.5px', padding: '1px 4px' })}>
+                      {port.connectionSpec}
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -365,6 +453,7 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
           >
             {rightPorts.map((port) => {
               const meta = FLUID_META[port.fluidType] || FLUID_META.cold;
+              const portHighlight = highlightedPortIds?.has(port.id) ? edgeAccent : undefined;
               return (
                 <div
                   key={port.id}
@@ -374,33 +463,17 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
                     alignItems: 'center',
                     justifyContent: 'flex-end',
                     gap: '5px',
-                    paddingRight: '11px',
+                    paddingRight: '9px',
                     minHeight: '18px',
                     width: '100%'
                   }}
                 >
                   {port.connectionSpec && (
-                    <span
-                      style={{
-                        fontSize: '8.5px',
-                        fontFamily: 'var(--font-mono)',
-                        color: '#94a3b8',
-                        background: 'rgba(148, 163, 184, 0.12)',
-                        padding: '1px 4px',
-                        borderRadius: '3px'
-                      }}
-                    >
+                    <span style={getConnectionSpecStyle(portHighlight, { fontSize: '8.5px', padding: '1px 4px' })}>
                       {port.connectionSpec}
                     </span>
                   )}
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 600,
-                      color: meta.handleBorder,
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
+                  <span style={getPortLabelStyle(meta.handleBorder, portHighlight, '10px', 600)}>
                     {port.label}
                   </span>
                   <Handle
@@ -408,8 +481,8 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
                     type={port.direction === 'in' ? 'target' : 'source'}
                     position={Position.Right}
                     style={{
-                      ...renderPortDotStyle(port),
-                      right: -6,
+                      ...renderPortDotStyle(port, portHighlight),
+                      right: portHighlight ? -7 : -6,
                       top: '50%',
                       transform: 'translateY(-50%)'
                     }}
@@ -439,6 +512,7 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
         >
           {bottomPorts.map((port) => {
             const meta = FLUID_META[port.fluidType] || FLUID_META.cold;
+            const portHighlight = highlightedPortIds?.has(port.id) ? edgeAccent : undefined;
             return (
               <div
                 key={port.id}
@@ -451,29 +525,11 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
                 }}
               >
                 {port.connectionSpec && (
-                  <span
-                    style={{
-                      fontSize: '8px',
-                      fontFamily: 'var(--font-mono)',
-                      color: '#94a3b8',
-                      background: 'rgba(148, 163, 184, 0.12)',
-                      padding: '0 4px',
-                      borderRadius: '3px',
-                      marginBottom: '1px',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
+                  <span style={getConnectionSpecStyle(portHighlight, { marginBottom: '1px' })}>
                     {port.connectionSpec}
                   </span>
                 )}
-                <span
-                  style={{
-                    fontSize: '9px',
-                    fontWeight: 700,
-                    color: meta.handleBorder,
-                    whiteSpace: 'nowrap'
-                  }}
-                >
+                <span style={getPortLabelStyle(meta.handleBorder, portHighlight, '9px', 700)}>
                   {port.label}
                 </span>
                 <Handle
@@ -481,8 +537,8 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
                   type={port.direction === 'in' ? 'target' : 'source'}
                   position={Position.Bottom}
                   style={{
-                    ...renderPortDotStyle(port),
-                    bottom: -10,
+                    ...renderPortDotStyle(port, portHighlight),
+                    bottom: portHighlight ? -11 : -10,
                     left: '50%',
                     transform: 'translateX(-50%)'
                   }}

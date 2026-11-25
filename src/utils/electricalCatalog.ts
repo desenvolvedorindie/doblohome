@@ -1,10 +1,68 @@
-import { ApplianceItem, B2BChargerConfig, EnergyStats, UsinaChargerConfig, BatteryPreset, MpptPreset, B2bPreset } from '../types';
+import {
+  ApplianceItem,
+  B2BChargerConfig,
+  EnergyStats,
+  UsinaChargerConfig,
+  BatteryPreset,
+  MpptPreset,
+  B2bPreset,
+  SolarPanelPreset
+} from '../types';
 import {
   ElectricalCatalogTemplate,
   ElectricalNodeData,
   ElectricalPort,
   INFRASTRUCTURE_CATALOG
 } from '../types/electricalPlanar';
+
+export function buildSolarPanelPorts(
+  panelCount: number,
+  mode: 'combined' | 'individual' = 'individual',
+  totalWatts: number = 800,
+  totalVoc: number = 36,
+  totalAmps: number = 27.1
+): ElectricalPort[] {
+  if (mode === 'individual' && panelCount > 1) {
+    const perPanelWatts = Math.round(totalWatts / panelCount);
+    const perPanelAmps = +(totalAmps / panelCount).toFixed(1);
+    const ports: ElectricalPort[] = [];
+    for (let i = 1; i <= panelCount; i++) {
+      ports.push({
+        id: `pv_pos_${i}`,
+        label: `+ Placa ${i}`,
+        polarity: 'pos',
+        side: 'top',
+        direction: 'out',
+        connectorType: 'mc4',
+        voltage: +totalVoc.toFixed(1),
+        watts: perPanelWatts,
+        amps: perPanelAmps,
+        maxAmps: Math.max(15, Math.ceil(perPanelAmps * 1.5)),
+        wayIndex: i
+      });
+    }
+    for (let i = 1; i <= panelCount; i++) {
+      ports.push({
+        id: `pv_neg_${i}`,
+        label: `- Placa ${i}`,
+        polarity: 'neg',
+        side: 'top',
+        direction: 'out',
+        connectorType: 'mc4',
+        voltage: +totalVoc.toFixed(1),
+        watts: perPanelWatts,
+        amps: perPanelAmps,
+        maxAmps: Math.max(15, Math.ceil(perPanelAmps * 1.5)),
+        wayIndex: i
+      });
+    }
+    return ports;
+  }
+  return [
+    { id: 'pv_pos', label: '+ FV Solar', polarity: 'pos', side: 'top', direction: 'out', connectorType: 'mc4', maxAmps: Math.max(20, Math.ceil(totalAmps * 1.5)) },
+    { id: 'pv_neg', label: '- FV Solar', polarity: 'neg', side: 'top', direction: 'out', connectorType: 'mc4', maxAmps: Math.max(20, Math.ceil(totalAmps * 1.5)) }
+  ];
+}
 
 export function buildSystemFixedTemplates(
   energyStats: EnergyStats,
@@ -47,11 +105,15 @@ export function buildSystemFixedTemplates(
       voltage: +solarVoc.toFixed(1),
       watts: solarWatts,
       amps: solarAmps,
+      solarOutputMode: energyStats.panelCount > 1 ? 'individual' : 'combined',
       isSource: true,
-      ports: [
-        { id: 'pv_pos', label: '+ FV Solar', polarity: 'pos', side: 'top', direction: 'out', maxAmps: Math.max(20, Math.ceil(solarAmps * 1.5)) },
-        { id: 'pv_neg', label: '- FV Solar', polarity: 'neg', side: 'top', direction: 'out', maxAmps: Math.max(20, Math.ceil(solarAmps * 1.5)) }
-      ]
+      ports: buildSolarPanelPorts(
+        energyStats.panelCount,
+        energyStats.panelCount > 1 ? 'individual' : 'combined',
+        solarWatts,
+        solarVoc,
+        solarAmps
+      )
     },
     {
       catalogId: 'sys_mppt',
@@ -264,6 +326,39 @@ export function buildCustomTemplate(params: {
     amps,
     isSource: false,
     ports: params.ports && params.ports.length > 0 ? params.ports : defaultPorts
+  };
+}
+
+export function buildSolarPanelDataFromPreset(
+  preset: SolarPanelPreset,
+  qty = 1,
+  wiring: 'parallel' | 'series' = 'parallel'
+): Pick<ElectricalNodeData, 'label' | 'subtitle' | 'voltage' | 'watts' | 'amps' | 'solarPanelPresetId' | 'solarPanelQty' | 'solarPanelWiring'> & {
+  suggestedMaxAmps: number;
+} {
+  const safeQty = Math.max(1, Math.min(24, Math.round(qty || 1)));
+  const isSeries = safeQty > 1 && wiring === 'series';
+
+  const vmp = +(preset.vmp * (isSeries ? safeQty : 1)).toFixed(1);
+  const voc = +(preset.voc * (isSeries ? safeQty : 1)).toFixed(1);
+  const imp = +(preset.imp * (isSeries ? 1 : safeQty)).toFixed(1);
+  const isc = +(preset.isc * (isSeries ? 1 : safeQty)).toFixed(1);
+  const watts = Math.round(preset.powerWatts * safeQty);
+
+  const label = safeQty > 1 ? `${preset.name} (${safeQty}x)` : preset.name;
+  const wiringTag = safeQty > 1 ? ` · ${isSeries ? 'Série' : 'Paralelo'}` : '';
+  const subtitle = `${watts}W · Vmp ${vmp}V · Voc ${voc}V · Imp ${imp}A${wiringTag}`;
+
+  return {
+    label,
+    subtitle,
+    voltage: vmp > 0 ? vmp : voc,
+    watts,
+    amps: imp,
+    solarPanelPresetId: preset.id,
+    solarPanelQty: safeQty,
+    solarPanelWiring: wiring,
+    suggestedMaxAmps: Math.max(15, Math.ceil(isc * 1.35))
   };
 }
 

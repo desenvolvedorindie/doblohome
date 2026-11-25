@@ -31,7 +31,12 @@ export const DEFAULT_WATER_TANK_CONFIG: WaterTankConfig = {
   enabled: true,
   lengthMm: 2200,
   diameterMm: 200,
-  connectionPosition: 'front'
+  connectionPosition: 'front',
+  inletLocation: 'transverse',
+  connectionSide: 'center',
+  teeOffsetMm: 0,
+  lateralTeePosition: 'middle',
+  lateralTeeOffsetMm: 0
 };
 
 export const DEFAULT_AWNING_CONFIG: AwningConfig = {

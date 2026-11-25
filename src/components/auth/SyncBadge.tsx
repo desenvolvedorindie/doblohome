@@ -22,12 +22,10 @@ export const SyncBadge: React.FC = () => {
       <div className="sync-badge">
         <button
           type="button"
-          className="ide-quick-pill"
+          className="ide-statusbar-btn"
           onClick={openAuth}
           title="Fazer login ou criar conta para sincronizar seus projetos e cadastros no servidor."
           style={{
-            background: 'rgba(56, 189, 248, 0.12)',
-            borderColor: 'rgba(56, 189, 248, 0.35)',
             color: '#38bdf8',
           }}
         >
@@ -51,16 +49,21 @@ export const SyncBadge: React.FC = () => {
     <div className="sync-badge">
       <button
         type="button"
-        className={`ide-quick-pill sync-${info.status}`}
+        className={`ide-statusbar-btn sync-${info.status}`}
         onClick={manualSync}
         title={info.error || (info.lastSyncAt ? `Última sincronização: ${new Date(info.lastSyncAt).toLocaleTimeString()}` : 'Clique para sincronizar agora')}
       >
         <span className="sync-dot" />
         <span>{LABEL[info.status]}</span>
       </button>
-      <button type="button" className="ide-quick-pill" onClick={logout} title={`Conta: ${user.email} — clique para sair`}>
+      <button
+        type="button"
+        className="ide-statusbar-btn"
+        onClick={logout}
+        title={`Conta: ${user.email} — clique para sair`}
+      >
         <span>{user.email.length > 20 ? user.email.slice(0, 18) + '…' : user.email}</span>
-        <span>⎋</span>
+        <span style={{ opacity: 0.7, fontSize: '10px' }}>⎋</span>
       </button>
     </div>
   );

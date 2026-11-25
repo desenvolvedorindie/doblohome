@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SolarPanelPreset, CargoBoxPreset, FridgePreset, PortaPottiPreset, StovePreset, BatteryPreset, MpptPreset, B2bPreset } from '../../types';
+import { SolarPanelPreset, CargoBoxPreset, FridgePreset, PortaPottiPreset, StovePreset, SinkPreset, BatteryPreset, MpptPreset, B2bPreset } from '../../types';
 import {
   loadPanelPresets,
   savePanelPresets,
@@ -33,6 +33,13 @@ import {
   saveActiveStovePresetId,
   resetStovePresets
 } from '../../data/stovePresets';
+import {
+  loadSinkPresets,
+  saveSinkPresets,
+  loadActiveSinkPresetId,
+  saveActiveSinkPresetId,
+  resetSinkPresets
+} from '../../data/sinkPresets';
 import {
   loadBatteryPresets,
   saveBatteryPresets,
@@ -88,6 +95,11 @@ export function usePresetsManager(
   const [stovePresets, setStovePresetsState] = useState<StovePreset[]>(() => loadStovePresets());
   const [activeStovePresetId, setActiveStovePresetIdState] = useState<string>(() => loadActiveStovePresetId());
   const activeStovePreset = stovePresets.find(p => p.id === activeStovePresetId) || stovePresets[0];
+
+  // Presets de Cubas / Pias de Bancada (Redonda, Retangular, etc.)
+  const [sinkPresets, setSinkPresetsState] = useState<SinkPreset[]>(() => loadSinkPresets());
+  const [activeSinkPresetId, setActiveSinkPresetIdState] = useState<string>(() => loadActiveSinkPresetId());
+  const activeSinkPreset = sinkPresets.find(p => p.id === activeSinkPresetId) || sinkPresets[0];
 
   // Presets de Bateria LiFePO4
   const [batteryPresets, setBatteryPresetsState] = useState<BatteryPreset[]>(() => loadBatteryPresets());
@@ -452,6 +464,59 @@ export function usePresetsManager(
     flashToast('🔄 Presets de fogareiro restaurados para os padrões originais');
   };
 
+  // ─── Cubas / Pias de Bancada CRUD ──────────────────────────────────────────
+
+  const selectSinkPreset = (id: string) => {
+    const found = sinkPresets.find(p => p.id === id);
+    if (!found) return;
+    setActiveSinkPresetIdState(id);
+    saveActiveSinkPresetId(id);
+    flashToast(`🚰 Cuba selecionada: ${found.name}`);
+  };
+
+  const addSinkPreset = (presetData: Omit<SinkPreset, 'id' | 'isDefault'>) => {
+    const newId = `custom-sink-${Date.now()}`;
+    const newPreset: SinkPreset = {
+      ...presetData,
+      id: newId,
+      isDefault: false
+    };
+    const next = [...sinkPresets, newPreset];
+    setSinkPresetsState(next);
+    saveSinkPresets(next);
+    selectSinkPreset(newId);
+    flashToast(`✨ Novo modelo de cuba criado: ${newPreset.name}`);
+  };
+
+  const updateSinkPreset = (id: string, updates: Partial<SinkPreset>) => {
+    const next = sinkPresets.map(p => (p.id === id ? { ...p, ...updates } : p));
+    setSinkPresetsState(next);
+    saveSinkPresets(next);
+    flashToast('✏️ Modelo de cuba atualizado!');
+  };
+
+  const removeSinkPreset = (id: string) => {
+    const target = sinkPresets.find(p => p.id === id);
+    if (!target || target.isDefault) {
+      flashToast('⚠️ Não é permitido excluir o modelo padrão de fábrica.');
+      return;
+    }
+    const next = sinkPresets.filter(p => p.id !== id);
+    setSinkPresetsState(next);
+    saveSinkPresets(next);
+    if (activeSinkPresetId === id && next.length > 0) {
+      selectSinkPreset(next[0].id);
+    }
+    flashToast('🗑️ Modelo de cuba removido');
+  };
+
+  const resetSinkPresetsToDefault = () => {
+    const defaults = resetSinkPresets();
+    setSinkPresetsState(defaults);
+    selectSinkPreset(defaults[0].id);
+    flashToast('🔄 Modelos de cuba restaurados para os padrões originais');
+  };
+
   // ─── Bateria LiFePO4 CRUD ───────────────────────────────────────────────────
 
   const selectBatteryPreset = (id: string) => {
@@ -698,6 +763,16 @@ export function usePresetsManager(
     updateStovePreset,
     removeStovePreset,
     resetStovePresetsToDefault,
+    sinkPresets,
+    setSinkPresetsState,
+    activeSinkPresetId,
+    setActiveSinkPresetIdState,
+    activeSinkPreset,
+    selectSinkPreset,
+    addSinkPreset,
+    updateSinkPreset,
+    removeSinkPreset,
+    resetSinkPresetsToDefault,
     batteryPresets,
     setBatteryPresetsState,
     activeBatteryPresetId,

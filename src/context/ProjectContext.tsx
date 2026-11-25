@@ -7,7 +7,7 @@ interface ProjectContextType {
   projectList: ProjectMetadata[];
   recentProjects: ProjectMetadata[];
   isProjectLoading: boolean;
-  createProject: (name: string, templateId?: string, description?: string) => Promise<string>;
+  createProject: (name: string, templateId?: string, description?: string, layoutPresetId?: string) => Promise<string>;
   openProject: (id: string) => Promise<ProjectData | null>;
   closeProject: () => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
@@ -72,11 +72,12 @@ export const ProjectProvider: React.FC<{ children: ReactNode }> = ({ children })
   const createProject = async (
     name: string,
     templateId = 'full_camper',
-    description?: string
+    description?: string,
+    layoutPresetId?: string
   ): Promise<string> => {
     setIsProjectLoading(true);
     try {
-      const newProj = await ProjectManager.createProject(name, templateId, description);
+      const newProj = await ProjectManager.createProject(name, templateId, description, layoutPresetId);
       await refreshProjects();
       setCurrentProject(newProj);
       return newProj.id;

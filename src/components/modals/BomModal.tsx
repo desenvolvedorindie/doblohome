@@ -290,6 +290,7 @@ export const BomModal: React.FC = () => {
             barStats={barStats}
             internalBoxes={internalBoxes}
             internalGrid={internalGrid}
+            cargoBox={cargoBox}
           />
         ) : mainViewMode === 'pvc' ? (
           <BomPvcTab

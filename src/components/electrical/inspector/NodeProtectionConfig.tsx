@@ -31,6 +31,129 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
 }) => {
   return (
     <>
+      {/* Config específica: Tomada Externa AC (127V / 220V) */}
+      {selectedNode.data.catalogId === 'outlet_ac_ext' && (
+        <div
+          style={{
+            padding: '7px',
+            borderRadius: '6px',
+            background: 'rgba(2, 6, 23, 0.5)',
+            border: '1px solid rgba(249, 115, 22, 0.35)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px'
+          }}
+        >
+          <div style={{ fontSize: '10px', fontWeight: 800, color: '#fb923c' }}>
+            🔌 Tensão da Tomada Externa (AC)
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+            {([127, 220] as const).map((v) => {
+              const isActive =
+                v === 127
+                  ? selectedNode.data.voltage >= 100 && selectedNode.data.voltage <= 135
+                  : selectedNode.data.voltage >= 200;
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() =>
+                    onUpdateNodeData(selectedNode.id, (prev) => ({
+                      ...prev,
+                      voltage: v,
+                      amps: prev.watts > 0 ? +(prev.watts / v).toFixed(1) : prev.amps
+                    }))
+                  }
+                  style={{
+                    padding: '6px 8px',
+                    borderRadius: '5px',
+                    cursor: 'pointer',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    fontFamily: 'var(--font-mono)',
+                    background: isActive
+                      ? 'rgba(249, 115, 22, 0.25)'
+                      : 'rgba(15, 23, 42, 0.85)',
+                    border: isActive
+                      ? '1.5px solid #fb923c'
+                      : '1px solid rgba(148, 163, 184, 0.25)',
+                    color: isActive ? '#fed7aa' : '#94a3b8'
+                  }}
+                >
+                  {v}V AC
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ fontSize: '8.5px', color: '#94a3b8', lineHeight: 1.35 }}>
+            Seleciona a tensão da rede elétrica externa (127V ou 220V). Cabos AC e a corrente da Fonte Usina Bivolt são recalculados automaticamente.
+          </div>
+        </div>
+      )}
+
+      {/* Config específica: Fonte Usina (Bivolt Automático 127V / 220V) */}
+      {(selectedNode.data.systemKey === 'usina' ||
+        selectedNode.data.catalogId === 'sys_usina') && (
+        <div
+          style={{
+            padding: '7px',
+            borderRadius: '6px',
+            background: 'rgba(2, 6, 23, 0.5)',
+            border: '1px solid rgba(56, 189, 248, 0.35)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px'
+          }}
+        >
+          <div style={{ fontSize: '10px', fontWeight: 800, color: '#38bdf8' }}>
+            ⚡ Entrada AC — Bivolt (127V / 220V)
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '5px' }}>
+            {(
+              [
+                { key: 'auto', label: 'Bivolt', value: undefined },
+                { key: '127', label: '127V', value: 127 as const },
+                { key: '220', label: '220V', value: 220 as const }
+              ] as const
+            ).map((opt) => {
+              const isActive = selectedNode.data.acInputVoltage === opt.value;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() =>
+                    onUpdateNodeData(selectedNode.id, (prev) => ({
+                      ...prev,
+                      acInputVoltage: opt.value
+                    }))
+                  }
+                  style={{
+                    padding: '5px 6px',
+                    borderRadius: '5px',
+                    cursor: 'pointer',
+                    fontSize: '10.5px',
+                    fontWeight: 800,
+                    fontFamily: 'var(--font-mono)',
+                    background: isActive
+                      ? 'rgba(56, 189, 248, 0.24)'
+                      : 'rgba(15, 23, 42, 0.85)',
+                    border: isActive
+                      ? '1.5px solid #38bdf8'
+                      : '1px solid rgba(148, 163, 184, 0.25)',
+                    color: isActive ? '#e0f2fe' : '#94a3b8'
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ fontSize: '8.5px', color: '#94a3b8', lineHeight: 1.35 }}>
+            Bivolt automático (100V–250V AC). Em <strong>Bivolt</strong>, acompanha automaticamente a tensão da Tomada Externa (127V ou 220V) sem alerta de incompatibilidade.
+          </div>
+        </div>
+      )}
+
       {/* Config específica: Conector / Emenda */}
       {selectedNode.data.kind === 'connector' && (
         <div

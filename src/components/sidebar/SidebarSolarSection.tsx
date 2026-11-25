@@ -54,18 +54,7 @@ export const SidebarSolarSection: React.FC = () => {
           <select
             value={activePanelPreset.id}
             onChange={(e) => selectPanelPreset(e.target.value)}
-            style={{
-              width: '100%',
-              background: 'rgba(15, 23, 42, 0.75)',
-              border: '1px solid rgba(56, 189, 248, 0.35)',
-              borderRadius: '6px',
-              padding: '6px 8px',
-              color: '#f8fafc',
-              fontSize: '11px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              outline: 'none'
-            }}
+            className="panel-preset-select"
           >
             {panelPresets.map((p) => (
               <option key={p.id} value={p.id}>
@@ -122,7 +111,6 @@ export const SidebarSolarSection: React.FC = () => {
           className="level-config-card"
           id="card-level-1"
           style={{
-            background: 'rgba(15, 23, 42, 0.45)',
             border: '1px solid rgba(16, 185, 129, 0.4)',
             borderRadius: '8px',
             padding: '11px',
@@ -219,7 +207,6 @@ export const SidebarSolarSection: React.FC = () => {
             className="level-config-card"
             id="card-level-2"
             style={{
-              background: 'rgba(15, 23, 42, 0.45)',
               border: '1px solid rgba(56, 189, 248, 0.4)',
               borderRadius: '8px',
               padding: '11px',
@@ -314,9 +301,8 @@ export const SidebarSolarSection: React.FC = () => {
         {/* Resumo de Potência Total Instalada vs Limite do Controlador/Inversor MPPT 60A */}
         <div
           id="sidebar-mppt-power-check"
+          className={`mppt-power-check-card ${isSolarOverLimit ? 'over-limit' : 'normal'}`}
           style={{
-            background: isSolarOverLimit ? 'rgba(239, 68, 68, 0.16)' : 'rgba(16, 185, 129, 0.1)',
-            border: `1px solid ${isSolarOverLimit ? 'rgba(239, 68, 68, 0.6)' : 'rgba(16, 185, 129, 0.35)'}`,
             borderRadius: '8px',
             padding: '9px 10px',
             fontSize: '11px',
@@ -324,16 +310,16 @@ export const SidebarSolarSection: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <span style={{ fontWeight: 700, color: isSolarOverLimit ? '#f87171' : '#34d399' }}>
+            <span className="mppt-check-title" style={{ fontWeight: 700 }}>
               {isSolarOverLimit
                 ? `🚨 Limite MPPT Excedido (+${mpptOverNominalPct}%)`
                 : `✅ MPPT: ${mpptRemainingNominalPct}% livre (${mpptUsageNominalPct}% em uso)`}
             </span>
             <span
+              className="mppt-check-badge"
               style={{
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 800,
-                color: isSolarOverLimit ? '#fca5a5' : '#f8fafc',
                 fontSize: '11px'
               }}
             >
@@ -341,7 +327,7 @@ export const SidebarSolarSection: React.FC = () => {
             </span>
           </div>
           {isSolarOverLimit ? (
-            <div style={{ color: '#fecaca', fontSize: '10.5px' }}>
+            <div className="mppt-check-desc" style={{ fontSize: '10.5px' }}>
               As <strong>{totalPanelsCount} placas de {panelW}W</strong> somam <strong>{totalNominalWatts}W</strong>, ficando{' '}
               <strong>+{mpptOverNominalPct}% acima</strong> (<strong>+{totalNominalWatts - mpptLimitWatts}W</strong>) da capacidade nominal do MPPT Kingbo 60A em 12V (720W nom. / 864W pico @ 14.4V).
               {isSolarOverPeak
@@ -349,7 +335,7 @@ export const SidebarSolarSection: React.FC = () => {
                 : ` No teto de absorção (864W @ 14.4V), ainda restam ${Math.max(0, Math.round(((mpptPeakLimitWatts - totalNominalWatts) / mpptPeakLimitWatts) * 100))}% (${mpptPeakLimitWatts - totalNominalWatts}W) de margem.`}
             </div>
           ) : (
-            <div style={{ color: '#a7f3d0', fontSize: '10.5px' }}>
+            <div className="mppt-check-desc" style={{ fontSize: '10.5px' }}>
               Em uso: <strong>{mpptUsageNominalPct}%</strong> ({totalNominalWatts}W) • Capacidade livre disponível:{' '}
               <strong>{mpptRemainingNominalPct}% ({mpptRemainingWatts}W)</strong> do total nominal de {mpptLimitWatts}W.
             </div>

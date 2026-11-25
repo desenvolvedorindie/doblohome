@@ -116,6 +116,8 @@ export function isPassThroughNode(node: Node<ElectricalNodeData>): boolean {
   return (
     catalogId === 'switch_12v' ||
     catalogId === 'mc4_splitter' ||
+    catalogId === 'mc4_splitter_8' ||
+    catalogId?.startsWith('mc4_splitter') ||
     catalogId === 'shunt_monitor'
   );
 }
@@ -133,7 +135,12 @@ export function suggestConnectorForPort(
   const { kind, catalogId, connectorType, voltage } = node.data;
   if (kind === 'connector' && connectorType) return connectorType;
 
-  if (catalogId === 'sys_solar_panels' || catalogId === 'mc4_splitter') {
+  if (
+    catalogId === 'sys_solar_panels' ||
+    catalogId === 'mc4_splitter' ||
+    catalogId === 'mc4_splitter_8' ||
+    catalogId?.startsWith('mc4_splitter')
+  ) {
     return 'mc4';
   }
   if (catalogId === 'sys_battery' || catalogId === 'shunt_monitor') {
@@ -198,6 +205,173 @@ export function getEdgePolarity(
   return 'pos';
 }
 
+export function getNominalVoltageBand(v: number): number {
+  if (v <= 6) return 5;
+  if (v >= 10 && v <= 15.5) return 12;
+  if (v >= 17 && v <= 21) return 19;
+  if (v >= 22 && v <= 30) return 24;
+  if (v >= 32 && v <= 42) return 36;
+  if (v >= 44 && v <= 60) return 48;
+  if (v >= 100 && v <= 135) return 127;
+  if (v >= 200 && v <= 250) return 220;
+  return Math.round(v);
+}
+
+export function formatVoltageLabel(v: number): string {
+  const rounded = Math.round(v * 10) / 10;
+  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}V`;
+}
+
+export function isAcPolarity(polarity?: ElectricalPortPolarity): boolean {
+  return (
+    polarity === 'ac_phase' ||
+    polarity === 'ac_neutral' ||
+    polarity === 'ac_ground'
+  );
+}
+
+/**
+ * Indica se a porta AC aceita entrada/passagem bivolt (110V/127V/220V) sem incompatibilidade fixa.
+ * Ex.: Fonte Usina (bivolt automático 100V-250V), Disjuntores AC, Barramentos AC, Chave Comutadora e Conectores.
+ */
+export function isBivoltAcPort(
+  node?: Node<ElectricalNodeData>,
+  port?: ElectricalPort
+): boolean {
+  if (!isAcPolarity(port?.polarity)) return false;
+  if (port?.voltage && port.voltage > 0) return false;
+  if (!node) return false;
+  if (node.data.systemKey === 'usina' || node.data.catalogId === 'sys_usina') {
+    return true;
+  }
+  if (isPassThroughNode(node)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Resolve a tensão nominal efetiva de um terminal (pino) de um componente.
+ * Prioriza a tensão explícita configurada no pino; caso omitida, infere pelo componente/porta.
+ */
+export function resolvePortVoltage(
+  node?: Node<ElectricalNodeData>,
+  port?: ElectricalPort
+): number | undefined {
+  if (port?.voltage && port.voltage > 0) {
+    return port.voltage;
+  }
+  if (port?.polarity === 'signal') {
+    return undefined;
+  }
+  if (isBivoltAcPort(node, port)) {
+    return undefined;
+  }
+  if (isAcPolarity(port?.polarity)) {
+    return node?.data.voltage && node.data.voltage >= 100 ? node.data.voltage : 220;
+  }
+  if (node?.data.catalogId === 'inverter_2500') {
+    return port?.id.startsWith('dc_') ? 12.8 : 220;
+  }
+  if (node?.data.catalogId === 'dcdc_step_12_19') {
+    return port?.id.startsWith('in_') ? 12.8 : (node.data.voltage || 19);
+  }
+  if (node?.data.systemKey === 'usina' || node?.data.catalogId === 'sys_usina') {
+    return 12.8;
+  }
+  if (node?.data.systemKey === 'mppt') {
+    // Entrada PV do MPPT aceita faixa ampla de tensão solar (ex.: 18V-100V)
+    return port?.id.startsWith('pv_') ? undefined : 12.8;
+  }
+  if (
+    node?.data.catalogId === 'mc4_splitter' ||
+    node?.data.catalogId === 'mc4_splitter_8' ||
+    node?.data.catalogId?.startsWith('mc4_splitter') ||
+    node?.data.kind === 'connector'
+  ) {
+    // Conectores passivos (MC4 Y, Wago, Anderson, XT60) apenas conduzem a tensão conectada
+    return undefined;
+  }
+  if (node?.data.voltage && node.data.voltage > 0) {
+    return node.data.voltage;
+  }
+  return undefined;
+}
+
+export interface EdgeVoltageMismatchResult {
+  hasVoltageMismatch: boolean;
+  voltageWarning?: string;
+  sourceVoltage?: number;
+  targetVoltage?: number;
+}
+
+/**
+ * Verifica se há incompatibilidade de tensão entre os terminais ligados pelo cabo
+ * ou entre a tensão configurada no cabo e a tensão de um dos terminais.
+ */
+export function detectEdgeVoltageMismatch(params: {
+  polarity: ElectricalPortPolarity;
+  wireVoltage: number;
+  isManualVoltage?: boolean;
+  sourceNode?: Node<ElectricalNodeData>;
+  targetNode?: Node<ElectricalNodeData>;
+  sourcePort?: ElectricalPort;
+  targetPort?: ElectricalPort;
+}): EdgeVoltageMismatchResult {
+  const {
+    polarity,
+    wireVoltage,
+    isManualVoltage,
+    sourceNode,
+    targetNode,
+    sourcePort,
+    targetPort
+  } = params;
+
+  if (polarity === 'signal') {
+    return { hasVoltageMismatch: false };
+  }
+
+  const sV = resolvePortVoltage(sourceNode, sourcePort);
+  const tV = resolvePortVoltage(targetNode, targetPort);
+
+  const sName = sourcePort?.label
+    ? `${sourceNode?.data.label || 'Origem'} (${sourcePort.label})`
+    : sourceNode?.data.label || 'Origem';
+  const tName = targetPort?.label
+    ? `${targetNode?.data.label || 'Destino'} (${targetPort.label})`
+    : targetNode?.data.label || 'Destino';
+
+  const warnings: string[] = [];
+
+  if (sV && tV && getNominalVoltageBand(sV) !== getNominalVoltageBand(tV)) {
+    warnings.push(
+      `Tensão incompatível: ${sName} (${formatVoltageLabel(sV)}) ligado em ${tName} (${formatVoltageLabel(tV)})`
+    );
+  }
+
+  if (isManualVoltage && wireVoltage > 0) {
+    const wireBand = getNominalVoltageBand(wireVoltage);
+    if (sV && getNominalVoltageBand(sV) !== wireBand) {
+      warnings.push(
+        `Fio em ${formatVoltageLabel(wireVoltage)} ligado em ${sName} (${formatVoltageLabel(sV)})`
+      );
+    }
+    if (tV && getNominalVoltageBand(tV) !== wireBand) {
+      warnings.push(
+        `Fio em ${formatVoltageLabel(wireVoltage)} ligado em ${tName} (${formatVoltageLabel(tV)})`
+      );
+    }
+  }
+
+  return {
+    hasVoltageMismatch: warnings.length > 0,
+    voltageWarning: warnings.length > 0 ? warnings.join(' • ') : undefined,
+    sourceVoltage: sV,
+    targetVoltage: tV
+  };
+}
+
 export function getEdgeVoltage(
   polarity: ElectricalPortPolarity,
   sourceNode?: Node<ElectricalNodeData>,
@@ -205,11 +379,38 @@ export function getEdgeVoltage(
   sourcePort?: ElectricalPort,
   targetPort?: ElectricalPort
 ): number {
-  if (polarity === 'ac_phase' || polarity === 'ac_neutral' || polarity === 'ac_ground') {
+  if (sourcePort?.voltage && sourcePort.voltage > 0) {
+    return sourcePort.voltage;
+  }
+  if (targetPort?.voltage && targetPort.voltage > 0) {
+    return targetPort.voltage;
+  }
+  if (isAcPolarity(polarity)) {
+    if (sourceNode && !isPassThroughNode(sourceNode) && sourceNode.data.voltage >= 100) {
+      return sourceNode.data.voltage;
+    }
+    if (targetNode && !isPassThroughNode(targetNode) && targetNode.data.voltage >= 100) {
+      return targetNode.data.voltage;
+    }
+    if (
+      (sourceNode?.data.systemKey === 'usina' || sourceNode?.data.catalogId === 'sys_usina') &&
+      sourceNode.data.acInputVoltage
+    ) {
+      return sourceNode.data.acInputVoltage;
+    }
+    if (
+      (targetNode?.data.systemKey === 'usina' || targetNode?.data.catalogId === 'sys_usina') &&
+      targetNode.data.acInputVoltage
+    ) {
+      return targetNode.data.acInputVoltage;
+    }
     return 220;
   }
-  if (sourceNode?.data.systemKey === 'solar_panels' || targetNode?.data.systemKey === 'solar_panels') {
-    return Math.max(sourceNode?.data.voltage || 12.8, targetNode?.data.voltage || 12.8);
+  if (sourceNode?.data.systemKey === 'solar_panels') {
+    return sourceNode.data.voltage || 18;
+  }
+  if (targetNode?.data.systemKey === 'solar_panels') {
+    return targetNode.data.voltage || 18;
   }
   if (
     sourceNode?.data.catalogId === 'dcdc_step_12_19' &&

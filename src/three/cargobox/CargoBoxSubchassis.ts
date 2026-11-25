@@ -26,6 +26,9 @@ export interface SubchassisBuildParams {
   profileSize: number;
   targetGroup: THREE.Group;
   hingeUpperLeavesGroup?: THREE.Group;
+  waterTankDiameterMm?: number;
+  waterTankEnabled?: boolean;
+  waterTankConnectionPosition?: 'front' | 'rear';
 }
 
 export class CargoBoxSubchassis {
@@ -103,13 +106,33 @@ export class CargoBoxSubchassis {
     const crossBarLength = width - pSize * 2;
     const zFrontCross = zCenter + length / 2 - pSize / 2;
     const zRearCross = zCenter - length / 2 + pSize / 2;
+
+    const isWaterTank = params.waterTankEnabled ?? true;
+    const diameterMm = Math.max(80, Math.min(350, Math.round(params.waterTankDiameterMm || 200)));
+    const pipeRadiusM = (diameterMm / 2) / 1000;
+    const isRear = params.waterTankConnectionPosition === 'rear';
+
+    const zInnerFront = (zCenter + length / 2) - pSize;
+    const zInnerRear = (zCenter - length / 2) + pSize;
+
+    // Vão livre seguro fora da área ocupada pelos canos de PVC transversais
+    const zPipeClearFront = isWaterTank
+      ? (isRear ? zInnerFront - 0.020 : (zInnerFront - 2 * pipeRadiusM - 0.025))
+      : zInnerFront - 0.020;
+    const zPipeClearRear = isWaterTank
+      ? (isRear ? (zInnerRear + 2 * pipeRadiusM + 0.025) : zInnerRear + 0.020)
+      : zInnerRear + 0.020;
+
     const boxSupportHalf = Math.min(boxL / 2 - 0.10, 0.65);
+    const safeSupportHalfFront = Math.max(0.12, Math.min(boxSupportHalf, zPipeClearFront - boxCenterZ - pSize / 2));
+    const safeSupportHalfRear = Math.max(0.12, Math.min(boxSupportHalf, boxCenterZ - zPipeClearRear - pSize / 2));
+
     const zPositionsRaw = [
       zFrontCross,
-      boxCenterZ + boxSupportHalf,
+      Math.min(zPipeClearFront - pSize / 2, boxCenterZ + safeSupportHalfFront),
       boxCenterZ,
-      boxCenterZ - boxSupportHalf,
-      (boxCenterZ - boxSupportHalf + zRearCross) / 2,
+      Math.max(zPipeClearRear + pSize / 2, boxCenterZ - safeSupportHalfRear),
+      (Math.max(zPipeClearRear + pSize / 2, boxCenterZ - safeSupportHalfRear) + zRearCross) / 2,
       zRearCross
     ];
 
@@ -172,9 +195,11 @@ export class CargoBoxSubchassis {
 
     const maxTowerHalf = (length / 2) - pSize;
     const towerHalfZ = Math.min(maxTowerHalf, boxL / 2 + 0.12);
-    const towerZCoords = [boxCenterZ - towerHalfZ, boxCenterZ + towerHalfZ];
+    const frontTowerZ = Math.min(boxCenterZ + towerHalfZ, zPipeClearFront - pSize / 2);
+    const rearTowerZ = Math.max(boxCenterZ - towerHalfZ, zPipeClearRear + pSize / 2);
+    const towerZCoords = [rearTowerZ, frontTowerZ];
 
-    const buildTower = (xPos: number, zPos: number, roleLabel: string, outwardSign: number) => {
+    const buildTower = (xPos: number, zPos: number, roleLabel: string, outwardSign: number, destGroup: THREE.Group = targetGroup) => {
       if (!isTelescopic) {
         const fixedTowerH = Math.max(0.05, towerTopY - towerBottomY);
         const fixedTowerCenterY = (towerBottomY + towerTopY) / 2;
@@ -189,7 +214,7 @@ export class CargoBoxSubchassis {
           barLabel: `Torre Fixa de Sustentação (${roleLabel})`,
           profileSpec: profileSpec40
         };
-        targetGroup.add(fixedTower);
+        destGroup.add(fixedTower);
         return;
       }
 
@@ -206,7 +231,7 @@ export class CargoBoxSubchassis {
         barLabel: `Torre Base Fixa (${roleLabel})`,
         profileSpec: profileSpec40
       };
-      targetGroup.add(lowerTower);
+      destGroup.add(lowerTower);
 
       // Coluna Telescópica Interna
       const upperSlide = isTSlot
@@ -221,17 +246,17 @@ export class CargoBoxSubchassis {
         barLabel: `Coluna Telescópica de Ajuste de Altura (${roleLabel})`,
         profileSpec: profileSpec30
       };
-      targetGroup.add(upperSlide);
+      destGroup.add(upperSlide);
 
       // Colar e Pino
       const collar = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.022, 0.046), collarMat);
       collar.position.set(xPos, jointY, zPos);
-      targetGroup.add(collar);
+      destGroup.add(collar);
 
       const lockPin = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.056, 12), mats.toggleClampGrip || collarMat);
       lockPin.rotation.z = Math.PI / 2;
       lockPin.position.set(xPos + outwardSign * 0.006, jointY, zPos);
-      targetGroup.add(lockPin);
+      destGroup.add(lockPin);
 
       // Furos CNC
       const holeStep = 0.030;
@@ -242,13 +267,13 @@ export class CargoBoxSubchassis {
         const holeDot = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.032, 10), pinHoleMat);
         holeDot.rotation.z = Math.PI / 2;
         holeDot.position.set(xPos, hy, zPos);
-        targetGroup.add(holeDot);
+        destGroup.add(holeDot);
       }
     };
 
     towerZCoords.forEach(tz => {
       const hingeOutwardSign = isDriverHinge ? -1 : 1;
-      buildTower(hingeX, tz, 'Dobradiça', hingeOutwardSign);
+      buildTower(hingeX, tz, 'Dobradiça', hingeOutwardSign, targetGroup);
       CargoBoxHardware.buildStainlessHinge(hingeX, pivotElevationY, tz, targetGroup, {
         outwardSign: hingeOutwardSign,
         profileSize: pSize,
@@ -256,7 +281,10 @@ export class CargoBoxSubchassis {
         upperTargetGroup: hingeUpperLeavesGroup
       });
 
-      buildTower(latchX, tz, 'Apoio / Cadeado', -hingeOutwardSign);
+      // Torre de Sustentação de Apoio fica montada no grupo móvel superior (acompanha o rack) e prende no subchassi inferior
+      const latchTarget = hingeUpperLeavesGroup || targetGroup;
+      buildTower(latchX, tz, 'Apoio / Cadeado', -hingeOutwardSign, latchTarget);
+      CargoBoxHardware.buildToggleClamp(latchX, towerBottomY + 0.01, tz, -hingeOutwardSign, targetGroup);
     });
   }
 }

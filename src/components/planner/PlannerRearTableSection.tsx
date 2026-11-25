@@ -72,7 +72,6 @@ export const PlannerRearTableSection: React.FC<PlannerRearTableProps> = ({ selec
       {/* Opção de Decoração em Madeira na Face Traseira / Mesa Rebatível que abre para cima */}
       <div
         style={{
-          marginTop: '12px',
           padding: '12px',
           background: selectedBox.rearFoldShelf
             ? 'linear-gradient(135deg, rgba(217, 119, 6, 0.16), rgba(180, 83, 9, 0.08))'

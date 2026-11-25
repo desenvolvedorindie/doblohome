@@ -1,4 +1,5 @@
 import { groupProfilesByThickness, ProfileThicknessGroup, CutGroupThicknessSection } from './weldedJointsUtils';
+import { InternalBoxItem, getFoldingBracketForHeight, getUpperCabinetClosure } from '../types';
 
 export interface WoodCutGroup {
   key: string;
@@ -689,3 +690,580 @@ export function extractBarStats(sceneManager: any): {
     totalCaps
   };
 }
+
+export interface ModuleHardwareItem {
+  key: string;
+  label: string;
+  category: string;
+  spec?: string;
+  qty: number;
+  icon?: string;
+  purpose?: string;
+  notes?: string;
+}
+
+export interface ModuleConnectorItem {
+  key: string;
+  label: string;
+  spec: string;
+  qty: number;
+  screwsQty: number;
+  screwSpec: string;
+  icon?: string;
+}
+
+export interface ModulePiecesSummary {
+  moduleId: string;
+  moduleName: string;
+  moduleType: string;
+  dimensions?: { widthMm: number; lengthMm: number; heightMm: number };
+  woodPieces: WoodCutGroup[];
+  totalWoodPieces: number;
+  totalWoodAreaM2: number;
+  connectors: ModuleConnectorItem[];
+  totalConnectors: number;
+  totalScrews: number;
+  hardware: ModuleHardwareItem[];
+  totalHardware: number;
+}
+
+/**
+ * Agrupa todas as peças de marcenaria, conectores inox 90° (cantoneiras com nervura e 4 furos)
+ * e ferragens mecânicas (pistões a gás, mãos francesas dobráveis, corrediças, dobradiças, push-locks)
+ * módulo por módulo para montagem completa e fabricação guiada.
+ */
+export function extractModuleSummaries(
+  cutGroups: WoodCutGroup[],
+  internalBoxes: InternalBoxItem[] = []
+): {
+  modules: ModulePiecesSummary[];
+  totalAllWoodPieces: number;
+  totalAllWoodAreaM2: number;
+  totalAllConnectors: number;
+  totalAllScrews: number;
+  totalAllHardware: number;
+} {
+  const assignedKeys = new Set<string>();
+  const modules: ModulePiecesSummary[] = [];
+
+  let totalAllWoodPieces = 0;
+  let totalAllWoodAreaM2 = 0;
+  let totalAllConnectors = 0;
+  let totalAllScrews = 0;
+  let totalAllHardware = 0;
+
+  // 1. Processa cada caixa/módulo configurado no projeto
+  internalBoxes.forEach((box) => {
+    // Peças de madeira que pertencem a este módulo
+    const woodPieces = cutGroups.filter((g) => {
+      if (g.isUpholstery) return false;
+      const matchModule = g.moduleName && (g.moduleName === box.name || g.moduleName.toLowerCase() === box.name.toLowerCase());
+      const matchLabel = g.label && (g.label.startsWith(box.name) || g.label.includes(box.name));
+      if (matchModule || matchLabel) {
+        assignedKeys.add(g.key);
+        return true;
+      }
+      return false;
+    });
+
+    const totalWoodPieces = woodPieces.reduce((acc, p) => acc + p.qty, 0);
+    const totalWoodAreaM2 = woodPieces.reduce((acc, p) => acc + p.totalAreaM2, 0);
+
+    // Paredes verticais existentes no móvel (considerando direção de abertura se for gaveta/cama)
+    let hasLeft = box.panels?.left ?? true;
+    let hasRight = box.panels?.right ?? true;
+    let hasFront = box.panels?.front ?? true;
+    let hasRear = box.panels?.rear ?? true;
+    if (box.type === 'drawer' || box.type === 'slide_tray') {
+      const slideDir = box.slideDirection || 'rear';
+      if (slideDir === 'rear') hasRear = false;
+      else if (slideDir === 'front') hasFront = false;
+      else if (slideDir === 'left') hasLeft = false;
+      else if (slideDir === 'right') hasRight = false;
+    } else if (box.type === 'slat_bed') {
+      const dir = box.slatBedDirection || 'left';
+      if (dir === 'left') hasLeft = false;
+      else if (dir === 'right') hasRight = false;
+      else if (dir === 'front') hasFront = false;
+      else if (dir === 'rear') hasRear = false;
+    }
+
+    // Conectores metálicos: Cantoneira L Inox 90° com nervura estampada e 4 furos escareados
+    // Quinas válidas da base (exigem ambas as paredes adjacentes):
+    // NOTA: Módulo extensível para cima (vertical_lift) NÃO utiliza cantoneiras internas,
+    // pois os ferros de correr (pantógrafo / colunas telescópicas) colidem com as cantoneiras.
+    const isVerticalLift = box.type === 'vertical_lift';
+    let validCorners = 0;
+    if (!isVerticalLift) {
+      if (hasRear && hasRight) validCorners++;
+      if (hasRear && hasLeft) validCorners++;
+      if (hasFront && hasLeft) validCorners++;
+      if (hasFront && hasRight) validCorners++;
+    }
+
+    const boxHeightMm = box.heightMm ?? 400;
+    const boxLengthMm = box.extraLengthMm ? 500 + box.extraLengthMm : 500;
+    const boxWidthMm = Math.round(box.colSpan * 200 + (box.extraWidthMm || 0)) || 400;
+    // 2 cantoneiras por quina interna (1 em cima e 1 em baixo):
+    let connectorQty = validCorners * 2;
+    if (boxHeightMm > 650 && validCorners > 0) connectorQty += validCorners; // nível intermediário se muito alto
+    if (!isVerticalLift && box.upperCabinet) connectorQty += 4;
+    if (!isVerticalLift && box.openShelves && box.openShelves > 0) connectorQty += box.openShelves * 2;
+
+    const connectors: ModuleConnectorItem[] = [];
+    if (connectorQty > 0) {
+      connectors.push({
+        key: `${box.id}_corner_brackets`,
+        label: 'Cantoneira L Inox 90° c/ Nervura de Reforço (Abas Verticais • Superior e Inferior)',
+        spec: 'Aço Inox 304 • 26×26×22 mm • Chapa 2.0 mm estampada anti-flexão para união das paredes verticais (aos pares: 1 em cima e 1 em baixo)',
+        qty: connectorQty,
+        screwsQty: connectorQty * 4,
+        screwSpec: 'Parafusos Philips Inox 4.0×16 mm Cabeça Escareada',
+        icon: '📐'
+      });
+    }
+
+    // Cantoneiras horizontais para fixação oculta do tampo superior (sem parafusos aparentes na bancada)
+    // Apenas para módulos que possuem tampo fixo estático (baú basculante, módulo elevatório extensível para cima [pantográfico], cama retrátil e bandeja não usam)
+    const hasFixedTop =
+      (box.panels?.top ?? false) &&
+      box.type !== 'chest' &&
+      box.type !== 'vertical_lift' &&
+      box.type !== 'slat_bed' &&
+      box.type !== 'slide_tray' &&
+      !box.hasBed;
+    let topLidBracketQty = 0;
+    if (hasFixedTop) {
+      const getBracketCount = (dimMm: number) => {
+        if (dimMm < 350) return 1;
+        if (dimMm <= 750) return 2;
+        return 3;
+      };
+      const wInnerMm = Math.max(100, boxWidthMm - 30);
+      const lInnerMm = Math.max(100, boxLengthMm - 30);
+      if (hasFront) topLidBracketQty += getBracketCount(wInnerMm);
+      if (hasRear) topLidBracketQty += getBracketCount(wInnerMm);
+      if (hasLeft) topLidBracketQty += getBracketCount(lInnerMm);
+      if (hasRight) topLidBracketQty += getBracketCount(lInnerMm);
+
+      if (topLidBracketQty > 0) {
+        connectors.push({
+          key: `${box.id}_top_lid_brackets`,
+          label: 'Cantoneira L Inox 90° Fixação Oculta do Tampo Superior (Sem Furos na Bancada)',
+          spec: `Aço Inox 304 • 26×26×22 mm • Chapa 2.0 mm estampada (${topLidBracketQty} cantoneiras distribuídas sob o tampo fixando nas paredes verticais)`,
+          qty: topLidBracketQty,
+          screwsQty: topLidBracketQty * 4,
+          screwSpec: 'Parafusos Philips Inox 4.0×14 mm Cabeça Escareada',
+          icon: '📐'
+        });
+      }
+    }
+
+    const totalConnectors = connectors.reduce((acc, c) => acc + c.qty, 0);
+    const totalScrews = connectors.reduce((acc, c) => acc + c.screwsQty, 0);
+
+    // Ferragens Mecânicas do Módulo
+    const hardware: ModuleHardwareItem[] = [];
+
+    // 0. Travamento Instantâneo sem Ferramentas ao Assoalho (Fecho Rápido Toggle Clamp GH-4001)
+    // NÃO se aplica a bandeja corrediça (slide_tray), pois ela desliza sobre trilhos telescópicos.
+    // Inclui 2 presilhas nas quinas de CADA parede vertical existente no módulo.
+    const isSlideTray = box.type === 'slide_tray' || box.drawerMode === 'slide_tray';
+    if (!isSlideTray) {
+      let toggleClampQty = 0;
+      if (hasLeft) toggleClampQty += 2;
+      if (hasRight) toggleClampQty += 2;
+      if (hasFront) toggleClampQty += 2;
+      if (hasRear) toggleClampQty += 2;
+
+      if (toggleClampQty > 0) {
+        hardware.push({
+          key: `${box.id}_floor_toggle_clamps`,
+          label: 'Fecho Rápido de Pressão Ajustável (Toggle Clamp GH-4001)',
+          category: '🔩 Travamento Rápido sem Ferramentas',
+          spec: `Aço Zincado / Inox • Modelo GH-4001 • Carga 100 kgf • Manopla vinil vermelho c/ regulagem roscada e contra-fecho de piso (${toggleClampQty} presilhas nas quinas de todas as paredes)`,
+          qty: toggleClampQty,
+          icon: '🧰',
+          purpose: 'Fixação e travamento instantâneo do módulo ao assoalho sem ferramentas com liberação rápida manual (2 presilhas nas quinas de cada parede existente)',
+          notes: 'Instalado nas quinas inferiores de todas as paredes existentes do módulo (desobstruindo 100% o centro/área do pistão a gás e áreas sem parede). Permite retirar ou reinstalar o módulo inteiro do campervan em segundos sem precisar de nenhuma chave'
+        });
+      }
+    }
+
+    // A. Mesa Dobrável Traseira (rearFoldShelf)
+    if (box.rearFoldShelf) {
+      const shelfDepthMm = box.rearShelfDepthMm || 350;
+      const bracketSpec = getFoldingBracketForHeight(boxHeightMm, box.rearShelfBracketInches, shelfDepthMm);
+
+      hardware.push({
+        key: `${box.id}_rear_shelf_bracket`,
+        label: `Suporte Articulado Dobrável Inox c/ Trava Automática 90° e Gatilho (Par)`,
+        category: '🔩 Ferragens de Sustentação & Articulação',
+        spec: `Mão Francesa Dobrável Inox ${bracketSpec.inches}" (${bracketSpec.lengthMm} mm) • Carga: ${bracketSpec.maxLoadKg} kg`,
+        qty: 1, // 1 par = 2 suportes
+        icon: '🪑',
+        purpose: 'Suporte articulado em aço inox com trava automática a 90° e gatilho de liberação rápida para tampo rebatível',
+        notes: 'Acompanha par de braços móveis, canaletas verticais e eixo pino inox'
+      });
+
+      hardware.push({
+        key: `${box.id}_rear_shelf_screws`,
+        label: 'Kit Parafusos Inox para Fixação da Mesa Dobrável',
+        category: '🔩 Parafusos & Fixadores',
+        spec: '6× Philips 4.0×16mm (tampo) + 6× Philips 4.5×35mm (parede do baú)',
+        qty: 12,
+        icon: '🔩',
+        purpose: 'Fixação firme da mão francesa no tampo de madeira maciça e no painel do móvel'
+      });
+    }
+
+    // B. Armário Aéreo Superior (upperCabinet)
+    if (box.upperCabinet) {
+      const closure = getUpperCabinetClosure(box);
+      if (closure === 'sliding_doors') {
+        hardware.push({
+          key: `${box.id}_upper_sliding_tracks`,
+          label: 'Kit Trilhos Duplos Alumínio Superior e Inferior para Portas de Correr',
+          category: '🔩 Ferragens para Portas de Correr',
+          spec: 'Alumínio Anodizado Fosco • Canaleta Dupla 28mm',
+          qty: 2,
+          icon: '🛤️',
+          purpose: 'Deslizamento suave e silencioso das 2 folhas de porta do armário aéreo'
+        });
+        hardware.push({
+          key: `${box.id}_upper_recessed_pulls`,
+          label: 'Puxador Concha Embutido Náutico',
+          category: '🔩 Ferragens para Portas de Correr',
+          spec: 'Aço Inox Escovado / Zamac • Diâmetro 28 mm embutido',
+          qty: 2,
+          icon: '🔘',
+          purpose: 'Pega ergonômica sem ressaltos no corredor'
+        });
+        hardware.push({
+          key: `${box.id}_upper_sliding_lock`,
+          label: 'Trava Náutica Anti-Abertura para Porta de Correr',
+          category: '🔩 Ferragens para Portas de Correr',
+          spec: 'Trava mecânica de pressão anti-vibração para trânsito rodoviário',
+          qty: 1,
+          icon: '🔒',
+          purpose: 'Evita a abertura acidental das folhas em curvas e frenagens da van'
+        });
+      } else if (closure === 'doors') {
+        hardware.push({
+          key: `${box.id}_upper_gas_strut`,
+          label: 'Pistão a Gás Pneumático 80N para Porta Basculante',
+          category: '🔩 Pistões a Gás & Amortecedores',
+          spec: 'Mola pneumática 80N (~8 kgf) • Curso 70 mm • Corpo preto acetinado c/ haste cromada',
+          qty: 1,
+          icon: '🚀',
+          purpose: 'Sustentação e abertura suave da porta basculante do armário aéreo mantendo-a erguida',
+          notes: 'Permite acesso livre com as duas mãos ao armário sem necessidade de segurar a porta'
+        });
+        hardware.push({
+          key: `${box.id}_upper_piano_hinge`,
+          label: 'Dobradiça Articulador Superior Contínua Inox',
+          category: '🔩 Articulações & Dobradiças',
+          spec: 'Inox 304 Polido • Eixo articulador de alta rigidez longitudinal',
+          qty: 1,
+          icon: '🚪',
+          purpose: 'Articulação do topo da porta basculante com rotação até 75°'
+        });
+        hardware.push({
+          key: `${box.id}_upper_push_lock`,
+          label: 'Botão Trava Push-Lock Náutico Cromado c/ Roseta',
+          category: '🔩 Fechos & Travas Náuticas',
+          spec: 'Zamac cromado brilhante com corpo em ABS naval e contra-fecho',
+          qty: 1,
+          icon: '🔘',
+          purpose: 'Trava mecânica de botão retrátil que impede abertura em movimento'
+        });
+      }
+    }
+
+    // C. Módulo Gavetão / Bandeja Corrediça (drawer / slide_tray)
+    if (box.type === 'drawer' || box.type === 'slide_tray' || box.drawerMode === 'slide_tray') {
+      const isTray = box.type === 'slide_tray' || box.drawerMode === 'slide_tray';
+      hardware.push({
+        key: `${box.id}_telescopic_slides`,
+        label: `Par de Corrediças Telescópicas Reforçadas Extração Total (${isTray ? 'Bandeja' : 'Gavetão'})`,
+        category: '🔩 Corrediças & Trilhos',
+        spec: 'Aço Zincado / Inox Reforçado • Carga 45 kg • Espessura 12.7 mm (Folga: 13 mm por lado • 26 mm total no vão) • Trava de fim de curso',
+        qty: 1, // 1 par
+        icon: '🗄️',
+        purpose: 'Deslizamento telescópico suave com abertura 100% útil para fora do móvel respeitando a folga técnica de 13 mm por lado',
+        notes: 'O corte das peças de madeira da bandeja/gaveta desconta rigorosamente 26 mm (13 mm esquerda + 13 mm direita) do vão interno da carcaça para acomodar as corrediças telescópicas'
+      });
+      const hasHandle = box.drawerHandle ?? true;
+      if (hasHandle) {
+        hardware.push({
+          key: `${box.id}_drawer_pull`,
+          label: 'Puxador Náutico Embutido Inox / Alça Ergonômica',
+          category: '🔩 Puxadores',
+          spec: 'Aço Inox 304 escovado • Fixação embutida rente à face frontal',
+          qty: 1,
+          icon: '🚪',
+          purpose: 'Pega de abertura sem saliência que atrapalhe o trânsito interno'
+        });
+      }
+      hardware.push({
+        key: `${box.id}_drawer_lock`,
+        label: 'Trava Náutica Push-Lock Anti-Vibração ou Fecho Toque',
+        category: '🔩 Fechos & Travas Náuticas',
+        spec: 'Trava mecânica de pressão de alta retenção para gavetas pesadas',
+        qty: 1,
+        icon: '🔒',
+        purpose: 'Garante que a gaveta/bandeja permaneça 100% travada durante acelerações e frenagens'
+      });
+    }
+
+    // D. Baú com Tampa Basculante (chest)
+    if (box.type === 'chest' && (box.panels?.top ?? true)) {
+      hardware.push({
+        key: `${box.id}_chest_gas_strut`,
+        label: 'Pistão a Gás Pneumático 100N Sustentador de Tampa de Baú',
+        category: '🔩 Pistões a Gás & Amortecedores',
+        spec: 'Mola pneumática 100N (~10 kgf) • Olhal esférico articulado • Terminal de fixação inox',
+        qty: 1,
+        icon: '🚀',
+        purpose: 'Amortecimento e sustentação da tampa basculante mantendo-a erguida para acesso fácil',
+        notes: 'Facilita abrir e fechar a tampa pesada com colchão/almofada em cima'
+      });
+      hardware.push({
+        key: `${box.id}_chest_hinges`,
+        label: 'Par de Dobradiças Inox Reforçadas para Basculamento de Baú',
+        category: '🔩 Articulações & Dobradiças',
+        spec: 'Inox 304 com 4 furos escareados por aba e pino reforçado',
+        qty: 2,
+        icon: '🚪',
+        purpose: 'Articulação basculante superior da tampa do baú'
+      });
+      hardware.push({
+        key: `${box.id}_chest_flush_pull`,
+        label: 'Puxador Embutido Passa-Mão / Furo Ergonômico CNC',
+        category: '🔩 Puxadores',
+        spec: 'Rebaixo usinado ou concha embutida inox',
+        qty: 1,
+        icon: '🔘',
+        purpose: 'Abertura rápida da tampa sem saliências'
+      });
+    }
+
+    // E. Cama Dobradiça / Retrátil (slat_bed ou hasBed)
+    if (box.type === 'slat_bed' || box.hasBed) {
+      if (box.bedMode === 'hinged') {
+        hardware.push({
+          key: `${box.id}_bed_hinges`,
+          label: 'Kit 3× Dobradiças Pivotantes Inox para Tampo Articulado de Cama',
+          category: '🔩 Articulações & Dobradiças',
+          spec: 'Inox 304 de alta resistência para suporte de peso humano',
+          qty: 3,
+          icon: '🛏️',
+          purpose: 'União pivotante articulada do tampo rebatível da cama dobradiça'
+        });
+        hardware.push({
+          key: `${box.id}_bed_folding_legs`,
+          label: 'Par de Pés Articulados de Apoio com Eixo e Trava de Segurança',
+          category: '🔩 Pés & Apoios Estruturais',
+          spec: 'Madeira / Aço c/ sapatas de borracha anti-derrapante para proteção do piso',
+          qty: 2,
+          icon: '🦶',
+          purpose: 'Sustentação da extremidade suspensa do estrado quando aberto em modo cama'
+        });
+      } else {
+        hardware.push({
+          key: `${box.id}_slat_guides`,
+          label: 'Kit de Guias Laterais e Batentes de Fricção para Ripas Móveis',
+          category: '🔩 Guias & Limitadores',
+          spec: 'Polímero auto-lubrificante POM / Nylon naval anti-ruído',
+          qty: 1,
+          icon: '🛏️',
+          purpose: 'Alinhamento preciso das ripas do pente móvel durante o puxamento'
+        });
+      }
+    }
+
+    // F. Cuba / Pia de Bancada (hasSink)
+    if (box.hasSink) {
+      const isRound = (box.sinkShape || 'round') === 'round';
+      const sinkW = box.sinkWidthMm || (isRound ? 300 : 340);
+      const sinkL = isRound ? sinkW : (box.sinkLengthMm || 300);
+      const drainMm = box.sinkDrainMm || 90;
+
+      hardware.push({
+        key: `${box.id}_sink_drain_valve`,
+        label: `Válvula Inox ${drainMm === 90 ? '3 1/2"' : '2"'} de Escoamento com Cesto Coletor e Vedação`,
+        category: '🚰 Hidráulica & Metais',
+        spec: `Válvula ${drainMm === 90 ? '3 1/2"' : '2"'} em Aço Inox AISI 304 com cesto removível e vedação nitrílica para cuba ${isRound ? 'redonda' : 'retangular'} (${sinkW}x${sinkL}mm)`,
+        qty: 1,
+        icon: '🚰',
+        purpose: 'Escoamento de água limpa e retenção de detritos na cuba da pia'
+      });
+      hardware.push({
+        key: `${box.id}_sink_flexible_siphon`,
+        label: 'Sifão Articulado Anti-Odor Sanfonado c/ Saída Hidráulica',
+        category: '🚰 Hidráulica & Metais',
+        spec: 'Polipropileno naval cinza extensível com vedação cônica anti-refluxo de odores',
+        qty: 1,
+        icon: '🧴',
+        purpose: 'Ligação do esgoto da pia ao tanque de água cinza ou dreno externo'
+      });
+      hardware.push({
+        key: `${box.id}_sink_mounting_clamps`,
+        label: 'Kit 4× Grampos U-Clamp de Ancoragem Rígida da Cuba na Bancada',
+        category: '🔩 Ferragens de Fixação',
+        spec: 'Grampos metálicos com parafusos de aperto inferior contra o tampo de compensado',
+        qty: 4,
+        icon: '🗜️',
+        purpose: 'Trava e pressão perimetral contínua da flange sobre a vedação de silicone da bancada'
+      });
+
+      if (box.hasFaucet !== false) {
+        hardware.push({
+          key: `${box.id}_sink_folding_faucet`,
+          label: 'Torneira Monocomando Bica Móvel Dobrável de Camping (Giratória 360° / Rebatível 90°)',
+          category: '🚰 Hidráulica & Metais',
+          spec: 'Latão forjado cromado com cartucho cerâmico 1/4 de volta e arejador econômico',
+          qty: 1,
+          icon: '🚰',
+          purpose: 'Abastecimento de água com bica rebatível que permite fechar tampos e rebater camas'
+        });
+      }
+
+      if (box.hasCuttingBoard) {
+        const isRound = (box.sinkShape || 'round') === 'round';
+        const sinkW = box.sinkWidthMm || (isRound ? 300 : 340);
+        const sinkL = isRound ? sinkW : (box.sinkLengthMm || 300);
+        const flangeMm = box.sinkFlangeMm || 18;
+        const cbW = Math.max(80, sinkW - 2 * flangeMm - 4);
+        const cbL = Math.max(80, (isRound ? sinkW - 2 * flangeMm : sinkL - 2 * flangeMm) - 4);
+        hardware.push({
+          key: `${box.id}_sink_cutting_board`,
+          label: `Tábua de Corte Embutida na Cuba (${isRound ? 'Redonda' : 'Retangular'} em Madeira Nobre Teca)`,
+          category: '🪵 Acessórios & Marcenaria',
+          spec: `Tábua de corte em madeira nobre teca maciça 18mm no formato interno da cuba (${cbW}×${cbL}mm), rente com a madeira do tampo, com furo náutico passante Ø24mm e canaleta coletora de sucos`,
+          qty: 1,
+          icon: '🪵',
+          purpose: 'Ampliação contínua da bancada rente ao tampo e preparo de alimentos dentro da cuba sem deslocamento no trânsito rodoviário'
+        });
+      }
+    }
+
+    const totalHardware = hardware.reduce((acc, h) => acc + h.qty, 0);
+
+    totalAllWoodPieces += totalWoodPieces;
+    totalAllWoodAreaM2 += totalWoodAreaM2;
+    totalAllConnectors += totalConnectors;
+    totalAllScrews += totalScrews;
+    totalAllHardware += totalHardware;
+
+    const typeLabels: Record<string, string> = {
+      chest: 'Baú c/ Tampa Basculante',
+      drawer: 'Gavetão Telescópico',
+      slide_tray: 'Bandeja Corrediça Rasa',
+      open: 'Nicho Aberto c/ Prateleiras',
+      slat_bed: 'Sofá-Cama Retrátil',
+      vertical_lift: 'Módulo Elevatório Pantográfico'
+    };
+
+    modules.push({
+      moduleId: box.id,
+      moduleName: box.name,
+      moduleType: typeLabels[box.type] || box.type,
+      dimensions: {
+        widthMm: Math.round(box.colSpan * 200 + (box.extraWidthMm || 0)),
+        lengthMm: Math.round(box.rowSpan * 200 + (box.extraLengthMm || 0)),
+        heightMm: boxHeightMm
+      },
+      woodPieces,
+      totalWoodPieces,
+      totalWoodAreaM2,
+      connectors,
+      totalConnectors,
+      totalScrews,
+      hardware,
+      totalHardware
+    });
+  });
+
+  // 2. Peças de madeira que não caíram em nenhum módulo acima (ex: Mesa Central Dinette ou Assoalho)
+  const remainingWoodPieces = cutGroups.filter((g) => !g.isUpholstery && !assignedKeys.has(g.key));
+  if (remainingWoodPieces.length > 0) {
+    const tablePieces = remainingWoodPieces.filter(p => (p.label || '').toLowerCase().includes('mesa'));
+    const otherPieces = remainingWoodPieces.filter(p => !(p.label || '').toLowerCase().includes('mesa'));
+
+    if (tablePieces.length > 0) {
+      const totalTableWoodPieces = tablePieces.reduce((acc, p) => acc + p.qty, 0);
+      const totalTableWoodAreaM2 = tablePieces.reduce((acc, p) => acc + p.totalAreaM2, 0);
+      totalAllWoodPieces += totalTableWoodPieces;
+      totalAllWoodAreaM2 += totalTableWoodAreaM2;
+
+      modules.push({
+        moduleId: 'central_table_module',
+        moduleName: '🍽️ Mesa Dinette Central Náutica Removível',
+        moduleType: 'Mesa Central c/ Haste Giratória',
+        woodPieces: tablePieces,
+        totalWoodPieces: totalTableWoodPieces,
+        totalWoodAreaM2: totalTableWoodAreaM2,
+        connectors: [],
+        totalConnectors: 0,
+        totalScrews: 0,
+        hardware: [
+          {
+            key: 'dinette_lagun_base',
+            label: 'Suporte Giratório Náutico Tipo Lagun em Alumínio Anodizado',
+            category: '🔩 Ferragens Náuticas',
+            spec: 'Braço articulado duplo 360° com manoplas de fixação rápida',
+            qty: 1,
+            icon: '🪑',
+            purpose: 'Permite rotação livre e ajuste de altura da mesa dinette central'
+          }
+        ],
+        totalHardware: 1
+      });
+      totalAllHardware += 1;
+    }
+
+    if (otherPieces.length > 0) {
+      const totalOtherWoodPieces = otherPieces.reduce((acc, p) => acc + p.qty, 0);
+      const totalOtherWoodAreaM2 = otherPieces.reduce((acc, p) => acc + p.totalAreaM2, 0);
+      totalAllWoodPieces += totalOtherWoodPieces;
+      totalAllWoodAreaM2 += totalOtherWoodAreaM2;
+
+      modules.push({
+        moduleId: 'general_pieces_module',
+        moduleName: '🪵 Peças Gerais & Assoalho Estrutural',
+        moduleType: 'Estrutura & Piso',
+        woodPieces: otherPieces,
+        totalWoodPieces: totalOtherWoodPieces,
+        totalWoodAreaM2: totalOtherWoodAreaM2,
+        connectors: [
+          {
+            key: 'floor_fixing_brackets',
+            label: 'Cantoneira L Inox 90° c/ Nervura e 4 Furos (Fixação de Assoalho)',
+            spec: 'Aço Inox 304 • 26×26×22 mm • Chapa 2.0 mm com nervura de reforço',
+            qty: 4,
+            screwsQty: 16,
+            screwSpec: 'Parafusos Philips Inox 4.0×16 mm Cabeça Escareada',
+            icon: '📐'
+          }
+        ],
+        totalConnectors: 4,
+        totalScrews: 16,
+        hardware: [],
+        totalHardware: 0
+      });
+      totalAllConnectors += 4;
+      totalAllScrews += 16;
+    }
+  }
+
+  return {
+    modules,
+    totalAllWoodPieces,
+    totalAllWoodAreaM2,
+    totalAllConnectors,
+    totalAllScrews,
+    totalAllHardware
+  };
+}
+

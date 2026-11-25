@@ -37,11 +37,16 @@ export class CargoBoxHardware {
     const isTelescopic = options.isTelescopic ?? false;
     const upperTarget = options.upperTargetGroup || targetGroup;
 
-    const leafThick = 0.004;
-    const leafLenZ = 0.072;
-    const lowerLeafH = 0.044;
-    const upperLeafH = 0.036;
-    const barrelRadius = 0.006;
+    // A barra vertical (torre) e a longarina do rack têm largura pSize (40mm, ou 30mm no slide telescópico)
+    const barWidth = isTelescopic ? Math.min(pSize, 0.030) : pSize;
+
+    // Dimensões proporcionais à barra para que a dobradiça não transborde das faces metálicas
+    const leafThick = 0.002; // Chapa inox 2.0mm
+    const leafLenZ = Math.min(0.032, Math.max(0.020, +(barWidth * 0.80).toFixed(3))); // 32mm (para barra de 40mm) ou 24mm (para barra de 30mm)
+    const lowerLeafH = Math.min(0.028, Math.max(0.018, +(barWidth * 0.65).toFixed(3)));
+    const upperLeafH = Math.min(0.024, Math.max(0.015, +(barWidth * 0.55).toFixed(3)));
+    const barrelRadius = 0.003; // Gomo compacto de 6mm de diâmetro
+    const boltZ = leafLenZ * 0.28; // Parafusos bem centralizados dentro da face da barra
 
     // Face externa do perfil 40x40 e eixo externo do pino da dobradiça
     const outerFaceX = x + outwardSign * (pSize / 2);
@@ -66,7 +71,7 @@ export class CargoBoxHardware {
     if (isTelescopic) {
       const shimThick = 0.005;
       const shim = new THREE.Mesh(
-        new THREE.BoxGeometry(shimThick, lowerLeafH - 0.004, leafLenZ - 0.006),
+        new THREE.BoxGeometry(shimThick, lowerLeafH - 0.002, leafLenZ - 0.002),
         hingeMat
       );
       shim.position.set(outerFaceX - outwardSign * (shimThick / 2), seamY - lowerLeafH / 2, z);
@@ -74,16 +79,16 @@ export class CargoBoxHardware {
     }
 
     // Parafusos inox na aba inferior
-    [-0.022, 0.022].forEach((zOff) => {
-      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.003, 12), boltMat);
+    [-boltZ, boltZ].forEach((zOff) => {
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.002, 12), boltMat);
       bolt.rotation.z = Math.PI / 2;
-      bolt.position.set(lowerLeafX + outwardSign * (leafThick / 2 + 0.0012), seamY - lowerLeafH * 0.55, z + zOff);
+      bolt.position.set(lowerLeafX + outwardSign * (leafThick / 2 + 0.0008), seamY - lowerLeafH * 0.55, z + zOff);
       lowerGroup.add(bolt);
     });
 
     // Pino cilíndrico central externo
     const pin = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.0038, 0.0038, leafLenZ + 0.008, 16),
+      new THREE.CylinderGeometry(0.0019, 0.0019, leafLenZ + 0.002, 16),
       boltMat
     );
     pin.rotation.x = Math.PI / 2;
@@ -92,7 +97,7 @@ export class CargoBoxHardware {
     lowerGroup.add(pin);
 
     // 3 gomos (knuckles) ao longo do pino
-    const knuckleLen = leafLenZ / 3 - 0.0015;
+    const knuckleLen = leafLenZ / 3 - 0.0008;
     [-leafLenZ / 3, 0, leafLenZ / 3].forEach((zOff, idx) => {
       const knuckle = new THREE.Mesh(
         new THREE.CylinderGeometry(barrelRadius, barrelRadius, knuckleLen, 16),
@@ -125,10 +130,10 @@ export class CargoBoxHardware {
     upperGroup.add(upperLeaf);
 
     // Parafusos inox na aba superior
-    [-0.022, 0.022].forEach((zOff) => {
-      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.003, 12), boltMat);
+    [-boltZ, boltZ].forEach((zOff) => {
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.002, 12), boltMat);
       bolt.rotation.z = Math.PI / 2;
-      bolt.position.set(upperLeafX + outwardSign * (leafThick / 2 + 0.0012), seamY + upperLeafH * 0.52, z + zOff);
+      bolt.position.set(upperLeafX + outwardSign * (leafThick / 2 + 0.0008), seamY + upperLeafH * 0.52, z + zOff);
       upperGroup.add(bolt);
     });
 

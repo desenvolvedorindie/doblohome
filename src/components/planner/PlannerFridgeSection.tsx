@@ -89,7 +89,6 @@ export const PlannerFridgeSection: React.FC<PlannerFridgeSectionProps> = ({
   return (
     <div
       style={{
-        marginTop: '12px',
         padding: '12px',
         background: isFridgeActive
           ? 'linear-gradient(135deg, rgba(6, 182, 212, 0.16), rgba(14, 165, 233, 0.08))'

@@ -164,7 +164,6 @@ export const PlannerUsinaSection: React.FC<PlannerUsinaSectionProps> = ({
   return (
     <div
       style={{
-        marginTop: '12px',
         padding: '12px',
         background: isUsinaActive
           ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(185, 28, 28, 0.08))'

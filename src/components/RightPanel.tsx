@@ -194,9 +194,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             <button
               type="button"
               onClick={() => handleAssembledTabClick('human')}
-              className={`ide-activity-btn right ${isVisible && assembledTab === 'human' ? 'active' : ''}`}
+              className={`ide-activity-btn right ${isVisible && assembledTab === 'human' ? 'active' : ''} ${humanFigureVisible ? 'human-active' : ''}`}
               title="Boneco de Referência (Escala Humana)"
-              style={humanFigureVisible ? { color: '#38bdf8' } : {}}
             >
               <PersonStandingIcon size={18} />
             </button>

@@ -8,6 +8,7 @@ interface BomMetalTabProps {
   barStats: any;
   internalBoxes: any[];
   internalGrid: any;
+  cargoBox?: any;
 }
 
 export const BomMetalTab: React.FC<BomMetalTabProps> = ({
@@ -16,7 +17,8 @@ export const BomMetalTab: React.FC<BomMetalTabProps> = ({
   weldedJointsReport,
   barStats,
   internalBoxes,
-  internalGrid
+  internalGrid,
+  cargoBox
 }) => {
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingRight: '4px', marginTop: '10px' }}>
@@ -378,6 +380,49 @@ export const BomMetalTab: React.FC<BomMetalTabProps> = ({
             <td>~24 un</td>
             <td>Conexão de perfis estruturais em ângulo 90°</td>
           </tr>
+          {/* Ferragens & Acessórios do Baú de Teto e Rack Basculante */}
+          {cargoBox?.enabled && (
+            <>
+              <tr>
+                <td><strong>Dobradiça Industrial Reforçada Aço Inox 304 (Par)</strong></td>
+                <td>Aço Inox 304 escovado · chapa 2,0 mm · pino central Ø3,8 mm · 3 gomos · 32 mm largura</td>
+                <td>2 un (1 par)</td>
+                <td>Articulação lateral de basculamento do rack solar sobre o baú (lado {cargoBox.hingeSide === 'driver' ? 'motorista' : 'passageiro'})</td>
+              </tr>
+              <tr>
+                <td><strong>Parafusos Allen M5 × 25 mm Inox c/ Porca Auto-Travante Parlock</strong></td>
+                <td>Aço Inox A2 · cabeça abaulada sextavada interna M5 · porcas parlock de nylon</td>
+                <td>8 un</td>
+                <td>Fixação das 2 dobradiças nas torres verticais do subchassi e longarinas do rack móvel</td>
+              </tr>
+              <tr>
+                <td><strong>Pistão a Gás / Amortecedor Pneumático do Rack Basculante (Par)</strong></td>
+                <td>Curso ~280 mm · terminais olhal esférico rotativo · haste cromada de alta durabilidade</td>
+                <td>2 un (1 par)</td>
+                <td>Alívio de peso e sustentação aberta dos painéis solares para acesso livre à tampa do baú</td>
+              </tr>
+              <tr>
+                <td><strong>Fecho Rápido de Pressão com Trava (Toggle Clamp)</strong></td>
+                <td>Aço carbono zincado / inox · manopla emborrachada vermelha · suporte p/ cadeado</td>
+                <td>2 un</td>
+                <td>Travamento rígido anti-vibração do rack contra as torres de apoio no lado oposto à dobradiça</td>
+              </tr>
+              {cargoBox.isTelescopic !== false && (
+                <tr>
+                  <td><strong>Pinos de Engate Rápido / Travamento CNC com Mola</strong></td>
+                  <td>Pino cilíndrico temperado Ø6 mm c/ mola interna e anel puxador</td>
+                  <td>4 un</td>
+                  <td>Bloqueio e regulagem de altura das 4 colunas telescópicas (camisa 40×40 / slide 30×30)</td>
+                </tr>
+              )}
+              <tr>
+                <td><strong>Grampos U-Clamp de Fixação da Cuba do Baú</strong></td>
+                <td>Aço inox c/ sapatas de apoio e porcas borboleta/travantes</td>
+                <td>4 un</td>
+                <td>Ancoragem rígida e segura da cuba inferior do baú de teto no subchassi de ferro</td>
+              </tr>
+            </>
+          )}
           {internalBoxes.filter((b) => b.rearFoldShelf).map((b) => {
             const bracketSpec = getFoldingBracketForHeight(b.heightMm, b.rearShelfBracketInches, b.rearShelfDepthMm);
             return (

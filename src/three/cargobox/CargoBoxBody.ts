@@ -42,10 +42,9 @@ export class CargoBoxBody {
     const tubH = H * 0.42; // Cuba inferior
     const lidH = H * 0.58; // Tampa superior
 
-    const radiusM = ((waterTankDiameterMm || 200) / 2) / 1000;
-    const pipeOffsetX = (subchassisWidth / 2 - profileSize) - radiusM;
-    const maxInnerClearanceW = Math.max(0.80, (pipeOffsetX - radiusM) * 2 - 0.02);
-    const effectiveTubW = (waterTankEnabled ?? true) ? Math.min(W * 0.96, maxInnerClearanceW) : W * 0.96;
+    // O baú mantém seu tamanho integral (W x L x H) sem redução; a estrutura é quem se expande
+    const effectiveW = W;
+    const effectiveTubW = W * 0.94;
 
     // --- 1. CUBA INFERIOR ---
     const tubGroup = new THREE.Group();
@@ -55,10 +54,10 @@ export class CargoBoxBody {
     tubMesh.position.set(0, tubH / 2, 0);
     tubMesh.castShadow = true;
     tubMesh.receiveShadow = true;
-    tubMesh.userData = { isCargoBoxVolume: true, barLabel: 'Baú de Teto (Cuba Inferior)', profileSpec: `${Math.round(L * 1000)}x${Math.round(W * 1000)}x${Math.round(H * 1000)}mm` };
+    tubMesh.userData = { isCargoBoxVolume: true, barLabel: 'Baú de Teto (Cuba Inferior)', profileSpec: `${Math.round(L * 1000)}x${Math.round(effectiveW * 1000)}x${Math.round(H * 1000)}mm` };
     tubGroup.add(tubMesh);
 
-    const flangeGeo = new THREE.BoxGeometry(W, 0.018, L);
+    const flangeGeo = new THREE.BoxGeometry(effectiveW * 0.98, 0.018, L);
     const flangeMesh = new THREE.Mesh(flangeGeo, mats.cargoBoxBase);
     flangeMesh.position.set(0, tubH, 0);
     flangeMesh.castShadow = true;
@@ -66,13 +65,13 @@ export class CargoBoxBody {
 
     const clampZOffsets = [-L * 0.35, L * 0.35];
     clampZOffsets.forEach(cz => {
-      const uClampL = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, W * 0.18, 12), mats.stainlessHinge);
+      const uClampL = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, effectiveW * 0.18, 12), mats.stainlessHinge);
       uClampL.rotation.z = Math.PI / 2;
-      uClampL.position.set(-W * 0.32, -0.01, cz);
+      uClampL.position.set(-effectiveW * 0.32, -0.01, cz);
       tubGroup.add(uClampL);
 
       const uClampR = uClampL.clone();
-      uClampR.position.x = W * 0.32;
+      uClampR.position.x = effectiveW * 0.32;
       tubGroup.add(uClampR);
     });
 
@@ -81,30 +80,30 @@ export class CargoBoxBody {
 
     // --- 2. TAMPA SUPERIOR NERVURADA ---
     boxLidGroup.position.set(
-      hingeSide === 'driver' ? -W * 0.48 : W * 0.48,
+      hingeSide === 'driver' ? -effectiveW * 0.48 : effectiveW * 0.48,
       yBase + tubH,
       boxCenterZ
     );
 
     const lidInner = new THREE.Group();
-    lidInner.position.set(hingeSide === 'driver' ? W * 0.48 : -W * 0.48, 0, 0);
+    lidInner.position.set(hingeSide === 'driver' ? effectiveW * 0.48 : -effectiveW * 0.48, 0, 0);
 
-    const lidShellGeo = new THREE.BoxGeometry(W * 0.98, lidH, L * 0.98);
+    const lidShellGeo = new THREE.BoxGeometry(effectiveW * 0.96, lidH, L * 0.98);
     const lidShell = new THREE.Mesh(lidShellGeo, mats.cargoBoxShell);
     lidShell.position.set(0, lidH / 2, 0);
     lidShell.castShadow = true;
     lidShell.receiveShadow = true;
-    lidShell.userData = { isCargoBoxVolume: true, barLabel: 'Baú de Teto (Tampa Superior)', profileSpec: `${Math.round(L * 1000)}x${Math.round(W * 1000)}x${Math.round(H * 1000)}mm` };
+    lidShell.userData = { isCargoBoxVolume: true, barLabel: 'Baú de Teto (Tampa Superior)', profileSpec: `${Math.round(L * 1000)}x${Math.round(effectiveW * 1000)}x${Math.round(H * 1000)}mm` };
     lidInner.add(lidShell);
 
-    const skirtGeo = new THREE.BoxGeometry(W * 1.025, 0.038, L * 1.025);
+    const skirtGeo = new THREE.BoxGeometry(effectiveW, 0.038, L * 1.025);
     const skirtMesh = new THREE.Mesh(skirtGeo, mats.cargoBoxShell);
     skirtMesh.position.set(0, 0.019, 0);
     skirtMesh.castShadow = true;
     skirtMesh.receiveShadow = true;
     lidInner.add(skirtMesh);
 
-    const noseGeo = new THREE.BoxGeometry(W * 0.96, lidH * 0.72, L * 0.20);
+    const noseGeo = new THREE.BoxGeometry(effectiveW * 0.94, lidH * 0.72, L * 0.20);
     const noseMesh = new THREE.Mesh(noseGeo, mats.cargoBoxShell);
     noseMesh.position.set(0, lidH * 0.44, -L * 0.43);
     noseMesh.rotation.x = -0.22;
@@ -118,12 +117,12 @@ export class CargoBoxBody {
     // Quadrantes waffle de reforço
     const ribRows = 5;
     const ribCols = 4;
-    const ribPadX = (W * 0.82) / ribCols;
+    const ribPadX = (effectiveW * 0.82) / ribCols;
     const ribPadZ = (L * 0.74) / ribRows;
 
     for (let r = 0; r < ribRows; r++) {
       for (let c = 0; c < ribCols; c++) {
-        const rx = -W * 0.41 + ribPadX * (c + 0.5);
+        const rx = -effectiveW * 0.41 + ribPadX * (c + 0.5);
         const rz = -L * 0.37 + ribPadZ * (r + 0.5);
 
         const ribBox = new THREE.Mesh(
@@ -137,10 +136,10 @@ export class CargoBoxBody {
     }
 
     // Gomos verticais traseiros
-    const rearRibCols = [-W * 0.38, -W * 0.24, -W * 0.09, W * 0.09, W * 0.24, W * 0.38];
+    const rearRibCols = [-effectiveW * 0.38, -effectiveW * 0.24, -effectiveW * 0.09, effectiveW * 0.09, effectiveW * 0.24, effectiveW * 0.38];
     rearRibCols.forEach(rx => {
       const rib = new THREE.Mesh(
-        new THREE.BoxGeometry(W * 0.09, lidH * 0.75, 0.024),
+        new THREE.BoxGeometry(effectiveW * 0.09, lidH * 0.75, 0.024),
         mats.cargoBoxRib
       );
       rib.position.set(rx, lidH * 0.45, L * 0.495);
@@ -155,11 +154,11 @@ export class CargoBoxBody {
       const gz = -L * 0.34 + i * gillSpacing;
 
       const gillL = new THREE.Mesh(new THREE.BoxGeometry(0.020, lidH * 0.80, 0.065), mats.cargoBoxRib);
-      gillL.position.set(-W * 0.492, lidH * 0.46, gz);
+      gillL.position.set(-effectiveW * 0.485, lidH * 0.46, gz);
       lidInner.add(gillL);
 
       const gillR = gillL.clone();
-      gillR.position.x = W * 0.492;
+      gillR.position.x = effectiveW * 0.485;
       lidInner.add(gillR);
     }
 
@@ -178,7 +177,7 @@ export class CargoBoxBody {
     lidInner.add(keyHole);
 
     // Fivelas traseiras
-    const rearBucklesX = [-W * 0.24, W * 0.24];
+    const rearBucklesX = [-effectiveW * 0.24, effectiveW * 0.24];
     rearBucklesX.forEach(bx => {
       const bMesh = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.07, 0.028), mats.cargoBoxLatch);
       bMesh.position.set(bx, lidH * 0.16, L * 0.502);
@@ -194,11 +193,11 @@ export class CargoBoxBody {
     const buckleZOffsets = [-L * 0.26, 0, L * 0.26];
     buckleZOffsets.forEach(bz => {
       const bL = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.05, 0.032), mats.cargoBoxLatch);
-      bL.position.set(-W * 0.495, lidH * 0.12, bz);
+      bL.position.set(-effectiveW * 0.49, lidH * 0.12, bz);
       lidInner.add(bL);
 
       const bR = bL.clone();
-      bR.position.x = W * 0.495;
+      bR.position.x = effectiveW * 0.49;
       lidInner.add(bR);
     });
 
@@ -212,18 +211,18 @@ export class CargoBoxBody {
 
     const emblemRearGeo = new THREE.PlaneGeometry(0.18, 0.09);
     const emblemRear = new THREE.Mesh(emblemRearGeo, emblemMat);
-    emblemRear.position.set(-W * 0.36, lidH * 0.26, L * 0.505);
+    emblemRear.position.set(-effectiveW * 0.36, lidH * 0.26, L * 0.505);
     lidInner.add(emblemRear);
 
     const emblemGeo = new THREE.PlaneGeometry(0.24, 0.12);
     const emblemL = new THREE.Mesh(emblemGeo, emblemMat);
     emblemL.rotation.y = -Math.PI / 2;
-    emblemL.position.set(-W * 0.498, lidH * 0.45, -L * 0.25);
+    emblemL.position.set(-effectiveW * 0.492, lidH * 0.45, -L * 0.25);
     lidInner.add(emblemL);
 
     const emblemR = new THREE.Mesh(emblemGeo, emblemMat);
     emblemR.rotation.y = Math.PI / 2;
-    emblemR.position.set(W * 0.498, lidH * 0.45, -L * 0.25);
+    emblemR.position.set(effectiveW * 0.492, lidH * 0.45, -L * 0.25);
     lidInner.add(emblemR);
 
     boxLidGroup.add(lidInner);

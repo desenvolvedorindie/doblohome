@@ -21,7 +21,8 @@ export class SpacerPostsBuilder {
     structureMaterial: StructureMaterial = 'aluminum',
     aluminumColor: AluminumColor = 'silver',
     steelProfileUnit: SteelProfileUnit = 'mm',
-    metalonThickness: number = 1.5
+    metalonThickness: number = 1.5,
+    rackWidthInput?: number
   ) {
     const mats = MaterialLibrary.materials;
     const isTSlot = (structureMaterial === 'aluminum');
@@ -42,8 +43,9 @@ export class SpacerPostsBuilder {
         : steelSpec30;
     const postSize = 0.030; // 30 mm T-Slot
 
-    // Longarinas externas do rack base (largura 1.40m, centros em ±0.68m)
-    const rackOuterX = 1.40 / 2 - 0.04 / 2; // 0.68 m
+    // Longarinas externas do rack base (centros em ±(rackWidth / 2 - 0.04 / 2))
+    const rackWidth = rackWidthInput ?? 1.40;
+    const rackOuterX = rackWidth / 2 - 0.04 / 2;
 
     // Longarinas laterais de apoio sob a bandeja L2
     const trayOuterX = l2Width / 2 - postSize / 2;

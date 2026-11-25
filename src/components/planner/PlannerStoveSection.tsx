@@ -106,7 +106,6 @@ export const PlannerStoveSection: React.FC<PlannerStoveSectionProps> = ({
   return (
     <div
       style={{
-        marginTop: '12px',
         padding: '12px',
         background: isStoveActive
           ? 'linear-gradient(135deg, rgba(249, 115, 22, 0.16), rgba(245, 158, 11, 0.08))'

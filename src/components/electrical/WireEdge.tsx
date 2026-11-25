@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -17,6 +17,7 @@ import {
   POLARITY_META
 } from '../../types/electricalPlanar';
 import { ConnectorIllustration } from './schematic/ConnectorIllustration';
+import { usePlanarEdgeHover } from '../layout/PlanarEdgeHoverContext';
 
 function getEndpointOffset(pos: Position, dist = 28): { dx: number; dy: number } {
   switch (pos) {
@@ -114,6 +115,10 @@ function getStrokeWidthFromGauge(gaugeMm2: number): number {
 
 export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
   id,
+  source,
+  target,
+  sourceHandleId,
+  targetHandleId,
   sourceX,
   sourceY,
   targetX,
@@ -124,6 +129,7 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
   selected
 }) => {
   const [hovered, setHovered] = useState(false);
+  const { setHoveredEdge, clearHoveredEdge } = usePlanarEdgeHover();
   const edgeStyle = data?.edgeStyle || 'smoothstep';
 
   const pathParams = {
@@ -153,7 +159,9 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
   const gaugeMm2 = data?.gaugeMm2 ?? 2.5;
   const currentAmps = data?.currentAmps ?? 0;
   const lengthMeters = data?.lengthMeters ?? 1.5;
+  const voltage = data?.voltage ?? 12.8;
   const isOverloaded = Boolean(data?.isOverloaded);
+  const hasVoltageMismatch = Boolean(data?.hasVoltageMismatch);
 
   const sourceConnLabel = data?.sourceConnector
     ? CONNECTOR_META[data.sourceConnector]?.shortLabel
@@ -170,12 +178,36 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
   const sourceConn = data?.sourceConnector;
   const targetConn = data?.targetConnector;
   const strokeWidth = getStrokeWidthFromGauge(gaugeMm2);
+  const highlightAccent = isOverloaded ? '#ef4444' : displayStroke;
+
+  const handleMouseEnter = useCallback(() => {
+    setHovered(true);
+    setHoveredEdge({
+      edgeId: id,
+      sourceNodeId: source,
+      sourceHandleId,
+      targetNodeId: target,
+      targetHandleId,
+      accentColor: highlightAccent
+    });
+  }, [id, source, sourceHandleId, target, targetHandleId, highlightAccent, setHoveredEdge]);
+
+  const handleMouseLeave = useCallback(() => {
+    setHovered(false);
+    clearHoveredEdge(id);
+  }, [id, clearHoveredEdge]);
+
+  useEffect(() => {
+    return () => {
+      clearHoveredEdge(id);
+    };
+  }, [id, clearHoveredEdge]);
 
   return (
     <>
       <g
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
       >
         {(selected || hovered) && (
           <path
@@ -221,8 +253,8 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
           />
         )}
         <div
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
           style={{
             position: 'absolute',
             transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
@@ -275,8 +307,15 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
             <span>
               {data?.customLabel
                 ? data.customLabel
-                : `${gaugeMm2}mm² - ${currentAmps}A - ${lengthMeters}m`}
+                : hasVoltageMismatch
+                  ? `Tensão! · ${gaugeMm2}mm² - ${currentAmps}A`
+                  : `${gaugeMm2}mm² - ${currentAmps}A - ${lengthMeters}m`}
             </span>
+            {!hasVoltageMismatch && (data?.isManualVoltage || voltage !== 12.8) && (
+              <span style={{ color: '#fbbf24', fontSize: '9px' }}>
+                {Math.round(voltage * 10) / 10}V
+              </span>
+            )}
           </div>
         </div>
       </EdgeLabelRenderer>

@@ -168,7 +168,12 @@ export class SolarPersistence {
           enabled: Boolean(cfg.waterTank.enabled),
           lengthMm: Math.max(400, Math.min(2200, Math.round(cfg.waterTank.lengthMm || 2200))),
           diameterMm: Math.max(80, Math.min(350, Math.round(cfg.waterTank.diameterMm || 200))),
-          connectionPosition: cfg.waterTank.connectionPosition === 'rear' ? 'rear' as const : 'front' as const
+          connectionPosition: cfg.waterTank.connectionPosition === 'rear' ? 'rear' as const : 'front' as const,
+          inletLocation: cfg.waterTank.inletLocation === 'lateral' ? 'lateral' as const : 'transverse' as const,
+          connectionSide: (cfg.waterTank.connectionSide === 'left' || cfg.waterTank.connectionSide === 'right') ? cfg.waterTank.connectionSide : 'center' as const,
+          teeOffsetMm: typeof cfg.waterTank.teeOffsetMm === 'number' ? cfg.waterTank.teeOffsetMm : 0,
+          lateralTeePosition: (cfg.waterTank.lateralTeePosition === 'front' || cfg.waterTank.lateralTeePosition === 'rear') ? cfg.waterTank.lateralTeePosition : 'middle' as const,
+          lateralTeeOffsetMm: typeof cfg.waterTank.lateralTeeOffsetMm === 'number' ? cfg.waterTank.lateralTeeOffsetMm : 0
         };
         handlers.setWaterTankState(nextWater);
         if (handlers.sceneManager) {
@@ -416,7 +421,12 @@ export class SolarPersistence {
             enabled: Boolean(cfg.waterTank.enabled),
             lengthMm: Math.max(400, Math.min(2200, Math.round(cfg.waterTank.lengthMm || 2200))),
             diameterMm: Math.max(80, Math.min(350, Math.round(cfg.waterTank.diameterMm || 200))),
-            connectionPosition: cfg.waterTank.connectionPosition === 'rear' ? 'rear' as const : 'front' as const
+            connectionPosition: cfg.waterTank.connectionPosition === 'rear' ? 'rear' as const : 'front' as const,
+            inletLocation: cfg.waterTank.inletLocation === 'lateral' ? 'lateral' as const : 'transverse' as const,
+            connectionSide: (cfg.waterTank.connectionSide === 'left' || cfg.waterTank.connectionSide === 'right') ? cfg.waterTank.connectionSide : 'center' as const,
+            teeOffsetMm: typeof cfg.waterTank.teeOffsetMm === 'number' ? cfg.waterTank.teeOffsetMm : 0,
+            lateralTeePosition: (cfg.waterTank.lateralTeePosition === 'front' || cfg.waterTank.lateralTeePosition === 'rear') ? cfg.waterTank.lateralTeePosition : 'middle' as const,
+            lateralTeeOffsetMm: typeof cfg.waterTank.lateralTeeOffsetMm === 'number' ? cfg.waterTank.lateralTeeOffsetMm : 0
           };
           handlers.setWaterTankState(nextWater);
           if (handlers.sceneManager) {

@@ -164,7 +164,6 @@ export const PlannerB2bSection: React.FC<PlannerB2bSectionProps> = ({
   return (
     <div
       style={{
-        marginTop: '12px',
         padding: '12px',
         background: isB2bActive
           ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(217, 119, 6, 0.08))'

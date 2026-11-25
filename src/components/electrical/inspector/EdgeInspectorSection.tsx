@@ -6,7 +6,8 @@ import {
   ElectricalEdgeData,
   ElectricalNodeData,
   ElectricalPortPolarity,
-  POLARITY_META
+  POLARITY_META,
+  STANDARD_ELECTRICAL_VOLTAGES
 } from '../../../types/electricalPlanar';
 import {
   COPPER_WIRE_TABLE,
@@ -126,6 +127,48 @@ export const EdgeInspectorSection: React.FC<EdgeInspectorSectionProps> = ({
             {Object.values(POLARITY_META).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {/* Tensão do Cabo (V) */}
+        <label style={{ display: 'block', fontSize: '10px', color: '#94a3b8', marginBottom: '8px' }}>
+          Tensão do Fio (V)
+          <select
+            value={selectedEdge.data?.isManualVoltage ? String(selectedEdge.data.voltage) : 'auto'}
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (raw === 'auto') {
+                onUpdateEdgeData(selectedEdge.id, (prev) => ({
+                  ...prev,
+                  isManualVoltage: false
+                }));
+              } else {
+                const v = parseFloat(raw) || 12;
+                onUpdateEdgeData(selectedEdge.id, (prev) => ({
+                  ...prev,
+                  voltage: v,
+                  isManualVoltage: true
+                }));
+              }
+            }}
+            style={{
+              width: '100%',
+              marginTop: '3px',
+              padding: '6px',
+              borderRadius: '6px',
+              background: 'rgba(2, 6, 23, 0.85)',
+              border: `1px solid ${selectedEdge.data?.hasVoltageMismatch ? 'rgba(239, 68, 68, 0.7)' : 'rgba(245, 158, 11, 0.35)'}`,
+              color: selectedEdge.data?.hasVoltageMismatch ? '#fca5a5' : '#fbbf24',
+              fontSize: '11px',
+              fontWeight: 700
+            }}
+          >
+            <option value="auto">Automática ({selectedEdge.data?.voltage ?? 12.8}V)</option>
+            {STANDARD_ELECTRICAL_VOLTAGES.map((v) => (
+              <option key={v.value} value={String(v.value)}>
+                {v.label}
               </option>
             ))}
           </select>

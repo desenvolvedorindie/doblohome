@@ -88,26 +88,87 @@ export class CeilingLedBuilder {
       const stripL = Math.max(0.2, l - 0.04);
       const profW = 0.016; // 16mm
       const profH = 0.010; // 10mm
-      const wall = 0.0015;
+      const wall = 0.0012; // 1.2mm espessura padrão de extrusão de alumínio liga 6063-T5
+      const baseWall = 0.0014; // 1.4mm base superior de dissipação térmica
+      const toothW = 0.0006; // 0.6mm dente de retenção do difusor
+      const toothY = 0.0022; // 2.2mm do plano inferior aberto
       const bottomProtrusionM = 0.003; // Saliência inferior de 3mm abaixo da face inferior do teto
       const effectiveProfH = Math.min(profH, Math.max(0.005, ceilingThicknessM + bottomProtrusionM - 0.001));
 
-      // Perfil em formato ∏ invertido: fechado no topo (+Y) e aberto para baixo (-Y)
+      // 1. Perfil de Alumínio Linear conforme Desenho Técnico (U-channel com leito de dissipação e trilhos snap-in)
       const uShape = new THREE.Shape();
       uShape.moveTo(-profW / 2, 0);
       uShape.lineTo(-profW / 2, effectiveProfH);
       uShape.lineTo(profW / 2, effectiveProfH);
       uShape.lineTo(profW / 2, 0);
-      uShape.lineTo(profW / 2 - wall, 0);
-      uShape.lineTo(profW / 2 - wall, effectiveProfH - wall);
-      uShape.lineTo(-profW / 2 + wall, effectiveProfH - wall);
-      uShape.lineTo(-profW / 2 + wall, 0);
+      uShape.lineTo(profW / 2 - 0.0008, 0);
+      uShape.lineTo(profW / 2 - wall, 0.0008);
+      uShape.lineTo(profW / 2 - wall, toothY - 0.0006);
+      uShape.lineTo(profW / 2 - wall - toothW, toothY);
+      uShape.lineTo(profW / 2 - wall, toothY + 0.0006);
+      uShape.lineTo(profW / 2 - wall, effectiveProfH - baseWall);
+      uShape.lineTo(-profW / 2 + wall, effectiveProfH - baseWall);
+      uShape.lineTo(-profW / 2 + wall, toothY + 0.0006);
+      uShape.lineTo(-profW / 2 + wall + toothW, toothY);
+      uShape.lineTo(-profW / 2 + wall, toothY - 0.0006);
+      uShape.lineTo(-profW / 2 + wall, 0.0008);
+      uShape.lineTo(-profW / 2 + 0.0008, 0);
       uShape.closePath();
 
       const aluGeo = new THREE.ExtrudeGeometry(uShape, { depth: stripL, bevelEnabled: false });
-      const cobGeo = new THREE.BoxGeometry(0.008, 0.001, stripL - 0.01);
-      const diffGeo = new THREE.BoxGeometry(profW - 2 * wall - 0.0002, 0.002, stripL - 0.004);
-      const capGeo = new THREE.BoxGeometry(profW + 0.001, effectiveProfH + 0.001, 0.003);
+
+      // Linhas técnicas de quina para realçar a extrusão de alumínio no 3D conforme desenho técnico
+      const aluEdgesGeo = new THREE.EdgesGeometry(aluGeo, 25);
+      const aluEdgesMat = new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.5 });
+
+      // 2. Fita LED COB 12V contínua assentada no fundo metálico do perfil
+      const cobGeo = new THREE.BoxGeometry(0.009, 0.0012, stripL - 0.01);
+
+      // 3. Capa Difusora Extrudada de Policarbonato Leitoso com Garras de Travamento Snap-in
+      const diffShape = new THREE.Shape();
+      const diffProtrusion = 0.0012; // 1.2mm de projeção inferior translúcida para difusão ampla
+      diffShape.moveTo(-profW / 2 + 0.0006, -diffProtrusion);
+      diffShape.lineTo(profW / 2 - 0.0006, -diffProtrusion);
+      diffShape.lineTo(profW / 2 - 0.0006, 0);
+      diffShape.lineTo(profW / 2 - wall + 0.0002, 0);
+      diffShape.lineTo(profW / 2 - wall + 0.0002, toothY - 0.0004);
+      diffShape.lineTo(profW / 2 - wall - toothW + 0.0002, toothY + 0.0004);
+      diffShape.lineTo(profW / 2 - wall - 0.0008, toothY + 0.0004);
+      diffShape.lineTo(profW / 2 - wall - 0.0008, 0.0006);
+      diffShape.lineTo(-profW / 2 + wall + 0.0008, 0.0006);
+      diffShape.lineTo(-profW / 2 + wall + 0.0008, toothY + 0.0004);
+      diffShape.lineTo(-profW / 2 + wall + toothW - 0.0002, toothY + 0.0004);
+      diffShape.lineTo(-profW / 2 + wall - 0.0002, toothY - 0.0004);
+      diffShape.lineTo(-profW / 2 + wall - 0.0002, 0);
+      diffShape.lineTo(-profW / 2 + 0.0006, 0);
+      diffShape.closePath();
+
+      const diffGeo = new THREE.ExtrudeGeometry(diffShape, {
+        depth: Math.max(0.02, stripL - 0.004),
+        bevelEnabled: false
+      });
+
+      // 4. Ponteiras de acabamento plástico moldadas com passa-fio Ø3.0mm
+      const capShape = new THREE.Shape();
+      capShape.moveTo(-profW / 2, -diffProtrusion);
+      capShape.lineTo(profW / 2, -diffProtrusion);
+      capShape.lineTo(profW / 2, effectiveProfH);
+      capShape.lineTo(-profW / 2, effectiveProfH);
+      capShape.closePath();
+
+      const capWireHole = new THREE.Path();
+      const capHoleRadius = 0.0015; // Ø3.0mm
+      const capHoleSegments = 14;
+      for (let i = 0; i <= capHoleSegments; i++) {
+        const theta = (i / capHoleSegments) * Math.PI * 2;
+        const hx = Math.cos(theta) * capHoleRadius;
+        const hy = effectiveProfH / 2 + Math.sin(theta) * capHoleRadius;
+        if (i === 0) capWireHole.moveTo(hx, hy);
+        else capWireHole.lineTo(hx, hy);
+      }
+      capShape.holes.push(capWireHole);
+
+      const capGeo = new THREE.ExtrudeGeometry(capShape, { depth: 0.002, bevelEnabled: false });
 
       stripXPositions.forEach((x, sIdx) => {
         const stripContainer = new THREE.Group();
@@ -115,25 +176,55 @@ export class CeilingLedBuilder {
 
         const aluMesh = new THREE.Mesh(aluGeo, aluMat);
         aluMesh.position.set(0, -effectiveProfH / 2, -stripL / 2);
+        aluMesh.name = `CeilingLedProfile_Aluminum_${sIdx + 1}`;
         stripContainer.add(aluMesh);
 
-        // Fita COB interna montada no fundo superior do canal voltada para baixo
+        // Fita COB interna montada no fundo superior do canal voltada para baixo (-Y)
         const cobMesh = new THREE.Mesh(cobGeo, cobMat);
-        cobMesh.position.set(0, effectiveProfH / 2 - wall - 0.0006, 0);
+        cobMesh.position.set(0, effectiveProfH / 2 - baseWall - 0.0006, 0);
+        cobMesh.name = `CeilingLedStrip_COB_${sIdx + 1}`;
         stripContainer.add(cobMesh);
 
-        // Difusor inferior translúcido projetando-se 1mm abaixo das abas de alumínio
+        // Difusor inferior translúcido snap-in projetando-se com garras de retenção
         const diffMesh = new THREE.Mesh(diffGeo, diffuserMat);
-        diffMesh.position.set(0, -effectiveProfH / 2, 0);
+        diffMesh.position.set(0, -effectiveProfH / 2, -(stripL - 0.004) / 2);
+        diffMesh.name = `CeilingLedDiffuser_${sIdx + 1}`;
         stripContainer.add(diffMesh);
 
-        // Ponteiras de acabamento frontal e traseira
+        // Ponteiras de acabamento frontal e traseira com passa-fio
         const capFront = new THREE.Mesh(capGeo, capMat);
-        capFront.position.set(0, -0.0005, stripL / 2 + 0.0015);
+        capFront.position.set(0, -effectiveProfH / 2, stripL / 2 + 0.0005);
+        capFront.name = `CeilingLedCap_Front_${sIdx + 1}`;
         stripContainer.add(capFront);
+
         const capRear = new THREE.Mesh(capGeo, capMat);
-        capRear.position.set(0, -0.0005, -stripL / 2 - 0.0015);
+        capRear.position.set(0, -effectiveProfH / 2, -stripL / 2 - 0.0025);
+        capRear.name = `CeilingLedCap_Rear_${sIdx + 1}`;
         stripContainer.add(capRear);
+
+        // Linhas de quina técnicas no perfil
+        const aluEdgeLine = new THREE.LineSegments(aluEdgesGeo, aluEdgesMat);
+        aluEdgeLine.position.copy(aluMesh.position);
+        stripContainer.add(aluEdgeLine);
+
+        const partData = {
+          isHardware: true,
+          isElectrical: true,
+          partLabel: `Perfil Alumínio Linear LED Teto 16×10mm (${Math.round(stripL * 1000)} mm)`,
+          name: 'Perfil Alumínio Linear Slim 16×10mm c/ Difusor Snap-in e Fita COB 12V',
+          category: '💡 Iluminação de Teto',
+          barProfile: `${Math.round(stripL * 1000)} mm • 12V 12W/m`,
+          specification: 'Perfil Extrudado Alumínio Liga 6063-T5 16x10mm • Trilho Snap-in • Difusor PC Opalino',
+          purpose: 'Perfil linear de alumínio conforme desenho técnico industrial com canaletas de retenção, difusor leitoso e fita LED COB 12V'
+        };
+        aluMesh.userData = partData;
+        diffMesh.userData = {
+          ...partData,
+          partLabel: `Difusor Leitoso Policarbonato Snap-in (${Math.round(stripL * 1000)} mm)`,
+          name: 'Capa Difusora Leitosa Policarbonato 16mm'
+        };
+        capFront.userData = { isHardware: true, partLabel: 'Ponteira Plástica com Passa-fio Ø3mm', category: '💡 Acessórios Plásticos LED' };
+        capRear.userData = { isHardware: true, partLabel: 'Ponteira Plástica com Passa-fio Ø3mm', category: '💡 Acessórios Plásticos LED' };
 
         // Posiciona na face inferior do teto curvo acompanhando o arco e a inclinação transversal
         const { yDrop, rotZ } = getCeilingArchOffset(x, w, archM);

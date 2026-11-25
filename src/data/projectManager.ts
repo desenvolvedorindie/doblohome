@@ -100,11 +100,12 @@ export class ProjectManager {
   static async createProject(
     name: string,
     templateId = 'full_camper',
-    description?: string
+    description?: string,
+    layoutPresetId?: string
   ): Promise<Project> {
     const template =
       PROJECT_TEMPLATES.find((t) => t.id === templateId) || PROJECT_TEMPLATES[0];
-    const data = template.createData();
+    const data = template.createData(layoutPresetId);
 
     const id = `proj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const now = new Date().toISOString();

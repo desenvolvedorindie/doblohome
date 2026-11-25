@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { type NodeProps, type Node } from '@xyflow/react';
 import { CONNECTOR_META, ElectricalNodeData } from '../../types/electricalPlanar';
 import {
@@ -14,16 +14,36 @@ import {
 } from './schematic/SchematicPorts';
 import { ConnectorIllustration } from './schematic/ConnectorIllustration';
 import { useElectricalIconScale } from './planar/ElectricalIconScaleContext';
+import {
+  isNodeHighlightedByEdge,
+  isPortHighlightedForNode,
+  usePlanarEdgeHover
+} from '../layout/PlanarEdgeHoverContext';
 
 type SchematicNodeType = Node<ElectricalNodeData, 'schematic'>;
 
 export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
+  id,
   data,
   selected
 }) => {
   const iconScale = useElectricalIconScale();
+  const { activeEdge } = usePlanarEdgeHover();
   const theme = CATEGORY_THEME[data.category] || CATEGORY_THEME.custom;
   const ports = data.ports || [];
+
+  const isEdgeHighlighted = isNodeHighlightedByEdge(activeEdge, id);
+  const edgeAccent = isEdgeHighlighted ? activeEdge?.accentColor : undefined;
+  const highlightedPortIds = useMemo(() => {
+    if (!isEdgeHighlighted || !activeEdge) return undefined;
+    const matched = new Set<string>();
+    for (const port of ports) {
+      if (isPortHighlightedForNode(activeEdge, id, port.id, ports.length)) {
+        matched.add(port.id);
+      }
+    }
+    return matched.size > 0 ? matched : undefined;
+  }, [isEdgeHighlighted, activeEdge, id, ports]);
 
   const isBusbar = data.kind === 'busbar';
   const topPorts = ports.filter((p) => p.side === 'top');
@@ -42,20 +62,31 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
       style={{
         minWidth,
         background: 'rgba(15, 23, 42, 0.95)',
-        border: selected ? `2px solid #f8fafc` : `1.5px solid ${theme.border}`,
+        border: selected
+          ? '2px solid #f8fafc'
+          : edgeAccent
+            ? `1.5px solid ${edgeAccent}`
+            : `1.5px solid ${theme.border}`,
         borderRadius: '10px',
         boxShadow: selected
           ? `0 0 0 3px ${theme.badgeBg}, 0 10px 28px rgba(0,0,0,0.65)`
-          : '0 8px 20px rgba(0, 0, 0, 0.5)',
+          : edgeAccent
+            ? `0 0 0 2px ${edgeAccent}44, 0 0 18px ${edgeAccent}55, 0 8px 20px rgba(0, 0, 0, 0.5)`
+            : '0 8px 20px rgba(0, 0, 0, 0.5)',
         color: '#f1f5f9',
         fontFamily: 'var(--font-sans)',
         opacity: isDisabled ? 0.55 : 1,
         position: 'relative',
-        overflow: 'visible'
+        overflow: 'visible',
+        transition: 'border-color 0.14s ease, box-shadow 0.14s ease'
       }}
     >
       {/* Handles no TOPO */}
-      <SchematicTopPorts ports={topPorts} />
+      <SchematicTopPorts
+        ports={topPorts}
+        highlightedPortIds={highlightedPortIds}
+        highlightColor={edgeAccent}
+      />
 
       {/* Cabeçalho Esquemático */}
       <div
@@ -173,6 +204,22 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
               {data.voltage}V
             </span>
           )}
+          {(data.systemKey === 'usina' || data.catalogId === 'sys_usina') && (
+            <span
+              style={{
+                fontSize: '9.5px',
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 700,
+                color: '#fed7aa',
+                background: 'rgba(249, 115, 22, 0.2)',
+                border: '1px solid rgba(249, 115, 22, 0.35)',
+                padding: '1px 5px',
+                borderRadius: '4px'
+              }}
+            >
+              {data.acInputVoltage ? `AC ${data.acInputVoltage}V` : 'Bivolt 127/220V'}
+            </span>
+          )}
           {data.watts > 0 && (
             <span
               style={{
@@ -223,7 +270,11 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
       {/* Terminais ESQUERDA e DIREITA */}
       {isBusbar ? (
         <>
-          <SchematicBusbarPorts ports={leftPorts} />
+          <SchematicBusbarPorts
+            ports={leftPorts}
+            highlightedPortIds={highlightedPortIds}
+            highlightColor={edgeAccent}
+          />
           {data.subtitle && (
             <div
               style={{
@@ -239,11 +290,20 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
           )}
         </>
       ) : (
-        <SchematicSidePorts leftPorts={leftPorts} rightPorts={rightPorts} />
+        <SchematicSidePorts
+          leftPorts={leftPorts}
+          rightPorts={rightPorts}
+          highlightedPortIds={highlightedPortIds}
+          highlightColor={edgeAccent}
+        />
       )}
 
       {/* Handles na BASE (Bottom) */}
-      <SchematicBottomPorts ports={bottomPorts} />
+      <SchematicBottomPorts
+        ports={bottomPorts}
+        highlightedPortIds={highlightedPortIds}
+        highlightColor={edgeAccent}
+      />
     </div>
   );
 };

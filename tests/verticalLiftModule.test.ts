@@ -100,14 +100,22 @@ describe('Vertical Lift Module (Extensível para Cima c/ Barras de Ferro)', () =
 
     const boxGroup = builder.boxesGroup.children[0] as THREE.Group;
     const ironMech = boxGroup.getObjectByName('VerticalLiftIronBarsMechanism');
+    const lidGroup = boxGroup.getObjectByName('VerticalLiftLidGroup');
 
     const labels: string[] = [];
-    ironMech!.traverse((obj: any) => {
+    boxGroup.traverse((obj: any) => {
       if (obj.userData?.barLabel) labels.push(obj.userData.barLabel);
     });
 
-    expect(labels.some((l) => l.includes('Coluna Guia de Ferro'))).toBe(true);
+    expect(labels.some((l) => l.includes('Coluna Guia de Ferro') || l.includes('Torre Fixa de Sustentação'))).toBe(true);
     expect(labels.some((l) => l.includes('Barra de Ferro Pantográfica'))).toBe(false);
+
+    // Torre Fixa de Sustentação deve estar montada na parte móvel superior (lidGroup)
+    const upperBars: string[] = [];
+    lidGroup!.traverse((obj: any) => {
+      if (obj.userData?.barLabel) upperBars.push(obj.userData.barLabel);
+    });
+    expect(upperBars.some((l) => l.includes('Torre Fixa de Sustentação'))).toBe(true);
   });
 
   it('registers wood parts and cutting groups properly', () => {
@@ -184,25 +192,43 @@ describe('Vertical Lift Module (Extensível para Cima c/ Barras de Ferro)', () =
 
     const boxGroup = builder.boxesGroup.children[0] as THREE.Group;
     const ironMech = boxGroup.getObjectByName('VerticalLiftIronBarsMechanism');
+    const lidGroup = boxGroup.getObjectByName('VerticalLiftLidGroup');
     expect(ironMech).toBeDefined();
+    expect(lidGroup).toBeDefined();
 
-    // 1. As 4 colunas devem estar bem nas quinas internas
+    // 1. As 4 colunas / torres devem estar bem nas quinas internas e fixadas na parte móvel superior (lidGroup)
     const cornerColumns: THREE.Mesh[] = [];
-    ironMech!.traverse((obj: any) => {
+    const baseRods: THREE.Mesh[] = [];
+    lidGroup!.traverse((obj: any) => {
       if (obj.isMesh && obj.userData?.barLabel?.includes('Coluna Guia de Ferro 25x25mm')) {
         cornerColumns.push(obj);
       }
     });
+    ironMech!.traverse((obj: any) => {
+      if (obj.isMesh && obj.userData?.barLabel?.includes('Barra de Ferro Guia de Ancoragem de Base')) {
+        baseRods.push(obj);
+      }
+    });
 
     expect(cornerColumns.length).toBe(4);
+    expect(baseRods.length).toBe(4);
 
-    // Dimensões internas da caixa base (w=0.4m, l=0.425m, t=0.015m) -> innerW ~ 0.37m, innerL ~ 0.395m
-    // As colunas devem estar a menos de 25mm da borda interna
+    // As torres superiores acompanham o deslocamento superior da tampa móvel
+    boxGroup.updateMatrixWorld(true);
     cornerColumns.forEach((col) => {
       const colX = Math.abs(col.position.x);
       const colZ = Math.abs(col.position.z);
       expect(colX).toBeGreaterThan(0.15); // Bem próximo da quina X
       expect(colZ).toBeGreaterThan(0.16); // Bem próximo da quina Z
+      // Posição Y da torre no mundo deve estar elevada junto com o tampo móvel superior
+      const worldPos = new THREE.Vector3();
+      col.getWorldPosition(worldPos);
+      expect(worldPos.y).toBeGreaterThan(0);
+    });
+
+    // As hastes guias inferiores ficam fixadas na base
+    baseRods.forEach((rod) => {
+      expect(rod.position.y).toBeLessThan(0); // Ancoradas na base inferior
     });
 
     // 2. O pistão a gás deve conter conjunto técnico (GasStrutAssembly)

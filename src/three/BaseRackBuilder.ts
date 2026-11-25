@@ -23,13 +23,15 @@ export class BaseRackBuilder {
     cargoBoxEnabled: boolean,
     vanBaseY: number = 2.06,
     steelProfileUnit: SteelProfileUnit = 'mm',
-    metalonThickness: number = 2.0
+    metalonThickness: number = 2.0,
+    rackWidthInput?: number,
+    rackLengthInput?: number
   ) {
     const mats = MaterialLibrary.materials;
     const rack = new THREE.Group();
 
-    const length = 2.20;
-    const width = 1.40;
+    const length = rackLengthInput ?? 2.20;
+    const width = rackWidthInput ?? 1.40;
     const profileSize = 0.04;
     const thicknessM = Math.max(0.0005, (metalonThickness || 2.0) / 1000);
     const isTSlot = (structureMaterial === 'aluminum');
@@ -98,7 +100,8 @@ export class BaseRackBuilder {
     });
 
     // 2.1 Segmentos Longitudinais Centrais de Apoio e Leito das Gavetas
-    const midXPositions = [-0.34, 0.34];
+    const midX = Math.max(0.34, +((width - profileSize * 2) * 0.25).toFixed(3));
+    const midXPositions = [-midX, midX];
     const longitudinalSpans = [
       {
         len: (zFront - profileSize / 2) - (zMidFront + profileSize / 2),

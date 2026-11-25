@@ -15,7 +15,6 @@ export const PlannerUpperCabinetSection: React.FC<PlannerUpperCabinetProps> = ({
       {/* Opção de Armário Aéreo de Quina até o Teto da Doblò */}
       <div
         style={{
-          marginTop: '12px',
           padding: '12px',
           background: selectedBox.upperCabinet
             ? 'linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(37, 99, 235, 0.08))'

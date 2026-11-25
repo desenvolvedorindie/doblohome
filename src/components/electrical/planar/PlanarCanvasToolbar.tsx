@@ -5,6 +5,7 @@ import {
   ElectricalNodeData
 } from '../../../types/electricalPlanar';
 import { ElectricalBomSummary } from '../../../utils/electricalCalculations';
+import { DiagramEditMenu } from '../../layout/DiagramEditMenu';
 
 interface PlanarCanvasToolbarProps {
   nodesCount: number;
@@ -13,6 +14,16 @@ interface PlanarCanvasToolbarProps {
   edgeStyle: ElectricalEdgeStyle;
   iconScale: number;
   confirmClear: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  hasSelection: boolean;
+  hasClipboard: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  onCopy: () => void;
+  onCut: () => void;
+  onPaste: () => void;
+  onSelectAll: () => void;
   onEdgeStyleChange: (style: ElectricalEdgeStyle) => void;
   onIconScaleChange: (scale: number) => void;
   onFitView: () => void;
@@ -26,6 +37,16 @@ export const PlanarCanvasToolbar: React.FC<PlanarCanvasToolbarProps> = ({
   edgeStyle,
   iconScale,
   confirmClear,
+  canUndo,
+  canRedo,
+  hasSelection,
+  hasClipboard,
+  onUndo,
+  onRedo,
+  onCopy,
+  onCut,
+  onPaste,
+  onSelectAll,
   onEdgeStyleChange,
   onIconScaleChange,
   onFitView,
@@ -61,6 +82,33 @@ export const PlanarCanvasToolbar: React.FC<PlanarCanvasToolbarProps> = ({
         }}
       >
         <span style={{ fontWeight: 800, color: '#38bdf8' }}>⚡ Esquemático Planar</span>
+        <div
+          style={{
+            width: '1px',
+            height: '16px',
+            background: 'rgba(148, 163, 184, 0.25)'
+          }}
+        />
+        <DiagramEditMenu
+          canUndo={canUndo}
+          canRedo={canRedo}
+          hasSelection={hasSelection}
+          hasClipboard={hasClipboard}
+          hasNodes={nodesCount > 0}
+          onUndo={onUndo}
+          onRedo={onRedo}
+          onCopy={onCopy}
+          onCut={onCut}
+          onPaste={onPaste}
+          onSelectAll={onSelectAll}
+        />
+        <div
+          style={{
+            width: '1px',
+            height: '16px',
+            background: 'rgba(148, 163, 184, 0.25)'
+          }}
+        />
         <span style={{ color: '#94a3b8' }}>
           {nodesCount} nós · {edgesCount} cabos ·{' '}
           <strong style={{ color: '#f1f5f9' }}>{bomSummary.totalCableMeters}m</strong>

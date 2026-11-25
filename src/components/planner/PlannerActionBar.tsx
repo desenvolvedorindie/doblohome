@@ -1,16 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useSolar } from '../../context/SolarContext';
-import { INTERNAL_BOXES_PRESETS } from '../../data/internalBoxesPresets';
 
 interface PlannerActionBarProps {
   onRequestClear: () => void;
-  onRequestPreset: (preset: typeof INTERNAL_BOXES_PRESETS[0]) => void;
   hasUpperCabinets: boolean;
 }
 
 export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
   onRequestClear,
-  onRequestPreset,
   hasUpperCabinets
 }) => {
   const {
@@ -53,10 +50,27 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
   };
 
   const isolatedBox = internalBoxes.find(b => b.id === isolatedBoxId);
+  const isLedVisible = internalGrid.ledVisibleIn3D !== false;
+
+  const getToggleButtonStyle = (isActive: boolean): React.CSSProperties => ({
+    width: '100%',
+    fontSize: '11.5px',
+    padding: '8px 12px',
+    fontWeight: 700,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    background: isActive
+      ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(217, 119, 6, 0.35))'
+      : 'rgba(30, 41, 59, 0.6)',
+    borderColor: isActive ? '#f59e0b' : 'rgba(148, 163, 184, 0.3)',
+    color: isActive ? '#fbbf24' : '#94a3b8'
+  });
 
   return (
     <>
-      {/* 1. Barra de Ações Rápidas e Presets */}
+      {/* 1. Barra de Ações Rápidas */}
       <div
         style={{
           display: 'flex',
@@ -69,69 +83,27 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
-          <span style={{ fontSize: '11px', fontWeight: 800, color: '#f59e0b', textTransform: 'uppercase' }}>
-            📦 Presets de Layout:
-          </span>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%' }}>
-            {INTERNAL_BOXES_PRESETS.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => onRequestPreset(p)}
-                className="btn-compact"
-                style={{
-                  width: '100%',
-                  fontSize: '11px',
-                  padding: '7px 10px',
-                  background: 'rgba(30, 41, 59, 0.85)',
-                  border: '1px solid rgba(148, 163, 184, 0.3)',
-                  color: '#e2e8f0',
-                  borderRadius: '6px',
-                  textAlign: 'center',
-                  fontWeight: 600
-                }}
-                title={p.description}
-              >
-                {p.name.split(':')[0]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ height: '1px', background: 'rgba(56, 189, 248, 0.2)' }} />
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
-          {/* Iluminação em Perfil de LED no Rodapé do Assoalho */}
+          {/* Iluminação LED Geral (Teto, Módulos e Rodapé) */}
           <button
+            type="button"
             onClick={() => {
-              const currentEnabled = internalGrid.ledBaseboard?.enabled ?? true;
+              const nextVisible = !isLedVisible;
               setInternalGrid(prev => ({
                 ...prev,
+                ledVisibleIn3D: nextVisible,
                 ledBaseboard: {
-                  enabled: !currentEnabled,
+                  enabled: nextVisible,
                   color: prev.ledBaseboard?.color || '#fef3c7',
                   brightness: prev.ledBaseboard?.brightness ?? 85
                 }
               }));
             }}
             className="btn-compact"
-            style={{
-              width: '100%',
-              fontSize: '11.5px',
-              padding: '8px 12px',
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              background: (internalGrid.ledBaseboard?.enabled ?? true)
-                ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(217, 119, 6, 0.35))'
-                : 'rgba(30, 41, 59, 0.6)',
-              borderColor: (internalGrid.ledBaseboard?.enabled ?? true) ? '#f59e0b' : 'rgba(148, 163, 184, 0.3)',
-              color: (internalGrid.ledBaseboard?.enabled ?? true) ? '#fbbf24' : '#94a3b8'
-            }}
-            title="Alternar fita de LED COB no rodapé do assoalho"
+            style={getToggleButtonStyle(isLedVisible)}
+            title="Ocultar ou apresentar toda a iluminação LED no 3D (teto, módulos e rodapé)"
           >
-            💡 LED Rodapé: {(internalGrid.ledBaseboard?.enabled ?? true) ? 'Ligado' : 'Desligado'}
+            <span>{isLedVisible ? '💡' : '🙈'}</span>
+            <span>LEDs (Geral): {isLedVisible ? 'Visível' : 'Oculto'}</span>
           </button>
 
           {/* Botão Mestre: Expandir Tudo / Recolher Tudo */}
@@ -257,6 +229,7 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '6px',
+                  color: '#ffffff',
                   background: isBedOpen
                     ? 'linear-gradient(135deg, #10b981, #059669)'
                     : 'linear-gradient(135deg, #0284c7, #2563eb)'
@@ -289,8 +262,8 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
                   fontWeight: 700,
                   background: allOpen
                     ? 'linear-gradient(135deg, #10b981, #059669)'
-                    : 'linear-gradient(135deg, #d97706, #b45309)',
-                  borderColor: allOpen ? '#34d399' : '#fbbf24',
+                    : 'linear-gradient(135deg, #0284c7, #2563eb)',
+                  borderColor: allOpen ? '#34d399' : '#38bdf8',
                   color: '#ffffff',
                   display: 'flex',
                   alignItems: 'center',
@@ -363,8 +336,8 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
                   fontWeight: 700,
                   background: allOpen
                     ? 'linear-gradient(135deg, #10b981, #059669)'
-                    : 'linear-gradient(135deg, #d97706, #b45309)',
-                  borderColor: allOpen ? '#34d399' : '#fbbf24',
+                    : 'linear-gradient(135deg, #0284c7, #2563eb)',
+                  borderColor: allOpen ? '#34d399' : '#38bdf8',
                   color: '#ffffff',
                   display: 'flex',
                   alignItems: 'center',
@@ -425,7 +398,7 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
                 title="Elevar ou recolher todos os módulos elevatórios verticais"
               >
                 <span>{allOpen ? '⬇️' : '🏗️'}</span>
-                <span>{allOpen ? 'Elevatórios: Elevados (+Y) (Recolher)' : 'Elevar Módulos Verticais (+Y)'}</span>
+                <span>{allOpen ? 'Elevatórios: Elevados (Recolher)' : 'Elevar Módulos Verticais'}</span>
               </button>
             );
           })()}
@@ -466,21 +439,7 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
               type="button"
               onClick={() => setShowMattress(!showMattress)}
               className="btn-compact"
-              style={{
-                width: '100%',
-                fontSize: '11.5px',
-                padding: '8px 12px',
-                fontWeight: 700,
-                background: showMattress
-                  ? 'rgba(15, 23, 42, 0.85)'
-                  : 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
-                borderColor: showMattress ? 'rgba(56, 189, 248, 0.4)' : '#fbbf24',
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px'
-              }}
+              style={getToggleButtonStyle(showMattress)}
               title={showMattress ? 'Ocultar o colchão no 3D para ver a estrutura da cama' : 'Exibir o colchão no 3D'}
             >
               <span>{showMattress ? '🛏️' : '🙈'}</span>
@@ -493,23 +452,7 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
               type="button"
               onClick={toggleCeiling3D}
               className="btn-compact"
-              style={{
-                width: '100%',
-                fontSize: '11.5px',
-                padding: '8px 12px',
-                fontWeight: 700,
-                background: internalGrid.ceiling?.visibleIn3D !== false
-                  ? 'rgba(15, 23, 42, 0.85)'
-                  : 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
-                borderColor: internalGrid.ceiling?.visibleIn3D !== false
-                  ? 'rgba(56, 189, 248, 0.4)'
-                  : '#fbbf24',
-                color: '#ffffff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px'
-              }}
+              style={getToggleButtonStyle(internalGrid.ceiling?.visibleIn3D !== false)}
               title={
                 internalGrid.ceiling?.visibleIn3D !== false
                   ? 'Ocultar teto no 3D para visualizar o interior dos móveis por cima (as peças continuam no plano de corte)'
@@ -530,23 +473,7 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
             type="button"
             onClick={toggleFloor3D}
             className="btn-compact"
-            style={{
-              width: '100%',
-              fontSize: '11.5px',
-              padding: '8px 12px',
-              fontWeight: 700,
-              background: internalGrid.floorVisibleIn3D !== false
-                ? 'rgba(15, 23, 42, 0.85)'
-                : 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
-              borderColor: internalGrid.floorVisibleIn3D !== false
-                ? 'rgba(56, 189, 248, 0.4)'
-                : '#fbbf24',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px'
-            }}
+            style={getToggleButtonStyle(internalGrid.floorVisibleIn3D !== false)}
             title={
               internalGrid.floorVisibleIn3D !== false
                 ? 'Tirar / Ocultar o tampo de baixo (assoalho base de compensado naval) no 3D para ver por baixo ou trabalhar sem piso'
@@ -600,21 +527,7 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
             onClick={toggleWallsGhost}
             disabled={!sceneManager}
             className="btn-compact"
-            style={{
-              width: '100%',
-              fontSize: '11.5px',
-              padding: '8px 12px',
-              fontWeight: 700,
-              background: wallsGhost
-                ? 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)'
-                : 'rgba(15, 23, 42, 0.85)',
-              borderColor: wallsGhost ? '#38bdf8' : 'rgba(56, 189, 248, 0.4)',
-              color: '#ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px'
-            }}
+            style={getToggleButtonStyle(!wallsGhost)}
             title="Deixa as paredes dos módulos translúcidas no 3D para visualizar e inspecionar apenas os componentes internos"
           >
             <span>{wallsGhost ? '👻' : '👁️'}</span>

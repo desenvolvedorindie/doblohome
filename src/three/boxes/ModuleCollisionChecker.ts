@@ -40,7 +40,7 @@ interface ComponentEntry {
 const TOLERANCE = 0.002; // 2 mm de tolerância para toques/encostos
 const MIN_OVERLAP_VOLUME = 2e-6; // 2 cm³
 
-const COMPONENT_PREFIXES = ['Installed_', 'FridgeAppliance_', 'PortaPottiAppliance_', 'StoveAppliance_'];
+const COMPONENT_PREFIXES = ['Installed_', 'FridgeAppliance_', 'PortaPottiAppliance_', 'StoveAppliance_', 'SinkAppliance_'];
 
 const SIDE_LABELS = {
   xMin: 'lateral direita',
@@ -63,6 +63,7 @@ function componentLabel(obj: THREE.Object3D): string {
   if (obj.name.startsWith('StoveAppliance_')) return 'Fogareiro';
   if (obj.name.startsWith('FridgeAppliance_')) return 'Geladeira';
   if (obj.name.startsWith('PortaPottiAppliance_')) return 'Porta Potti';
+  if (obj.name.startsWith('SinkAppliance_')) return 'Cuba de Pia';
   return obj.name;
 }
 
@@ -197,7 +198,8 @@ export const ModuleCollisionChecker = {
         }
         const placement = item?.stovePlacement || 'top';
         const isStove = g.name.startsWith('StoveAppliance_');
-        const onTop = isStove && placement === 'top';
+        const isSink = g.name.startsWith('SinkAppliance_');
+        const onTop = (isStove && placement === 'top') || (isSink && (item?.sinkPlacement ?? 'top') === 'top');
         // Fogareiro na prateleira traseira aberta é externo ao volume do módulo → ignora
         if (rearPivot) return;
         entries.push({ group: g, label: componentLabel(g), box: bounds, onTop });

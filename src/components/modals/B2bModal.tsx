@@ -388,12 +388,6 @@ export const B2bModal: React.FC = () => {
             autonomia energética total mesmo sem nenhuma radiação solar!
           </div>
         </div>
-
-        <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-          <button className="btn-compact primary" onClick={closeModal}>
-            Fechar Janela
-          </button>
-        </div>
       </div>
     </div>
   );

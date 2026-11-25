@@ -1,0 +1,339 @@
+import { describe, it, expect } from 'vitest';
+import * as THREE from 'three';
+import { CargoBoxSystem } from '../src/three/CargoBox';
+import { PowerStorageBuilder } from '../src/three/PowerStorage';
+
+describe('Reorganização Estrutural e Prevenção de Colisão entre Canos d\'Água e Baú de Teto', () => {
+  const defaultCargoBoxConfig = {
+    enabled: true,
+    length: 1600,
+    width: 1000,
+    height: 330,
+    volumeLiters: 450,
+    tiltAngleDeg: 45,
+    lidAngleDeg: 60,
+    isTilted: false,
+    isLidOpen: false,
+    verticalLiftMm: 0,
+    isTelescopic: true,
+    hingeSide: 'driver' as const
+  };
+
+  it('1. Deve manter folga positiva (sem colisão) em todos os diâmetros comerciais de cano (Ø100mm a Ø350mm)', () => {
+    const diameters = [100, 150, 200, 250, 300, 350];
+
+    diameters.forEach((diameterMm) => {
+      const cargoBox = new CargoBoxSystem(
+        defaultCargoBoxConfig,
+        2.06,
+        0.40,
+        'aluminum',
+        'silver',
+        'mm',
+        true, // waterTankEnabled
+        diameterMm,
+        2.0,
+        1.5,
+        'front'
+      );
+
+      const clearance = cargoBox.getWaterTankClearance();
+
+      // Nenhuma colisão em nenhum diâmetro
+      expect(clearance.hasCollision).toBe(false);
+
+      // O baú NUNCA diminui: mantém 100% da sua largura e comprimento nominais
+      expect(clearance.boxWidthMm).toBe(1000);
+      expect(clearance.boxLengthMm).toBe(1600);
+
+      // Folga lateral estritamente positiva (mínimo de 10mm de ar de cada lado)
+      expect(clearance.lateralClearanceMm).toBeGreaterThanOrEqual(10);
+
+      // Folga longitudinal estritamente positiva (mínimo de 15mm de margem até o cano transversal)
+      expect(clearance.longitudinalClearanceMm).toBeGreaterThanOrEqual(15);
+    });
+  });
+
+  it('2. A estrutura do subchassi deve se expandir dinamicamente para acomodar canos mais grossos sem diminuir o baú', () => {
+    const boxR50 = new CargoBoxSystem(defaultCargoBoxConfig, 2.06, 0.40, 'aluminum', 'silver', 'mm', true, 100);
+    const boxR100 = new CargoBoxSystem(defaultCargoBoxConfig, 2.06, 0.40, 'aluminum', 'silver', 'mm', true, 200);
+    const boxR150 = new CargoBoxSystem(defaultCargoBoxConfig, 2.06, 0.40, 'aluminum', 'silver', 'mm', true, 300);
+
+    const clearanceR50 = boxR50.getWaterTankClearance();
+    const clearanceR100 = boxR100.getWaterTankClearance();
+    const clearanceR150 = boxR150.getWaterTankClearance();
+
+    // O baú mantém sua largura integral de 1000mm em todos os casos
+    expect(clearanceR50.boxWidthMm).toBe(1000);
+    expect(clearanceR100.boxWidthMm).toBe(1000);
+    expect(clearanceR150.boxWidthMm).toBe(1000);
+
+    // A ESTRUTURA se expande proporcionalmente ao diâmetro do tubo
+    expect(clearanceR150.subchassisWidthMm).toBeGreaterThan(clearanceR100.subchassisWidthMm);
+    expect(clearanceR100.subchassisWidthMm).toBeGreaterThan(clearanceR50.subchassisWidthMm);
+
+    // Para tubo Ø300mm: 1000mm baú + 2x(300mm tubo) + 80mm longarinas + 30mm folga = 1710mm
+    expect(clearanceR150.subchassisWidthMm).toBe(1710);
+    // Para tubo Ø200mm: 1000mm baú + 2x(200mm tubo) + 80mm longarinas + 30mm folga = 1510mm
+    expect(clearanceR100.subchassisWidthMm).toBe(1510);
+
+    // Todas as configurações mantêm folga segura sem colisão
+    expect(clearanceR50.hasCollision).toBe(false);
+    expect(clearanceR100.hasCollision).toBe(false);
+    expect(clearanceR150.hasCollision).toBe(false);
+  });
+
+  it('3. Deve reorganizar o centro longitudinal Z e expandir comprimento se necessário para conexões traseiras', () => {
+    const boxFront = new CargoBoxSystem(
+      defaultCargoBoxConfig,
+      2.06,
+      0.40,
+      'aluminum',
+      'silver',
+      'mm',
+      true,
+      250,
+      2.0,
+      1.5,
+      'front'
+    );
+    const boxRear = new CargoBoxSystem(
+      defaultCargoBoxConfig,
+      2.06,
+      0.40,
+      'aluminum',
+      'silver',
+      'mm',
+      true,
+      250,
+      2.0,
+      1.5,
+      'rear'
+    );
+
+    const clearFront = boxFront.getWaterTankClearance();
+    const clearRear = boxRear.getWaterTankClearance();
+
+    expect(clearFront.hasCollision).toBe(false);
+    expect(clearRear.hasCollision).toBe(false);
+    expect(clearFront.longitudinalClearanceMm).toBeGreaterThanOrEqual(15);
+    expect(clearRear.longitudinalClearanceMm).toBeGreaterThanOrEqual(15);
+
+    // O baú mantém o tamanho nominal
+    expect(clearFront.boxLengthMm).toBe(1600);
+    expect(clearRear.boxLengthMm).toBe(1600);
+
+    // O centro Z com cano traseiro deve ficar posicionado à frente
+    const dimsFront = boxFront.getEffectiveBoxDimensions(1.6, 1.0);
+    const dimsRear = boxRear.getEffectiveBoxDimensions(1.6, 1.0);
+    expect(dimsRear.boxCenterZ).toBeGreaterThan(dimsFront.boxCenterZ);
+  });
+
+  it('4. A estrutura deve se expandir no comprimento para baús longos (1800mm) com canos grossos (Ø300mm)', () => {
+    const extraLongConfig = {
+      ...defaultCargoBoxConfig,
+      length: 1800,
+      width: 1000
+    };
+
+    const cargoBox = new CargoBoxSystem(
+      extraLongConfig,
+      2.06,
+      0.40,
+      'steel',
+      'silver',
+      'mm',
+      true,
+      300,
+      2.0,
+      1.5,
+      'front'
+    );
+
+    const clearance = cargoBox.getWaterTankClearance();
+
+    expect(clearance.hasCollision).toBe(false);
+    expect(clearance.lateralClearanceMm).toBeGreaterThanOrEqual(10);
+    expect(clearance.longitudinalClearanceMm).toBeGreaterThanOrEqual(15);
+
+    // O baú NÃO foi diminuído:
+    expect(clearance.boxLengthMm).toBe(1800);
+    expect(clearance.boxWidthMm).toBe(1000);
+
+    // A estrutura se expandiu além de 2.20m para acomodar o conjunto:
+    expect(clearance.subchassisLengthMm).toBeGreaterThan(2200);
+    expect(clearance.subchassisWidthMm).toBeGreaterThan(1400);
+  });
+
+  it('5. Validação 3D real de Bounding Boxes: baú integral NÃO colide com tubulações de PVC', () => {
+    const targetGroup = new THREE.Group();
+    const waterGroup = new THREE.Group();
+    const labelsGroup = new THREE.Group();
+    targetGroup.add(waterGroup);
+
+    const diameterMm = 200; // Ø200mm
+    const baseY = 2.06;
+    const rackOffsetZ = 0.40;
+
+    // 1. Constrói sistema do Baú (que calcula a estrutura expandida)
+    const cargoBox = new CargoBoxSystem(
+      defaultCargoBoxConfig,
+      baseY,
+      rackOffsetZ,
+      'aluminum',
+      'silver',
+      'mm',
+      true,
+      diameterMm,
+      2.0,
+      1.5,
+      'front'
+    );
+    targetGroup.add(cargoBox.group);
+
+    // 2. Constrói os canos de água em U na estrutura expandida correspondente
+    PowerStorageBuilder.buildWaterTankPipes(
+      waterGroup,
+      true,
+      2200,
+      baseY,
+      rackOffsetZ,
+      labelsGroup,
+      diameterMm,
+      true,
+      1.60,
+      'front',
+      'center',
+      0,
+      'transverse',
+      'middle',
+      0,
+      cargoBox.subchassisWidth,
+      cargoBox.subchassisLength,
+      1.00
+    );
+
+    targetGroup.updateMatrixWorld(true);
+
+    // Coleta bounding box do baú integral
+    const boxBounds = new THREE.Box3();
+    cargoBox.boxGroup.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh) {
+        boxBounds.expandByObject(mesh);
+      }
+    });
+
+    expect(boxBounds.isEmpty()).toBe(false);
+    // Verifica que a largura do baú mede ~1000mm (não foi encolhido!)
+    const boxMeasuredW = boxBounds.max.x - boxBounds.min.x;
+    expect(boxMeasuredW).toBeCloseTo(1.0, 1);
+
+    // Coleta grupos das tubulações laterais de PVC
+    const lateralGroups: THREE.Group[] = [];
+    waterGroup.traverse((child) => {
+      if (child.name.startsWith('WaterTankLateral_')) {
+        lateralGroups.push(child as THREE.Group);
+      }
+    });
+
+    expect(lateralGroups.length).toBe(2);
+
+    // Verifica que a largura do baú não encosta nas tubulações laterais
+    lateralGroups.forEach((group) => {
+      const pipeBounds = new THREE.Box3().setFromObject(group);
+      const overlapsX = Math.min(boxBounds.max.x, pipeBounds.max.x) - Math.max(boxBounds.min.x, pipeBounds.min.x);
+      const overlapsZ = Math.min(boxBounds.max.z, pipeBounds.max.z) - Math.max(boxBounds.min.z, pipeBounds.min.z);
+      const overlapsY = Math.min(boxBounds.max.y, pipeBounds.max.y) - Math.max(boxBounds.min.y, pipeBounds.min.y);
+
+      const has3DOverlap = overlapsX > 0 && overlapsZ > 0 && overlapsY > 0;
+      expect(has3DOverlap).toBe(false);
+    });
+  });
+
+  it('6. O basculamento (tiltAngle de 0° a 65°) deve manter alinhamento perfeito entre rack base, torres e dobradiças sem deformações espúrias', () => {
+    const diameters = [100, 200, 300];
+
+    diameters.forEach((diameterMm) => {
+      const cargoBox = new CargoBoxSystem(
+        defaultCargoBoxConfig,
+        2.06,
+        0.40,
+        'aluminum',
+        'silver',
+        'mm',
+        true,
+        diameterMm,
+        2.0,
+        1.5,
+        'front'
+      );
+
+      const targetGroup = new THREE.Group();
+      targetGroup.add(cargoBox.group);
+
+      // Longarina esquerda da base do rack com a largura sincronizada do subchassi
+      const subW = cargoBox.subchassisWidth;
+      const subL = cargoBox.subchassisLength;
+      expect(subW).toBeGreaterThanOrEqual(1.40);
+      expect(subL).toBeGreaterThanOrEqual(2.20);
+
+      // 1. Testa em repouso (0°)
+      cargoBox.setTiltAngle(0);
+      targetGroup.updateMatrixWorld(true);
+
+      const pivotX = cargoBox.config.hingeSide === 'driver'
+        ? -(subW / 2 - cargoBox.PROFILE_SIZE / 2)
+        : (subW / 2 - cargoBox.PROFILE_SIZE / 2);
+
+      // Localiza torre da dobradiça
+      let hingeTowerMesh: THREE.Mesh | null = null;
+      cargoBox.subchassisGroup.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (mesh.isMesh && mesh.userData?.barLabel?.includes('Torre Base Fixa (Dobradiça)')) {
+          hingeTowerMesh = mesh;
+        }
+      });
+
+      expect(hingeTowerMesh).not.toBeNull();
+      const towerWorldPos = new THREE.Vector3();
+      hingeTowerMesh!.getWorldPosition(towerWorldPos);
+
+      // Torre deve estar no centro exato do pivot X
+      expect(towerWorldPos.x).toBeCloseTo(pivotX, 3);
+
+      // Torre de Apoio / Cadeado deve estar montada no grupo móvel superior (hingeUpperLeavesGroup)
+      let latchUpperTower: THREE.Mesh | null = null;
+      cargoBox.hingeUpperLeavesGroup.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (mesh.isMesh && (mesh.userData?.barLabel?.includes('Apoio / Cadeado') || mesh.userData?.barLabel?.includes('Torre Fixa de Sustentação'))) {
+          latchUpperTower = mesh;
+        }
+      });
+      expect(latchUpperTower).not.toBeNull();
+
+      // 2. Testa basculado ao máximo (65°)
+      cargoBox.setTiltAngle(65);
+      targetGroup.updateMatrixWorld(true);
+
+      // Verifica que o grupo móvel do pivô rotacionou exatamente 65 graus em radianos
+      const expectedRad = THREE.MathUtils.degToRad(65);
+      expect(cargoBox.tiltingPivotGroup.rotation.z).toBeCloseTo(expectedRad, 4);
+
+      // Nenhuma malha do sistema deve explodir ou ter dimensões maiores que 3.5m
+      targetGroup.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (mesh.isMesh) {
+          const b = new THREE.Box3().setFromObject(mesh);
+          const s = b.getSize(new THREE.Vector3());
+          expect(Number.isFinite(s.x)).toBe(true);
+          expect(Number.isFinite(s.y)).toBe(true);
+          expect(Number.isFinite(s.z)).toBe(true);
+          expect(s.x).toBeLessThan(3.5);
+          expect(s.y).toBeLessThan(3.5);
+          expect(s.z).toBeLessThan(3.5);
+        }
+      });
+    });
+  });
+});

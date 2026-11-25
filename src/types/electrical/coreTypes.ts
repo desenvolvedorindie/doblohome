@@ -118,12 +118,27 @@ export const CONNECTOR_META: Record<ElectricalConnectorType, ConnectorMeta> = {
   }
 };
 
+export const STANDARD_ELECTRICAL_VOLTAGES: { value: number; label: string }[] = [
+  { value: 5, label: '5V DC' },
+  { value: 12, label: '12V DC' },
+  { value: 19, label: '19V DC' },
+  { value: 24, label: '24V DC' },
+  { value: 36, label: '36V DC' },
+  { value: 48, label: '48V DC' },
+  { value: 110, label: '110V AC' },
+  { value: 127, label: '127V AC' },
+  { value: 220, label: '220V AC' }
+];
+
 export interface ElectricalPort {
   id: string;
   label: string;
   polarity: ElectricalPortPolarity;
   side: ElectricalPortSide;
   direction: ElectricalPortDirection;
+  voltage?: number;
+  watts?: number;
+  amps?: number;
   connectorType?: ElectricalConnectorType;
   fuseAmps?: number;
   isManualFuse?: boolean;
@@ -171,6 +186,12 @@ export interface ElectricalNodeData {
   breakerAmps?: number;
   breakerPoles?: 1 | 2;
   connectorType?: ElectricalConnectorType;
+  solarPanelPresetId?: string;
+  solarPanelQty?: number;
+  solarPanelWiring?: 'parallel' | 'series';
+  solarOutputMode?: 'combined' | 'individual';
+  solarWays?: number;
+  acInputVoltage?: 127 | 220;
   isEnabled?: boolean;
   isSource?: boolean;
   notes?: string;
@@ -187,11 +208,14 @@ export interface ElectricalEdgeData {
   gaugeMm2: number;
   isManualGauge?: boolean;
   isManualAmps?: boolean;
+  isManualVoltage?: boolean;
   suggestedProtectionAmps: number;
   voltageDropVolts: number;
   voltageDropPercent: number;
   isOverloaded: boolean;
   overloadWarning?: string;
+  hasVoltageMismatch?: boolean;
+  voltageWarning?: string;
   customLabel?: string;
   sourceConnector?: ElectricalConnectorType;
   targetConnector?: ElectricalConnectorType;
@@ -310,5 +334,6 @@ export interface ElectricalCatalogTemplate {
   breakerAmps?: number;
   breakerPoles?: 1 | 2;
   connectorType?: ElectricalConnectorType;
+  solarOutputMode?: 'combined' | 'individual';
   ports: ElectricalPort[];
 }

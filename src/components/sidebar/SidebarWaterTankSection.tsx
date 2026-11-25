@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useSolar } from '../../context/SolarContext';
+import { extractPvcCutStats } from '../../utils/pvcUtils';
 
 export const SidebarWaterTankSection: React.FC = () => {
   const {
@@ -8,6 +9,12 @@ export const SidebarWaterTankSection: React.FC = () => {
     setWaterTankLength,
     setWaterTankRadius,
     setWaterTankConnectionPosition,
+    setWaterTankConnectionSide,
+    setWaterTankTeeOffset,
+    setWaterTankInletLocation,
+    setWaterTankInletPipe,
+    setWaterTankLateralTeePosition,
+    setWaterTankLateralTeeOffset,
   } = useSolar();
 
   const baseMaxLengthMm = 2200;
@@ -23,9 +30,34 @@ export const SidebarWaterTankSection: React.FC = () => {
   const singlePipeLiters = +(Math.PI * pipeRadiusDm * pipeRadiusDm * (waterTank.lengthMm / 100)).toFixed(1);
   const frontCircuitLiters = +(Math.PI * pipeRadiusDm * pipeRadiusDm * (frontCircuitAddonM * 10)).toFixed(1);
   const totalWaterLiters = +(singlePipeLiters * 2 + frontCircuitLiters).toFixed(1);
-  const litersPerMeterSingle = +(Math.PI * pipeRadiusDm * pipeRadiusDm * 10).toFixed(1);
-  const litersPerMeterTotal = +(litersPerMeterSingle * 2).toFixed(1);
   const baseLengthOccupationPct = Math.round((waterTank.lengthMm / baseMaxLengthMm) * 100);
+
+  const teeRunLengthM = Math.min(0.24, pipeRadiusM * 2.2);
+  const teeSocketDepthM = Math.max(0.035, pipeRadiusM * 0.35);
+  const teeHalfEffectiveM = teeRunLengthM / 2 - teeSocketDepthM;
+  const minStubM = 0.04;
+  const maxOffsetM = Math.max(0, (pipeOffsetX - bendR) - teeHalfEffectiveM - minStubM);
+  const maxOffsetMm = Math.round(maxOffsetM * 1000);
+
+  const currentSide = waterTank.connectionSide || 'center';
+  const inletLocation = waterTank.inletLocation || 'transverse';
+  const isLateralInlet = inletLocation === 'lateral';
+  const activePipe: 'left' | 'transverse' | 'right' = isLateralInlet
+    ? (currentSide === 'left' ? 'left' : 'right')
+    : 'transverse';
+  const lateralTeePos = waterTank.lateralTeePosition || 'middle';
+  const lateralTeeOffsetMm = typeof waterTank.lateralTeeOffsetMm === 'number' ? waterTank.lateralTeeOffsetMm : 0;
+
+  const pvcStats = useMemo(() => {
+    return extractPvcCutStats(waterTank);
+  }, [waterTank]);
+
+  const lateralLengthMm = pvcStats.lateralPipeLengthMm || (waterTank.lengthMm - Math.round(bendR * 1000));
+  const maxLateralOffsetMm = Math.max(50, Math.round(lateralLengthMm * 0.35));
+
+  const effectiveOffsetMm = typeof waterTank.teeOffsetMm === 'number' && waterTank.teeOffsetMm !== 0
+    ? waterTank.teeOffsetMm
+    : (currentSide === 'left' ? -maxOffsetMm : currentSide === 'right' ? maxOffsetMm : 0);
 
   return (
       <div className="panel-section">
@@ -184,10 +216,10 @@ export const SidebarWaterTankSection: React.FC = () => {
               </div>
             </div>
 
-            {/* 3. Posição da Conexão / Bocal (Frente ou Trás da estrutura do rack) */}
+            {/* 3. Formato do Circuito em U (Onde fica a curva / cano transversal) */}
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', marginBottom: '6px' }}>
-                <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Posição da Conexão (Tê & Bocal):</span>
+                <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Posição do Cano Transversal (Curva do U):</span>
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 800, color: '#38bdf8' }}>
                   {waterTank.connectionPosition === 'rear' ? 'Traseira (Porta-malas)' : 'Dianteira (Frente)'}
                 </span>
@@ -206,10 +238,10 @@ export const SidebarWaterTankSection: React.FC = () => {
                     justifyContent: 'center',
                     gap: '5px'
                   }}
-                  title="Posiciona a conexão transversal, Tê 90° e bocal na dianteira do rack"
+                  title="Cano transversal posicionado na dianteira do rack"
                 >
                   <span>🚗</span>
-                  <strong>Dianteira (Frente)</strong>
+                  <strong>Cano na Frente</strong>
                 </button>
                 <button
                   type="button"
@@ -223,18 +255,235 @@ export const SidebarWaterTankSection: React.FC = () => {
                     justifyContent: 'center',
                     gap: '5px'
                   }}
-                  title="Posiciona a conexão transversal, Tê 90° e bocal na traseira do rack (acesso fácil pelo porta-malas)"
+                  title="Cano transversal posicionado na traseira do rack"
                 >
                   <span>🚪</span>
-                  <strong>Traseira (Trás)</strong>
+                  <strong>Cano Atrás</strong>
                 </button>
               </div>
-              <div style={{ fontSize: '9.5px', color: '#64748b', marginTop: '4px' }}>
-                {waterTank.connectionPosition === 'rear'
-                  ? 'Conexão na traseira: abastecimento prático em pé no para-choque/porta-malas.'
-                  : 'Conexão na dianteira: bocal posicionado na frente da van.'}
+            </div>
+
+            {/* 4. Escolha de qual cano (pedaço) recebe a entrada de água */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', marginBottom: '4px' }}>
+                <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>Em qual cano (pedaço) fica a entrada (Cano T)?</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 800, color: '#38bdf8' }}>
+                  {isLateralInlet
+                    ? (currentSide === 'left' ? 'Cano da Esquerda' : 'Cano da Direita')
+                    : (waterTank.connectionPosition === 'rear' ? 'Cano de Trás' : 'Cano da Frente')}
+                </span>
+              </div>
+              <div style={{ fontSize: '9.5px', color: '#64748b', marginBottom: '6px' }}>
+                Selecione em qual dos 3 tubos do circuito em U o Tê 90° e bocal serão instalados:
+              </div>
+
+              {/* 3 Botões diretos para os 3 pedaços de cano */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '5px' }}>
+                <button
+                  type="button"
+                  className={`btn-compact ${activePipe === 'left' ? 'active' : ''}`}
+                  onClick={() => setWaterTankInletPipe?.('left')}
+                  style={{
+                    fontSize: '10px',
+                    padding: '8px 3px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '3px'
+                  }}
+                  title="Instala o Cano T no tubo longitudinal esquerdo (lado do motorista)"
+                >
+                  <span style={{ fontSize: '14px' }}>🚙</span>
+                  <strong>Cano da Esquerda</strong>
+                  <span style={{ fontSize: '8px', opacity: 0.8 }}>Motorista</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`btn-compact ${activePipe === 'transverse' ? 'active' : ''}`}
+                  onClick={() => setWaterTankInletPipe?.('transverse')}
+                  style={{
+                    fontSize: '10px',
+                    padding: '8px 3px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '3px'
+                  }}
+                  title="Instala o Cano T no tubo transversal (frente ou trás)"
+                >
+                  <span style={{ fontSize: '14px' }}>🔄</span>
+                  <strong>{waterTank.connectionPosition === 'rear' ? 'Cano de Trás' : 'Cano da Frente'}</strong>
+                  <span style={{ fontSize: '8px', opacity: 0.8 }}>Transversal</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`btn-compact ${activePipe === 'right' ? 'active' : ''}`}
+                  onClick={() => setWaterTankInletPipe?.('right')}
+                  style={{
+                    fontSize: '10px',
+                    padding: '8px 3px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '3px'
+                  }}
+                  title="Instala o Cano T no tubo longitudinal direito (lado do passageiro / calçada)"
+                >
+                  <span style={{ fontSize: '14px' }}>🚶</span>
+                  <strong>Cano da Direita</strong>
+                  <span style={{ fontSize: '8px', opacity: 0.8 }}>Passageiro</span>
+                </button>
               </div>
             </div>
+
+            {/* 5A. Ajuste de posição quando a entrada está no CANO DA FRENTE / DE TRÁS */}
+            {!isLateralInlet && (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', marginBottom: '6px' }}>
+                  <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
+                    Posição no {waterTank.connectionPosition === 'rear' ? 'Cano de Trás' : 'Cano da Frente'}:
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 800, color: '#38bdf8' }}>
+                    {currentSide === 'left' ? 'Esquerda' : currentSide === 'right' ? 'Direita' : 'Centro'}
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '5px' }}>
+                  <button
+                    type="button"
+                    className={`btn-compact ${currentSide === 'left' ? 'active' : ''}`}
+                    onClick={() => setWaterTankConnectionSide?.('left')}
+                    style={{ fontSize: '10px', padding: '6px 2px' }}
+                  >
+                    🚗 Esquerda
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-compact ${currentSide === 'center' ? 'active' : ''}`}
+                    onClick={() => setWaterTankConnectionSide?.('center')}
+                    style={{ fontSize: '10px', padding: '6px 2px' }}
+                  >
+                    🎯 Centro
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-compact ${currentSide === 'right' ? 'active' : ''}`}
+                    onClick={() => setWaterTankConnectionSide?.('right')}
+                    style={{ fontSize: '10px', padding: '6px 2px' }}
+                  >
+                    🚶 Direita
+                  </button>
+                </div>
+
+                <div style={{ marginTop: '8px', padding: '6px 8px', background: 'rgba(15, 23, 42, 0.45)', borderRadius: '6px', border: '1px solid rgba(100, 116, 139, 0.2)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', marginBottom: '4px' }}>
+                    <span style={{ color: '#94a3b8' }}>Ajuste fino no cano:</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', fontWeight: 800, color: '#38bdf8' }}>
+                      {effectiveOffsetMm > 0 ? `+${effectiveOffsetMm} mm (Dir)` : effectiveOffsetMm < 0 ? `${effectiveOffsetMm} mm (Esq)` : '0 mm (Centro)'}
+                    </span>
+                  </div>
+
+                  <input
+                    type="range"
+                    className="custom-slider"
+                    min={-maxOffsetMm}
+                    max={maxOffsetMm}
+                    step="10"
+                    value={effectiveOffsetMm}
+                    onChange={(e) => {
+                      const offsetVal = parseInt(e.target.value, 10);
+                      setWaterTankTeeOffset?.(offsetVal);
+                      if (offsetVal > 30) {
+                        setWaterTankConnectionSide?.('right');
+                      } else if (offsetVal < -30) {
+                        setWaterTankConnectionSide?.('left');
+                      } else {
+                        setWaterTankConnectionSide?.('center');
+                      }
+                    }}
+                    style={{ width: '100%' }}
+                  />
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '8.5px', color: '#64748b', marginTop: '2px' }}>
+                    <span>Esq (-{maxOffsetMm}mm)</span>
+                    <span>0 Centro</span>
+                    <span>Dir (+{maxOffsetMm}mm)</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 5B. Ajuste de posição quando a entrada está no CANO DA ESQUERDA OU DA DIREITA */}
+            {isLateralInlet && (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', marginBottom: '6px' }}>
+                  <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
+                    Posição no {currentSide === 'left' ? 'Cano da Esquerda' : 'Cano da Direita'}:
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 800, color: '#38bdf8' }}>
+                    {lateralTeePos === 'front' ? 'Dianteira' : lateralTeePos === 'rear' ? 'Traseira' : 'Meio'}
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '5px' }}>
+                  <button
+                    type="button"
+                    className={`btn-compact ${lateralTeePos === 'front' ? 'active' : ''}`}
+                    onClick={() => setWaterTankLateralTeePosition?.('front')}
+                    style={{ fontSize: '10px', padding: '6px 2px' }}
+                  >
+                    🚗 Dianteira
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-compact ${lateralTeePos === 'middle' ? 'active' : ''}`}
+                    onClick={() => setWaterTankLateralTeePosition?.('middle')}
+                    style={{ fontSize: '10px', padding: '6px 2px' }}
+                  >
+                    🎯 Meio
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-compact ${lateralTeePos === 'rear' ? 'active' : ''}`}
+                    onClick={() => setWaterTankLateralTeePosition?.('rear')}
+                    style={{ fontSize: '10px', padding: '6px 2px' }}
+                  >
+                    🚪 Traseira
+                  </button>
+                </div>
+
+                <div style={{ marginTop: '8px', padding: '6px 8px', background: 'rgba(15, 23, 42, 0.45)', borderRadius: '6px', border: '1px solid rgba(100, 116, 139, 0.2)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', marginBottom: '4px' }}>
+                    <span style={{ color: '#94a3b8' }}>Ajuste fino no cano:</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', fontWeight: 800, color: '#38bdf8' }}>
+                      {lateralTeeOffsetMm > 0 ? `+${lateralTeeOffsetMm} mm (Frente)` : lateralTeeOffsetMm < 0 ? `${lateralTeeOffsetMm} mm (Trás)` : '0 mm'}
+                    </span>
+                  </div>
+
+                  <input
+                    type="range"
+                    className="custom-slider"
+                    min={-maxLateralOffsetMm}
+                    max={maxLateralOffsetMm}
+                    step="10"
+                    value={lateralTeeOffsetMm}
+                    onChange={(e) => {
+                      const offsetVal = parseInt(e.target.value, 10);
+                      setWaterTankLateralTeeOffset?.(offsetVal);
+                    }}
+                    style={{ width: '100%' }}
+                  />
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '8.5px', color: '#64748b', marginTop: '2px' }}>
+                    <span>Trás (-{maxLateralOffsetMm}mm)</span>
+                    <span>0</span>
+                    <span>Frente (+{maxLateralOffsetMm}mm)</span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Especificação do conjunto Tê + CAP + Tampinha */}
             <div
@@ -250,12 +499,24 @@ export const SidebarWaterTankSection: React.FC = () => {
               }}
             >
               <div style={{ color: '#38bdf8', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <span>🔧</span> Montagem do Bocal: Tê 90° + Niple + CAP + Tampinha
+                <span>🔧</span> Montagem: Tê 90° + Niple + CAP + Tampinha Hermética
               </div>
               <div style={{ color: '#94a3b8', lineHeight: 1.4 }}>
-                • <strong>Tê 90°</strong> Ø{pipeDiameterMm}mm central dividindo o cano transversal em 2 peças.<br />
-                • <strong>Niple vertical</strong> de união entre a bolsa superior do Tê e o CAP.<br />
-                • <strong>CAP superior</strong> Ø{pipeDiameterMm}mm com <strong>tampinha hermética</strong> rosqueável no topo.
+                {isLateralInlet ? (
+                  <>
+                    • Entrada instalada no <strong>{currentSide === 'left' ? 'Cano da Esquerda (Motorista)' : 'Cano da Direita (Passageiro)'}</strong> ({lateralTeePos === 'front' ? 'dianteira' : lateralTeePos === 'rear' ? 'traseira' : 'meio'}).<br />
+                    • <strong>Segmento dianteiro:</strong> <strong style={{ color: '#38bdf8' }}>{pvcStats.lateralSegFrontMm ?? '-'} mm</strong> | <strong>Segmento traseiro:</strong> <strong style={{ color: '#38bdf8' }}>{pvcStats.lateralSegRearMm ?? '-'} mm</strong>.<br />
+                    • <strong>Cano lateral oposto:</strong> <strong style={{ color: '#38bdf8' }}>{pvcStats.lateralPipeLengthMm} mm</strong> (inteiriço) | <strong>Cano transversal:</strong> <strong style={{ color: '#38bdf8' }}>{pvcStats.transversePieceLengthMm} mm</strong> (inteiriço).<br />
+                    • <strong>Niple vertical</strong> de {(pvcStats.verticalNippleLengthMm)}mm + <strong>CAP superior</strong> Ø{pipeDiameterMm}mm com <strong>tampinha hermética</strong> rosqueável.
+                  </>
+                ) : (
+                  <>
+                    • Entrada instalada no <strong>{waterTank.connectionPosition === 'rear' ? 'Cano de Trás' : 'Cano da Frente'}</strong> ({currentSide === 'left' ? 'esquerda' : currentSide === 'right' ? 'direita' : 'centro'}).<br />
+                    • <strong>Cano transv. esquerdo:</strong> <strong style={{ color: '#38bdf8' }}>{pvcStats.transverseLeftPieceLengthMm} mm</strong> | <strong>Cano transv. direito:</strong> <strong style={{ color: '#38bdf8' }}>{pvcStats.transverseRightPieceLengthMm} mm</strong>.<br />
+                    • <strong>2× Canos laterais:</strong> <strong style={{ color: '#38bdf8' }}>{pvcStats.lateralPipeLengthMm} mm</strong> (inteiriços).<br />
+                    • <strong>Niple vertical</strong> de {(pvcStats.verticalNippleLengthMm)}mm + <strong>CAP superior</strong> Ø{pipeDiameterMm}mm com <strong>tampinha hermética</strong> rosqueável.
+                  </>
+                )}
               </div>
             </div>
 

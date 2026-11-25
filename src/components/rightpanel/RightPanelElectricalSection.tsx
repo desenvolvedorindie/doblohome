@@ -98,17 +98,8 @@ export const RightPanelElectricalSection: React.FC = () => {
 
             {/* ⚡ Medidor de Carga do MPPT Kingbo 60A */}
             <div
-              className="mppt-meter-box"
+              className={`mppt-meter-box ${isNominalOverMppt || isEffectiveOverMppt ? 'mppt-overload-state' : ''}`}
               id="mppt-meter-box"
-              style={
-                isNominalOverMppt || isEffectiveOverMppt
-                  ? {
-                    borderColor: 'rgba(239, 68, 68, 0.65)',
-                    background: 'rgba(127, 29, 29, 0.22)',
-                    boxShadow: '0 0 14px rgba(239, 68, 68, 0.25)'
-                  }
-                  : undefined
-              }
             >
               <div className="mppt-meter-header">
                 <div className="mppt-meter-title">
@@ -116,18 +107,8 @@ export const RightPanelElectricalSection: React.FC = () => {
                   <span>Capacidade MPPT Kingbo 60A</span>
                 </div>
                 <div
-                  className="mppt-meter-badge"
+                  className={`mppt-meter-badge ${isEffectiveOverMppt || isNominalOverMppt ? 'badge-alert' : ''}`}
                   id="mppt-status-badge"
-                  style={
-                    isEffectiveOverMppt || isNominalOverMppt
-                      ? {
-                        background: 'rgba(239, 68, 68, 0.28)',
-                        color: '#fca5a5',
-                        border: '1px solid rgba(239, 68, 68, 0.65)',
-                        fontWeight: 800
-                      }
-                      : undefined
-                  }
                 >
                   {isEffectiveOverMppt
                     ? `🚨 ACIMA DO LIMITE (+${mpptOverPct}%)`
@@ -196,20 +177,18 @@ export const RightPanelElectricalSection: React.FC = () => {
               {isNominalOverMppt || isEffectiveOverMppt ? (
                 <div
                   id="mppt-overload-alert"
+                  className="mppt-overload-card"
                   style={{
                     marginTop: '8px',
                     padding: '8px 10px',
                     borderRadius: '6px',
-                    background: 'rgba(239, 68, 68, 0.18)',
-                    border: '1px solid rgba(239, 68, 68, 0.55)',
-                    color: '#fecaca',
                     fontSize: '10.5px',
                     lineHeight: 1.4
                   }}
                 >
-                  <div style={{ fontWeight: 800, color: '#f87171', marginBottom: '3px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '5px' }}>
+                  <div className="mppt-overload-header" style={{ fontWeight: 800, marginBottom: '3px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '5px' }}>
                     <span>⚠️ Potência Excede o Limite do MPPT!</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', background: 'rgba(239, 68, 68, 0.3)', padding: '1px 6px', borderRadius: '4px', color: '#fff' }}>
+                    <span className="mppt-overload-pill" style={{ fontFamily: 'var(--font-mono)', padding: '1px 6px', borderRadius: '4px' }}>
                       +{nominalOverPct}% (+{nominalOverWatts}W)
                     </span>
                   </div>

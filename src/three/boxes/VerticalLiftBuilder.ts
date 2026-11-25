@@ -5,6 +5,7 @@ import {
   getWoodMaterialName,
   getUpperCabinetExclusionZones,
   addPerforatedPanel,
+  addTopPanel,
   addPanel,
   buildHollowBox
 } from './BoxGeometryHelpers';
@@ -111,6 +112,13 @@ export class VerticalLiftBuilder {
     metalMechanismGroup.name = 'VerticalLiftIronBarsMechanism';
     container.add(metalMechanismGroup);
 
+    // Grupo Superior Elevatório Móvel (acompanha o deslocamento vertical +Y do mecanismo telescópico)
+    const lidGroup = new THREE.Group();
+    lidGroup.name = 'VerticalLiftLidGroup';
+    const lidCenterY = h / 2 - (hasTop ? tTop / 2 : 0) + liftDist;
+    lidGroup.position.set(0, lidCenterY, 0);
+    container.add(lidGroup);
+
     // 3. Colunas de Ferro Telescópicas Tubulares nos 4 cantos internos (somente no modo 'telescopic')
     if (mechanism === 'telescopic') {
       const sleeveW = 0.024; // Barra de ferro tubular 25x25mm (manga fixa)
@@ -140,70 +148,86 @@ export class VerticalLiftBuilder {
         for (const cz of postZOffsets) {
           const cornerName = cornerLabels[cornerIdx++] || 'Quina';
 
-          // A) Manga de ferro exterior fixa na base (bem na quina)
+          const bracketThick = 0.002;
+          const bracketH = Math.min(0.04, sleeveH * 0.25);
+          const bracketW = sleeveW + 0.008;
+          const signZ = cz > 0 ? 1 : -1;
+          const signX = cx > 0 ? 1 : -1;
+
+          // A) Torre Fixa de Sustentação (Tubo Quadrado 25x25mm) montada na parte móvel em cima (sobe com o tampo)
           const sleeveGeo = new THREE.BoxGeometry(sleeveW, sleeveH, sleeveW);
           const sleeveMesh = new THREE.Mesh(sleeveGeo, ironMat);
-          const sleeveY = innerBottomY + sleeveH / 2 + 0.004;
-          sleeveMesh.position.set(cx, sleeveY, cz);
+          const topOffset = (hasTop ? tTop / 2 : 0);
+          const sleeveYInLid = -topOffset - sleeveH / 2;
+          sleeveMesh.position.set(cx, sleeveYInLid, cz);
           sleeveMesh.castShadow = true;
           sleeveMesh.receiveShadow = true;
           sleeveMesh.userData = {
             isHardware: true,
             isBar: true,
-            barLabel: `${box.name} • Coluna Guia de Ferro 25x25mm (${cornerName})`,
-            material: 'Aço Carbono / Ferro Tubo Quadrado 25×25mm Estrutural',
+            barLabel: `${box.name} • Torre Fixa de Sustentação / Coluna Guia de Ferro 25x25mm (${cornerName})`,
+            material: 'Aço Carbono / Ferro Tubo Quadrado 25×25mm Estrutural (Torre Móvel Superior)',
             moduleName: box.name
           };
-          metalMechanismGroup.add(sleeveMesh);
+          lidGroup.add(sleeveMesh);
 
-          // Cantoneira de fixação angular 90° em chapa de aço que abraça o tubo na quina
-          const bracketThick = 0.002;
-          const bracketH = Math.min(0.04, sleeveH * 0.25);
-          const bracketW = sleeveW + 0.008;
+          // Flange superior de fixação sob o tampo elevatório móvel
+          const topFlangeGeo = new THREE.BoxGeometry(sleeveW + 0.008, 0.004, sleeveW + 0.008);
+          const topFlangeMesh = new THREE.Mesh(topFlangeGeo, boltMat);
+          topFlangeMesh.position.set(cx, -topOffset - 0.002, cz);
+          lidGroup.add(topFlangeMesh);
 
-          // Aba contra a parede frontal/traseira (eixo Z)
-          const bracketZGeo = new THREE.BoxGeometry(bracketW, bracketH, bracketThick);
-          const bracketZMesh = new THREE.Mesh(bracketZGeo, ironHighlightMat);
-          const signZ = cz > 0 ? 1 : -1;
-          bracketZMesh.position.set(cx, innerBottomY + bracketH / 2 + 0.003, cz + signZ * (sleeveW / 2 + bracketThick / 2));
-          metalMechanismGroup.add(bracketZMesh);
+          // Cantoneiras superiores de amarração na quina sob o tampo móvel
+          const topBracketZ = new THREE.Mesh(
+            new THREE.BoxGeometry(bracketW, bracketH, bracketThick),
+            ironHighlightMat
+          );
+          topBracketZ.position.set(cx, -topOffset - bracketH / 2 - 0.002, cz + signZ * (sleeveW / 2 + bracketThick / 2));
+          lidGroup.add(topBracketZ);
 
-          // Aba contra a parede lateral (eixo X)
-          const bracketXGeo = new THREE.BoxGeometry(bracketThick, bracketH, bracketW);
-          const bracketXMesh = new THREE.Mesh(bracketXGeo, ironHighlightMat);
-          const signX = cx > 0 ? 1 : -1;
-          bracketXMesh.position.set(cx + signX * (sleeveW / 2 + bracketThick / 2), innerBottomY + bracketH / 2 + 0.003, cz);
-          metalMechanismGroup.add(bracketXMesh);
+          const topBracketX = new THREE.Mesh(
+            new THREE.BoxGeometry(bracketThick, bracketH, bracketW),
+            ironHighlightMat
+          );
+          topBracketX.position.set(cx + signX * (sleeveW / 2 + bracketThick / 2), -topOffset - bracketH / 2 - 0.002, cz);
+          lidGroup.add(topBracketX);
 
-          // Sapata inferior horizontal de ancoragem metálica
-          const flangeGeo = new THREE.BoxGeometry(sleeveW + 0.008, 0.004, sleeveW + 0.008);
-          const flangeMesh = new THREE.Mesh(flangeGeo, ironHighlightMat);
-          flangeMesh.position.set(cx, innerBottomY + 0.002, cz);
-          metalMechanismGroup.add(flangeMesh);
-
-          // B) Haste telescópica interna de ferro que sobe acompanhando o tampo
-          const currentRodLen = sleeveH * 0.75 + liftDist;
-          const rodGeo = new THREE.BoxGeometry(rodW, currentRodLen, rodW);
+          // B) Haste Guia de Ancoragem (18x18mm) presa firmemente na parte de baixo da caixa
+          const rodGeo = new THREE.BoxGeometry(rodW, sleeveH, rodW);
           const rodMesh = new THREE.Mesh(rodGeo, chromeRodMat);
-          const rodTopY = baseTopY + liftDist;
-          const rodCenterY = rodTopY - currentRodLen / 2;
-          rodMesh.position.set(cx, rodCenterY, cz);
+          const rodY = innerBottomY + sleeveH / 2 + 0.004;
+          rodMesh.position.set(cx, rodY, cz);
           rodMesh.castShadow = true;
           rodMesh.receiveShadow = true;
           rodMesh.userData = {
             isHardware: true,
             isBar: true,
-            barLabel: `${box.name} • Barra de Ferro Telescópica Guia (${cornerName})`,
-            material: 'Aço Galvanizado 18×18mm c/ Bucha Guia',
+            barLabel: `${box.name} • Barra de Ferro Guia de Ancoragem de Base (${cornerName})`,
+            material: 'Aço Galvanizado 18×18mm c/ Bucha Guia Inferior',
             moduleName: box.name
           };
           metalMechanismGroup.add(rodMesh);
 
-          // Flange superior de fixação sob o tampo elevatório
-          const topFlangeGeo = new THREE.BoxGeometry(sleeveW + 0.008, 0.004, sleeveW + 0.008);
-          const topFlangeMesh = new THREE.Mesh(topFlangeGeo, boltMat);
-          topFlangeMesh.position.set(cx, rodTopY - 0.002, cz);
-          metalMechanismGroup.add(topFlangeMesh);
+          // Sapata inferior horizontal de ancoragem metálica presa na base
+          const flangeGeo = new THREE.BoxGeometry(sleeveW + 0.008, 0.004, sleeveW + 0.008);
+          const flangeMesh = new THREE.Mesh(flangeGeo, ironHighlightMat);
+          flangeMesh.position.set(cx, innerBottomY + 0.002, cz);
+          metalMechanismGroup.add(flangeMesh);
+
+          // Cantoneira de fixação angular 90° em chapa de aço presa na quina da base
+          const bracketZMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(bracketW, bracketH, bracketThick),
+            ironHighlightMat
+          );
+          bracketZMesh.position.set(cx, innerBottomY + bracketH / 2 + 0.003, cz + signZ * (sleeveW / 2 + bracketThick / 2));
+          metalMechanismGroup.add(bracketZMesh);
+
+          const bracketXMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(bracketThick, bracketH, bracketW),
+            ironHighlightMat
+          );
+          bracketXMesh.position.set(cx + signX * (sleeveW / 2 + bracketThick / 2), innerBottomY + bracketH / 2 + 0.003, cz);
+          metalMechanismGroup.add(bracketXMesh);
         }
       }
     }
@@ -473,13 +497,7 @@ export class VerticalLiftBuilder {
       metalMechanismGroup.add(strutGroup);
     });
 
-    // 6. Grupo Superior Elevatório (acompanha o deslocamento vertical +Y do mecanismo telescópico)
-    const lidGroup = new THREE.Group();
-    lidGroup.name = 'VerticalLiftLidGroup';
-    const lidCenterY = h / 2 - (hasTop ? tTop / 2 : 0) + liftDist;
-    lidGroup.position.set(0, lidCenterY, 0);
-    container.add(lidGroup);
-
+    // 6. Grupo Superior Elevatório (painel e reforços sob o tampo)
     if (hasTop) {
       const exclusionZones = box ? getUpperCabinetExclusionZones(box, w, l) : [];
       const hasCabExcl = exclusionZones.length > 0;
@@ -489,51 +507,28 @@ export class VerticalLiftBuilder {
         ? `${box.name} • Tampo Superior Elevatório (+${Math.round(liftDist * 1000)}mm) (${tTopMm}mm)`
         : `${box.name} • Tampo Superior Elevatório (${tTopMm}mm)`;
 
-      if (box.topPerforated) {
-        addPerforatedPanel(
-          lidGroup,
-          w,
-          tTop,
-          l,
-          0,
-          0,
-          0,
-          mat,
-          edgeMat,
-          box.id,
-          container,
-          lidLabel,
-          box,
-          {
-            thicknessMm: tTopMm,
-            woodMaterial: woodMat,
-            moduleName: box.name,
-            partType: 'top_lift'
-          }
-        );
-      } else {
-        addPanel(
-          lidGroup,
-          w,
-          tTop,
-          l,
-          0,
-          0,
-          0,
-          mat,
-          edgeMat,
-          box.id,
-          container,
-          lidLabel,
-          {
-            thicknessMm: tTopMm,
-            woodMaterial: woodMat,
-            moduleName: box.name,
-            partType: 'top_lift',
-            material: `${woodMat} ${tTopMm}mm Impermeabilizado`
-          }
-        );
-      }
+      addTopPanel(
+        lidGroup,
+        w,
+        tTop,
+        l,
+        0,
+        0,
+        0,
+        mat,
+        edgeMat,
+        box.id,
+        container,
+        lidLabel,
+        box,
+        {
+          thicknessMm: tTopMm,
+          woodMaterial: woodMat,
+          moduleName: box.name,
+          partType: 'top_lift',
+          material: `${woodMat} ${tTopMm}mm Impermeabilizado`
+        }
+      );
 
       // Moldura inferior de madeira de reforço sob o tampo (sub-quadro de ancoragem dos suportes de ferro)
       const apronThick = 0.015;

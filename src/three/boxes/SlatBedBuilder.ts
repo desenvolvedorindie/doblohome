@@ -788,25 +788,28 @@ export class SlatBedBuilder {
         { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
       );
 
-      // Puxador metálico na longarina externa
-      const handleGeo = new THREE.BoxGeometry(0.015, 0.024, Math.min(0.24, l * 0.4));
-      const handleMat = new THREE.MeshStandardMaterial({
-        color: 0xe2e8f0,
-        metalness: 0.9,
-        roughness: 0.2
-      });
-      const handleMesh = new THREE.Mesh(handleGeo, handleMat);
-      handleMesh.position.set(outerX + (direction === 'left' ? 0.012 : -0.012), 0, 0);
-      handleMesh.userData = {
-        isInternalBox: true,
-        isHardware: true,
-        boxId: box.id,
-        boxRoot: container,
-        moduleName: box.name,
-        partLabel: `${box.name} • Puxador Metálico da Longarina Móvel`,
-        category: '🔩 Ferragens de Sustentação & Articulação'
-      };
-      mobileGroup.add(handleMesh);
+      // Puxador metálico na longarina externa (opcional, respeita box.drawerHandle)
+      const hasBedHandle = box.drawerHandle ?? true;
+      if (hasBedHandle) {
+        const handleGeo = new THREE.BoxGeometry(0.015, 0.024, Math.min(0.24, l * 0.4));
+        const handleMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          metalness: 0.9,
+          roughness: 0.2
+        });
+        const handleMesh = new THREE.Mesh(handleGeo, handleMat);
+        handleMesh.position.set(outerX + (direction === 'left' ? 0.012 : -0.012), 0, 0);
+        handleMesh.userData = {
+          isInternalBox: true,
+          isHardware: true,
+          boxId: box.id,
+          boxRoot: container,
+          moduleName: box.name,
+          partLabel: `${box.name} • Puxador Metálico da Longarina Móvel`,
+          category: '🔩 Ferragens de Sustentação & Articulação'
+        };
+        mobileGroup.add(handleMesh);
+      }
 
       // Hitbox do conjunto móvel
       const mobileHitGeo = new THREE.BoxGeometry(w, h, l);
@@ -986,25 +989,28 @@ export class SlatBedBuilder {
         { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
       );
 
-      // Puxador metálico
-      const handleGeo = new THREE.BoxGeometry(Math.min(0.24, w * 0.4), 0.024, 0.015);
-      const handleMat = new THREE.MeshStandardMaterial({
-        color: 0xe2e8f0,
-        metalness: 0.9,
-        roughness: 0.2
-      });
-      const handleMesh = new THREE.Mesh(handleGeo, handleMat);
-      handleMesh.position.set(0, 0, outerZ + (direction === 'front' ? 0.012 : -0.012));
-      handleMesh.userData = {
-        isInternalBox: true,
-        isHardware: true,
-        boxId: box.id,
-        boxRoot: container,
-        moduleName: box.name,
-        partLabel: `${box.name} • Puxador Metálico da Longarina Móvel`,
-        category: '🔩 Ferragens de Sustentação & Articulação'
-      };
-      mobileGroup.add(handleMesh);
+      // Puxador metálico (opcional, respeita box.drawerHandle)
+      const hasBedHandle = box.drawerHandle ?? true;
+      if (hasBedHandle) {
+        const handleGeo = new THREE.BoxGeometry(Math.min(0.24, w * 0.4), 0.024, 0.015);
+        const handleMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          metalness: 0.9,
+          roughness: 0.2
+        });
+        const handleMesh = new THREE.Mesh(handleGeo, handleMat);
+        handleMesh.position.set(0, 0, outerZ + (direction === 'front' ? 0.012 : -0.012));
+        handleMesh.userData = {
+          isInternalBox: true,
+          isHardware: true,
+          boxId: box.id,
+          boxRoot: container,
+          moduleName: box.name,
+          partLabel: `${box.name} • Puxador Metálico da Longarina Móvel`,
+          category: '🔩 Ferragens de Sustentação & Articulação'
+        };
+        mobileGroup.add(handleMesh);
+      }
 
       // Hitbox do conjunto móvel
       const mobileHitGeo = new THREE.BoxGeometry(w, h, l);

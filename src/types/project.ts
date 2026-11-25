@@ -31,5 +31,5 @@ export interface ProjectTemplate {
   description: string;
   badge: string;
   icon?: string;
-  createData: () => ProjectData;
+  createData: (layoutPresetId?: string) => ProjectData;
 }

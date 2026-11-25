@@ -34,9 +34,19 @@ export class CargoBoxSystem {
   waterTankDiameterMm: number;
   waterTankConnectionPosition: 'front' | 'rear' = 'front';
 
-  readonly SUBCHASSIS_WIDTH = 1.40;
-  readonly SUBCHASSIS_LENGTH = 2.20;
+  readonly DEFAULT_SUBCHASSIS_WIDTH = 1.40;
+  readonly DEFAULT_SUBCHASSIS_LENGTH = 2.20;
+  subchassisWidth: number = 1.40;
+  subchassisLength: number = 2.20;
   readonly PROFILE_SIZE = 0.04;
+
+  get SUBCHASSIS_WIDTH(): number {
+    return this.subchassisWidth;
+  }
+
+  get SUBCHASSIS_LENGTH(): number {
+    return this.subchassisLength;
+  }
 
   private struts: GasStrutRuntime[] = [];
   private emblemTexture: THREE.CanvasTexture | null = null;
@@ -100,32 +110,146 @@ export class CargoBoxSystem {
     this.build();
   }
 
-  getBoxCenterZ(boxL: number): number {
-    const zFrontFrame = this.rackOffsetZ + this.SUBCHASSIS_LENGTH / 2;
-    const zRearFrame = this.rackOffsetZ - this.SUBCHASSIS_LENGTH / 2;
+  calculateSubchassisDimensions(boxW: number, boxL: number): { width: number; length: number } {
+    const isWaterTank = this.waterTankEnabled ?? true;
+    if (!isWaterTank) {
+      const minW = Math.max(this.DEFAULT_SUBCHASSIS_WIDTH, boxW + 2 * this.PROFILE_SIZE + 0.06);
+      const minL = Math.max(this.DEFAULT_SUBCHASSIS_LENGTH, boxL * 1.025 + 2 * this.PROFILE_SIZE + 0.06);
+      return { width: minW, length: minL };
+    }
+
+    const diameterMm = Math.max(80, Math.min(350, Math.round(this.waterTankDiameterMm || 200)));
+    const pipeRadiusM = (diameterMm / 2) / 1000;
+
+    // A estrutura se expande para acomodar o baú em seu tamanho nominal integral (SEM diminuir o baú!)
+    // + 2 canos de PVC laterais + folgas de segurança e montagem:
+    const requiredWidth = boxW + 4 * pipeRadiusM + 2 * this.PROFILE_SIZE + 0.030;
+    const width = Math.max(this.DEFAULT_SUBCHASSIS_WIDTH, +requiredWidth.toFixed(3));
+
+    // Comprimento da estrutura: se expande caso o baú + cano transversal e joelhos excedam o comprimento padrão
+    const requiredLength = boxL * 1.025 + 2 * pipeRadiusM + 2 * this.PROFILE_SIZE + 0.060;
+    const length = Math.max(this.DEFAULT_SUBCHASSIS_LENGTH, +requiredLength.toFixed(3));
+
+    return { width, length };
+  }
+
+  getEffectiveBoxDimensions(nominalL: number, nominalW: number): { effectiveL: number; effectiveW: number; boxCenterZ: number } {
+    // O baú NUNCA é diminuído; ele mantém seu tamanho nominal 100% integral
+    const effectiveL = nominalL;
+    const effectiveW = nominalW;
+
+    const { width: subW, length: subL } = this.calculateSubchassisDimensions(effectiveW, effectiveL);
+    this.subchassisWidth = subW;
+    this.subchassisLength = subL;
+
+    const halfL = (effectiveL * 1.025) / 2;
+    const zFrontFrame = this.rackOffsetZ + this.subchassisLength / 2;
+    const zRearFrame = this.rackOffsetZ - this.subchassisLength / 2;
     const zInnerFront = zFrontFrame - this.PROFILE_SIZE;
     const zInnerRear = zRearFrame + this.PROFILE_SIZE;
 
-    const pipeRadiusM = ((this.waterTankDiameterMm || 200) / 2) / 1000;
-    const halfL = (boxL * 1.025) / 2;
-
-    if (this.waterTankEnabled ?? true) {
-      if (this.waterTankConnectionPosition === 'rear') {
-        const zRearPipeFront = zInnerRear + pipeRadiusM * 2.06;
-        const minCenterZ = (zRearPipeFront + 0.025) + halfL;
-        const maxCenterZ = (zInnerFront - 0.030) - halfL;
-        return Math.min(Math.max(this.rackOffsetZ, minCenterZ), maxCenterZ);
-      } else {
-        const zFrontPipeRear = zInnerFront - pipeRadiusM * 2.06;
-        const desiredCenterZ = (zFrontPipeRear - 0.025) - halfL;
-        const minCenterZ = zInnerRear + halfL + 0.02;
-        return Math.max(desiredCenterZ, minCenterZ);
-      }
-    } else {
+    const isWaterTank = this.waterTankEnabled ?? true;
+    if (!isWaterTank) {
       const desiredCenterZ = (zInnerFront - 0.030) - halfL;
       const minCenterZ = zInnerRear + halfL + 0.02;
-      return Math.max(desiredCenterZ, minCenterZ);
+      const boxCenterZ = Math.max(desiredCenterZ, minCenterZ);
+      return { effectiveL, effectiveW, boxCenterZ };
     }
+
+    const diameterMm = Math.max(80, Math.min(350, Math.round(this.waterTankDiameterMm || 200)));
+    const pipeRadiusM = (diameterMm / 2) / 1000;
+    const isRear = this.waterTankConnectionPosition === 'rear';
+
+    const zTransversePipe = isRear ? (zInnerRear + pipeRadiusM) : (zInnerFront - pipeRadiusM);
+    const zPipeObstacleFront = isRear ? (zInnerFront - 0.020) : (zTransversePipe - pipeRadiusM - 0.025);
+    const zPipeObstacleRear = isRear ? (zTransversePipe + pipeRadiusM + 0.025) : (zInnerRear + 0.020);
+
+    let boxCenterZ: number;
+    if (isRear) {
+      const minCenterZ = zPipeObstacleRear + halfL;
+      const maxCenterZ = zPipeObstacleFront - halfL;
+      boxCenterZ = Math.min(Math.max(this.rackOffsetZ, minCenterZ), maxCenterZ);
+    } else {
+      const desiredCenterZ = zPipeObstacleFront - halfL;
+      const minCenterZ = zPipeObstacleRear + halfL;
+      boxCenterZ = Math.max(desiredCenterZ, minCenterZ);
+    }
+
+    return { effectiveL, effectiveW, boxCenterZ };
+  }
+
+  getBoxCenterZ(boxL: number): number {
+    const nominalW = (this.config.width || 1000) / 1000;
+    return this.getEffectiveBoxDimensions(boxL, nominalW).boxCenterZ;
+  }
+
+  getWaterTankClearance(): {
+    lateralClearanceMm: number;
+    longitudinalClearanceMm: number;
+    subchassisWidthMm: number;
+    subchassisLengthMm: number;
+    boxWidthMm: number;
+    boxLengthMm: number;
+    hasCollision: boolean;
+  } {
+    const boxL = (this.config.length || 1600) / 1000;
+    const boxW = (this.config.width || 1000) / 1000;
+    const { width: subW, length: subL } = this.calculateSubchassisDimensions(boxW, boxL);
+    this.subchassisWidth = subW;
+    this.subchassisLength = subL;
+    const { boxCenterZ } = this.getEffectiveBoxDimensions(boxL, boxW);
+
+    if (!(this.waterTankEnabled ?? true)) {
+      return {
+        lateralClearanceMm: 999,
+        longitudinalClearanceMm: 999,
+        subchassisWidthMm: Math.round(subW * 1000),
+        subchassisLengthMm: Math.round(subL * 1000),
+        boxWidthMm: Math.round(boxW * 1000),
+        boxLengthMm: Math.round(boxL * 1000),
+        hasCollision: false
+      };
+    }
+
+    const diameterMm = Math.max(80, Math.min(350, Math.round(this.waterTankDiameterMm || 200)));
+    const pipeRadiusM = (diameterMm / 2) / 1000;
+
+    // Distância lateral entre a face externa do baú (boxW / 2) e a face interna do cano de PVC
+    const pipeInnerX = (subW / 2 - this.PROFILE_SIZE) - 2 * pipeRadiusM;
+    const boxOuterX = boxW / 2;
+    const lateralClearanceM = pipeInnerX - boxOuterX;
+
+    // Distância longitudinal entre a extremidade do baú e o cano transversal
+    const zFrontFrame = this.rackOffsetZ + subL / 2;
+    const zRearFrame = this.rackOffsetZ - subL / 2;
+    const zInnerFront = zFrontFrame - this.PROFILE_SIZE;
+    const zInnerRear = zRearFrame + this.PROFILE_SIZE;
+    const isRear = this.waterTankConnectionPosition === 'rear';
+
+    let longitudinalClearanceM: number;
+    const boxHalfL = (boxL * 1.025) / 2;
+    if (isRear) {
+      const zPipeFace = zInnerRear + 2 * pipeRadiusM;
+      const boxRearFace = boxCenterZ - boxHalfL;
+      longitudinalClearanceM = boxRearFace - zPipeFace;
+    } else {
+      const zPipeFace = zInnerFront - 2 * pipeRadiusM;
+      const boxFrontFace = boxCenterZ + boxHalfL;
+      longitudinalClearanceM = zPipeFace - boxFrontFace;
+    }
+
+    const lateralClearanceMm = Math.round(lateralClearanceM * 1000);
+    const longitudinalClearanceMm = Math.round(longitudinalClearanceM * 1000);
+
+    return {
+      lateralClearanceMm,
+      longitudinalClearanceMm,
+      subchassisWidthMm: Math.round(subW * 1000),
+      subchassisLengthMm: Math.round(subL * 1000),
+      boxWidthMm: Math.round(boxW * 1000),
+      boxLengthMm: Math.round(boxL * 1000),
+      hasCollision: lateralClearanceMm < 0 || longitudinalClearanceMm < 0
+    };
   }
 
   build() {
@@ -146,24 +270,24 @@ export class CargoBoxSystem {
 
     this.group.visible = true;
 
-    const boxL = (this.config.length || 1600) / 1000;
-    const boxW = (this.config.width || 1000) / 1000;
+    const nominalL = (this.config.length || 1600) / 1000;
+    const nominalW = (this.config.width || 1000) / 1000;
     const boxH = (this.config.height || 330) / 1000;
     const isTelescopic = (this.config.isTelescopic !== false);
     const maxLiftM = isTelescopic ? Math.max(0.06, boxH - 0.10) : 0;
     const liftM = isTelescopic ? Math.min(maxLiftM, Math.max(0, (this.config.verticalLiftMm || 0) / 1000)) : 0;
+
+    const { effectiveL, effectiveW, boxCenterZ } = this.getEffectiveBoxDimensions(nominalL, nominalW);
 
     const topOfBoxY = this.baseY + this.PROFILE_SIZE / 2 + boxH + 0.015;
     const gapAboveBoxM = 0.008;
     const pivotElevationY = topOfBoxY + gapAboveBoxM + this.PROFILE_SIZE / 2 + liftM;
     const pivotX = (this.config.hingeSide === 'driver' ? -1 : 1) * (this.SUBCHASSIS_WIDTH / 2 - this.PROFILE_SIZE / 2);
 
-    const boxCenterZ = this.getBoxCenterZ(boxL);
-
     // 1. Subchassi
     CargoBoxSubchassis.build({
-      boxL,
-      boxW,
+      boxL: effectiveL,
+      boxW: effectiveW,
       boxH,
       pivotElevationY,
       pivotX,
@@ -181,13 +305,16 @@ export class CargoBoxSystem {
       subchassisLength: this.SUBCHASSIS_LENGTH,
       profileSize: this.PROFILE_SIZE,
       targetGroup: this.subchassisGroup,
-      hingeUpperLeavesGroup: this.hingeUpperLeavesGroup
+      hingeUpperLeavesGroup: this.hingeUpperLeavesGroup,
+      waterTankDiameterMm: this.waterTankDiameterMm,
+      waterTankEnabled: this.waterTankEnabled,
+      waterTankConnectionPosition: this.waterTankConnectionPosition
     });
 
     // 2. Baú Motobul
     CargoBoxBody.build({
-      L: boxL,
-      W: boxW,
+      L: effectiveL,
+      W: effectiveW,
       H: boxH,
       boxCenterZ,
       baseY: this.baseY,
@@ -232,8 +359,11 @@ export class CargoBoxSystem {
     const gapAboveBoxM = 0.008;
     const pivotElevationY = topOfBoxY + gapAboveBoxM + this.PROFILE_SIZE / 2 + liftM;
     const pivotX = (isDriver ? -1 : 1) * (this.SUBCHASSIS_WIDTH / 2 - this.PROFILE_SIZE / 2);
+    const outwardSign = isDriver ? -1 : 1;
+    const hingePinX = pivotX + outwardSign * (this.PROFILE_SIZE / 2 + 0.006);
+    const hingePinY = pivotElevationY - this.PROFILE_SIZE / 2;
 
-    CargoBoxHardware.updateGasStruts(this.struts, rad, this.config.hingeSide, pivotX, pivotElevationY);
+    CargoBoxHardware.updateGasStruts(this.struts, rad, this.config.hingeSide, hingePinX, hingePinY);
   }
 
   setLidAngle(angleDeg: number) {

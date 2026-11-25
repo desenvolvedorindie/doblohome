@@ -8,11 +8,13 @@ import {
 } from '../../types/electricalPlanar';
 import { calculateWireSpecs } from './wireSizing';
 import {
+  detectEdgeVoltageMismatch,
   getEdgePolarity,
   getEdgeVoltage,
   getNodeNominalCurrent,
   getPolarityGroup,
   getPortOnNode,
+  isAcPolarity,
   isConverterNode,
   isPassThroughNode,
   suggestConnectorForPort
@@ -53,6 +55,67 @@ export function recalculateDiagramEdges(
     }
   }
 
+  // Passo 0: Propagação de tensão AC (127V / 220V) através de disjuntores, barramentos, chaves e conectores
+  const acEdgeVoltageMap = new Map<string, number>();
+  for (const edge of edges) {
+    const sNode = nodeMap.get(edge.source);
+    const tNode = nodeMap.get(edge.target);
+    const sPort = getPortOnNode(sNode, edge.sourceHandle);
+    const tPort = getPortOnNode(tNode, edge.targetHandle);
+    const polarity = getEdgePolarity(edge, sNode, tNode);
+    if (!isAcPolarity(polarity)) continue;
+
+    if (edge.data?.isManualVoltage && edge.data.voltage > 0) {
+      acEdgeVoltageMap.set(edge.id, edge.data.voltage);
+    } else if (sPort?.voltage && sPort.voltage > 0) {
+      acEdgeVoltageMap.set(edge.id, sPort.voltage);
+    } else if (tPort?.voltage && tPort.voltage > 0) {
+      acEdgeVoltageMap.set(edge.id, tPort.voltage);
+    } else if (sNode && !isPassThroughNode(sNode) && sNode.data.voltage >= 100) {
+      acEdgeVoltageMap.set(edge.id, sNode.data.voltage);
+    } else if (tNode && !isPassThroughNode(tNode) && tNode.data.voltage >= 100) {
+      acEdgeVoltageMap.set(edge.id, tNode.data.voltage);
+    }
+  }
+
+  for (let pass = 0; pass < 4; pass++) {
+    for (const node of nodes) {
+      if (!isPassThroughNode(node)) continue;
+      const acEdges = edges.filter((e) => {
+        if (e.source !== node.id && e.target !== node.id) return false;
+        const pol = getEdgePolarity(e, nodeMap.get(e.source), nodeMap.get(e.target));
+        return isAcPolarity(pol);
+      });
+      const knownEdge = acEdges.find((e) => acEdgeVoltageMap.has(e.id));
+      if (!knownEdge) continue;
+      const knownV = acEdgeVoltageMap.get(knownEdge.id)!;
+      acEdges.forEach((e) => {
+        if (!acEdgeVoltageMap.has(e.id)) {
+          acEdgeVoltageMap.set(e.id, knownV);
+        }
+      });
+    }
+  }
+
+  // Fallback para Usina com tensão AC explicitamente escolhida (127V/220V) quando não há Tomada Externa determinando a rede
+  for (const edge of edges) {
+    if (acEdgeVoltageMap.has(edge.id)) continue;
+    const sNode = nodeMap.get(edge.source);
+    const tNode = nodeMap.get(edge.target);
+    const polarity = getEdgePolarity(edge, sNode, tNode);
+    if (!isAcPolarity(polarity)) continue;
+    const usinaV =
+      (sNode?.data.systemKey === 'usina' || sNode?.data.catalogId === 'sys_usina'
+        ? sNode.data.acInputVoltage
+        : undefined) ??
+      (tNode?.data.systemKey === 'usina' || tNode?.data.catalogId === 'sys_usina'
+        ? tNode.data.acInputVoltage
+        : undefined);
+    if (usinaV) {
+      acEdgeVoltageMap.set(edge.id, usinaV);
+    }
+  }
+
   // Armazena corrente calculada por edge id
   const edgeCurrentMap = new Map<string, number>();
 
@@ -81,13 +144,20 @@ export function recalculateDiagramEdges(
     const tIsTerminal = tNode && !isPassThroughNode(tNode) && !isConverterNode(tNode) && tNode.data.systemKey !== 'battery';
 
     if (sIsTerminal && sNode) {
-      // Caso especial: Usina tem lado AC (220V) e lado DC (12V)
+      // Caso especial: Usina tem lado AC (bivolt 127V/220V) e lado DC (12V)
       if (sNode.data.systemKey === 'usina' && (polarity === 'ac_phase' || polarity === 'ac_neutral')) {
         const dcWatts = sNode.data.watts || (sNode.data.amps * 14.4);
-        initialAmps = +(dcWatts / 220).toFixed(1);
+        const acV = acEdgeVoltageMap.get(edge.id) || sNode.data.acInputVoltage || 220;
+        initialAmps = +(dcWatts / acV).toFixed(1);
       } else if (sNode.data.systemKey === 'mppt' && sPort?.id.startsWith('pv_')) {
         // Lado solar do MPPT espera a corrente das placas; se não houver placas, 0
         initialAmps = 0;
+      } else if (sPort?.amps && sPort.amps > 0) {
+        initialAmps = sPort.amps;
+      } else if (sPort?.watts && sPort.watts > 0 && (sPort.voltage || sNode.data.voltage) > 0) {
+        initialAmps = +(sPort.watts / (sPort.voltage || sNode.data.voltage)).toFixed(1);
+      } else if (sPort?.voltage && sPort.voltage > 0 && sNode.data.watts > 0 && sNode.data.isEnabled !== false) {
+        initialAmps = +(sNode.data.watts / sPort.voltage).toFixed(1);
       } else {
         initialAmps = getNodeNominalCurrent(sNode);
       }
@@ -97,9 +167,16 @@ export function recalculateDiagramEdges(
       let tAmps = 0;
       if (tNode.data.systemKey === 'usina' && (polarity === 'ac_phase' || polarity === 'ac_neutral')) {
         const dcWatts = tNode.data.watts || (tNode.data.amps * 14.4);
-        tAmps = +(dcWatts / 220).toFixed(1);
+        const acV = acEdgeVoltageMap.get(edge.id) || tNode.data.acInputVoltage || 220;
+        tAmps = +(dcWatts / acV).toFixed(1);
       } else if (tNode.data.systemKey === 'mppt' && tPort?.id.startsWith('pv_')) {
         tAmps = 0;
+      } else if (tPort?.amps && tPort.amps > 0) {
+        tAmps = tPort.amps;
+      } else if (tPort?.watts && tPort.watts > 0 && (tPort.voltage || tNode.data.voltage) > 0) {
+        tAmps = +(tPort.watts / (tPort.voltage || tNode.data.voltage)).toFixed(1);
+      } else if (tPort?.voltage && tPort.voltage > 0 && tNode.data.watts > 0 && tNode.data.isEnabled !== false) {
+        tAmps = +(tNode.data.watts / tPort.voltage).toFixed(1);
       } else {
         tAmps = getNodeNominalCurrent(tNode);
       }
@@ -241,7 +318,11 @@ export function recalculateDiagramEdges(
       }
 
       // D) Divisor MC4 Ramo Y: soma todas as entradas e coloca na saída
-      if (node.data.catalogId === 'mc4_splitter') {
+      if (
+        node.data.catalogId === 'mc4_splitter' ||
+        node.data.catalogId === 'mc4_splitter_8' ||
+        node.data.catalogId?.startsWith('mc4_splitter')
+      ) {
         const inEdges = connectedEdges.filter((e) => {
           const p = getPortOnNode(node, e.source === node.id ? e.sourceHandle : e.targetHandle);
           return p?.direction === 'in';
@@ -344,7 +425,12 @@ export function recalculateDiagramEdges(
     const color = edge.data?.color || POLARITY_META[polarity].color;
     const lengthMeters = edge.data?.lengthMeters ?? 1.5;
     const currentAmps = +(edgeCurrentMap.get(edge.id) ?? edge.data?.currentAmps ?? 0).toFixed(1);
-    const voltage = getEdgeVoltage(polarity, sNode, tNode, sPort, tPort);
+    const isManualVoltage = Boolean(edge.data?.isManualVoltage);
+    const voltage =
+      isManualVoltage && edge.data?.voltage && edge.data.voltage > 0
+        ? edge.data.voltage
+        : acEdgeVoltageMap.get(edge.id) ??
+          getEdgeVoltage(polarity, sNode, tNode, sPort, tPort);
 
     const sLimits = resolvePortLimits(sNode, sPort);
     const tLimits = resolvePortLimits(tNode, tPort);
@@ -365,6 +451,21 @@ export function recalculateDiagramEdges(
       connectedMaxAmps
     });
 
+    const voltageCheck = detectEdgeVoltageMismatch({
+      polarity,
+      wireVoltage: voltage,
+      isManualVoltage,
+      sourceNode: sNode,
+      targetNode: tNode,
+      sourcePort: sPort,
+      targetPort: tPort
+    });
+
+    const combinedWarnings = [voltageCheck.voltageWarning, calc.overloadWarning].filter(Boolean);
+    const isOverloaded = calc.isOverloaded || voltageCheck.hasVoltageMismatch;
+    const overloadWarning =
+      combinedWarnings.length > 0 ? combinedWarnings.join(' • ') : undefined;
+
     const sourceConnector =
       edge.data?.isManualSourceConnector && edge.data.sourceConnector
         ? edge.data.sourceConnector
@@ -381,6 +482,7 @@ export function recalculateDiagramEdges(
       lengthMeters,
       currentAmps,
       voltage,
+      isManualVoltage,
       suggestedGaugeMm2: calc.suggestedGaugeMm2,
       gaugeMm2: calc.gaugeMm2,
       isManualGauge: edge.data?.isManualGauge ?? false,
@@ -388,8 +490,10 @@ export function recalculateDiagramEdges(
       suggestedProtectionAmps: calc.suggestedProtectionAmps,
       voltageDropVolts: calc.voltageDropVolts,
       voltageDropPercent: calc.voltageDropPercent,
-      isOverloaded: calc.isOverloaded,
-      overloadWarning: calc.overloadWarning,
+      isOverloaded,
+      overloadWarning,
+      hasVoltageMismatch: voltageCheck.hasVoltageMismatch,
+      voltageWarning: voltageCheck.voltageWarning,
       sourceConnector,
       targetConnector,
       isManualSourceConnector: edge.data?.isManualSourceConnector ?? false,

@@ -4,7 +4,6 @@ import { useProject } from '../context/ProjectContext';
 import { ViewMode } from '../types';
 import { CreateProjectModal } from './modals/CreateProjectModal';
 import { ProjectListModal } from './modals/ProjectListModal';
-import { SyncBadge } from './auth/SyncBadge';
 import { API_URL } from '../sync/config';
 import {
   PanelLeftIcon,
@@ -16,8 +15,28 @@ import {
   FolderPlusIcon,
   FolderClosedIcon,
 } from './layout/IdeIcons';
+import {
+  Undo2,
+  Redo2,
+  Scissors,
+  Copy,
+  ClipboardPaste,
+  Trash2,
+  CheckSquare,
+  Square,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignHorizontalSpaceAround,
+  AlignVerticalSpaceAround,
+  Crosshair,
+  Grid3X3,
+  Sun,
+  Moon,
+} from 'lucide-react';
+import { AppTheme } from '../hooks/useAppTheme';
+import { dispatchEditorAction } from '../utils/editorActions';
 
-type MenuKey = 'arquivo' | 'cadastros' | 'energia' | 'visualizar' | 'ajuda' | null;
+type MenuKey = 'arquivo' | 'editar' | 'cadastros' | 'energia' | 'visualizar' | 'ajuda' | null;
 
 const WORKSPACE_SUBTITLES: Record<ViewMode, string> = {
   internal_boxes: 'Módulos',
@@ -33,6 +52,8 @@ export interface HeaderProps {
   rightSidebarVisible: boolean;
   onToggleLeftSidebar: () => void;
   onToggleRightSidebar: () => void;
+  theme: AppTheme;
+  setTheme: (t: AppTheme) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -40,6 +61,8 @@ export const Header: React.FC<HeaderProps> = ({
   rightSidebarVisible,
   onToggleLeftSidebar,
   onToggleRightSidebar,
+  theme,
+  setTheme,
 }) => {
   const {
     viewMode,
@@ -47,8 +70,9 @@ export const Header: React.FC<HeaderProps> = ({
     loadsSummary,
     openModal,
     takeScreenshot,
-    b2bCharger,
-    toggleB2BEngine,
+    selectedBoxId,
+    setSelectedBoxId,
+    removeInternalBox,
   } = useSolar();
 
   const {
@@ -295,6 +319,249 @@ export const Header: React.FC<HeaderProps> = ({
                   <span>📄 Abrir Plano de Corte (PDF)</span>
                   <span className="ide-menu-shortcut">13p</span>
                 </a>
+              </div>
+            )}
+          </div>
+
+          {/* Menu: Editar */}
+          <div className="ide-menu-wrapper" onMouseEnter={() => hoverMenu('editar')}>
+            <button
+              type="button"
+              className={`ide-menu-trigger ${openMenu === 'editar' ? 'open' : ''}`}
+              onClick={() => toggleMenu('editar')}
+            >
+              Editar
+            </button>
+            {openMenu === 'editar' && (
+              <div className="ide-menu-dropdown" style={{ minWidth: 260 }}>
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    dispatchEditorAction('undo');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Undo2 size={15} />
+                    <span>Desfazer</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Ctrl+Z</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    dispatchEditorAction('redo');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Redo2 size={15} />
+                    <span>Refazer</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Ctrl+Shift+Z</span>
+                </button>
+
+                <div className="ide-menu-separator" />
+
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    dispatchEditorAction('cut');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Scissors size={15} />
+                    <span>Recortar</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Ctrl+X</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    dispatchEditorAction('copy');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Copy size={15} />
+                    <span>Copiar</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Ctrl+C</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    dispatchEditorAction('paste');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <ClipboardPaste size={15} />
+                    <span>Colar</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Ctrl+V</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    if (selectedBoxId) {
+                      removeInternalBox(selectedBoxId);
+                      setSelectedBoxId(null);
+                    }
+                    dispatchEditorAction('delete');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Trash2 size={15} />
+                    <span>Excluir Seleção</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Del</span>
+                </button>
+
+                <div className="ide-menu-separator" />
+
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    dispatchEditorAction('selectAll');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <CheckSquare size={15} />
+                    <span>Selecionar Tudo</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Ctrl+A</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    if (selectedBoxId) {
+                      setSelectedBoxId(null);
+                    }
+                    dispatchEditorAction('deselect');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Square size={15} />
+                    <span>Desmarcar Seleção</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Esc</span>
+                </button>
+
+                {/* Seção de Alinhamento (2D) */}
+                <div className="ide-menu-separator" />
+                <div style={{ padding: '4px 10px', fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Alinhar Nós (2D)
+                </div>
+
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    dispatchEditorAction('align-horizontal');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <AlignCenterHorizontal size={15} />
+                    <span>Centro Horizontal</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Alt+Shift+C</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    dispatchEditorAction('align-vertical');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <AlignCenterVertical size={15} />
+                    <span>Centro Vertical</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Alt+Shift+M</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    dispatchEditorAction('distribute-horizontal');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <AlignHorizontalSpaceAround size={15} />
+                    <span>Distribuir Horizontalmente</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Alt+Shift+H</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    dispatchEditorAction('distribute-vertical');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <AlignVerticalSpaceAround size={15} />
+                    <span>Distribuir Verticalmente</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Alt+Shift+V</span>
+                </button>
+
+                <div className="ide-menu-separator" />
+
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    dispatchEditorAction('centerView');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Crosshair size={15} />
+                    <span>Enquadrar Visualização</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Alt+V</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    dispatchEditorAction('toggleGrid');
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Grid3X3 size={15} />
+                    <span>Encaixe na Grade (Snap)</span>
+                  </div>
+                  <span className="ide-menu-shortcut">Alt+S</span>
+                </button>
               </div>
             )}
           </div>
@@ -584,20 +851,6 @@ export const Header: React.FC<HeaderProps> = ({
 
               <button
                 type="button"
-                className={`ide-quick-pill ${b2bCharger.isEngineRunning ? 'active-green' : ''}`}
-                onClick={toggleB2BEngine}
-                title={
-                  b2bCharger.isEngineRunning
-                    ? 'Motor da Doblò LIGADO (+30A / 390W). Clique para desligar.'
-                    : 'Ligar motor da Fiat Doblò (Ativa alternador B2B 30A)'
-                }
-              >
-                <span>{b2bCharger.isEngineRunning ? '🚗⚡' : '🚗'}</span>
-                <span>{b2bCharger.isEngineRunning ? 'Motor (+30A)' : 'Ligar Carro'}</span>
-              </button>
-
-              <button
-                type="button"
                 className="ide-quick-pill"
                 onClick={() => openModal('loads')}
                 title="Editor de Consumo de Cargas & Balanço Energético"
@@ -667,7 +920,17 @@ export const Header: React.FC<HeaderProps> = ({
             </>
           )}
 
-          <SyncBadge />
+          {/* Theme toggle */}
+          <div className="ide-toggle-group">
+            <button
+              type="button"
+              onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+              className="ide-toggle-icon-btn"
+              title={theme === 'light' ? 'Mudar para Modo Escuro' : 'Mudar para Modo Claro'}
+            >
+              {theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
+            </button>
+          </div>
 
           <div className="ide-toggle-group">
             <button

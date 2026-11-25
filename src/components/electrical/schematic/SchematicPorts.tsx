@@ -7,7 +7,42 @@ import {
 } from '../../../types/electricalPlanar';
 import { renderPortDotStyle } from './schematicTheme';
 
-export const SchematicTopPorts: React.FC<{ ports: ElectricalPort[] }> = ({ ports }) => {
+function getHighlightedLabelStyle(
+  baseColor: string,
+  highlightColor?: string | null,
+  fontSize = '10px',
+  baseFontWeight = 600
+): React.CSSProperties {
+  if (highlightColor) {
+    return {
+      fontSize,
+      fontWeight: 800,
+      color: '#ffffff',
+      whiteSpace: 'nowrap',
+      background: `${highlightColor}40`,
+      boxShadow: `0 0 0 1px ${highlightColor}, 0 0 10px ${highlightColor}80`,
+      borderRadius: '4px',
+      padding: '0 4px',
+      textShadow: `0 0 8px ${highlightColor}`,
+      transition: 'all 0.14s ease'
+    };
+  }
+  return {
+    fontSize,
+    fontWeight: baseFontWeight,
+    color: baseColor,
+    whiteSpace: 'nowrap',
+    padding: '0 4px',
+    borderRadius: '4px',
+    transition: 'all 0.14s ease'
+  };
+}
+
+export const SchematicTopPorts: React.FC<{
+  ports: ElectricalPort[];
+  highlightedPortIds?: Set<string>;
+  highlightColor?: string;
+}> = ({ ports, highlightedPortIds, highlightColor }) => {
   if (ports.length === 0) return null;
 
   return (
@@ -26,6 +61,7 @@ export const SchematicTopPorts: React.FC<{ ports: ElectricalPort[] }> = ({ ports
     >
       {ports.map((port) => {
         const meta = POLARITY_META[port.polarity];
+        const portHighlight = highlightedPortIds?.has(port.id) ? highlightColor : undefined;
         return (
           <div
             key={port.id}
@@ -42,19 +78,19 @@ export const SchematicTopPorts: React.FC<{ ports: ElectricalPort[] }> = ({ ports
               type={port.direction === 'in' ? 'target' : 'source'}
               position={Position.Top}
               style={{
-                ...renderPortDotStyle(port),
-                top: -10,
+                ...renderPortDotStyle(port, portHighlight),
+                top: portHighlight ? -11 : -10,
                 left: '50%',
                 transform: 'translateX(-50%)'
               }}
             />
             <span
-              style={{
-                fontSize: '9.5px',
-                fontWeight: 700,
-                color: port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder,
-                whiteSpace: 'nowrap'
-              }}
+              style={getHighlightedLabelStyle(
+                port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder,
+                portHighlight,
+                '9.5px',
+                700
+              )}
             >
               {port.label}
             </span>
@@ -68,7 +104,9 @@ export const SchematicTopPorts: React.FC<{ ports: ElectricalPort[] }> = ({ ports
 export const SchematicSidePorts: React.FC<{
   leftPorts: ElectricalPort[];
   rightPorts: ElectricalPort[];
-}> = ({ leftPorts, rightPorts }) => {
+  highlightedPortIds?: Set<string>;
+  highlightColor?: string;
+}> = ({ leftPorts, rightPorts, highlightedPortIds, highlightColor }) => {
   if (leftPorts.length === 0 && rightPorts.length === 0) return null;
 
   return (
@@ -86,6 +124,7 @@ export const SchematicSidePorts: React.FC<{
         <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', flex: 1 }}>
           {leftPorts.map((port) => {
             const meta = POLARITY_META[port.polarity];
+            const portHighlight = highlightedPortIds?.has(port.id) ? highlightColor : undefined;
             return (
               <div
                 key={port.id}
@@ -94,7 +133,7 @@ export const SchematicSidePorts: React.FC<{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '5px',
-                  paddingLeft: '11px',
+                  paddingLeft: '9px',
                   minHeight: '18px'
                 }}
               >
@@ -103,19 +142,19 @@ export const SchematicSidePorts: React.FC<{
                   type={port.direction === 'out' ? 'source' : 'target'}
                   position={Position.Left}
                   style={{
-                    ...renderPortDotStyle(port),
-                    left: -6,
+                    ...renderPortDotStyle(port, portHighlight),
+                    left: portHighlight ? -7 : -6,
                     top: '50%',
                     transform: 'translateY(-50%)'
                   }}
                 />
                 <span
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 600,
-                    color: port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder,
-                    whiteSpace: 'nowrap'
-                  }}
+                  style={getHighlightedLabelStyle(
+                    port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder,
+                    portHighlight,
+                    '10px',
+                    600
+                  )}
                 >
                   {port.label}
                 </span>
@@ -139,6 +178,7 @@ export const SchematicSidePorts: React.FC<{
           {rightPorts.map((port) => {
             const meta = POLARITY_META[port.polarity];
             const fuseSpec = port.fuseAmps ? getFuseColorSpec(port.fuseAmps) : null;
+            const portHighlight = highlightedPortIds?.has(port.id) ? highlightColor : undefined;
             return (
               <div
                 key={port.id}
@@ -148,7 +188,7 @@ export const SchematicSidePorts: React.FC<{
                   alignItems: 'center',
                   justifyContent: 'flex-end',
                   gap: '5px',
-                  paddingRight: '11px',
+                  paddingRight: '9px',
                   minHeight: '18px',
                   width: '100%'
                 }}
@@ -164,7 +204,10 @@ export const SchematicSidePorts: React.FC<{
                       color: fuseSpec.textColor,
                       padding: '1px 5px',
                       borderRadius: '3px',
-                      border: '1px solid rgba(255,255,255,0.25)',
+                      border: portHighlight
+                        ? '1px solid #ffffff'
+                        : '1px solid rgba(255,255,255,0.25)',
+                      boxShadow: portHighlight ? `0 0 8px ${portHighlight}` : undefined,
                       lineHeight: 1.2
                     }}
                   >
@@ -189,12 +232,12 @@ export const SchematicSidePorts: React.FC<{
                   </span>
                 ) : null}
                 <span
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 600,
-                    color: port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder,
-                    whiteSpace: 'nowrap'
-                  }}
+                  style={getHighlightedLabelStyle(
+                    port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder,
+                    portHighlight,
+                    '10px',
+                    600
+                  )}
                 >
                   {port.label}
                 </span>
@@ -203,8 +246,8 @@ export const SchematicSidePorts: React.FC<{
                   type={port.direction === 'in' ? 'target' : 'source'}
                   position={Position.Right}
                   style={{
-                    ...renderPortDotStyle(port),
-                    right: -6,
+                    ...renderPortDotStyle(port, portHighlight),
+                    right: portHighlight ? -7 : -6,
                     top: '50%',
                     transform: 'translateY(-50%)'
                   }}
@@ -222,13 +265,18 @@ export const SchematicSidePorts: React.FC<{
  * Terminais do barramento: pontos centralizados horizontalmente no nó
  * (o barramento liga entrada e saída, então todos os pinos ficam no centro).
  */
-export const SchematicBusbarPorts: React.FC<{ ports: ElectricalPort[] }> = ({ ports }) => {
+export const SchematicBusbarPorts: React.FC<{
+  ports: ElectricalPort[];
+  highlightedPortIds?: Set<string>;
+  highlightColor?: string;
+}> = ({ ports, highlightedPortIds, highlightColor }) => {
   if (ports.length === 0) return null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '6px 10px' }}>
       {ports.map((port) => {
         const meta = POLARITY_META[port.polarity];
+        const portHighlight = highlightedPortIds?.has(port.id) ? highlightColor : undefined;
         return (
           <div
             key={port.id}
@@ -245,9 +293,10 @@ export const SchematicBusbarPorts: React.FC<{ ports: ElectricalPort[] }> = ({ po
             <div
               style={{
                 position: 'relative',
-                width: '11px',
-                height: '11px',
-                flexShrink: 0
+                width: portHighlight ? '14px' : '11px',
+                height: portHighlight ? '14px' : '11px',
+                flexShrink: 0,
+                transition: 'all 0.14s ease'
               }}
             >
               {/* Handle de ENTRADA (Target: recebe fios de fontes/bateria/usina/etc.) */}
@@ -256,14 +305,14 @@ export const SchematicBusbarPorts: React.FC<{ ports: ElectricalPort[] }> = ({ po
                 type="target"
                 position={Position.Left}
                 style={{
-                  ...renderPortDotStyle(port),
+                  ...renderPortDotStyle(port, portHighlight),
                   position: 'absolute',
                   left: 0,
                   top: 0,
                   transform: 'none',
                   cursor: 'crosshair',
                   margin: 0,
-                  zIndex: 2
+                  zIndex: portHighlight ? 12 : 2
                 }}
                 title={`${port.label} (Entrada / Target)`}
               />
@@ -274,14 +323,14 @@ export const SchematicBusbarPorts: React.FC<{ ports: ElectricalPort[] }> = ({ po
                 type="source"
                 position={Position.Right}
                 style={{
-                  ...renderPortDotStyle(port),
+                  ...renderPortDotStyle(port, portHighlight),
                   position: 'absolute',
                   left: 0,
                   top: 0,
                   transform: 'none',
                   cursor: 'crosshair',
                   margin: 0,
-                  zIndex: 3
+                  zIndex: portHighlight ? 13 : 3
                 }}
                 title={`${port.label} (Saída / Source)`}
               />
@@ -289,12 +338,14 @@ export const SchematicBusbarPorts: React.FC<{ ports: ElectricalPort[] }> = ({ po
 
             <span
               style={{
-                fontSize: '9.5px',
-                fontWeight: 600,
-                color: port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder,
-                whiteSpace: 'nowrap',
+                ...getHighlightedLabelStyle(
+                  port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder,
+                  portHighlight,
+                  '9.5px',
+                  600
+                ),
                 userSelect: 'none',
-                lineHeight: 1.1
+                lineHeight: 1.15
               }}
             >
               {port.label}
@@ -306,7 +357,11 @@ export const SchematicBusbarPorts: React.FC<{ ports: ElectricalPort[] }> = ({ po
   );
 };
 
-export const SchematicBottomPorts: React.FC<{ ports: ElectricalPort[] }> = ({ ports }) => {
+export const SchematicBottomPorts: React.FC<{
+  ports: ElectricalPort[];
+  highlightedPortIds?: Set<string>;
+  highlightColor?: string;
+}> = ({ ports, highlightedPortIds, highlightColor }) => {
   if (ports.length === 0) return null;
 
   return (
@@ -326,6 +381,7 @@ export const SchematicBottomPorts: React.FC<{ ports: ElectricalPort[] }> = ({ po
     >
       {ports.map((port) => {
         const meta = POLARITY_META[port.polarity];
+        const portHighlight = highlightedPortIds?.has(port.id) ? highlightColor : undefined;
         return (
           <div
             key={port.id}
@@ -338,12 +394,12 @@ export const SchematicBottomPorts: React.FC<{ ports: ElectricalPort[] }> = ({ po
             }}
           >
             <span
-              style={{
-                fontSize: '9px',
-                fontWeight: 700,
-                color: port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder,
-                whiteSpace: 'nowrap'
-              }}
+              style={getHighlightedLabelStyle(
+                port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder,
+                portHighlight,
+                '9px',
+                700
+              )}
             >
               {port.label}
             </span>
@@ -352,8 +408,8 @@ export const SchematicBottomPorts: React.FC<{ ports: ElectricalPort[] }> = ({ po
               type={port.direction === 'in' ? 'target' : 'source'}
               position={Position.Bottom}
               style={{
-                ...renderPortDotStyle(port),
-                bottom: -10,
+                ...renderPortDotStyle(port, portHighlight),
+                bottom: portHighlight ? -11 : -10,
                 left: '50%',
                 transform: 'translateX(-50%)'
               }}

@@ -11,8 +11,27 @@ export class SpriteTextures {
     textColor: string = '#38bdf8'
   ): THREE.Sprite {
     const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 120;
+    const measureCtx = canvas.getContext('2d');
+    if (!measureCtx) return new THREE.Sprite();
+
+    const titleFont = 'bold 30px "JetBrains Mono", monospace, sans-serif';
+    const subFont = '500 20px -apple-system, sans-serif';
+
+    measureCtx.font = titleFont;
+    const titleWidth = measureCtx.measureText(text).width;
+    let subWidth = 0;
+    if (subtext) {
+      measureCtx.font = subFont;
+      subWidth = measureCtx.measureText(subtext).width;
+    }
+
+    const baseWidth = 640;
+    const baseHeight = 120;
+    const horizontalPadding = 88;
+    const canvasWidth = Math.max(baseWidth, Math.ceil(Math.max(titleWidth, subWidth) + horizontalPadding));
+
+    canvas.width = canvasWidth;
+    canvas.height = baseHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) return new THREE.Sprite();
 
@@ -21,7 +40,7 @@ export class SpriteTextures {
     ctx.lineWidth = 3;
 
     const r = 16;
-    const x = 8, y = 8, w = 624, h = 104;
+    const x = 8, y = 8, w = canvasWidth - 16, h = baseHeight - 16;
     ctx.beginPath();
     ctx.moveTo(x + r, y);
     ctx.lineTo(x + w - r, y);
@@ -36,16 +55,19 @@ export class SpriteTextures {
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = 'bold 32px "JetBrains Mono", monospace, sans-serif';
+    const centerX = canvasWidth / 2;
+    const maxTextWidth = w - 40;
+
+    ctx.font = titleFont;
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 320, subtext ? 42 : 60);
+    ctx.fillText(text, centerX, subtext ? 42 : 60, maxTextWidth);
 
     if (subtext) {
-      ctx.font = '500 20px -apple-system, sans-serif';
+      ctx.font = subFont;
       ctx.fillStyle = textColor;
-      ctx.fillText(subtext, 320, 80);
+      ctx.fillText(subtext, centerX, 80, maxTextWidth);
     }
 
     const texture = new THREE.CanvasTexture(canvas);
@@ -57,7 +79,8 @@ export class SpriteTextures {
     });
 
     const sprite = new THREE.Sprite(spriteMaterial);
-    sprite.scale.set(0.72, 0.135, 1);
+    const scaleX = 0.72 * (canvasWidth / baseWidth);
+    sprite.scale.set(scaleX, 0.135, 1);
     return sprite;
   }
 

@@ -47,16 +47,28 @@ export function useCargoAndEquipmentActions(
         enabled: Boolean(initialCfg.waterTank.enabled),
         lengthMm: Math.max(400, Math.min(2200, Math.round(initialCfg.waterTank.lengthMm || 2200))),
         diameterMm: Math.max(80, Math.min(350, Math.round(initialCfg.waterTank.diameterMm || 200))),
-        connectionPosition: initialCfg.waterTank.connectionPosition === 'rear' ? 'rear' : 'front'
+        connectionPosition: initialCfg.waterTank.connectionPosition === 'rear' ? 'rear' : 'front',
+        inletLocation: initialCfg.waterTank.inletLocation === 'lateral' ? 'lateral' : 'transverse',
+        connectionSide: (initialCfg.waterTank.connectionSide === 'left' || initialCfg.waterTank.connectionSide === 'right') ? initialCfg.waterTank.connectionSide : 'center',
+        teeOffsetMm: typeof initialCfg.waterTank.teeOffsetMm === 'number' ? initialCfg.waterTank.teeOffsetMm : 0,
+        lateralTeePosition: (initialCfg.waterTank.lateralTeePosition === 'front' || initialCfg.waterTank.lateralTeePosition === 'rear') ? initialCfg.waterTank.lateralTeePosition : 'middle',
+        lateralTeeOffsetMm: typeof initialCfg.waterTank.lateralTeeOffsetMm === 'number' ? initialCfg.waterTank.lateralTeeOffsetMm : 0
       };
     }
     return {
       enabled: true,
       lengthMm: 2200,
       diameterMm: 200,
-      connectionPosition: 'front'
+      connectionPosition: 'front',
+      inletLocation: 'transverse',
+      connectionSide: 'center',
+      teeOffsetMm: 0,
+      lateralTeePosition: 'middle',
+      lateralTeeOffsetMm: 0
     };
   });
+  const waterTankRef = useRef<WaterTankConfig>(waterTank);
+  waterTankRef.current = waterTank;
 
   // Toldo Retrátil Overland
   const [awning, setAwningState] = useState<AwningConfig>(() => {
@@ -246,18 +258,20 @@ export function useCargoAndEquipmentActions(
 
   // Caixa d'Água
   const setWaterTank = (updates: Partial<WaterTankConfig>) => {
+    const current = waterTankRef.current;
     const clampedLen = updates.lengthMm !== undefined
       ? Math.max(400, Math.min(2200, Math.round(updates.lengthMm)))
-      : waterTank.lengthMm;
+      : current.lengthMm;
     const clampedDia = updates.diameterMm !== undefined
       ? Math.max(80, Math.min(350, Math.round(updates.diameterMm)))
-      : waterTank.diameterMm;
+      : current.diameterMm;
     const next: WaterTankConfig = {
-      ...waterTank,
+      ...current,
       ...updates,
       lengthMm: clampedLen,
       diameterMm: clampedDia
     };
+    waterTankRef.current = next;
     setWaterTankState(next);
     if (sceneManager) {
       sceneManager.solarSystem.setWaterTank(next);
@@ -266,12 +280,13 @@ export function useCargoAndEquipmentActions(
   };
 
   const setWaterTankEnabled = (enabled: boolean) => {
+    const current = waterTankRef.current;
     setWaterTank({ enabled });
-    const radiusDm = (waterTank.diameterMm / 2) / 100;
-    const litersTotal = +(2 * Math.PI * radiusDm * radiusDm * (waterTank.lengthMm / 100)).toFixed(1);
+    const radiusDm = (current.diameterMm / 2) / 100;
+    const litersTotal = +(2 * Math.PI * radiusDm * radiusDm * (current.lengthMm / 100)).toFixed(1);
     flashToast(
       enabled
-        ? `💧 2× Canos R=${waterTank.diameterMm / 2}mm (Ø${waterTank.diameterMm}mm) ativados (${waterTank.lengthMm}mm • ${litersTotal} L)`
+        ? `💧 2× Canos R=${current.diameterMm / 2}mm (Ø${current.diameterMm}mm) ativados (${current.lengthMm}mm • ${litersTotal} L)`
         : `🚫 Caixa d'água desativada`
     );
   };
@@ -293,6 +308,77 @@ export function useCargoAndEquipmentActions(
         ? "💧 Conexão da caixa d'água posicionada na TRASEIRA (acesso fácil pelo porta-malas)"
         : "💧 Conexão da caixa d'água posicionada na DIANTEIRA (frente do rack)"
     );
+  };
+
+  const setWaterTankInletLocation = (location: 'transverse' | 'lateral') => {
+    const current = waterTankRef.current;
+    setWaterTank({
+      inletLocation: location,
+      connectionSide: location === 'lateral' && current.connectionSide === 'center' ? 'right' : current.connectionSide,
+      teeOffsetMm: 0,
+      lateralTeeOffsetMm: 0
+    });
+    flashToast(
+      location === 'lateral'
+        ? "💧 Entrada de água (Cano T) alterada para a TUBULAÇÃO LATERAL"
+        : "💧 Entrada de água (Cano T) alterada para a TUBULAÇÃO TRANSVERSAL"
+    );
+  };
+
+  const setWaterTankInletPipe = (pipe: 'left' | 'transverse' | 'right') => {
+    if (pipe === 'left') {
+      setWaterTank({
+        inletLocation: 'lateral',
+        connectionSide: 'left',
+        teeOffsetMm: 0,
+        lateralTeeOffsetMm: 0
+      });
+      flashToast("💧 Entrada de água (Cano T) instalada no CANO DA ESQUERDA (Motorista)");
+    } else if (pipe === 'right') {
+      setWaterTank({
+        inletLocation: 'lateral',
+        connectionSide: 'right',
+        teeOffsetMm: 0,
+        lateralTeeOffsetMm: 0
+      });
+      flashToast("💧 Entrada de água (Cano T) instalada no CANO DA DIREITA (Passageiro)");
+    } else {
+      setWaterTank({
+        inletLocation: 'transverse',
+        connectionSide: 'center',
+        teeOffsetMm: 0,
+        lateralTeeOffsetMm: 0
+      });
+      flashToast("💧 Entrada de água (Cano T) instalada no CANO TRANSVERSAL (Frente/Trás)");
+    }
+  };
+
+  const setWaterTankConnectionSide = (side: 'left' | 'center' | 'right') => {
+    setWaterTank({ connectionSide: side, teeOffsetMm: 0 });
+    const sideLabels: Record<string, string> = {
+      left: 'LADO ESQUERDO (Motorista)',
+      center: 'CENTRALIZADO (Centro)',
+      right: 'LADO DIREITO (Passageiro / Calçada)'
+    };
+    flashToast(`💧 Entrada de água (Cano T) posicionada no ${sideLabels[side] || side}`);
+  };
+
+  const setWaterTankTeeOffset = (offsetMm: number) => {
+    setWaterTank({ teeOffsetMm: offsetMm });
+  };
+
+  const setWaterTankLateralTeePosition = (position: 'front' | 'middle' | 'rear') => {
+    setWaterTank({ lateralTeePosition: position, lateralTeeOffsetMm: 0 });
+    const posLabels: Record<string, string> = {
+      front: 'DIANTEIRA (Frente)',
+      middle: 'MEIO (Centro da van)',
+      rear: 'TRASEIRA (Porta-malas)'
+    };
+    flashToast(`💧 Cano T na lateral posicionado na ${posLabels[position] || position}`);
+  };
+
+  const setWaterTankLateralTeeOffset = (offsetMm: number) => {
+    setWaterTank({ lateralTeeOffsetMm: offsetMm });
   };
 
   // Toldo
@@ -435,6 +521,12 @@ export function useCargoAndEquipmentActions(
     setWaterTankLength,
     setWaterTankRadius,
     setWaterTankConnectionPosition,
+    setWaterTankInletLocation,
+    setWaterTankInletPipe,
+    setWaterTankConnectionSide,
+    setWaterTankTeeOffset,
+    setWaterTankLateralTeePosition,
+    setWaterTankLateralTeeOffset,
     awning,
     setAwningState,
     setAwning,

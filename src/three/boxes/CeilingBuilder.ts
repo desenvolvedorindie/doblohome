@@ -61,7 +61,7 @@ export class CeilingBuilder {
     }
 
     // Iluminação LED no Teto
-    if (ceiling.led && ceiling.led.enabled !== false) {
+    if (grid.ledVisibleIn3D !== false && ceiling.led && ceiling.led.enabled !== false) {
       this.ledBuilder.buildCeilingLed(
         ceiling.led,
         ceilingW,

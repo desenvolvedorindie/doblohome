@@ -25,6 +25,20 @@ export interface AppliancePositionMemory {
     offsetX?: number;
     offsetZ?: number;
   };
+  sink?: {
+    shape?: 'round' | 'rectangular';
+    placement?: 'top' | 'inside';
+    rotation?: number;
+    alignX?: 'left' | 'center' | 'right';
+    alignZ?: 'front' | 'center' | 'back' | 'rear';
+    offsetX?: number;
+    offsetZ?: number;
+    hasFaucet?: boolean;
+    faucetPosition?: 'back' | 'left' | 'right' | 'front';
+    faucetOffsetX?: number;
+    faucetOffsetZ?: number;
+    hasCuttingBoard?: boolean;
+  };
 }
 
 interface ComponentMemoryStore {

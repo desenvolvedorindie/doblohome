@@ -77,11 +77,13 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     name: 'Motorhome Completo (Recomendado)',
     description: 'Teto solar duplo retrátil, baú 550L, toldo 270°, caixa d\'água lateral e layout interno completo (cama, cozinha e elétrica).',
     badge: 'Popular',
-    createData: (): ProjectData => {
-      const classicPreset = INTERNAL_BOXES_PRESETS[0];
+    createData: (layoutPresetId?: string): ProjectData => {
+      const preset = layoutPresetId
+        ? (INTERNAL_BOXES_PRESETS.find((p) => p.id === layoutPresetId) ?? INTERNAL_BOXES_PRESETS[0])
+        : INTERNAL_BOXES_PRESETS[0];
       return {
         config: getDefaultProjectConfig(),
-        internalBoxes: JSON.parse(JSON.stringify(classicPreset.boxes)),
+        internalBoxes: JSON.parse(JSON.stringify(preset.boxes)),
         internalGrid: JSON.parse(JSON.stringify(DEFAULT_INTERNAL_GRID)),
         partsFilter: 'all',
       };
@@ -92,10 +94,13 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     name: 'Expedição & Teto Solar',
     description: 'Estrutura solar completa de 4 placas, baú de teto Motobul, caixa d\'água 200mm e toldo asa de morcego, com interior livre.',
     badge: 'Expedição',
-    createData: (): ProjectData => {
+    createData: (layoutPresetId?: string): ProjectData => {
+      const preset = layoutPresetId
+        ? INTERNAL_BOXES_PRESETS.find((p) => p.id === layoutPresetId)
+        : null;
       return {
         config: getDefaultProjectConfig(),
-        internalBoxes: [],
+        internalBoxes: preset ? JSON.parse(JSON.stringify(preset.boxes)) : [],
         internalGrid: JSON.parse(JSON.stringify(DEFAULT_INTERNAL_GRID)),
         partsFilter: 'all',
       };
@@ -106,14 +111,17 @@ export const PROJECT_TEMPLATES: ProjectTemplate[] = [
     name: 'Projeto em Branco',
     description: 'Inicie do zero sem módulos ou configurações prévias, ideal para prototipagem personalizada.',
     badge: 'Vazio',
-    createData: (): ProjectData => {
+    createData: (layoutPresetId?: string): ProjectData => {
       const cfg = getDefaultProjectConfig();
       cfg.cargoBox = { ...cfg.cargoBox!, enabled: false };
       cfg.waterTank = { ...cfg.waterTank!, enabled: false };
       cfg.awning = { ...cfg.awning!, enabled: false };
+      const preset = layoutPresetId
+        ? INTERNAL_BOXES_PRESETS.find((p) => p.id === layoutPresetId)
+        : null;
       return {
         config: cfg,
-        internalBoxes: [],
+        internalBoxes: preset ? JSON.parse(JSON.stringify(preset.boxes)) : [],
         internalGrid: JSON.parse(JSON.stringify(DEFAULT_INTERNAL_GRID)),
         partsFilter: 'all',
       };

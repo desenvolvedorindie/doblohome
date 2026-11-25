@@ -24,6 +24,7 @@ import {
   recalculateHydraulicEdges
 } from '../../../utils/hydraulicCalculations';
 import { useHydraulicPlanarPersistence } from './useHydraulicPlanarPersistence';
+import { useDiagramHistoryAndClipboard } from '../../../hooks/useDiagramHistoryAndClipboard';
 
 export function useHydraulicPlanarState() {
   const { flashToast } = useSolar();
@@ -40,6 +41,9 @@ export function useHydraulicPlanarState() {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [toolMode, setToolMode] = useState<'pan' | 'select'>('pan');
+  const [isSpaceDown, setIsSpaceDown] = useState(false);
+  const [isGridSnapEnabled, setIsGridSnapEnabled] = useState(true);
 
   useHydraulicPlanarPersistence({
     nodes,
@@ -52,7 +56,37 @@ export function useHydraulicPlanarState() {
     setCustomTemplates
   });
 
+  const {
+    canUndo,
+    canRedo,
+    hasClipboard,
+    hasSelection,
+    pushHistory,
+    undo,
+    redo,
+    copySelection,
+    cutSelection,
+    pasteClipboard,
+    selectAll,
+    handleNodeDragStart
+  } = useDiagramHistoryAndClipboard<HydraulicNodeData, HydraulicEdgeData>({
+    nodes,
+    edges,
+    setNodes,
+    setEdges,
+    selectedNodeId,
+    setSelectedNodeId,
+    setSelectedEdgeId,
+    nodeIdPrefix: 'hnode',
+    edgeIdPrefix: 'hedge',
+    recalculateEdges: recalculateHydraulicEdges,
+    flashToast
+  });
+
   const onNodesChange = useCallback((changes: NodeChange<Node<HydraulicNodeData>>[]) => {
+    if (changes.some((c) => c.type === 'remove')) {
+      pushHistory({ coalesceKey: 'remove', coalesceMs: 100 });
+    }
     setNodes((nds) => {
       const updated = applyNodeChanges(changes, nds);
       if (changes.some((c) => c.type === 'remove')) {
@@ -66,10 +100,13 @@ export function useHydraulicPlanarState() {
       }
       return updated;
     });
-  }, []);
+  }, [pushHistory]);
 
   const onEdgesChange = useCallback(
     (changes: EdgeChange<Edge<HydraulicEdgeData>>[]) => {
+      if (changes.some((c) => c.type === 'remove')) {
+        pushHistory({ coalesceKey: 'remove', coalesceMs: 100 });
+      }
       setEdges((eds) => {
         const updated = applyEdgeChanges(changes, eds);
         if (changes.some((c) => c.type === 'remove')) {
@@ -78,7 +115,7 @@ export function useHydraulicPlanarState() {
         return updated;
       });
     },
-    [nodes]
+    [nodes, pushHistory]
   );
 
   const onConnect = useCallback(
@@ -115,6 +152,7 @@ export function useHydraulicPlanarState() {
         }
       };
 
+      pushHistory();
       setEdges((eds) => {
         const added = addEdge(newEdge, eds);
         return recalculateHydraulicEdges(nodes, added);
@@ -122,11 +160,12 @@ export function useHydraulicPlanarState() {
       setSelectedEdgeId(newId);
       setSelectedNodeId(null);
     },
-    [nodes, edgeStyle]
+    [nodes, edgeStyle, pushHistory]
   );
 
   const insertTemplateAt = useCallback(
     (template: HydraulicCatalogTemplate, flowPos: { x: number; y: number }) => {
+      pushHistory();
       const id = `hnode_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const newNode: Node<HydraulicNodeData> = {
         id,
@@ -138,7 +177,7 @@ export function useHydraulicPlanarState() {
       setSelectedNodeId(id);
       setSelectedEdgeId(null);
     },
-    []
+    [pushHistory]
   );
 
   const handleAddTemplateClick = useCallback(
@@ -180,6 +219,7 @@ export function useHydraulicPlanarState() {
 
   const handleUpdateNodeData = useCallback(
     (nodeId: string, updater: (prev: HydraulicNodeData) => HydraulicNodeData) => {
+      pushHistory({ coalesceKey: `hnode-${nodeId}`, coalesceMs: 600 });
       setNodes((prevNodes) => {
         const nextNodes = prevNodes.map((n) =>
           n.id === nodeId ? { ...n, data: updater(n.data) } : n
@@ -188,10 +228,11 @@ export function useHydraulicPlanarState() {
         return nextNodes;
       });
     },
-    []
+    [pushHistory]
   );
 
   const handleDeleteNode = useCallback((nodeId: string) => {
+    pushHistory();
     setNodes((prevNodes) => {
       const nextNodes = prevNodes.filter((n) => n.id !== nodeId);
       setEdges((prevEdges) =>
@@ -203,10 +244,11 @@ export function useHydraulicPlanarState() {
       return nextNodes;
     });
     setSelectedNodeId((curr) => (curr === nodeId ? null : curr));
-  }, []);
+  }, [pushHistory]);
 
   const handleUpdateEdgeData = useCallback(
     (edgeId: string, updater: (prev: HydraulicEdgeData) => HydraulicEdgeData) => {
+      pushHistory({ coalesceKey: `hedge-${edgeId}`, coalesceMs: 600 });
       setEdges((prevEdges) => {
         const nextEdges = prevEdges.map((e) =>
           e.id === edgeId
@@ -222,11 +264,12 @@ export function useHydraulicPlanarState() {
         return recalculateHydraulicEdges(nodes, nextEdges);
       });
     },
-    [nodes, edgeStyle]
+    [nodes, edgeStyle, pushHistory]
   );
 
   const handleDeleteEdge = useCallback(
     (edgeId: string) => {
+      pushHistory();
       setEdges((prevEdges) =>
         recalculateHydraulicEdges(
           nodes,
@@ -235,10 +278,11 @@ export function useHydraulicPlanarState() {
       );
       setSelectedEdgeId((curr) => (curr === edgeId ? null : curr));
     },
-    [nodes]
+    [nodes, pushHistory]
   );
 
   const handleEdgeStyleChange = (nextStyle: HydraulicEdgeStyle) => {
+    pushHistory();
     setEdgeStyle(nextStyle);
     setEdges((prev) =>
       prev.map((e) => ({
@@ -254,6 +298,7 @@ export function useHydraulicPlanarState() {
       setTimeout(() => setConfirmClear(false), 3000);
       return;
     }
+    pushHistory();
     setNodes([]);
     setEdges([]);
     setSelectedNodeId(null);
@@ -279,6 +324,81 @@ export function useHydraulicPlanarState() {
 
   const bomSummary = useMemo(() => calculateHydraulicBom(nodes, edges), [nodes, edges]);
 
+  const selectedNodeIds = useMemo(() => {
+    const fromNodes = nodes.filter((n) => n.selected).map((n) => n.id);
+    if (fromNodes.length > 0) return fromNodes;
+    return selectedNodeId ? [selectedNodeId] : [];
+  }, [nodes, selectedNodeId]);
+
+  const alignNodes = useCallback(
+    (
+      alignment: 'vertical-center' | 'horizontal-center' | 'distribute-vertical' | 'distribute-horizontal',
+      targetIds?: string[]
+    ) => {
+      const ids = targetIds && targetIds.length > 1 ? targetIds : selectedNodeIds;
+      if (ids.length < 2) return;
+
+      pushHistory();
+      setNodes((currentNodes) => {
+        const selected = currentNodes.filter((n) => ids.includes(n.id));
+        if (selected.length < 2) return currentNodes;
+
+        const getCenterX = (n: Node<HydraulicNodeData>) => n.position.x + ((n.measured?.width || 120) / 2);
+        const getCenterY = (n: Node<HydraulicNodeData>) => n.position.y + ((n.measured?.height || 80) / 2);
+
+        const centerXs = selected.map(getCenterX);
+        const centerYs = selected.map(getCenterY);
+
+        const avgCenterX = (Math.min(...centerXs) + Math.max(...centerXs)) / 2;
+        const avgCenterY = (Math.min(...centerYs) + Math.max(...centerYs)) / 2;
+
+        const sortedByX = [...selected].sort((a, b) => getCenterX(a) - getCenterX(b));
+        const sortedByY = [...selected].sort((a, b) => getCenterY(a) - getCenterY(b));
+
+        const minCX = Math.min(...centerXs);
+        const maxCX = Math.max(...centerXs);
+        const minCY = Math.min(...centerYs);
+        const maxCY = Math.max(...centerYs);
+
+        const updated = currentNodes.map((node) => {
+          if (!ids.includes(node.id)) return node;
+
+          const nodeW = node.measured?.width || 120;
+          const nodeH = node.measured?.height || 80;
+          let newPos = { ...node.position };
+
+          switch (alignment) {
+            case 'vertical-center':
+              newPos.x = avgCenterX - nodeW / 2;
+              break;
+            case 'horizontal-center':
+              newPos.y = avgCenterY - nodeH / 2;
+              break;
+            case 'distribute-horizontal': {
+              const spanX = maxCX - minCX;
+              const spacingX = spanX / (selected.length - 1);
+              const index = sortedByX.findIndex((n) => n.id === node.id);
+              newPos.x = minCX + index * spacingX - nodeW / 2;
+              break;
+            }
+            case 'distribute-vertical': {
+              const spanY = maxCY - minCY;
+              const spacingY = spanY / (selected.length - 1);
+              const index = sortedByY.findIndex((n) => n.id === node.id);
+              newPos.y = minCY + index * spacingY - nodeH / 2;
+              break;
+            }
+          }
+          return { ...node, position: newPos };
+        });
+
+        setEdges((prevEdges) => recalculateHydraulicEdges(updated, prevEdges));
+        return updated;
+      });
+    },
+    [selectedNodeIds, pushHistory]
+  );
+
   return {
     wrapperRef,
     fitView,
@@ -289,9 +409,22 @@ export function useHydraulicPlanarState() {
     edgeStyle,
     customTemplates,
     setCustomTemplates,
+    selectedNodeId,
     setSelectedNodeId,
+    selectedEdgeId,
     setSelectedEdgeId,
     confirmClear,
+    canUndo,
+    canRedo,
+    hasClipboard,
+    hasSelection,
+    undo,
+    redo,
+    copySelection,
+    cutSelection,
+    pasteClipboard,
+    selectAll,
+    handleNodeDragStart,
     onNodesChange,
     onEdgesChange,
     onConnect,
@@ -307,6 +440,14 @@ export function useHydraulicPlanarState() {
     placedCatalogIds,
     selectedNode,
     selectedEdge,
-    bomSummary
+    bomSummary,
+    toolMode,
+    setToolMode,
+    isSpaceDown,
+    setIsSpaceDown,
+    isGridSnapEnabled,
+    setIsGridSnapEnabled,
+    selectedNodeIds,
+    alignNodes
   };
 }

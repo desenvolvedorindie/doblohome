@@ -1,9 +1,42 @@
-import { ElectricalCatalogTemplate } from './coreTypes';
+import {
+  ElectricalCatalogTemplate,
+  ElectricalPort,
+  ElectricalPortPolarity
+} from './coreTypes';
 import {
   buildBreakerPorts,
   buildBusbarPorts,
   buildFuseBoxPorts
 } from './portBuilders';
+
+export function buildMc4SplitterPorts(
+  ways: number = 4,
+  polarity: ElectricalPortPolarity = 'pos'
+): ElectricalPort[] {
+  const ports: ElectricalPort[] = [];
+  for (let i = 1; i <= ways; i++) {
+    ports.push({
+      id: `in_${i}`,
+      label: `Entrada ${i}`,
+      polarity,
+      side: 'bottom',
+      direction: 'in',
+      connectorType: 'mc4',
+      maxAmps: 15,
+      wayIndex: i
+    });
+  }
+  ports.push({
+    id: 'out_main',
+    label: 'Saída MC4',
+    polarity,
+    side: 'top',
+    direction: 'out',
+    connectorType: 'mc4',
+    maxAmps: ways >= 8 ? 60 : 35
+  });
+  return ports;
+}
 
 export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
   {
@@ -185,20 +218,27 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
   },
   {
     catalogId: 'mc4_splitter',
-    label: 'Conector MC4 Ramo Y',
-    subtitle: 'Paralelo / Série Painéis Solares',
+    label: 'Conector MC4 Ramo Y (4 Vias)',
+    subtitle: 'Positivo / Paralelo Painéis Solares (4T)',
     category: 'distribution_protection',
     kind: 'generic',
     icon: '🔀',
     voltage: 44.5,
     watts: 0,
-    amps: 20,
-    ports: [
-      { id: 'in_1', label: 'Entrada 1', polarity: 'pos', side: 'bottom', direction: 'in' },
-      { id: 'in_2', label: 'Entrada 2', polarity: 'pos', side: 'bottom', direction: 'in' },
-      { id: 'in_3', label: 'Entrada 3', polarity: 'pos', side: 'bottom', direction: 'in' },
-      { id: 'out_main', label: 'Saída MC4', polarity: 'pos', side: 'top', direction: 'out' }
-    ]
+    amps: 35,
+    ports: buildMc4SplitterPorts(4, 'pos')
+  },
+  {
+    catalogId: 'mc4_splitter_8',
+    label: 'Conector MC4 Ramo Y (8 Vias)',
+    subtitle: 'Positivo / Paralelo 8 Painéis Solares (8T)',
+    category: 'distribution_protection',
+    kind: 'generic',
+    icon: '🔀',
+    voltage: 44.5,
+    watts: 0,
+    amps: 60,
+    ports: buildMc4SplitterPorts(8, 'pos')
   },
   {
     catalogId: 'outlet_ac_ext',

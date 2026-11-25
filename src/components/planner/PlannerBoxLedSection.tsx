@@ -78,7 +78,6 @@ export const PlannerBoxLedSection: React.FC<PlannerBoxLedSectionProps> = ({ sele
   return (
     <div
       style={{
-        marginTop: '10px',
         padding: '10px',
         background: isLedEnabled ? 'rgba(245, 158, 11, 0.08)' : 'rgba(15, 23, 42, 0.5)',
         border: isLedEnabled

@@ -9,8 +9,10 @@ import {
   createPerforatedGeometry,
   addPerforatedPanel,
   addPanel,
+  addTopPanel,
   buildHollowBox
 } from './BoxGeometryHelpers';
+import { GasStrutBuilder } from './accessories/GasStrutBuilder';
 
 export class ChestBuilder {
     buildChestModule(
@@ -220,16 +222,11 @@ export class ChestBuilder {
         const hasCabExcl = exclusionZones.length > 0;
         const openTopLabel = hasCabExcl
           ? `${box.name} • Tampo Superior Vazado CNC c/ Apoio do Aéreo (${tTopMm}mm)`
-          : `${box.name} • Tampo Superior Vazado (${tTopMm}mm)`;
-        if (box.topPerforated) {
-          addPerforatedPanel(container, topW, tTop, topL, topX, h / 2 - tTop / 2, topZ, mat, edgeMat, box.id, container, openTopLabel, box, {
-            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top'
-          });
-        } else {
-          addPanel(container, topW, tTop, topL, topX, h / 2 - tTop / 2, topZ, mat, edgeMat, box.id, container, `${box.name} • Tampo Superior (${tTopMm}mm)`, {
-            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
-          });
-        }
+          : `${box.name} • Tampo Superior (${tTopMm}mm)`;
+
+        addTopPanel(container, topW, tTop, topL, topX, h / 2 - tTop / 2, topZ, mat, edgeMat, box.id, container, openTopLabel, box, {
+          thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
+        });
       }
       return;
     }
@@ -253,7 +250,7 @@ export class ChestBuilder {
       const hasCabExcl = exclusionZones.length > 0;
       const lidLabel = hasCabExcl
         ? `${box.name} • Tampa Basculante Vazada CNC c/ Apoio do Aéreo (${tTopMm}mm)`
-        : `${box.name} • Tampa Basculante Vazada (${tTopMm}mm)`;
+        : `${box.name} • Tampa Basculante (${tTopMm}mm)`;
 
       if (hingeDirection === 'rear') {
         // 1. Dobradiça na Traseira (-Z / porta-malas): levanta a ponta dianteira
@@ -261,61 +258,50 @@ export class ChestBuilder {
         if (isOpen) {
           lidPivot.rotation.x = -openAngle;
         }
-        if (box.topPerforated) {
-          addPerforatedPanel(lidPivot, w, tTop, l, 0, tTop / 2, l / 2, mat, edgeMat, box.id, container, lidLabel, box, {
-            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top'
-          });
-        } else {
-          addPanel(lidPivot, w, tTop, l, 0, tTop / 2, l / 2, mat, edgeMat, box.id, container, `${box.name} • Tampa Basculante (${tTopMm}mm)`, {
-            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
-          });
-        }
+        addTopPanel(lidPivot, w, tTop, l, 0, tTop / 2, l / 2, mat, edgeMat, box.id, container, lidLabel, box, {
+          thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
+        });
       } else if (hingeDirection === 'left') {
         // 2. Dobradiça no Lado Esquerdo / Motorista (+X olhando da traseira): levanta o lado direito
         lidPivot.position.set(w / 2, h / 2 - tTop, 0);
         if (isOpen) {
           lidPivot.rotation.z = -openAngle;
         }
-        if (box.topPerforated) {
-          addPerforatedPanel(lidPivot, w, tTop, l, -w / 2, tTop / 2, 0, mat, edgeMat, box.id, container, lidLabel, box, {
-            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top'
-          });
-        } else {
-          addPanel(lidPivot, w, tTop, l, -w / 2, tTop / 2, 0, mat, edgeMat, box.id, container, `${box.name} • Tampa Basculante (${tTopMm}mm)`, {
-            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
-          });
-        }
+        addTopPanel(lidPivot, w, tTop, l, -w / 2, tTop / 2, 0, mat, edgeMat, box.id, container, lidLabel, box, {
+          thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
+        });
       } else if (hingeDirection === 'right') {
         // 3. Dobradiça no Lado Direito / Passageiro (-X olhando da traseira): levanta o lado esquerdo
         lidPivot.position.set(-w / 2, h / 2 - tTop, 0);
         if (isOpen) {
           lidPivot.rotation.z = openAngle;
         }
-        if (box.topPerforated) {
-          addPerforatedPanel(lidPivot, w, tTop, l, w / 2, tTop / 2, 0, mat, edgeMat, box.id, container, lidLabel, box, {
-            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top'
-          });
-        } else {
-          addPanel(lidPivot, w, tTop, l, w / 2, tTop / 2, 0, mat, edgeMat, box.id, container, `${box.name} • Tampa Basculante (${tTopMm}mm)`, {
-            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
-          });
-        }
+        addTopPanel(lidPivot, w, tTop, l, w / 2, tTop / 2, 0, mat, edgeMat, box.id, container, lidLabel, box, {
+          thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
+        });
       } else {
         // 4. Padrão: Dobradiça na Frente (+Z / bancos): levanta a ponta traseira
         lidPivot.position.set(0, h / 2 - tTop, l / 2);
         if (isOpen) {
           lidPivot.rotation.x = openAngle;
         }
-        if (box.topPerforated) {
-          addPerforatedPanel(lidPivot, w, tTop, l, 0, tTop / 2, -l / 2, mat, edgeMat, box.id, container, lidLabel, box, {
-            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top'
-          });
-        } else {
-          addPanel(lidPivot, w, tTop, l, 0, tTop / 2, -l / 2, mat, edgeMat, box.id, container, `${box.name} • Tampa Basculante (${tTopMm}mm)`, {
-            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
-          });
-        }
+        addTopPanel(lidPivot, w, tTop, l, 0, tTop / 2, -l / 2, mat, edgeMat, box.id, container, lidLabel, box, {
+          thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
+        });
       }
+
+      // Pistão a Gás Pneumático 100N de sustentação da tampa basculante
+      const chestStrut = GasStrutBuilder.createGasStrutMesh(box, {
+        forceN: 100,
+        label: 'Pistão a Gás Pneumático 100N Sustentador de Tampa de Baú',
+        isOpen
+      });
+      // Posiciona na lateral interna do baú
+      chestStrut.position.set(w / 2 - 0.03, -h / 2 + 0.05, 0);
+      if (isOpen) {
+        chestStrut.rotation.x = hingeDirection === 'rear' ? 0.35 : -0.35;
+      }
+      container.add(chestStrut);
 
       container.add(lidPivot);
     }

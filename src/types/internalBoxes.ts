@@ -1,4 +1,5 @@
 import type { InstalledElectronicItem } from './electronics';
+import type { SinkShape, SinkFinish, FaucetType, FaucetPosition } from './sink';
 
 export type InternalBoxType = 'chest' | 'drawer' | 'slide_tray' | 'open' | 'slat_bed' | 'vertical_lift';
 export type LiftMechanismType = 'pantograph' | 'telescopic';
@@ -133,6 +134,8 @@ export interface CeilingConfig {
 export interface InternalBoxesPreviewOptions {
   openCabinets?: boolean;
   openBed?: boolean;
+  openDrawers?: boolean;
+  openChests?: boolean;
   showMattress?: boolean;
   hideCeiling?: boolean;
 }
@@ -363,6 +366,7 @@ export interface InternalBoxItem {
   liftHeightMm?: number;         // Altura de elevação vertical do módulo extensível em mm (limitada à altura heightMm do móvel)
   liftMechanism?: LiftMechanismType; // Tipo estrutural do mecanismo de ferro: 'pantograph' (Tesoura em X) ou 'telescopic' (4 Colunas Guia de Canto)
   drawerMode?: DrawerMode;       // Alternância entre 'drawer' (gaveteiro alto fechado) ou 'slide_tray' (bandeja corrediça rasa)
+  drawerHandle?: boolean;     // Puxador/maçaneta metálica na gaveta ou bandeja corrediça (padrão true, pode ser desativado para abertura por toque/cava)
   hasBed?: boolean;              // Componente Cama (Sofá-Cama) acoplado sobre o módulo (permite combinar com bandeja corrediça, gavetão, baú ou nicho)
   isBedOpen?: boolean;           // Estado aberto/estendido individual da cama acoplada (independente da gaveta/bandeja)
   bedMode?: BedMode;             // Modo da cama: 'slat' (retrátil com ripas) ou 'hinged' (articulada com dobradiça)
@@ -398,6 +402,28 @@ export interface InternalBoxItem {
   stoveOffsetZ?: number;         // Deslocamento fino longitudinal em mm (-250 a +250mm)
   hasBattery?: boolean;          // Bateria LiFePO4 instalada no interior do módulo
   batteryPresetId?: string;      // ID do preset de bateria selecionado
+  hasSink?: boolean;             // Cuba / Pia de bancada instalada no módulo
+  sinkPresetId?: string;         // ID do preset de cuba selecionado (ex: 'sink-round-300' ou 'sink-custom')
+  sinkShape?: SinkShape;         // Formato da cuba: 'round' (redonda) ou 'rectangular' (retangular)
+  sinkWidthMm?: number;          // Largura / Diâmetro externo em mm (200mm a 600mm)
+  sinkLengthMm?: number;         // Comprimento externo em mm (se retangular, 200mm a 600mm)
+  sinkDepthMm?: number;          // Profundidade da cuba em mm (80mm a 250mm)
+  sinkFlangeMm?: number;         // Largura da aba de apoio sobre o tampo em mm (15mm a 25mm)
+  sinkDrainMm?: number;          // Diâmetro da válvula/ralo em mm (70mm p/ 2" ou 90mm p/ 3 1/2")
+  sinkFinish?: SinkFinish;       // Acabamento da cuba ('inox', 'black', 'gold')
+  sinkPlacement?: 'top' | 'inside'; // Local de instalação: 'top' (bancada) ou 'inside'
+  sinkRotation?: 0 | 90 | 180 | 270; // Rotação horizontal (0°, 90°, 180°, 270°)
+  sinkAlignX?: 'center' | 'left' | 'right'; // Alinhamento lateral no tampo
+  sinkAlignZ?: 'center' | 'front' | 'back'; // Alinhamento longitudinal no tampo
+  sinkOffsetX?: number;          // Deslocamento fino lateral em mm (-250 a +250mm)
+  sinkOffsetZ?: number;          // Deslocamento fino longitudinal em mm (-250 a +250mm)
+  hasFaucet?: boolean;           // Torneira de camping acoplada na bancada/cuba
+  faucetType?: FaucetType;       // Tipo da torneira: 'folding' (bica dobrável) ou 'fixed_gooseneck' (bica alta fixa)
+  faucetPosition?: FaucetPosition; // Posição da torneira ('back', 'left', 'right', 'front')
+  faucetOffsetX?: number;        // Deslocamento fino lateral da torneira em mm (-150 a +150mm)
+  faucetOffsetZ?: number;        // Deslocamento fino longitudinal da torneira em mm (-150 a +150mm)
+  hasCuttingBoard?: boolean;     // Tábua de corte opcional encaixável sobre a cuba no formato da pia (madeira nobre teca)
+  cuttingBoardWood?: string;     // Acabamento / madeira da tábua de corte (ex: 'teak', 'bamboo')
   isOpen?: boolean;
   panels?: BoxPanelsConfig;
   thicknessMm?: number;          // Espessura padrão das chapas de madeira do módulo em mm (padrão: 15mm)
@@ -412,6 +438,7 @@ export interface InternalGridConfig {
   floorThicknessMm?: number; // Espessura da chapa do assoalho base em mm (padrão 15mm)
   hasFloor?: boolean;        // Se false: desativa e omite a chapa do assoalho base (tampo de baixo)
   floorVisibleIn3D?: boolean; // Se false: oculta a chapa do assoalho base no 3D
+  ledVisibleIn3D?: boolean;  // Se false: oculta toda a iluminação LED (teto, módulos e rodapé) no 3D
   colsX: number;    // Divisórias na largura (X: 1 a 6)
   rowsZ: number;    // Divisórias no comprimento (Z: 1 a 8)
   offsetX?: number; // Deslocamento lateral em metros (padrão 0)

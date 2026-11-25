@@ -17,6 +17,7 @@ import { PlannerUpperCabinetSection } from './PlannerUpperCabinetSection';
 import { PlannerFridgeSection } from './PlannerFridgeSection';
 import { PlannerPortaPottiSection } from './PlannerPortaPottiSection';
 import { PlannerStoveSection } from './PlannerStoveSection';
+import { PlannerSinkSection } from './PlannerSinkSection';
 import { PlannerBatterySection } from './PlannerBatterySection';
 import { PlannerMpptSection } from './PlannerMpptSection';
 import { PlannerB2bSection } from './PlannerB2bSection';
@@ -534,7 +535,7 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
                 title="Elevar ou recolher o tampo no modelo 3D"
               >
                 <span>{selectedBox.isOpen ? '⬇️' : '⬆️'}</span>
-                <span>{selectedBox.isOpen ? 'Elevado (Baixar)' : 'Elevar Módulo (+Y)'}</span>
+                <span>{selectedBox.isOpen ? 'Elevado (Baixar)' : 'Elevar Módulo'}</span>
               </button>
             </div>
 
@@ -555,7 +556,7 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                     <span style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700 }}>
-                      📏 Curso de Elevação (+Y) (Máx: {maxLiftMm} mm):
+                      📏 Curso de Elevação (Máx: {maxLiftMm} mm):
                     </span>
                     <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
                       +{currentLiftMm} mm
@@ -707,12 +708,77 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
           </div>
         )}
 
-        {/* Descrição informativa do módulo deslizante (Gavetão vs Bandeja) */}
+        {/* Alternância direta entre Gavetão Alto e Bandeja Corrediça Rasa */}
         {(selectedBox.type === 'drawer' || selectedBox.type === 'slide_tray') && (
-          <div style={{ gridColumn: '1 / -1', fontSize: '10px', color: '#94a3b8', marginTop: '-4px', background: 'rgba(15, 23, 42, 0.4)', padding: '6px 10px', borderRadius: '6px', border: '1px solid rgba(148, 163, 184, 0.15)' }}>
-            {selectedBox.type === 'slide_tray'
-              ? '🛝 Bandeja rasa com abas baixas de contenção (45mm) e corrediças telescópicas para geladeira 12V ou fogão.'
-              : '📦 Gavetão fechado tradicional com laterais altas e frente total em compensado naval 15mm.'}
+          <div style={{ gridColumn: '1 / -1' }}>
+            <label style={{ fontSize: '10px', color: '#38bdf8', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
+              🛝 Tipo de Móvel na Corrediça:
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+              <button
+                type="button"
+                className={`btn-compact ${selectedBox.type === 'slide_tray' || selectedBox.drawerMode === 'slide_tray' ? 'active' : ''}`}
+                onClick={() => updateInternalBox(selectedBox.id, { type: 'slide_tray', drawerMode: 'slide_tray' })}
+                style={{
+                  fontSize: '11px',
+                  padding: '7px 6px',
+                  fontWeight: 700,
+                  background: (selectedBox.type === 'slide_tray' || selectedBox.drawerMode === 'slide_tray')
+                    ? 'linear-gradient(135deg, rgba(56, 189, 248, 0.3), rgba(37, 99, 235, 0.4))'
+                    : undefined
+                }}
+              >
+                🛝 Bandeja Rasa (Geladeira/Fogão)
+              </button>
+              <button
+                type="button"
+                className={`btn-compact ${selectedBox.type === 'drawer' && selectedBox.drawerMode !== 'slide_tray' ? 'active' : ''}`}
+                onClick={() => updateInternalBox(selectedBox.id, { type: 'drawer', drawerMode: 'drawer' })}
+                style={{
+                  fontSize: '11px',
+                  padding: '7px 6px',
+                  fontWeight: 700,
+                  background: (selectedBox.type === 'drawer' && selectedBox.drawerMode !== 'slide_tray')
+                    ? 'linear-gradient(135deg, rgba(56, 189, 248, 0.3), rgba(37, 99, 235, 0.4))'
+                    : undefined
+                }}
+              >
+                📦 Gavetão Fechado Alto
+              </button>
+            </div>
+            <div style={{ fontSize: '9.5px', color: '#94a3b8', marginTop: '4px' }}>
+              {selectedBox.type === 'slide_tray' || selectedBox.drawerMode === 'slide_tray'
+                ? '• Bandeja rasa com abas baixas de contenção (45mm) em compensado naval e corrediças telescópicas pesadas.'
+                : '• Gavetão fechado tradicional com laterais altas e frente total em compensado naval 15mm.'}
+            </div>
+          </div>
+        )}
+
+        {/* Atalho de colocar em corrediça quando o móvel for nicho aberto */}
+        {selectedBox.type === 'open' && (
+          <div style={{ gridColumn: '1 / -1', marginTop: '-2px' }}>
+            <button
+              type="button"
+              className="btn-compact"
+              onClick={() => updateInternalBox(selectedBox.id, { type: 'slide_tray', drawerMode: 'slide_tray' })}
+              style={{
+                width: '100%',
+                padding: '6px 10px',
+                fontSize: '11px',
+                fontWeight: 700,
+                color: '#38bdf8',
+                borderColor: 'rgba(56, 189, 248, 0.4)',
+                background: 'rgba(15, 23, 42, 0.6)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px'
+              }}
+              title="Transformar este nicho em uma bandeja com corrediças telescópicas"
+            >
+              <span>🛝</span>
+              <span>Colocar em Corrediça Telescópica (Bandeja Deslizante)</span>
+            </button>
           </div>
         )}
 
@@ -759,6 +825,21 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
                 ? '• Folha dobrável em compensado com dobradiças contínuas que rebate 180° e pés articulados de apoio.'
                 : '• Estrado de ripamento retrátil intercalado em formato de pente com quadro móvel em L invertido.'}
             </div>
+
+            <div style={{ marginTop: '8px', paddingTop: '6px', borderTop: '1px solid rgba(56, 189, 248, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <label style={{ fontSize: '11px', color: '#e2e8f0', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={selectedBox.drawerHandle ?? true}
+                  onChange={(e) => updateInternalBox(selectedBox.id, { drawerHandle: e.target.checked })}
+                  style={{ accentColor: '#38bdf8', width: '15px', height: '15px', cursor: 'pointer' }}
+                />
+                <span>🚪 Puxador Metálico na Longarina Móvel</span>
+              </label>
+              <span style={{ fontSize: '9.5px', color: (selectedBox.drawerHandle ?? true) ? '#38bdf8' : '#94a3b8', fontWeight: 700 }}>
+                {(selectedBox.drawerHandle ?? true) ? 'Com Puxador' : 'Sem Puxador'}
+              </span>
+            </div>
           </div>
         )}
 
@@ -791,8 +872,8 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
                   }}
                   title="Testar deslizamento da corrediça no modelo 3D (leva a geladeira/fogareiro junto)"
                 >
-                  <span>{selectedBox.isOpen ? '🔓' : '🛝'}</span>
-                  <span>{selectedBox.isOpen ? 'Deslizada (Fechar)' : 'Deslizar Corrediça'}</span>
+                  <span>{selectedBox.isOpen ? '📥' : '🛝'}</span>
+                  <span>{selectedBox.isOpen ? 'Recolher Corrediça (Fechar)' : 'Puxar Corrediça (Abrir)'}</span>
                 </button>
               </div>
 
@@ -827,6 +908,22 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
 
               <div style={{ fontSize: '9.5px', color: '#94a3b8', marginTop: '5px' }}>
                 💡 Apenas direções desobstruídas (vazias) podem ser selecionadas. A geladeira ou fogão acompanha a corrediça na abertura.
+              </div>
+
+              {/* Opção de Maçaneta / Puxador da Gaveta / Bandeja */}
+              <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(56, 189, 248, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <label style={{ fontSize: '11px', color: '#e2e8f0', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedBox.drawerHandle ?? true}
+                    onChange={(e) => updateInternalBox(selectedBox.id, { drawerHandle: e.target.checked })}
+                    style={{ accentColor: '#38bdf8', width: '15px', height: '15px', cursor: 'pointer' }}
+                  />
+                  <span>🚪 Puxador Náutico Frontal</span>
+                </label>
+                <span style={{ fontSize: '9.5px', color: (selectedBox.drawerHandle ?? true) ? '#38bdf8' : '#94a3b8', fontWeight: 700 }}>
+                  {(selectedBox.drawerHandle ?? true) ? 'Com Puxador Metálico' : 'Sem Puxador (Toque / Cava)'}
+                </span>
               </div>
             </div>
           );
@@ -913,18 +1010,33 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
         </div>
       </div>
 
-      <PlannerSlatBedSection selectedBox={selectedBox} cols={cols} rows={rows} />
-      <PlannerBatterySection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-      <PlannerMpptSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-      <PlannerB2bSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-      <PlannerUsinaSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-      <PlannerFridgeSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-      <PlannerPortaPottiSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-      <PlannerStoveSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+      {/* 2. ESPESSURAS E TAMPONAMENTO DAS FACES DO MÓDULO */}
       <PlannerBoxPanelsSection selectedBox={selectedBox} />
-      <PlannerBoxLedSection selectedBox={selectedBox} />
-      <PlannerRearTableSection selectedBox={selectedBox} boxWMm={boxWMm} />
-      <PlannerUpperCabinetSection selectedBox={selectedBox} />
+
+      {/* 3. MÓDULOS EMBARCADOS, INSTALÁVEIS & ACESSÓRIOS */}
+      <div style={{ marginTop: '22px', paddingTop: '16px', borderTop: '1px solid rgba(148, 163, 184, 0.2)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
+          <span style={{ fontSize: '14px' }}>🛠️</span>
+          <span style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', letterSpacing: '0.5px', textTransform: 'uppercase' }}>
+            Instalação de Módulos & Equipamentos Embarcados
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <PlannerSlatBedSection selectedBox={selectedBox} cols={cols} rows={rows} />
+          <PlannerBatterySection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+          <PlannerMpptSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+          <PlannerB2bSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+          <PlannerUsinaSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+          <PlannerFridgeSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+          <PlannerPortaPottiSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+          <PlannerStoveSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+          <PlannerSinkSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+          <PlannerBoxLedSection selectedBox={selectedBox} />
+          <PlannerRearTableSection selectedBox={selectedBox} boxWMm={boxWMm} />
+          <PlannerUpperCabinetSection selectedBox={selectedBox} />
+        </div>
+      </div>
     </div>
   );
 };

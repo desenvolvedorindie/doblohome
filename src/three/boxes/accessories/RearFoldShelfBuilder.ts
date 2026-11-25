@@ -199,7 +199,10 @@ export function buildRearFoldShelfAccessory(
       partLabel: `Suporte Articulado Dobrável c/ Trava Inox ${bracketSpec.inches}" (${bracketSpec.lengthMm} mm) (Par)`,
       name: 'Mão Francesa Dobrável Inox c/ Gatilho (2PCS)',
       category: '🔩 Ferragens de Sustentação & Articulação',
-      purpose: 'Suporte dobrável de aço inox escovado com trava automática 90° e gatilho de liberação rápida para bancada/mesa traseira'
+      purpose: 'Suporte dobrável de aço inox escovado com trava automática 90° e gatilho de liberação rápida para bancada/mesa traseira',
+      moduleName: box.name,
+      boxId: box.id,
+      hardwareType: 'folding_bracket'
     };
 
     targetParent.add(fixedBracketGroup);

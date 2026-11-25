@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { InternalBoxItem, BoxPanelsConfig, UpperCabinetSide } from '../../types';
+import { InternalBoxItem, BoxPanelsConfig, UpperCabinetSide, SinkShape, SinkPreset } from '../../types';
+import { DEFAULT_SINK_PRESETS, loadSinkPresets } from '../../data/sinkPresets';
 
 export const PLYWOOD_THICKNESS = 0.015; // 15mm
 export const FLOOR_Y = 0.48;
@@ -28,6 +29,44 @@ export function getBoxThickness(box?: InternalBoxItem) {
     slat: ((p?.slat ?? dMm) || 15) / 1000,
     shelf: ((p?.shelf ?? dMm) || 15) / 1000
   };
+}
+
+export function isBoxSlideTray(box?: InternalBoxItem): boolean {
+  if (!box) return false;
+  return box.type === 'slide_tray' || box.drawerMode === 'slide_tray';
+}
+
+export function getBoxVerticalWallPresence(box?: InternalBoxItem): {
+  hasLeft: boolean;
+  hasRight: boolean;
+  hasFront: boolean;
+  hasRear: boolean;
+} {
+  if (!box) {
+    return { hasLeft: true, hasRight: true, hasFront: true, hasRear: true };
+  }
+
+  let hasLeft = box.panels?.left ?? true;
+  let hasRight = box.panels?.right ?? true;
+  let hasFront = box.panels?.front ?? true;
+  let hasRear = box.panels?.rear ?? true;
+
+  // Se for gaveta ou bandeja corrediça, a face na direção de deslizamento é 100% vazada na carcaça
+  if (box.type === 'drawer' || box.type === 'slide_tray') {
+    const slideDir = box.slideDirection || 'rear';
+    if (slideDir === 'rear') hasRear = false;
+    else if (slideDir === 'front') hasFront = false;
+    else if (slideDir === 'left') hasLeft = false;
+    else if (slideDir === 'right') hasRight = false;
+  } else if (box.type === 'slat_bed') {
+    const dir = box.slatBedDirection || 'left';
+    if (dir === 'left') hasLeft = false;
+    else if (dir === 'right') hasRight = false;
+    else if (dir === 'front') hasFront = false;
+    else if (dir === 'rear') hasRear = false;
+  }
+
+  return { hasLeft, hasRight, hasFront, hasRear };
 }
 
 export function getWoodMaterialName(material?: string): string {
@@ -357,6 +396,212 @@ export function addPerforatedPanel(
   }
 
   return mesh;
+}
+
+/**
+ * Constrói a geometria do tampo de madeira vazado com o recorte passante CNC exato
+ * para a cuba (redonda ou retangular) e furação passante da torneira de bancada.
+ */
+export function createSinkCutoutGeometry(
+  w: number,
+  h: number,
+  l: number,
+  box: InternalBoxItem,
+  panelOffsetX: number = 0,
+  panelOffsetZ: number = 0
+): THREE.BufferGeometry {
+  const hw = w / 2;
+  const hl = l / 2;
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw, -hl);
+  shape.lineTo(hw, -hl);
+  shape.lineTo(hw, hl);
+  shape.lineTo(-hw, hl);
+  shape.closePath();
+
+  const allPresets = loadSinkPresets();
+  const preset: SinkPreset =
+    (box.sinkPresetId && allPresets.find(p => p.id === box.sinkPresetId)) ||
+    DEFAULT_SINK_PRESETS[0];
+
+  const shapeType: SinkShape = box.sinkShape || preset.shape || 'round';
+  const isRound = shapeType === 'round';
+  const rawW = box.sinkWidthMm || preset.width || (isRound ? 300 : 340);
+  const rawL = isRound ? rawW : (box.sinkLengthMm || preset.length || 300);
+  const flangeMm = box.sinkFlangeMm || preset.flangeWidthMm || 18;
+
+  const sWM = rawW / 1000;
+  const sLM = rawL / 1000;
+  const flangeM = flangeMm / 1000;
+
+  const alignX = box.sinkAlignX || 'center';
+  const alignZ = box.sinkAlignZ || 'center';
+  const offsetX = (box.sinkOffsetX || 0) / 1000;
+  const offsetZ = (box.sinkOffsetZ || 0) / 1000;
+
+  let sinkX = 0;
+  if (alignX === 'left') {
+    sinkX = (w / 2) - (sWM / 2) - 0.03;
+  } else if (alignX === 'right') {
+    sinkX = (-w / 2) + (sWM / 2) + 0.03;
+  }
+  sinkX += offsetX;
+
+  let sinkZ = 0;
+  if (alignZ === 'front') {
+    sinkZ = (l / 2) - (sLM / 2) - 0.03;
+  } else if (alignZ === 'back') {
+    sinkZ = (-l / 2) + (sLM / 2) + 0.03;
+  }
+  sinkZ += offsetZ;
+
+  // Ajusta a posição da cuba para o sistema de coordenadas local da chapa
+  const relX = sinkX - panelOffsetX;
+  const relZ = sinkZ - panelOffsetZ;
+
+  // Dimensões do furo CNC no tampo (desconta a aba perimetral com folga técnica de 4mm)
+  const isRotated = box.sinkRotation === 90 || box.sinkRotation === 270;
+  const cutoutWidthMm = Math.max(120, rawW - 2 * flangeMm + 4);
+  const cutoutLengthMm = Math.max(120, rawL - 2 * flangeMm + 4);
+
+  if (isRound) {
+    const cutoutRadius = (cutoutWidthMm / 1000) / 2;
+    const holePath = new THREE.Path();
+    // No plano 2D ExtrudeGeometry: X = relX, Y = -relZ (devido ao rotateX(-PI/2))
+    holePath.absarc(relX, -relZ, cutoutRadius, 0, Math.PI * 2, true);
+    shape.holes.push(holePath);
+  } else {
+    const cutW = (isRotated ? cutoutLengthMm : cutoutWidthMm) / 1000;
+    const cutL = (isRotated ? cutoutWidthMm : cutoutLengthMm) / 1000;
+    const cornerR = Math.min(0.025, Math.min(cutW, cutL) * 0.15);
+
+    const holePath = new THREE.Path();
+    const hcw = cutW / 2;
+    const hcl = cutL / 2;
+    const cx = relX;
+    const cy = -relZ; // Invertido para o plano XZ
+
+    holePath.moveTo(cx - hcw + cornerR, cy + hcl);
+    holePath.lineTo(cx + hcw - cornerR, cy + hcl);
+    holePath.quadraticCurveTo(cx + hcw, cy + hcl, cx + hcw, cy + hcl - cornerR);
+    holePath.lineTo(cx + hcw, cy - hcl + cornerR);
+    holePath.quadraticCurveTo(cx + hcw, cy - hcl, cx + hcw - cornerR, cy - hcl);
+    holePath.lineTo(cx - hcw + cornerR, cy - hcl);
+    holePath.quadraticCurveTo(cx - hcw, cy - hcl, cx - hcw, cy - hcl + cornerR);
+    holePath.lineTo(cx - hcw, cy + hcl - cornerR);
+    holePath.quadraticCurveTo(cx - hcw, cy + hcl, cx - hcw + cornerR, cy + hcl);
+
+    shape.holes.push(holePath);
+  }
+
+  // A torneira é um acessório independente com sua própria roseta de vedação sobre a bancada.
+  // O recorte CNC do tampo contempla o berço passante do bojo da cuba sem arrastar vértices
+  // na triangulação do compensado quando a torneira for posicionada livremente ou fora da bancada.
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: h,
+    bevelEnabled: false,
+    curveSegments: 32
+  });
+
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, -h / 2, 0);
+
+  return geo;
+}
+
+export function addSinkCutoutPanel(
+  parent: THREE.Group,
+  w: number,
+  h: number,
+  l: number,
+  posX: number,
+  posY: number,
+  posZ: number,
+  mat: THREE.Material,
+  edgeMat?: THREE.LineBasicMaterial,
+  boxId?: string,
+  boxRoot?: THREE.Group,
+  panelLabel?: string,
+  box?: InternalBoxItem,
+  extraUserData?: Record<string, any>
+): THREE.Mesh {
+  const geo = box
+    ? createSinkCutoutGeometry(w, h, l, box, posX, posZ)
+    : new THREE.BoxGeometry(w, h, l);
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(posX, posY, posZ);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+
+  const woodMaterial = getWoodMaterialName(box?.material);
+  const thickMm = extraUserData?.thicknessMm || Math.round(Math.min(w, h, l) * 1000);
+  mesh.userData = {
+    isWoodPart: true,
+    dimW: w,
+    dimH: h,
+    dimL: l,
+    thicknessMm: thickMm,
+    woodMaterial,
+    boxId: boxId || box?.id,
+    boxRoot: boxRoot || parent,
+    moduleName: box?.name,
+    category: '🪵 Peças em Compensado Naval',
+    ...extraUserData,
+    partLabel: panelLabel || `Tampo Superior c/ Recorte CNC para Cuba (${thickMm}mm)`,
+    material: `${woodMaterial} ${thickMm}mm Usinado CNC (Berço Cuba)`,
+    hasSinkCutout: true
+  };
+
+  parent.add(mesh);
+
+  if (edgeMat) {
+    const wireGeo = new THREE.EdgesGeometry(geo, 25);
+    const wire = new THREE.LineSegments(wireGeo, edgeMat);
+    wire.position.set(posX, posY, posZ);
+    parent.add(wire);
+  }
+
+  return mesh;
+}
+
+/**
+ * Cria o painel superior (tampo) inteligente:
+ * 1. Se possuir cuba instalada (box.hasSink), constrói o tampo vazado com o berço CNC da cuba e furo da torneira.
+ * 2. Se for perfurado para aeração do colchão (box.topPerforated), constrói perfurado.
+ * 3. Caso contrário, constrói chapa contínua sólida.
+ */
+export function addTopPanel(
+  parent: THREE.Group,
+  w: number,
+  h: number,
+  l: number,
+  posX: number,
+  posY: number,
+  posZ: number,
+  mat: THREE.Material,
+  edgeMat?: THREE.LineBasicMaterial,
+  boxId?: string,
+  boxRoot?: THREE.Group,
+  panelLabel?: string,
+  box?: InternalBoxItem,
+  extraUserData?: Record<string, any>
+): THREE.Mesh {
+  if (box?.hasSink) {
+    const tMm = extraUserData?.thicknessMm || Math.round(h * 1000);
+    const sinkLabel = panelLabel
+      ? `${panelLabel} c/ Recorte CNC Cuba`
+      : `${box.name} • Tampo c/ Recorte CNC Cuba (${tMm}mm)`;
+    return addSinkCutoutPanel(parent, w, h, l, posX, posY, posZ, mat, edgeMat, boxId, boxRoot, sinkLabel, box, extraUserData);
+  }
+
+  if (box?.topPerforated) {
+    return addPerforatedPanel(parent, w, h, l, posX, posY, posZ, mat, edgeMat, boxId, boxRoot, panelLabel, box, extraUserData);
+  }
+
+  return addPanel(parent, w, h, l, posX, posY, posZ, mat, edgeMat, boxId, boxRoot, panelLabel, extraUserData);
 }
 
 export function addPanel(

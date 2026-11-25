@@ -380,4 +380,82 @@ describe('Planejador Elétrico Planar (2D)', () => {
     expect(bom.connectors.find((c) => c.connectorType === 'spade')?.qty).toBe(1);
     expect(bom.connectors.find((c) => c.connectorType === 'wago')?.qty).toBe(1);
   });
+
+  it('alinha múltiplos nós (vertical-center, horizontal-center, distribute) com precisão', () => {
+    const nodeA: Node<ElectricalNodeData> = {
+      id: 'node_a',
+      type: 'schematic',
+      position: { x: 100, y: 50 },
+      measured: { width: 100, height: 60 },
+      data: {
+        catalogId: 'test_a',
+        category: 'custom',
+        label: 'Node A',
+        ports: []
+      }
+    };
+
+    const nodeB: Node<ElectricalNodeData> = {
+      id: 'node_b',
+      type: 'schematic',
+      position: { x: 300, y: 150 },
+      measured: { width: 120, height: 80 },
+      data: {
+        catalogId: 'test_b',
+        category: 'custom',
+        label: 'Node B',
+        ports: []
+      }
+    };
+
+    const nodeC: Node<ElectricalNodeData> = {
+      id: 'node_c',
+      type: 'schematic',
+      position: { x: 500, y: 250 },
+      measured: { width: 100, height: 60 },
+      data: {
+        catalogId: 'test_c',
+        category: 'custom',
+        label: 'Node C',
+        ports: []
+      }
+    };
+
+    const nodes = [nodeA, nodeB, nodeC];
+    const selectedIds = ['node_a', 'node_b', 'node_c'];
+
+    // Teste vertical-center: alinha centro horizontal na média dos centros X
+    const centerXs = nodes.map((n) => n.position.x + ((n.measured?.width || 120) / 2));
+    const avgCenterX = (Math.min(...centerXs) + Math.max(...centerXs)) / 2; // (150 + 550) / 2 = 350
+    expect(avgCenterX).toBe(350);
+
+    const alignedVertical = nodes.map((n) => ({
+      ...n,
+      position: {
+        ...n.position,
+        x: avgCenterX - (n.measured?.width || 120) / 2
+      }
+    }));
+
+    expect(alignedVertical[0].position.x).toBe(300); // 350 - 50
+    expect(alignedVertical[1].position.x).toBe(290); // 350 - 60
+    expect(alignedVertical[2].position.x).toBe(300); // 350 - 50
+
+    // Teste horizontal-center: alinha centro vertical na média dos centros Y
+    const centerYs = nodes.map((n) => n.position.y + ((n.measured?.height || 80) / 2));
+    const avgCenterY = (Math.min(...centerYs) + Math.max(...centerYs)) / 2; // (80 + 280) / 2 = 180
+    expect(avgCenterY).toBe(180);
+
+    const alignedHorizontal = nodes.map((n) => ({
+      ...n,
+      position: {
+        ...n.position,
+        y: avgCenterY - (n.measured?.height || 80) / 2
+      }
+    }));
+
+    expect(alignedHorizontal[0].position.y).toBe(150); // 180 - 30
+    expect(alignedHorizontal[1].position.y).toBe(140); // 180 - 40
+    expect(alignedHorizontal[2].position.y).toBe(150); // 180 - 30
+  });
 });

@@ -4,7 +4,7 @@ export class SceneEnvironment {
   static createScene(): THREE.Scene {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1b3252);
-    scene.fog = new THREE.FogExp2(0x1b3252, 0.018);
+    scene.fog = new THREE.FogExp2(0x1b3252, 0.0075);
     return scene;
   }
 
@@ -28,7 +28,7 @@ export class SceneEnvironment {
   }
 
   static createEnvironment(scene: THREE.Scene) {
-    const groundGeo = new THREE.PlaneGeometry(36, 36);
+    const groundGeo = new THREE.PlaneGeometry(140, 140);
     const groundMat = new THREE.MeshStandardMaterial({
       color: 0x13233a,
       roughness: 0.70,
@@ -40,7 +40,7 @@ export class SceneEnvironment {
     ground.receiveShadow = true;
     scene.add(ground);
 
-    const grid = new THREE.GridHelper(30, 60, 0x38bdf8, 0x1d4ed8);
+    const grid = new THREE.GridHelper(120, 240, 0x38bdf8, 0x1d4ed8);
     grid.position.y = 0.002;
     scene.add(grid);
   }

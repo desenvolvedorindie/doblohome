@@ -45,18 +45,7 @@ export const SidebarCargoBoxSection: React.FC = () => {
               <select
                 value={activeCargoBoxPreset.id}
                 onChange={(e) => selectCargoBoxPreset(e.target.value)}
-                style={{
-                  width: '100%',
-                  background: 'rgba(15, 23, 42, 0.75)',
-                  border: '1px solid rgba(245, 158, 11, 0.4)',
-                  borderRadius: '6px',
-                  padding: '6px 8px',
-                  color: '#f8fafc',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  outline: 'none'
-                }}
+                className="panel-preset-select"
               >
                 {cargoBoxPresets.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -156,16 +145,17 @@ export const SidebarCargoBoxSection: React.FC = () => {
               </div>
 
               {/* Checkbox Torres Telescópicas vs Fixas */}
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                background: 'rgba(255, 255, 255, 0.03)',
-                padding: '6px 8px',
-                borderRadius: '6px',
-                marginBottom: '8px',
-                border: '1px solid rgba(255, 255, 255, 0.06)'
-              }}>
+              <div
+                className="sub-item-card"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '6px 8px',
+                  borderRadius: '6px',
+                  marginBottom: '8px',
+                }}
+              >
                 <label style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -173,7 +163,7 @@ export const SidebarCargoBoxSection: React.FC = () => {
                   cursor: 'pointer',
                   fontSize: '11px',
                   fontWeight: 600,
-                  color: '#f8fafc',
+                  color: 'inherit',
                   userSelect: 'none'
                 }}>
                   <input

@@ -205,7 +205,6 @@ export const PlannerBatterySection: React.FC<PlannerBatterySectionProps> = ({
   return (
     <div
       style={{
-        marginTop: '12px',
         padding: '12px',
         background: isBatteryActive
           ? 'linear-gradient(135deg, rgba(34, 197, 94, 0.16), rgba(16, 185, 129, 0.08))'

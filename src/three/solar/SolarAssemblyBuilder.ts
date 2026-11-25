@@ -82,6 +82,13 @@ export class SolarAssemblyBuilder {
     sys.currentTrayDims = trayDimsL2;
 
     // 2. Rack Base
+    const rackW = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
+      ? sys.cargoBoxSystem.subchassisWidth
+      : 1.40;
+    const rackL = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
+      ? sys.cargoBoxSystem.subchassisLength
+      : 2.20;
+
     BaseRackBuilder.buildBaseRack(
       sys.fixedFrameGroup,
       sys.rackMeshes,
@@ -95,7 +102,9 @@ export class SolarAssemblyBuilder {
       sys.cargoBoxConfig.enabled,
       sys.BASE_Y,
       sys.steelProfileUnit,
-      sys.metalonThickness40
+      sys.metalonThickness40,
+      rackW,
+      rackL
     );
 
     // 3. Empilhamento em andares
@@ -124,7 +133,15 @@ export class SolarAssemblyBuilder {
       sys.waterTankConfig.diameterMm,
       sys.cargoBoxConfig.enabled,
       sys.cargoBoxConfig.length / 1000,
-      sys.waterTankConfig.connectionPosition || 'front'
+      sys.waterTankConfig.connectionPosition || 'front',
+      sys.waterTankConfig.connectionSide || 'center',
+      sys.waterTankConfig.teeOffsetMm || 0,
+      sys.waterTankConfig.inletLocation || 'transverse',
+      sys.waterTankConfig.lateralTeePosition || 'middle',
+      sys.waterTankConfig.lateralTeeOffsetMm || 0,
+      sys.cargoBoxSystem?.subchassisWidth,
+      sys.cargoBoxSystem?.subchassisLength,
+      (sys.cargoBoxConfig.width || 1000) / 1000
     );
 
     // 5. Cotas Técnicas
@@ -198,6 +215,10 @@ export class SolarAssemblyBuilder {
         sys.metalonThickness30
       );
 
+      const rackW = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
+        ? sys.cargoBoxSystem.subchassisWidth
+        : 1.40;
+
       SpacerPostsBuilder.addSpacerPosts(
         sys.fixedFrameGroup,
         dimsL2.trayWidth,
@@ -208,7 +229,8 @@ export class SolarAssemblyBuilder {
         sys.structureMaterial,
         sys.aluminumColor,
         sys.steelProfileUnit,
-        sys.metalonThickness30
+        sys.metalonThickness30,
+        rackW
       );
     } else {
       sys.level2Motion = { dir: 'fixed', travelA: 0, travelB: 0 };

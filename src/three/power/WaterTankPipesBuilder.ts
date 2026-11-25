@@ -39,9 +39,17 @@ export class WaterTankPipesBuilder {
     zCenter: number,
     labelsGroup?: THREE.Group,
     diameterMmInput: number = 200,
-    _cargoBoxEnabled: boolean = true,
-    _cargoBoxLengthM: number = 1.60,
-    connectionPosition: 'front' | 'rear' = 'front'
+    cargoBoxEnabled: boolean = true,
+    cargoBoxLengthM: number = 1.60,
+    connectionPosition: 'front' | 'rear' = 'front',
+    connectionSide: 'left' | 'center' | 'right' = 'center',
+    teeOffsetMmInput: number = 0,
+    inletLocation: 'transverse' | 'lateral' = 'transverse',
+    lateralTeePosition: 'front' | 'middle' | 'rear' = 'middle',
+    lateralTeeOffsetMmInput: number = 0,
+    subchassisWidthInput?: number,
+    subchassisLengthInput?: number,
+    cargoBoxWidthM: number = 1.00
   ) {
     if (!enabled) return;
 
@@ -83,13 +91,19 @@ export class WaterTankPipesBuilder {
       metalness: 0.8
     });
 
-    const baseHalfWidth = 0.70;
+    // A estrutura se expande para manter o baú em seu tamanho nominal integral + canos de PVC laterais + folgas
+    const defaultSubchassisW = 1.40;
+    const defaultSubchassisL = BASE_MAX_MM / 1000;
+    const subchassisW = subchassisWidthInput ?? (cargoBoxEnabled ? Math.max(defaultSubchassisW, (cargoBoxWidthM || 1.00) + 4 * radiusM + 0.08 + 0.030) : defaultSubchassisW);
+    const subchassisL = subchassisLengthInput ?? (cargoBoxEnabled ? Math.max(defaultSubchassisL, (cargoBoxLengthM || 1.60) * 1.025 + 2 * radiusM + 0.08 + 0.060) : defaultSubchassisL);
+
+    const baseHalfWidth = subchassisW / 2;
     const frameInnerX = baseHalfWidth - 0.04;
     const pipeOffsetX = frameInnerX - radiusM;
     const pipeCenterY = baseY + 0.02;
 
-    const zFrontFrame = zCenter + (BASE_MAX_MM / 2) / 1000;
-    const zRearFrame = zCenter - (BASE_MAX_MM / 2) / 1000;
+    const zFrontFrame = zCenter + subchassisL / 2;
+    const zRearFrame = zCenter - subchassisL / 2;
     const zInnerFront = zFrontFrame - 0.04;
     const zInnerRear = zRearFrame + 0.04;
 
@@ -106,17 +120,185 @@ export class WaterTankPipesBuilder {
     const transversePipeSpan = (pipeOffsetX - bendR) * 2;
     const transversePipeLengthM = Math.max(0.20, transversePipeSpan);
 
+    const isLateralInlet = inletLocation === 'lateral';
+    const lateralTeeSign: -1 | 1 = connectionSide === 'left' ? -1 : 1;
+
     // Dimensões do Tê 90° e divisões
     const teeRunLengthM = Math.min(0.24, radiusM * 2.2);
     const teeSocketDepthM = Math.max(0.035, radiusM * 0.35);
     const teeCollarRadiusM = radiusM * 1.07;
-    const transverseSegmentLengthM = Math.max(0.08, +( (transversePipeLengthM / 2) - (teeRunLengthM / 2 - teeSocketDepthM) ).toFixed(3));
     const verticalNippleLengthM = Math.max(0.08, Math.min(0.14, +(radiusM * 1.0).toFixed(3)));
+    const teeBranchHeightM = radiusM + 0.038;
+    const teeHalfEffectiveM = teeRunLengthM / 2 - teeSocketDepthM;
+    const minStubM = 0.04;
+
+    // --- Se a entrada for no cano transversal ---
+    const xElbowLeft = -pipeOffsetX + bendR;
+    const xElbowRight = pipeOffsetX - bendR;
+    const maxOffsetM = Math.max(0, (pipeOffsetX - bendR) - teeHalfEffectiveM - minStubM);
+
+    let teeX = 0;
+    if (teeOffsetMmInput !== 0) {
+      teeX = Math.max(-maxOffsetM, Math.min(maxOffsetM, teeOffsetMmInput / 1000));
+    } else if (connectionSide === 'left') {
+      teeX = -maxOffsetM;
+    } else if (connectionSide === 'right') {
+      teeX = maxOffsetM;
+    } else {
+      teeX = 0;
+    }
+
+    const leftTransSegmentLengthM = isLateralInlet
+      ? transversePipeLengthM
+      : Math.max(0.04, +((teeX - teeHalfEffectiveM) - xElbowLeft).toFixed(3));
+    const rightTransSegmentLengthM = isLateralInlet
+      ? 0
+      : Math.max(0.04, +(xElbowRight - (teeX + teeHalfEffectiveM)).toFixed(3));
+    const xLeftCenter = xElbowLeft + leftTransSegmentLengthM / 2;
+    const xRightCenter = xElbowRight - rightTransSegmentLengthM / 2;
+
+    // --- Se a entrada for no cano lateral ---
+    const zFrontLateral = Math.max(zPipeStart, zEndCaps);
+    const zRearLateral = Math.min(zPipeStart, zEndCaps);
+    const zMaxLateralTee = zFrontLateral - teeHalfEffectiveM - minStubM;
+    const zMinLateralTee = zRearLateral + teeHalfEffectiveM + minStubM;
+
+    let lateralTeeZ = (zFrontLateral + zRearLateral) / 2;
+    if (lateralTeeOffsetMmInput !== 0) {
+      lateralTeeZ = Math.max(zMinLateralTee, Math.min(zMaxLateralTee, ((zFrontLateral + zRearLateral) / 2) + lateralTeeOffsetMmInput / 1000));
+    } else if (lateralTeePosition === 'front') {
+      lateralTeeZ = zMaxLateralTee;
+    } else if (lateralTeePosition === 'rear') {
+      lateralTeeZ = zMinLateralTee;
+    } else {
+      lateralTeeZ = (zFrontLateral + zRearLateral) / 2;
+    }
+
+    const lateralSegFrontM = Math.max(0.04, +(zFrontLateral - (lateralTeeZ + teeHalfEffectiveM)).toFixed(3));
+    const lateralSegRearM = Math.max(0.04, +((lateralTeeZ - teeHalfEffectiveM) - zRearLateral).toFixed(3));
+    const zLateralSegFrontCenter = zFrontLateral - lateralSegFrontM / 2;
+    const zLateralSegRearCenter = zRearLateral + lateralSegRearM / 2;
 
     const totalEffectiveLengthM = 2 * lateralLengthM + transversePipeLengthM + Math.PI * bendR;
     const singleLateralLiters = +(Math.PI * radiusDm * radiusDm * (lateralLengthM * 10)).toFixed(1);
     const frontCircuitLiters = +(Math.PI * radiusDm * radiusDm * ((transversePipeLengthM + Math.PI * bendR) * 10)).toFixed(1);
     const totalLiters = +(Math.PI * radiusDm * radiusDm * (totalEffectiveLengthM * 10)).toFixed(1);
+
+    // Helper para construir o conjunto completo do Tê 90°, niple vertical, CAP superior e tampinha
+    const capTopHeightM = Math.max(0.040, radiusM * 0.38);
+    const capTopRadiusM = radiusM * 1.055;
+    const yNippleBottom = pipeCenterY + teeBranchHeightM - 0.020;
+    const yNippleCenter = yNippleBottom + verticalNippleLengthM / 2;
+    const yCapTopCenter = yNippleBottom + verticalNippleLengthM - capTopHeightM / 2 + 0.012;
+    const yCapTopSurface = yCapTopCenter + capTopHeightM / 2;
+
+    const createTeeBocalAssembly = (axis: 'X' | 'Z', posX: number, posZ: number): THREE.Group => {
+      const g = new THREE.Group();
+      g.name = `TeeBocalAssembly_${axis}`;
+
+      // A) Corpo do Tê 90°
+      const teeBodyGeo = new THREE.CylinderGeometry(radiusM * 1.04, radiusM * 1.04, teeRunLengthM, 28);
+      if (axis === 'X') {
+        teeBodyGeo.rotateZ(Math.PI / 2);
+      } else {
+        teeBodyGeo.rotateX(Math.PI / 2);
+      }
+      const teeBodyMesh = new THREE.Mesh(teeBodyGeo, capMat);
+      teeBodyMesh.position.set(posX, pipeCenterY, posZ);
+      teeBodyMesh.castShadow = true;
+      g.add(teeBodyMesh);
+
+      // Bolsas de encaixe do Tê
+      if (axis === 'X') {
+        const teeCollarGeoX = new THREE.CylinderGeometry(teeCollarRadiusM, teeCollarRadiusM, 0.024, 24);
+        teeCollarGeoX.rotateZ(Math.PI / 2);
+        const collarL = new THREE.Mesh(teeCollarGeoX, capMat);
+        collarL.position.set(posX - teeRunLengthM / 2 + 0.012, pipeCenterY, posZ);
+        g.add(collarL);
+
+        const collarR = new THREE.Mesh(teeCollarGeoX, capMat);
+        collarR.position.set(posX + teeRunLengthM / 2 - 0.012, pipeCenterY, posZ);
+        g.add(collarR);
+      } else {
+        const teeCollarGeoZ = new THREE.CylinderGeometry(teeCollarRadiusM, teeCollarRadiusM, 0.024, 24);
+        teeCollarGeoZ.rotateX(Math.PI / 2);
+        const collarF = new THREE.Mesh(teeCollarGeoZ, capMat);
+        collarF.position.set(posX, pipeCenterY, posZ + teeRunLengthM / 2 - 0.012);
+        g.add(collarF);
+
+        const collarB = new THREE.Mesh(teeCollarGeoZ, capMat);
+        collarB.position.set(posX, pipeCenterY, posZ - teeRunLengthM / 2 + 0.012);
+        g.add(collarB);
+      }
+
+      // Derivação vertical do Tê 90° (para cima)
+      const teeBranchGeo = new THREE.CylinderGeometry(radiusM * 1.04, radiusM * 1.04, teeBranchHeightM, 28);
+      const teeBranchMesh = new THREE.Mesh(teeBranchGeo, capMat);
+      teeBranchMesh.position.set(posX, pipeCenterY + teeBranchHeightM / 2, posZ);
+      teeBranchMesh.castShadow = true;
+      g.add(teeBranchMesh);
+
+      // Bolsa vertical superior do Tê
+      const teeCollarTopGeo = new THREE.CylinderGeometry(teeCollarRadiusM, teeCollarRadiusM, 0.024, 24);
+      const teeCollarTop = new THREE.Mesh(teeCollarTopGeo, capMat);
+      teeCollarTop.position.set(posX, pipeCenterY + teeBranchHeightM - 0.012, posZ);
+      g.add(teeCollarTop);
+
+      // Niple vertical
+      const nippleGeo = new THREE.CylinderGeometry(radiusM, radiusM, verticalNippleLengthM, 28);
+      const nippleMesh = new THREE.Mesh(nippleGeo, pipeMat);
+      nippleMesh.position.set(posX, yNippleCenter, posZ);
+      nippleMesh.castShadow = true;
+      g.add(nippleMesh);
+
+      // CAP Superior
+      const capTopGeo = new THREE.CylinderGeometry(capTopRadiusM, capTopRadiusM, capTopHeightM, 28);
+      const capTopMesh = new THREE.Mesh(capTopGeo, capMat);
+      capTopMesh.position.set(posX, yCapTopCenter, posZ);
+      capTopMesh.castShadow = true;
+      g.add(capTopMesh);
+
+      // Anel reforçado da bolsa do CAP superior
+      const capTopRingGeo = new THREE.CylinderGeometry(capTopRadiusM * 1.03, capTopRadiusM * 1.03, 0.014, 28);
+      const capTopRingMesh = new THREE.Mesh(capTopRingGeo, capMat);
+      capTopRingMesh.position.set(posX, yCapTopCenter - capTopHeightM / 2 + 0.007, posZ);
+      g.add(capTopRingMesh);
+
+      // Flange da tampinha
+      const fillerFlangeRadius = Math.min(0.038, radiusM * 0.40);
+      const fillerFlangeH = 0.014;
+      const fillerFlangeGeo = new THREE.CylinderGeometry(fillerFlangeRadius, fillerFlangeRadius * 1.05, fillerFlangeH, 20);
+      const fillerFlangeMesh = new THREE.Mesh(fillerFlangeGeo, capMat);
+      fillerFlangeMesh.position.set(posX, yCapTopSurface + fillerFlangeH / 2, posZ);
+      g.add(fillerFlangeMesh);
+
+      // Tampinha rosqueável
+      const fillerCapRadius = Math.min(0.044, radiusM * 0.46);
+      const fillerCapH = 0.016;
+      const fillerCapGeo = new THREE.CylinderGeometry(fillerCapRadius, fillerCapRadius, fillerCapH, 20);
+      const fillerCap = new THREE.Mesh(fillerCapGeo, waterAccentMat);
+      fillerCap.position.set(posX, yCapTopSurface + fillerFlangeH + fillerCapH / 2, posZ);
+      fillerCap.castShadow = true;
+      g.add(fillerCap);
+
+      // Aletas de aperto
+      const fillerTabGeo = new THREE.BoxGeometry(fillerCapRadius * 1.8, 0.008, 0.016);
+      const fillerTabMesh = new THREE.Mesh(fillerTabGeo, waterAccentMat);
+      fillerTabMesh.position.set(posX, yCapTopSurface + fillerFlangeH + fillerCapH + 0.004, posZ);
+      g.add(fillerTabMesh);
+
+      // Válvula de respiro
+      const breatherMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.022, 12), brassMat);
+      if (axis === 'X') {
+        const breatherOffsetDir = posX >= 0 ? -1 : 1;
+        breatherMesh.position.set(posX + breatherOffsetDir * radiusM * 0.55, yCapTopSurface + 0.011, posZ);
+      } else {
+        breatherMesh.position.set(posX, yCapTopSurface + 0.011, posZ - radiusM * 0.55);
+      }
+      g.add(breatherMesh);
+
+      return g;
+    };
 
     const waterTankMasterGroup = new THREE.Group();
     waterTankMasterGroup.name = "WaterTank_UShape_Assembly";
@@ -135,13 +317,75 @@ export class WaterTankPipesBuilder {
         ? (zPipeStart + lateralPipeLengthM / 2)
         : (zPipeStart - lateralPipeLengthM / 2);
 
-      const bodyGeo = new THREE.CylinderGeometry(radiusM, radiusM, lateralPipeLengthM, 28);
-      bodyGeo.rotateX(Math.PI / 2);
-      const bodyMesh = new THREE.Mesh(bodyGeo, pipeMat);
-      bodyMesh.position.set(sign * pipeOffsetX, pipeCenterY, zLateralCenter);
-      bodyMesh.castShadow = true;
-      bodyMesh.receiveShadow = true;
-      lateralPipeGroup.add(bodyMesh);
+      const hasLateralTee = isLateralInlet && sign === lateralTeeSign;
+
+      if (hasLateralTee) {
+        // Cano lateral dividido pelo Tê 90° em 2 segmentos (dianteiro e traseiro)
+        const frontSegGeo = new THREE.CylinderGeometry(radiusM, radiusM, lateralSegFrontM, 28);
+        frontSegGeo.rotateX(Math.PI / 2);
+        const frontSegMesh = new THREE.Mesh(frontSegGeo, pipeMat);
+        frontSegMesh.position.set(sign * pipeOffsetX, pipeCenterY, zLateralSegFrontCenter);
+        frontSegMesh.castShadow = true;
+        frontSegMesh.receiveShadow = true;
+        lateralPipeGroup.add(frontSegMesh);
+
+        const rearSegGeo = new THREE.CylinderGeometry(radiusM, radiusM, lateralSegRearM, 28);
+        rearSegGeo.rotateX(Math.PI / 2);
+        const rearSegMesh = new THREE.Mesh(rearSegGeo, pipeMat);
+        rearSegMesh.position.set(sign * pipeOffsetX, pipeCenterY, zLateralSegRearCenter);
+        rearSegMesh.castShadow = true;
+        rearSegMesh.receiveShadow = true;
+        lateralPipeGroup.add(rearSegMesh);
+
+        // Monta o conjunto do Tê 90° + bocal vertical + tampinha orientado ao longo de Z
+        const lateralTeeAssembly = createTeeBocalAssembly('Z', sign * pipeOffsetX, lateralTeeZ);
+        lateralPipeGroup.add(lateralTeeAssembly);
+
+        // Abraçadeiras segurando cada um dos dois segmentos úteis
+        [zLateralSegFrontCenter, zLateralSegRearCenter].forEach((bz) => {
+          const strapGeo = new THREE.CylinderGeometry(radiusM * 1.03, radiusM * 1.03, 0.022, 24);
+          strapGeo.rotateX(Math.PI / 2);
+          const strapMesh = new THREE.Mesh(strapGeo, clampMat);
+          strapMesh.position.set(sign * pipeOffsetX, pipeCenterY, bz);
+          lateralPipeGroup.add(strapMesh);
+
+          const armLen = radiusM + 0.02;
+          const armGeo = new THREE.BoxGeometry(armLen, 0.032, 0.026);
+          const armMesh = new THREE.Mesh(armGeo, clampMat);
+          armMesh.position.set(sign * (pipeOffsetX + armLen / 2), pipeCenterY - 0.015, bz);
+          lateralPipeGroup.add(armMesh);
+        });
+      } else {
+        // Cano lateral contínuo normal
+        const bodyGeo = new THREE.CylinderGeometry(radiusM, radiusM, lateralPipeLengthM, 28);
+        bodyGeo.rotateX(Math.PI / 2);
+        const bodyMesh = new THREE.Mesh(bodyGeo, pipeMat);
+        bodyMesh.position.set(sign * pipeOffsetX, pipeCenterY, zLateralCenter);
+        bodyMesh.castShadow = true;
+        bodyMesh.receiveShadow = true;
+        lateralPipeGroup.add(bodyMesh);
+
+        // Abraçadeiras nas laterais contínuas
+        const bracketCount = lateralPipeLengthM >= 1.4 ? 3 : 2;
+        for (let i = 0; i < bracketCount; i++) {
+          const frac = bracketCount === 2 ? (i === 0 ? 0.22 : 0.78) : (0.15 + i * 0.35);
+          const bz = isRear
+            ? (zPipeStart + lateralPipeLengthM * frac)
+            : (zPipeStart - lateralPipeLengthM * frac);
+
+          const strapGeo = new THREE.CylinderGeometry(radiusM * 1.03, radiusM * 1.03, 0.022, 24);
+          strapGeo.rotateX(Math.PI / 2);
+          const strapMesh = new THREE.Mesh(strapGeo, clampMat);
+          strapMesh.position.set(sign * pipeOffsetX, pipeCenterY, bz);
+          lateralPipeGroup.add(strapMesh);
+
+          const armLen = radiusM + 0.02;
+          const armGeo = new THREE.BoxGeometry(armLen, 0.032, 0.026);
+          const armMesh = new THREE.Mesh(armGeo, clampMat);
+          armMesh.position.set(sign * (pipeOffsetX + armLen / 2), pipeCenterY - 0.015, bz);
+          lateralPipeGroup.add(armMesh);
+        }
+      }
 
       // CAP de fechamento na ponta da lateral
       const capLen = 0.045;
@@ -173,12 +417,6 @@ export class WaterTankPipesBuilder {
       capDome.castShadow = true;
       lateralPipeGroup.add(capDome);
 
-      const stripeLen = Math.max(0.15, lateralPipeLengthM - 0.12);
-      const stripeGeo = new THREE.BoxGeometry(0.006, 0.024, stripeLen);
-      const stripeMesh = new THREE.Mesh(stripeGeo, waterAccentMat);
-      stripeMesh.position.set(sign * (pipeOffsetX - radiusM * 0.98), pipeCenterY + 0.015, zLateralCenter);
-      lateralPipeGroup.add(stripeMesh);
-
       // Registros / torneiras de esfera de latão instalados na traseira da van
       const valveZ = isRear ? (zTransversePipe - 0.024) : (zEndCaps - 0.024);
       const valveBody = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.038, 12), brassMat);
@@ -189,27 +427,6 @@ export class WaterTankPipesBuilder {
       const valveHandle = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.038, 0.010), waterAccentMat);
       valveHandle.position.set(sign * pipeOffsetX, pipeCenterY - radiusM * 0.42 + 0.016, valveZ - 0.008);
       lateralPipeGroup.add(valveHandle);
-
-      // Abraçadeiras nas laterais
-      const bracketCount = lateralPipeLengthM >= 1.4 ? 3 : 2;
-      for (let i = 0; i < bracketCount; i++) {
-        const frac = bracketCount === 2 ? (i === 0 ? 0.22 : 0.78) : (0.15 + i * 0.35);
-        const bz = isRear
-          ? (zPipeStart + lateralPipeLengthM * frac)
-          : (zPipeStart - lateralPipeLengthM * frac);
-
-        const strapGeo = new THREE.CylinderGeometry(radiusM * 1.03, radiusM * 1.03, 0.022, 24);
-        strapGeo.rotateX(Math.PI / 2);
-        const strapMesh = new THREE.Mesh(strapGeo, clampMat);
-        strapMesh.position.set(sign * pipeOffsetX, pipeCenterY, bz);
-        lateralPipeGroup.add(strapMesh);
-
-        const armLen = radiusM + 0.02;
-        const armGeo = new THREE.BoxGeometry(armLen, 0.032, 0.026);
-        const armMesh = new THREE.Mesh(armGeo, clampMat);
-        armMesh.position.set(sign * (pipeOffsetX + armLen / 2), pipeCenterY - 0.015, bz);
-        lateralPipeGroup.add(armMesh);
-      }
 
       waterTankMasterGroup.add(lateralPipeGroup);
     });
@@ -293,166 +510,101 @@ export class WaterTankPipesBuilder {
       waterTankMasterGroup.add(ringX);
     });
 
-    // 3. Conexão Transversal: Canos Esquerdo/Direito, Tê 90°, Niple Vertical, CAP Superior e Tampinha
+    // 3. Conexão Transversal
     const transverseGroup = new THREE.Group();
     transverseGroup.name = `WaterTankTransverseAssembly_${isRear ? 'Rear' : 'Front'}`;
 
-    // A) Corpo Central do Tê 90°
-    const teeBodyGeo = new THREE.CylinderGeometry(radiusM * 1.04, radiusM * 1.04, teeRunLengthM, 28);
-    teeBodyGeo.rotateZ(Math.PI / 2);
-    const teeBodyMesh = new THREE.Mesh(teeBodyGeo, capMat);
-    teeBodyMesh.position.set(0, pipeCenterY, zTransversePipe);
-    teeBodyMesh.castShadow = true;
-    transverseGroup.add(teeBodyMesh);
+    if (isLateralInlet) {
+      // Quando a entrada está no cano lateral, a tubulação transversal é um cano contínuo sem divisões
+      const fullTransGeo = new THREE.CylinderGeometry(radiusM, radiusM, transversePipeLengthM, 28);
+      fullTransGeo.rotateZ(Math.PI / 2);
+      const fullTransMesh = new THREE.Mesh(fullTransGeo, pipeMat);
+      fullTransMesh.position.set(0, pipeCenterY, zTransversePipe);
+      fullTransMesh.castShadow = true;
+      fullTransMesh.receiveShadow = true;
+      transverseGroup.add(fullTransMesh);
 
-    // Bolsas laterais de encaixe do Tê
-    const teeCollarGeoX = new THREE.CylinderGeometry(teeCollarRadiusM, teeCollarRadiusM, 0.024, 24);
-    teeCollarGeoX.rotateZ(Math.PI / 2);
-    const teeCollarLeft = new THREE.Mesh(teeCollarGeoX, capMat);
-    teeCollarLeft.position.set(-teeRunLengthM / 2 + 0.012, pipeCenterY, zTransversePipe);
-    transverseGroup.add(teeCollarLeft);
+      // Abraçadeiras simétricas do cano transversal contínuo
+      [-0.25, 0.25].forEach((fx) => {
+        const transStrap = new THREE.Mesh(socketRingGeoX.clone(), clampMat);
+        transStrap.position.set(fx, pipeCenterY, zTransversePipe);
+        transverseGroup.add(transStrap);
 
-    const teeCollarRight = new THREE.Mesh(teeCollarGeoX, capMat);
-    teeCollarRight.position.set(teeRunLengthM / 2 - 0.012, pipeCenterY, zTransversePipe);
-    transverseGroup.add(teeCollarRight);
+        const transArmGeo = new THREE.BoxGeometry(0.032, 0.032, radiusM + 0.02);
+        const transArm = new THREE.Mesh(transArmGeo, clampMat);
+        const armZOffset = (isRear ? -1 : 1) * (radiusM * 0.5 + 0.01);
+        transArm.position.set(fx, pipeCenterY - 0.015, zTransversePipe + armZOffset);
+        transverseGroup.add(transArm);
+      });
+    } else {
+      // Quando a entrada está no cano transversal: Tê 90° + canos esquerdo e direito
+      const transTeeAssembly = createTeeBocalAssembly('X', teeX, zTransversePipe);
+      transverseGroup.add(transTeeAssembly);
 
-    // Derivação vertical do Tê 90° (para cima)
-    const teeBranchHeightM = radiusM + 0.038;
-    const teeBranchGeo = new THREE.CylinderGeometry(radiusM * 1.04, radiusM * 1.04, teeBranchHeightM, 28);
-    const teeBranchMesh = new THREE.Mesh(teeBranchGeo, capMat);
-    teeBranchMesh.position.set(0, pipeCenterY + teeBranchHeightM / 2, zTransversePipe);
-    teeBranchMesh.castShadow = true;
-    transverseGroup.add(teeBranchMesh);
+      // Cano Transversal Esquerdo
+      const leftTransGeo = new THREE.CylinderGeometry(radiusM, radiusM, leftTransSegmentLengthM, 28);
+      leftTransGeo.rotateZ(Math.PI / 2);
+      const leftTransMesh = new THREE.Mesh(leftTransGeo, pipeMat);
+      leftTransMesh.position.set(xLeftCenter, pipeCenterY, zTransversePipe);
+      leftTransMesh.castShadow = true;
+      leftTransMesh.receiveShadow = true;
+      transverseGroup.add(leftTransMesh);
 
-    // Bolsa vertical superior do Tê
-    const teeCollarTopGeo = new THREE.CylinderGeometry(teeCollarRadiusM, teeCollarRadiusM, 0.024, 24);
-    const teeCollarTop = new THREE.Mesh(teeCollarTopGeo, capMat);
-    teeCollarTop.position.set(0, pipeCenterY + teeBranchHeightM - 0.012, zTransversePipe);
-    transverseGroup.add(teeCollarTop);
+      // Cano Transversal Direito
+      const rightTransGeo = new THREE.CylinderGeometry(radiusM, radiusM, rightTransSegmentLengthM, 28);
+      rightTransGeo.rotateZ(Math.PI / 2);
+      const rightTransMesh = new THREE.Mesh(rightTransGeo, pipeMat);
+      rightTransMesh.position.set(xRightCenter, pipeCenterY, zTransversePipe);
+      rightTransMesh.castShadow = true;
+      rightTransMesh.receiveShadow = true;
+      transverseGroup.add(rightTransMesh);
 
-    // B) Cano Transversal Esquerdo (dividido pelo Tê)
-    const xLeftCenter = -((pipeOffsetX - bendR) + (teeRunLengthM / 2 - teeSocketDepthM)) / 2;
-    const leftTransGeo = new THREE.CylinderGeometry(radiusM, radiusM, transverseSegmentLengthM, 28);
-    leftTransGeo.rotateZ(Math.PI / 2);
-    const leftTransMesh = new THREE.Mesh(leftTransGeo, pipeMat);
-    leftTransMesh.position.set(xLeftCenter, pipeCenterY, zTransversePipe);
-    leftTransMesh.castShadow = true;
-    leftTransMesh.receiveShadow = true;
-    transverseGroup.add(leftTransMesh);
+      // Abraçadeiras nos centros dos segmentos transversais úteis
+      [xLeftCenter, xRightCenter].forEach((fx) => {
+        const transStrap = new THREE.Mesh(socketRingGeoX.clone(), clampMat);
+        transStrap.position.set(fx, pipeCenterY, zTransversePipe);
+        transverseGroup.add(transStrap);
 
-    const stripeLeftGeo = new THREE.BoxGeometry(transverseSegmentLengthM * 0.75, 0.024, 0.006);
-    const stripeLeftMesh = new THREE.Mesh(stripeLeftGeo, waterAccentMat);
-    const stripeZOffset = (isRear ? -1 : 1) * (radiusM * 0.98);
-    stripeLeftMesh.position.set(xLeftCenter, pipeCenterY + 0.015, zTransversePipe + stripeZOffset);
-    transverseGroup.add(stripeLeftMesh);
-
-    // C) Cano Transversal Direito (dividido pelo Tê)
-    const xRightCenter = ((pipeOffsetX - bendR) + (teeRunLengthM / 2 - teeSocketDepthM)) / 2;
-    const rightTransGeo = new THREE.CylinderGeometry(radiusM, radiusM, transverseSegmentLengthM, 28);
-    rightTransGeo.rotateZ(Math.PI / 2);
-    const rightTransMesh = new THREE.Mesh(rightTransGeo, pipeMat);
-    rightTransMesh.position.set(xRightCenter, pipeCenterY, zTransversePipe);
-    rightTransMesh.castShadow = true;
-    rightTransMesh.receiveShadow = true;
-    transverseGroup.add(rightTransMesh);
-
-    const stripeRightGeo = new THREE.BoxGeometry(transverseSegmentLengthM * 0.75, 0.024, 0.006);
-    const stripeRightMesh = new THREE.Mesh(stripeRightGeo, waterAccentMat);
-    stripeRightMesh.position.set(xRightCenter, pipeCenterY + 0.015, zTransversePipe + stripeZOffset);
-    transverseGroup.add(stripeRightMesh);
-
-    // D) Pedacinho do cano vertical entre o Tê e o CAP superior
-    const yNippleBottom = pipeCenterY + teeBranchHeightM - 0.020;
-    const yNippleCenter = yNippleBottom + verticalNippleLengthM / 2;
-    const nippleGeo = new THREE.CylinderGeometry(radiusM, radiusM, verticalNippleLengthM, 28);
-    const nippleMesh = new THREE.Mesh(nippleGeo, pipeMat);
-    nippleMesh.position.set(0, yNippleCenter, zTransversePipe);
-    nippleMesh.castShadow = true;
-    transverseGroup.add(nippleMesh);
-
-    // E) CAP Superior (Tampão de PVC montado sobre o pedacinho de cano)
-    const capTopHeightM = Math.max(0.040, radiusM * 0.38);
-    const capTopRadiusM = radiusM * 1.055;
-    const yCapTopCenter = yNippleBottom + verticalNippleLengthM - capTopHeightM / 2 + 0.012;
-    const capTopGeo = new THREE.CylinderGeometry(capTopRadiusM, capTopRadiusM, capTopHeightM, 28);
-    const capTopMesh = new THREE.Mesh(capTopGeo, capMat);
-    capTopMesh.position.set(0, yCapTopCenter, zTransversePipe);
-    capTopMesh.castShadow = true;
-    transverseGroup.add(capTopMesh);
-
-    // Anel reforçado da bolsa do CAP superior
-    const capTopRingGeo = new THREE.CylinderGeometry(capTopRadiusM * 1.03, capTopRadiusM * 1.03, 0.014, 28);
-    const capTopRingMesh = new THREE.Mesh(capTopRingGeo, capMat);
-    capTopRingMesh.position.set(0, yCapTopCenter - capTopHeightM / 2 + 0.007, zTransversePipe);
-    transverseGroup.add(capTopRingMesh);
-
-    const yCapTopSurface = yCapTopCenter + capTopHeightM / 2;
-
-    // F) Tampinha Hermética de Inspeção / Abastecimento em cima do CAP
-    const fillerFlangeRadius = Math.min(0.038, radiusM * 0.40);
-    const fillerFlangeH = 0.014;
-    const fillerFlangeGeo = new THREE.CylinderGeometry(fillerFlangeRadius, fillerFlangeRadius * 1.05, fillerFlangeH, 20);
-    const fillerFlangeMesh = new THREE.Mesh(fillerFlangeGeo, capMat);
-    fillerFlangeMesh.position.set(0, yCapTopSurface + fillerFlangeH / 2, zTransversePipe);
-    transverseGroup.add(fillerFlangeMesh);
-
-    const fillerCapRadius = Math.min(0.044, radiusM * 0.46);
-    const fillerCapH = 0.016;
-    const fillerCapGeo = new THREE.CylinderGeometry(fillerCapRadius, fillerCapRadius, fillerCapH, 20);
-    const fillerCap = new THREE.Mesh(fillerCapGeo, waterAccentMat);
-    fillerCap.position.set(0, yCapTopSurface + fillerFlangeH + fillerCapH / 2, zTransversePipe);
-    fillerCap.castShadow = true;
-    transverseGroup.add(fillerCap);
-
-    // Aletas/manípulo de aperto manual da tampinha
-    const fillerTabGeo = new THREE.BoxGeometry(fillerCapRadius * 1.8, 0.008, 0.016);
-    const fillerTabMesh = new THREE.Mesh(fillerTabGeo, waterAccentMat);
-    fillerTabMesh.position.set(0, yCapTopSurface + fillerFlangeH + fillerCapH + 0.004, zTransversePipe);
-    transverseGroup.add(fillerTabMesh);
-
-    // Válvula de respiro automática em latão
-    const breatherMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.022, 12), brassMat);
-    breatherMesh.position.set(radiusM * 0.55, yCapTopSurface + 0.011, zTransversePipe);
-    transverseGroup.add(breatherMesh);
-
-    // Abraçadeiras do cano transversal
-    [-0.25, 0.25].forEach((fx) => {
-      const transStrap = new THREE.Mesh(socketRingGeoX.clone(), clampMat);
-      transStrap.position.set(fx, pipeCenterY, zTransversePipe);
-      transverseGroup.add(transStrap);
-
-      const transArmGeo = new THREE.BoxGeometry(0.032, 0.032, radiusM + 0.02);
-      const transArm = new THREE.Mesh(transArmGeo, clampMat);
-      const armZOffset = (isRear ? -1 : 1) * (radiusM * 0.5 + 0.01);
-      transArm.position.set(fx, pipeCenterY - 0.015, zTransversePipe + armZOffset);
-      transverseGroup.add(transArm);
-    });
+        const transArmGeo = new THREE.BoxGeometry(0.032, 0.032, radiusM + 0.02);
+        const transArm = new THREE.Mesh(transArmGeo, clampMat);
+        const armZOffset = (isRear ? -1 : 1) * (radiusM * 0.5 + 0.01);
+        transArm.position.set(fx, pipeCenterY - 0.015, zTransversePipe + armZOffset);
+        transverseGroup.add(transArm);
+      });
+    }
 
     waterTankMasterGroup.add(transverseGroup);
 
     // 4. Metadados para clique e inspeção técnica
     const posDesc = isRear ? 'Traseira (acima do porta-malas)' : 'Dianteira (frente do rack)';
+    const sideDesc = isLateralInlet
+      ? `Cano Lateral ${lateralTeeSign < 0 ? 'Esquerdo (Motorista)' : 'Direito (Passageiro)'} (${lateralTeePosition === 'front' ? 'Dianteira' : lateralTeePosition === 'rear' ? 'Traseira' : 'Meio'})`
+      : ((Math.abs(teeX) < 0.02 && connectionSide === 'center')
+          ? 'Centro'
+          : (teeX < 0 ? 'Lado Esquerdo (Motorista)' : 'Lado Direito (Passageiro)'));
+
     const waterUserData = {
       isElectrical: true,
       isElectricalRoot: true,
       electricalType: 'water' as const,
-      name: `Caixa d'Água em U (Conexão ${posDesc} · Tê 90° + CAP + Tampinha · Ø${diameterMm}mm)`,
+      name: `Caixa d'Água em U (Conexão ${posDesc} · Tê 90° ${sideDesc} + CAP + Tampinha · Ø${diameterMm}mm)`,
       category: `Reservatório Hidráulico Contínuo em U ao Redor do Baú (Ø${diameterMm}mm)`,
       voltage: `Raio: ${radiusMm} mm (Ø${diameterMm} mm) • Extensão Total: ${totalEffectiveLengthM.toFixed(2)} m`,
       capacity: `${totalLiters} Litros Total (${singleLateralLiters}L lateral esq. + ${singleLateralLiters}L lateral dir. + ${frontCircuitLiters}L circuito transversal)`,
-      current: `Estrutura: 2× Laterais (${(lateralPipeLengthM * 1000).toFixed(0)}mm) + 2× Transversais (${(transverseSegmentLengthM * 1000).toFixed(0)}mm) + 1× Niple Vertical (${(verticalNippleLengthM * 1000).toFixed(0)}mm) + Tê 90° + 3× CAPs`,
+      current: isLateralInlet
+        ? `Estrutura: 1× Transversal (${(transversePipeLengthM * 1000).toFixed(0)}mm) + 1× Lateral Oposta (${(lateralPipeLengthM * 1000).toFixed(0)}mm) + Lateral Div. (${(lateralSegFrontM * 1000).toFixed(0)}mm + ${(lateralSegRearM * 1000).toFixed(0)}mm) + Niple (${(verticalNippleLengthM * 1000).toFixed(0)}mm) + Tê 90°`
+        : `Estrutura: 2× Laterais (${(lateralPipeLengthM * 1000).toFixed(0)}mm) + Transv. Esq. (${(leftTransSegmentLengthM * 1000).toFixed(0)}mm) + Transv. Dir. (${(rightTransSegmentLengthM * 1000).toFixed(0)}mm) + Niple (${(verticalNippleLengthM * 1000).toFixed(0)}mm) + Tê 90°`,
       power: `Peso da Água: +${totalLiters} kg cheio`,
       material: `Tubos PVC Série R Ø${diameterMm}mm + 1× Tê 90° + 2× Joelhos 90° + 3× CAPs Soldáveis + Tampinha Rosqueável + Registros Latão 1/2"`,
-      purpose: `Reserva de água contínua em U instalada no quadro interno, com conexão na ${posDesc}`,
+      purpose: `Reserva de água contínua em U instalada no quadro interno, com entrada de água no ${sideDesc}`,
       efficiency: '100% embutido dentro da largura de 1,40m da estrutura de ferro (não projeta nas laterais da van)',
       features: [
         `Estrutura contínua em U dentro do ferro (${totalLiters} L)`,
-        `Conexão e bocal posicionados na ${posDesc}`,
-        `1× Tê PVC 90° Ø${diameterMm}mm central interligando as tubulações`,
+        `Conexão e travessa U posicionadas na ${posDesc}`,
+        `Entrada de água (cano T) posicionada no ${sideDesc}`,
+        `1× Tê PVC 90° Ø${diameterMm}mm para bocal de inspeção e enchimento`,
         `1× Niple vertical de ${(verticalNippleLengthM * 1000).toFixed(0)}mm entre o Tê e o CAP superior`,
         `1× CAP Ø${diameterMm}mm com Tampinha rosqueável no topo para abastecimento e inspeção`,
-        `2× Canos transversais de ${(transverseSegmentLengthM * 1000).toFixed(0)}mm cada`,
-        `2× Canos laterais longitudinais de ${(lateralPipeLengthM * 1000).toFixed(0)}mm`,
         '2× Registros de latão na traseira para saída de água e ducha',
         'Nível equalizado por gravidade e vedação estanque hermética'
       ]
@@ -470,13 +622,25 @@ export class WaterTankPipesBuilder {
     // 5. Etiqueta 3D
     if (typeof document !== 'undefined') {
       const posShortLabel = isRear ? 'TRASEIRA' : 'DIANTEIRA';
+      const sideShortLabel = isLateralInlet
+        ? `LATERAL ${lateralTeeSign < 0 ? 'ESQUERDA / MOTORISTA' : 'DIREITA / PASSAGEIRO'}`
+        : ((Math.abs(teeX) < 0.02 && connectionSide === 'center')
+            ? 'CENTRO'
+            : (teeX < 0 ? 'ESQUERDA / MOTORISTA' : 'DIREITA / PASSAGEIRO'));
+
       const waterLabel = TextureGenerator.createDimensionSprite(
-        `💧 CAIXA D'ÁGUA EM U (${posShortLabel}): R=${radiusMm}mm / Ø${diameterMm}mm (${totalLiters} L)`,
-        `Tê 90° + Bocal Superior • Transv. 2× ${(transverseSegmentLengthM * 1000).toFixed(0)}mm • Laterais 2× ${(lateralPipeLengthM * 1000).toFixed(0)}mm`,
+        `💧 CAIXA D'ÁGUA EM U (${posShortLabel} · ${sideShortLabel}): R=${radiusMm}mm / Ø${diameterMm}mm (${totalLiters} L)`,
+        `Tê 90° + Bocal • ${isLateralInlet ? `Lateral Div. ${(lateralSegFrontM * 1000).toFixed(0)}mm / ${(lateralSegRearM * 1000).toFixed(0)}mm` : `Transv. ${(leftTransSegmentLengthM * 1000).toFixed(0)}mm / ${(rightTransSegmentLengthM * 1000).toFixed(0)}mm`}`,
         'rgba(8, 47, 73, 0.94)',
         '#38bdf8'
       );
-      waterLabel.position.set(0, yCapTopSurface + 0.16, zTransversePipe);
+
+      if (isLateralInlet) {
+        waterLabel.position.set(lateralTeeSign * pipeOffsetX, yCapTopSurface + 0.16, lateralTeeZ);
+      } else {
+        waterLabel.position.set(teeX, yCapTopSurface + 0.16, zTransversePipe);
+      }
+
       if (labelsGroup) {
         labelsGroup.add(waterLabel);
       } else {

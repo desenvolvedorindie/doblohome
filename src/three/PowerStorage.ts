@@ -54,7 +54,15 @@ export class PowerStorageBuilder {
     diameterMmInput: number = 200,
     cargoBoxEnabled: boolean = true,
     cargoBoxLengthM: number = 1.60,
-    connectionPosition: 'front' | 'rear' = 'front'
+    connectionPosition: 'front' | 'rear' = 'front',
+    connectionSide: 'left' | 'center' | 'right' = 'center',
+    teeOffsetMm: number = 0,
+    inletLocation: 'transverse' | 'lateral' = 'transverse',
+    lateralTeePosition: 'front' | 'middle' | 'rear' = 'middle',
+    lateralTeeOffsetMm: number = 0,
+    subchassisWidthInput?: number,
+    subchassisLengthInput?: number,
+    cargoBoxWidthM?: number
   ) {
     return WaterTankPipesBuilder.buildWaterTankPipes(
       targetGroup,
@@ -66,7 +74,15 @@ export class PowerStorageBuilder {
       diameterMmInput,
       cargoBoxEnabled,
       cargoBoxLengthM,
-      connectionPosition
+      connectionPosition,
+      connectionSide,
+      teeOffsetMm,
+      inletLocation,
+      lateralTeePosition,
+      lateralTeeOffsetMm,
+      subchassisWidthInput,
+      subchassisLengthInput,
+      cargoBoxWidthM
     );
   }
 }

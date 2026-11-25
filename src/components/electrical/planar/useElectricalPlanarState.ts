@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Connection,
   Edge,
@@ -20,6 +20,7 @@ import {
 } from '../../../types/electricalPlanar';
 import {
   buildApplianceTemplate,
+  buildSolarPanelDataFromPreset,
   buildSystemFixedTemplates,
   templateToNodeData
 } from '../../../utils/electricalCatalog';
@@ -35,6 +36,7 @@ import {
   normalizeBusbarNode,
   normalizeUsinaNode
 } from './planarNodeNormalizers';
+import { useDiagramHistoryAndClipboard } from '../../../hooks/useDiagramHistoryAndClipboard';
 
 export function useElectricalPlanarState() {
   const {
@@ -42,6 +44,7 @@ export function useElectricalPlanarState() {
     b2bCharger,
     usinaCharger,
     appliances,
+    panelPresets,
     flashToast
   } = useSolar();
 
@@ -55,6 +58,9 @@ export function useElectricalPlanarState() {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [toolMode, setToolMode] = useState<'pan' | 'select'>('pan');
+  const [isSpaceDown, setIsSpaceDown] = useState(false);
+  const [isGridSnapEnabled, setIsGridSnapEnabled] = useState(true);
 
   // Carrega diagrama e modelos customizados salvos no IndexedDB
   useEffect(() => {
@@ -122,12 +128,73 @@ export function useElectricalPlanarState() {
       const sysTemplates = buildSystemFixedTemplates(energyStats, b2bCharger, usinaCharger);
       const sysMap = new Map(sysTemplates.map((t) => [t.catalogId, t]));
       const appMap = new Map(appliances.map((a) => [`load_${a.id}`, a]));
+      const panelPresetMap = new Map(panelPresets.map((p) => [p.id, p]));
 
       let changed = false;
       const nextNodes = prevNodes.map((node) => {
         const d = node.data;
+        if (d.category === 'system_fixed' && d.catalogId === 'sys_solar_panels' && d.solarPanelPresetId) {
+          const preset = panelPresetMap.get(d.solarPanelPresetId);
+          if (preset) {
+            const presetData = buildSolarPanelDataFromPreset(
+              preset,
+              d.solarPanelQty ?? 1,
+              d.solarPanelWiring ?? 'parallel'
+            );
+            if (
+              d.label !== presetData.label ||
+              d.subtitle !== presetData.subtitle ||
+              d.voltage !== presetData.voltage ||
+              d.watts !== presetData.watts ||
+              d.amps !== presetData.amps
+            ) {
+              changed = true;
+              return {
+                ...node,
+                data: {
+                  ...d,
+                  label: presetData.label,
+                  subtitle: presetData.subtitle,
+                  voltage: presetData.voltage,
+                  watts: presetData.watts,
+                  amps: presetData.amps,
+                  ports: d.ports.map((p) => ({
+                    ...p,
+                    maxAmps: presetData.suggestedMaxAmps
+                  }))
+                }
+              };
+            }
+          }
+          return node;
+        }
         if (d.category === 'system_fixed' && sysMap.has(d.catalogId)) {
           const tpl = sysMap.get(d.catalogId)!;
+          if (d.catalogId === 'sys_solar_panels') {
+            const currentMode = d.solarOutputMode || (d.ports.length > 2 ? 'individual' : 'combined');
+            if (
+              d.label !== tpl.label ||
+              d.subtitle !== tpl.subtitle ||
+              d.watts !== tpl.watts ||
+              d.amps !== tpl.amps ||
+              d.voltage !== tpl.voltage
+            ) {
+              changed = true;
+              return {
+                ...node,
+                data: {
+                  ...node.data,
+                  label: tpl.label,
+                  subtitle: tpl.subtitle,
+                  voltage: tpl.voltage,
+                  watts: tpl.watts,
+                  amps: tpl.amps,
+                  solarOutputMode: currentMode
+                }
+              };
+            }
+            return node;
+          }
           const normalizedNode = normalizeUsinaNode(node);
           const portsChanged = normalizedNode !== node;
           if (
@@ -155,11 +222,14 @@ export function useElectricalPlanarState() {
           const app = appMap.get(d.catalogId);
           if (app) {
             const tpl = buildApplianceTemplate(app);
+            // Preserva a tensão configurada manualmente no diagrama (ex.: CPAP 24V, TV/Notebook 19V)
+            const effectiveVoltage = d.voltage > 0 ? d.voltage : tpl.voltage;
+            const expectedAmps = +(tpl.watts / effectiveVoltage).toFixed(1);
             if (
               d.label !== tpl.label ||
               d.subtitle !== tpl.subtitle ||
               d.watts !== tpl.watts ||
-              d.amps !== tpl.amps ||
+              d.amps !== expectedAmps ||
               d.isEnabled !== app.enabled
             ) {
               changed = true;
@@ -169,9 +239,9 @@ export function useElectricalPlanarState() {
                   ...d,
                   label: tpl.label,
                   subtitle: tpl.subtitle,
-                  voltage: tpl.voltage,
+                  voltage: effectiveVoltage,
                   watts: tpl.watts,
-                  amps: tpl.amps,
+                  amps: expectedAmps,
                   isEnabled: app.enabled
                 }
               };
@@ -195,32 +265,39 @@ export function useElectricalPlanarState() {
       setEdges((prevEdges) => recalculateDiagramEdges(nextNodes, prevEdges));
       return nextNodes;
     });
-  }, [energyStats, b2bCharger, usinaCharger, appliances, isLoaded]);
+  }, [energyStats, b2bCharger, usinaCharger, appliances, panelPresets, isLoaded]);
 
-  // Atalho Ctrl+A / Cmd+A para selecionar todos os nós e conexões do canvas
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
-        const target = e.target as HTMLElement | null;
-        if (
-          target &&
-          (target.tagName === 'INPUT' ||
-            target.tagName === 'TEXTAREA' ||
-            target.tagName === 'SELECT' ||
-            target.isContentEditable)
-        ) {
-          return;
-        }
-        e.preventDefault();
-        setNodes((prev) => prev.map((n) => ({ ...n, selected: true })));
-        setEdges((prev) => prev.map((ed) => ({ ...ed, selected: true })));
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  const {
+    canUndo,
+    canRedo,
+    hasClipboard,
+    hasSelection,
+    pushHistory,
+    undo,
+    redo,
+    copySelection,
+    cutSelection,
+    pasteClipboard,
+    selectAll,
+    handleNodeDragStart
+  } = useDiagramHistoryAndClipboard<ElectricalNodeData, ElectricalEdgeData>({
+    nodes,
+    edges,
+    setNodes,
+    setEdges,
+    selectedNodeId,
+    setSelectedNodeId,
+    setSelectedEdgeId,
+    nodeIdPrefix: 'node',
+    edgeIdPrefix: 'edge',
+    recalculateEdges: recalculateDiagramEdges,
+    flashToast
+  });
 
   const onNodesChange = useCallback((changes: NodeChange<Node<ElectricalNodeData>>[]) => {
+    if (changes.some((c) => c.type === 'remove')) {
+      pushHistory({ coalesceKey: 'remove', coalesceMs: 100 });
+    }
     setNodes((nds) => {
       const updated = applyNodeChanges(changes, nds);
       if (changes.some((c) => c.type === 'remove')) {
@@ -234,9 +311,12 @@ export function useElectricalPlanarState() {
       }
       return updated;
     });
-  }, []);
+  }, [pushHistory]);
 
   const onEdgesChange = useCallback((changes: EdgeChange<Edge<ElectricalEdgeData>>[]) => {
+    if (changes.some((c) => c.type === 'remove')) {
+      pushHistory({ coalesceKey: 'remove', coalesceMs: 100 });
+    }
     setEdges((eds) => {
       const updated = applyEdgeChanges(changes, eds);
       if (changes.some((c) => c.type === 'remove')) {
@@ -244,7 +324,7 @@ export function useElectricalPlanarState() {
       }
       return updated;
     });
-  }, [nodes]);
+  }, [nodes, pushHistory]);
 
   const isValidConnection = useCallback(
     (connection: Edge | Connection) => {
@@ -289,6 +369,7 @@ export function useElectricalPlanarState() {
         }
       };
 
+      pushHistory();
       setEdges((eds) => {
         const added = addEdge(newEdge, eds);
         return recalculateDiagramEdges(nodes, added);
@@ -296,11 +377,12 @@ export function useElectricalPlanarState() {
       setSelectedEdgeId(newId);
       setSelectedNodeId(null);
     },
-    [nodes, edgeStyle, flashToast]
+    [nodes, edgeStyle, flashToast, pushHistory]
   );
 
   const insertTemplateAt = useCallback(
     (template: ElectricalCatalogTemplate, flowPos: { x: number; y: number }) => {
+      pushHistory();
       const id = `node_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const newNode: Node<ElectricalNodeData> = {
         id,
@@ -312,11 +394,12 @@ export function useElectricalPlanarState() {
       setSelectedNodeId(id);
       setSelectedEdgeId(null);
     },
-    []
+    [pushHistory]
   );
 
   const handleUpdateNodeData = useCallback(
     (nodeId: string, updater: (prev: ElectricalNodeData) => ElectricalNodeData) => {
+      pushHistory({ coalesceKey: `node-${nodeId}`, coalesceMs: 600 });
       setNodes((prevNodes) => {
         const nextNodes = prevNodes.map((n) =>
           n.id === nodeId ? { ...n, data: updater(n.data) } : n
@@ -325,10 +408,11 @@ export function useElectricalPlanarState() {
         return nextNodes;
       });
     },
-    []
+    [pushHistory]
   );
 
   const handleDeleteNode = useCallback((nodeId: string) => {
+    pushHistory();
     setNodes((prevNodes) => {
       const nextNodes = prevNodes.filter((n) => n.id !== nodeId);
       setEdges((prevEdges) =>
@@ -340,10 +424,11 @@ export function useElectricalPlanarState() {
       return nextNodes;
     });
     setSelectedNodeId((curr) => (curr === nodeId ? null : curr));
-  }, []);
+  }, [pushHistory]);
 
   const handleUpdateEdgeData = useCallback(
     (edgeId: string, updater: (prev: ElectricalEdgeData) => ElectricalEdgeData) => {
+      pushHistory({ coalesceKey: `edge-${edgeId}`, coalesceMs: 600 });
       setEdges((prevEdges) => {
         const nextEdges = prevEdges.map((e) =>
           e.id === edgeId
@@ -359,11 +444,12 @@ export function useElectricalPlanarState() {
         return recalculateDiagramEdges(nodes, nextEdges);
       });
     },
-    [nodes, edgeStyle]
+    [nodes, edgeStyle, pushHistory]
   );
 
   const handleDeleteEdge = useCallback(
     (edgeId: string) => {
+      pushHistory();
       setEdges((prevEdges) =>
         recalculateDiagramEdges(
           nodes,
@@ -372,10 +458,11 @@ export function useElectricalPlanarState() {
       );
       setSelectedEdgeId((curr) => (curr === edgeId ? null : curr));
     },
-    [nodes]
+    [nodes, pushHistory]
   );
 
   const handleEdgeStyleChange = useCallback((nextStyle: ElectricalEdgeStyle) => {
+    pushHistory();
     setEdgeStyle(nextStyle);
     setEdges((prev) =>
       prev.map((e) => ({
@@ -383,7 +470,7 @@ export function useElectricalPlanarState() {
         data: { ...(e.data as ElectricalEdgeData), edgeStyle: nextStyle }
       }))
     );
-  }, []);
+  }, [pushHistory]);
 
   const handleClearCanvas = useCallback(() => {
     if (!confirmClear) {
@@ -391,13 +478,89 @@ export function useElectricalPlanarState() {
       setTimeout(() => setConfirmClear(false), 3000);
       return;
     }
+    pushHistory();
     setNodes([]);
     setEdges([]);
     setSelectedNodeId(null);
     setSelectedEdgeId(null);
     setConfirmClear(false);
     flashToast('🧹 Diagrama elétrico limpo');
-  }, [confirmClear, flashToast]);
+  }, [confirmClear, flashToast, pushHistory]);
+
+  const selectedNodeIds = useMemo(() => {
+    const fromNodes = nodes.filter((n) => n.selected).map((n) => n.id);
+    if (fromNodes.length > 0) return fromNodes;
+    return selectedNodeId ? [selectedNodeId] : [];
+  }, [nodes, selectedNodeId]);
+
+  const alignNodes = useCallback(
+    (
+      alignment: 'vertical-center' | 'horizontal-center' | 'distribute-vertical' | 'distribute-horizontal',
+      targetIds?: string[]
+    ) => {
+      const ids = targetIds && targetIds.length > 1 ? targetIds : selectedNodeIds;
+      if (ids.length < 2) return;
+
+      pushHistory();
+      setNodes((currentNodes) => {
+        const selected = currentNodes.filter((n) => ids.includes(n.id));
+        if (selected.length < 2) return currentNodes;
+
+        const getCenterX = (n: Node<ElectricalNodeData>) => n.position.x + ((n.measured?.width || 120) / 2);
+        const getCenterY = (n: Node<ElectricalNodeData>) => n.position.y + ((n.measured?.height || 80) / 2);
+
+        const centerXs = selected.map(getCenterX);
+        const centerYs = selected.map(getCenterY);
+
+        const avgCenterX = (Math.min(...centerXs) + Math.max(...centerXs)) / 2;
+        const avgCenterY = (Math.min(...centerYs) + Math.max(...centerYs)) / 2;
+
+        const sortedByX = [...selected].sort((a, b) => getCenterX(a) - getCenterX(b));
+        const sortedByY = [...selected].sort((a, b) => getCenterY(a) - getCenterY(b));
+
+        const minCX = Math.min(...centerXs);
+        const maxCX = Math.max(...centerXs);
+        const minCY = Math.min(...centerYs);
+        const maxCY = Math.max(...centerYs);
+
+        const updated = currentNodes.map((node) => {
+          if (!ids.includes(node.id)) return node;
+
+          const nodeW = node.measured?.width || 120;
+          const nodeH = node.measured?.height || 80;
+          let newPos = { ...node.position };
+
+          switch (alignment) {
+            case 'vertical-center':
+              newPos.x = avgCenterX - nodeW / 2;
+              break;
+            case 'horizontal-center':
+              newPos.y = avgCenterY - nodeH / 2;
+              break;
+            case 'distribute-horizontal': {
+              const spanX = maxCX - minCX;
+              const spacingX = spanX / (selected.length - 1);
+              const index = sortedByX.findIndex((n) => n.id === node.id);
+              newPos.x = minCX + index * spacingX - nodeW / 2;
+              break;
+            }
+            case 'distribute-vertical': {
+              const spanY = maxCY - minCY;
+              const spacingY = spanY / (selected.length - 1);
+              const index = sortedByY.findIndex((n) => n.id === node.id);
+              newPos.y = minCY + index * spacingY - nodeH / 2;
+              break;
+            }
+          }
+          return { ...node, position: newPos };
+        });
+
+        setEdges((prevEdges) => recalculateDiagramEdges(updated, prevEdges));
+        return updated;
+      });
+    },
+    [selectedNodeIds, pushHistory]
+  );
 
   return {
     nodes,
@@ -412,6 +575,17 @@ export function useElectricalPlanarState() {
     selectedEdgeId,
     setSelectedEdgeId,
     confirmClear,
+    canUndo,
+    canRedo,
+    hasClipboard,
+    hasSelection,
+    undo,
+    redo,
+    copySelection,
+    cutSelection,
+    pasteClipboard,
+    selectAll,
+    handleNodeDragStart,
     onNodesChange,
     onEdgesChange,
     isValidConnection,
@@ -422,6 +596,14 @@ export function useElectricalPlanarState() {
     handleUpdateEdgeData,
     handleDeleteEdge,
     handleEdgeStyleChange,
-    handleClearCanvas
+    handleClearCanvas,
+    toolMode,
+    setToolMode,
+    isSpaceDown,
+    setIsSpaceDown,
+    isGridSnapEnabled,
+    setIsGridSnapEnabled,
+    selectedNodeIds,
+    alignNodes
   };
 }

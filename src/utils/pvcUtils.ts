@@ -48,9 +48,18 @@ export interface PvcCuttingPlanResult {
   diameterMm: number;
   radiusMm: number;
   connectionPosition: 'front' | 'rear';
+  inletLocation: 'transverse' | 'lateral';
+  connectionSide: 'left' | 'center' | 'right';
+  teeOffsetMm: number;
+  lateralTeePosition: 'front' | 'middle' | 'rear';
+  lateralTeeOffsetMm: number;
   lateralPipeLengthMm: number;
   frontPipeLengthMm: number;
   transversePieceLengthMm: number;
+  transverseLeftPieceLengthMm: number;
+  transverseRightPieceLengthMm: number;
+  lateralSegFrontMm: number;
+  lateralSegRearMm: number;
   verticalNippleLengthMm: number;
   totalEffectiveLengthM: number;
   totalCapacityL: number;
@@ -139,11 +148,27 @@ function computeLinearBarPlan(
  * dos canos de PVC do reservatório d'água contínuo em U.
  */
 export function extractPvcCutStats(
-  waterTankConfig?: { enabled?: boolean; lengthMm?: number; diameterMm?: number; connectionPosition?: 'front' | 'rear' }
+  waterTankConfig?: {
+    enabled?: boolean;
+    lengthMm?: number;
+    diameterMm?: number;
+    connectionPosition?: 'front' | 'rear';
+    inletLocation?: 'transverse' | 'lateral';
+    connectionSide?: 'left' | 'center' | 'right';
+    teeOffsetMm?: number;
+    lateralTeePosition?: 'front' | 'middle' | 'rear';
+    lateralTeeOffsetMm?: number;
+  }
 ): PvcCuttingPlanResult {
   const enabled = waterTankConfig?.enabled ?? true;
   const connectionPosition: 'front' | 'rear' = waterTankConfig?.connectionPosition === 'rear' ? 'rear' : 'front';
+  const inletLocation: 'transverse' | 'lateral' = waterTankConfig?.inletLocation === 'lateral' ? 'lateral' : 'transverse';
+  const connectionSide: 'left' | 'center' | 'right' = waterTankConfig?.connectionSide || 'center';
+  const teeOffsetMm = waterTankConfig?.teeOffsetMm ?? 0;
+  const lateralTeePosition: 'front' | 'middle' | 'rear' = waterTankConfig?.lateralTeePosition || 'middle';
+  const lateralTeeOffsetMm = waterTankConfig?.lateralTeeOffsetMm ?? 0;
   const isRear = connectionPosition === 'rear';
+  const isLateralInlet = inletLocation === 'lateral';
   const BASE_MAX_MM = 2200;
   const lengthMm = Math.max(400, Math.min(BASE_MAX_MM, Math.round(waterTankConfig?.lengthMm || BASE_MAX_MM)));
   const diameterMm = Math.max(80, Math.min(350, Math.round(waterTankConfig?.diameterMm || 200)));
@@ -173,89 +198,232 @@ export function extractPvcCutStats(
   const lateralPipeLengthMm = Math.round(lateralPipeLengthM * 1000);
   const frontPipeLengthMm = Math.round(frontPipeLengthM * 1000);
 
-  // Divisões do Cano Transversal pelo Tê 90° Central e Niple Vertical entre Tê e Cap
+  // Divisões do Cano Transversal pelo Tê 90° e Niple Vertical entre Tê e Cap
   const teeRunLengthM = Math.min(0.24, radiusM * 2.2);
   const teeSocketDepthM = Math.max(0.035, radiusM * 0.35);
-  const transversePieceLengthM = Math.max(0.08, +( (frontPipeLengthM / 2) - (teeRunLengthM / 2 - teeSocketDepthM) ).toFixed(3));
-  const transversePieceLengthMm = Math.round(transversePieceLengthM * 1000);
+  const teeHalfEffectiveM = teeRunLengthM / 2 - teeSocketDepthM;
+  const minStubM = 0.04;
+  const maxOffsetM = Math.max(0, (pipeOffsetX - bendR) - teeHalfEffectiveM - minStubM);
+
+  const xElbowLeft = -pipeOffsetX + bendR;
+  const xElbowRight = pipeOffsetX - bendR;
+
+  let teeXM = 0;
+  if (teeOffsetMm !== 0) {
+    teeXM = Math.max(-maxOffsetM, Math.min(maxOffsetM, teeOffsetMm / 1000));
+  } else if (connectionSide === 'left') {
+    teeXM = -maxOffsetM;
+  } else if (connectionSide === 'right') {
+    teeXM = maxOffsetM;
+  } else {
+    teeXM = 0;
+  }
+
+  const transverseLeftPieceLengthM = isLateralInlet
+    ? frontPipeLengthM
+    : Math.max(0.04, +((teeXM - teeHalfEffectiveM) - xElbowLeft).toFixed(3));
+  const transverseRightPieceLengthM = isLateralInlet
+    ? 0
+    : Math.max(0.04, +(xElbowRight - (teeXM + teeHalfEffectiveM)).toFixed(3));
+  const transverseLeftPieceLengthMm = Math.round(transverseLeftPieceLengthM * 1000);
+  const transverseRightPieceLengthMm = Math.round(transverseRightPieceLengthM * 1000);
+  const transversePieceLengthMm = Math.round((transverseLeftPieceLengthMm + transverseRightPieceLengthMm) / 2);
+
+  // 2) Caso Lateral
+  const zEndCaps = isRear ? (zPipeStart + lateralPipeLengthM) : (zPipeStart - lateralPipeLengthM);
+  const zFrontLateral = Math.max(zPipeStart, zEndCaps);
+  const zRearLateral = Math.min(zPipeStart, zEndCaps);
+  const zMaxLateralTee = zFrontLateral - teeHalfEffectiveM - minStubM;
+  const zMinLateralTee = zRearLateral + teeHalfEffectiveM + minStubM;
+
+  let lateralTeeZ = (zFrontLateral + zRearLateral) / 2;
+  if (lateralTeeOffsetMm !== 0) {
+    lateralTeeZ = Math.max(zMinLateralTee, Math.min(zMaxLateralTee, ((zFrontLateral + zRearLateral) / 2) + lateralTeeOffsetMm / 1000));
+  } else if (lateralTeePosition === 'front') {
+    lateralTeeZ = zMaxLateralTee;
+  } else if (lateralTeePosition === 'rear') {
+    lateralTeeZ = zMinLateralTee;
+  } else {
+    lateralTeeZ = (zFrontLateral + zRearLateral) / 2;
+  }
+
+  const lateralSegFrontM = Math.max(0.04, +(zFrontLateral - (lateralTeeZ + teeHalfEffectiveM)).toFixed(3));
+  const lateralSegRearM = Math.max(0.04, +((lateralTeeZ - teeHalfEffectiveM) - zRearLateral).toFixed(3));
+  const lateralSegFrontMm = Math.round(lateralSegFrontM * 1000);
+  const lateralSegRearMm = Math.round(lateralSegRearM * 1000);
 
   // Pedacinho de cano entre o Tê e o Cap superior
   const verticalNippleLengthM = Math.max(0.08, Math.min(0.14, +(radiusM * 1.0).toFixed(3)));
   const verticalNippleLengthMm = Math.round(verticalNippleLengthM * 1000);
 
-  const totalEffectiveLengthM = +(2 * lateralLengthM + frontPipeLengthM + Math.PI * bendR).toFixed(2);
+  const totalEffectiveLengthM = +(2 * lateralLengthM + (transverseLeftPieceLengthM + transverseRightPieceLengthM) + Math.PI * bendR).toFixed(2);
   const singleLateralL = +(Math.PI * radiusDm * radiusDm * (lateralLengthM * 10)).toFixed(1);
   const frontCircuitL = +(Math.PI * radiusDm * radiusDm * ((frontPipeLengthM + Math.PI * bendR) * 10)).toFixed(1);
   const totalCapacityL = +(Math.PI * radiusDm * radiusDm * (totalEffectiveLengthM * 10)).toFixed(1);
 
   const posLabel = isRear ? 'Traseiro' : 'Dianteiro';
   const posNote = isRear ? 'traseira da van (acesso fácil pelo porta-malas)' : 'dianteira da van (frente do rack)';
+  const chosenSide = connectionSide === 'left' ? 'left' : 'right';
+  const chosenSideLabel = chosenSide === 'left' ? 'Esquerdo (Motorista)' : 'Direito (Passageiro)';
+  const otherSideLabel = chosenSide === 'left' ? 'Direito (Passageiro)' : 'Esquerdo (Motorista)';
 
-  const cutItems: PvcCutItem[] = [
-    {
-      key: 'pvc_lateral_left',
-      label: 'Cano Lateral Esquerdo (Motorista)',
-      spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
-      diameterMm,
-      lengthMm: lateralPipeLengthMm,
-      lengthM: lateralPipeLengthM,
-      qty: 1,
-      totalLengthM: lateralPipeLengthM,
-      category: 'Tubulação Longitudinal',
-      notes: 'Fixado com abraçadeiras inox na longarina interna esquerda da Doblò'
-    },
-    {
-      key: 'pvc_lateral_right',
-      label: 'Cano Lateral Direito (Passageiro)',
-      spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
-      diameterMm,
-      lengthMm: lateralPipeLengthMm,
-      lengthM: lateralPipeLengthM,
-      qty: 1,
-      totalLengthM: lateralPipeLengthM,
-      category: 'Tubulação Longitudinal',
-      notes: 'Fixado com abraçadeiras inox na longarina interna direita da Doblò'
-    },
-    {
-      key: 'pvc_transverse_left',
-      label: `Cano Transversal Esquerdo (${posLabel})`,
-      spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
-      diameterMm,
-      lengthMm: transversePieceLengthMm,
-      lengthM: transversePieceLengthM,
-      qty: 1,
-      totalLengthM: transversePieceLengthM,
-      category: 'Tubulação Transversal',
-      notes: `Conecta o joelho 90° esquerdo à bolsa esquerda do Tê central na ${posNote}`
-    },
-    {
-      key: 'pvc_transverse_right',
-      label: `Cano Transversal Direito (${posLabel})`,
-      spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
-      diameterMm,
-      lengthMm: transversePieceLengthMm,
-      lengthM: transversePieceLengthM,
-      qty: 1,
-      totalLengthM: transversePieceLengthM,
-      category: 'Tubulação Transversal',
-      notes: `Conecta o joelho 90° direito à bolsa direita do Tê central na ${posNote}`
-    },
-    {
-      key: 'pvc_vertical_nipple',
-      label: 'Extensão Vertical / Niple (Tê ao Cap)',
-      spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
-      diameterMm,
-      lengthMm: verticalNippleLengthMm,
-      lengthM: verticalNippleLengthM,
-      qty: 1,
-      totalLengthM: verticalNippleLengthM,
-      category: 'Extensão do Bocal',
-      notes: 'Pedacinho de cano que une a bolsa vertical do Tê 90° ao CAP superior onde assenta a tampinha'
-    }
-  ];
+  const sideLabel = isLateralInlet
+    ? `Cano Lateral ${chosenSideLabel} (${lateralTeePosition === 'front' ? 'Dianteira' : lateralTeePosition === 'rear' ? 'Traseira' : 'Meio'})`
+    : ((Math.abs(teeXM) < 0.02 && connectionSide === 'center')
+        ? 'Centro'
+        : (teeXM < 0 ? 'Lado Esquerdo (Motorista)' : 'Lado Direito (Passageiro)'));
+
+  let cutItems: PvcCutItem[];
+  let piecesToCut: Array<{ label: string; lengthMm: number; color: string }>;
+
+  if (isLateralInlet) {
+    cutItems = [
+      {
+        key: 'pvc_transverse',
+        label: `Cano Transversal Contínuo (${posLabel})`,
+        spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
+        diameterMm,
+        lengthMm: frontPipeLengthMm,
+        lengthM: frontPipeLengthM,
+        qty: 1,
+        totalLengthM: frontPipeLengthM,
+        category: 'Tubulação Transversal',
+        notes: `Une os 2 joelhos 90° na ${posNote} em peça única sem corte de Tê`
+      },
+      {
+        key: 'pvc_lateral_opposite',
+        label: `Cano Lateral Contínuo (${otherSideLabel})`,
+        spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
+        diameterMm,
+        lengthMm: lateralPipeLengthMm,
+        lengthM: lateralPipeLengthM,
+        qty: 1,
+        totalLengthM: lateralPipeLengthM,
+        category: 'Tubulação Longitudinal',
+        notes: `Cano lateral contínuo na longarina interna oposta da Doblò`
+      },
+      {
+        key: 'pvc_lateral_seg_front',
+        label: `Cano Lateral ${chosenSideLabel} — Trecho Dianteiro`,
+        spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
+        diameterMm,
+        lengthMm: lateralSegFrontMm,
+        lengthM: lateralSegFrontM,
+        qty: 1,
+        totalLengthM: lateralSegFrontM,
+        category: 'Tubulação Longitudinal',
+        notes: `Trecho dianteiro da lateral até a bolsa dianteira do Tê 90°`
+      },
+      {
+        key: 'pvc_lateral_seg_rear',
+        label: `Cano Lateral ${chosenSideLabel} — Trecho Traseiro`,
+        spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
+        diameterMm,
+        lengthMm: lateralSegRearMm,
+        lengthM: lateralSegRearM,
+        qty: 1,
+        totalLengthM: lateralSegRearM,
+        category: 'Tubulação Longitudinal',
+        notes: `Trecho traseiro da lateral a partir da bolsa traseira do Tê 90°`
+      },
+      {
+        key: 'pvc_vertical_nipple',
+        label: 'Extensão Vertical / Niple (Tê ao Cap)',
+        spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
+        diameterMm,
+        lengthMm: verticalNippleLengthMm,
+        lengthM: verticalNippleLengthM,
+        qty: 1,
+        totalLengthM: verticalNippleLengthM,
+        category: 'Extensão do Bocal',
+        notes: 'Pedacinho de cano que une a bolsa vertical do Tê 90° ao CAP superior onde assenta a tampinha'
+      }
+    ];
+
+    piecesToCut = [
+      { label: `Lat. ${chosenSide === 'left' ? 'Esq.' : 'Dir.'} Diant.`, lengthMm: lateralSegFrontMm, color: '#0284c7' },
+      { label: `Lat. ${chosenSide === 'left' ? 'Esq.' : 'Dir.'} Tras.`, lengthMm: lateralSegRearMm, color: '#0ea5e9' },
+      { label: `Lat. Oposta (${chosenSide === 'left' ? 'Dir.' : 'Esq.'})`, lengthMm: lateralPipeLengthMm, color: '#06b6d4' },
+      { label: `Transv. ${posLabel}`, lengthMm: frontPipeLengthMm, color: '#38bdf8' },
+      { label: 'Extensão Tê-Cap', lengthMm: verticalNippleLengthMm, color: '#a5f3fc' }
+    ];
+  } else {
+    cutItems = [
+      {
+        key: 'pvc_lateral_left',
+        label: 'Cano Lateral Esquerdo (Motorista)',
+        spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
+        diameterMm,
+        lengthMm: lateralPipeLengthMm,
+        lengthM: lateralPipeLengthM,
+        qty: 1,
+        totalLengthM: lateralPipeLengthM,
+        category: 'Tubulação Longitudinal',
+        notes: 'Fixado com abraçadeiras inox na longarina interna esquerda da Doblò'
+      },
+      {
+        key: 'pvc_lateral_right',
+        label: 'Cano Lateral Direito (Passageiro)',
+        spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
+        diameterMm,
+        lengthMm: lateralPipeLengthMm,
+        lengthM: lateralPipeLengthM,
+        qty: 1,
+        totalLengthM: lateralPipeLengthM,
+        category: 'Tubulação Longitudinal',
+        notes: 'Fixado com abraçadeiras inox na longarina interna direita da Doblò'
+      },
+      {
+        key: 'pvc_transverse_left',
+        label: `Cano Transversal Esquerdo (${posLabel})`,
+        spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
+        diameterMm,
+        lengthMm: transverseLeftPieceLengthMm,
+        lengthM: transverseLeftPieceLengthM,
+        qty: 1,
+        totalLengthM: transverseLeftPieceLengthM,
+        category: 'Tubulação Transversal',
+        notes: `Conecta o joelho 90° esquerdo ao Tê na posição ${sideLabel} (${posNote})`
+      },
+      {
+        key: 'pvc_transverse_right',
+        label: `Cano Transversal Direito (${posLabel})`,
+        spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
+        diameterMm,
+        lengthMm: transverseRightPieceLengthMm,
+        lengthM: transverseRightPieceLengthM,
+        qty: 1,
+        totalLengthM: transverseRightPieceLengthM,
+        category: 'Tubulação Transversal',
+        notes: `Conecta o joelho 90° direito ao Tê na posição ${sideLabel} (${posNote})`
+      },
+      {
+        key: 'pvc_vertical_nipple',
+        label: 'Extensão Vertical / Niple (Tê ao Cap)',
+        spec: `Tubo PVC Esgoto/Série R Ø${diameterMm} mm`,
+        diameterMm,
+        lengthMm: verticalNippleLengthMm,
+        lengthM: verticalNippleLengthM,
+        qty: 1,
+        totalLengthM: verticalNippleLengthM,
+        category: 'Extensão do Bocal',
+        notes: 'Pedacinho de cano que une a bolsa vertical do Tê 90° ao CAP superior onde assenta a tampinha'
+      }
+    ];
+
+    piecesToCut = [
+      { label: 'Lateral Esq.', lengthMm: lateralPipeLengthMm, color: '#0284c7' },
+      { label: 'Lateral Dir.', lengthMm: lateralPipeLengthMm, color: '#0ea5e9' },
+      { label: 'Transv. Esq.', lengthMm: transverseLeftPieceLengthMm, color: '#38bdf8' },
+      { label: 'Transv. Dir.', lengthMm: transverseRightPieceLengthMm, color: '#67e8f9' },
+      { label: 'Extensão Tê-Cap', lengthMm: verticalNippleLengthMm, color: '#a5f3fc' }
+    ];
+  }
 
   const totalPieces = 5;
-  const totalLinearMeters = +(2 * lateralPipeLengthM + 2 * transversePieceLengthM + verticalNippleLengthM).toFixed(2);
+  const totalLinearMeters = isLateralInlet
+    ? +(frontPipeLengthM + lateralPipeLengthM + lateralSegFrontM + lateralSegRearM + verticalNippleLengthM).toFixed(2)
+    : +(2 * lateralPipeLengthM + transverseLeftPieceLengthM + transverseRightPieceLengthM + verticalNippleLengthM).toFixed(2);
 
   const fittings: PvcFittingItem[] = [
     {
@@ -269,12 +437,12 @@ export function extractPvcCutStats(
     },
     {
       key: 'fit_tee_90',
-      label: 'Tê 90° PVC com 3 bolsas reforçadas',
+      label: `Tê 90° PVC com 3 bolsas reforçadas (${sideLabel})`,
       spec: `Tê 90° Ø${diameterMm} mm`,
       qty: 1,
       unit: 'un',
       group: '🔀 Tê 90° PVC',
-      notes: `Instalado no centro do cano transversal ${posLabel.toLowerCase()} para elevação vertical do bocal`
+      notes: `Instalado na posição ${sideLabel} do cano transversal ${posLabel.toLowerCase()} para elevação vertical do bocal`
     },
     {
       key: 'fit_cap',
@@ -334,15 +502,6 @@ export function extractPvcCutStats(
 
   const KERF = 4; // 4 mm de corte de serra
 
-  // Lista de todas as 5 peças a cortar
-  const piecesToCut = [
-    { label: 'Lateral Esq.', lengthMm: lateralPipeLengthMm, color: '#0284c7' },
-    { label: 'Lateral Dir.', lengthMm: lateralPipeLengthMm, color: '#0ea5e9' },
-    { label: 'Transv. Esq.', lengthMm: transversePieceLengthMm, color: '#38bdf8' },
-    { label: 'Transv. Dir.', lengthMm: transversePieceLengthMm, color: '#67e8f9' },
-    { label: 'Extensão Tê-Cap', lengthMm: verticalNippleLengthMm, color: '#a5f3fc' }
-  ];
-
   // Plano para Barras Comerciais de 6.000 mm (6m):
   const plan6m = computeLinearBarPlan(6000, piecesToCut, KERF);
 
@@ -354,9 +513,18 @@ export function extractPvcCutStats(
     diameterMm,
     radiusMm,
     connectionPosition,
+    inletLocation,
+    connectionSide,
+    teeOffsetMm,
+    lateralTeePosition,
+    lateralTeeOffsetMm,
     lateralPipeLengthMm,
     frontPipeLengthMm,
     transversePieceLengthMm,
+    transverseLeftPieceLengthMm,
+    transverseRightPieceLengthMm,
+    lateralSegFrontMm,
+    lateralSegRearMm,
     verticalNippleLengthMm,
     totalEffectiveLengthM,
     totalCapacityL,

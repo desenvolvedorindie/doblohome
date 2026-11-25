@@ -6,6 +6,7 @@ export * from './solar';
 export * from './fridge';
 export * from './portapotti';
 export * from './stove';
+export * from './sink';
 export * from './electricalPlanar';
 export * from './hydraulicPlanar';
 export * from './batteryPreset';
