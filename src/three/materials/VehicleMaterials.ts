@@ -3,9 +3,10 @@ import { TextureGenerator } from '../Textures';
 
 export function initVehicleMaterials(materials: Record<string, any>) {
   materials.telescopicRail = new THREE.MeshStandardMaterial({
-    color: 0xe2e8f0,
-    metalness: 0.95,
-    roughness: 0.15
+    color: 0xf8fafc,
+    metalness: 0.65,
+    roughness: 0.20,
+    side: THREE.DoubleSide
   });
 
   materials.telescopicInner = new THREE.MeshStandardMaterial({

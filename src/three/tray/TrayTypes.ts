@@ -8,6 +8,8 @@ export interface TrayDimensions {
   panelCount: number;
   trayWidth: number;
   trayLength: number;
+  panelSpacing?: number;
+  panelFrameGap?: number;
 }
 
 export interface MotionPlan {

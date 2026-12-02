@@ -27,7 +27,7 @@ export const InternalRulerHUD: React.FC = () => {
     removeRulerMeasurement
   } = useSolar();
 
-  if (viewMode !== 'internal_boxes') return null;
+  if (viewMode !== 'internal_boxes' && viewMode !== 'assembled') return null;
 
   const {
     isActive,

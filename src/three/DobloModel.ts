@@ -19,100 +19,105 @@ export class DobloVehicle {
    * Carrega o modelo 3D real da Fiat Doblò fornecido em assets/doblo.obj
    */
   loadOBJModel() {
-    const loader = new OBJLoader();
-    loader.load(
-      '/assets/doblo.obj',
-      (obj) => {
-        const scale = 0.001; // Converte mm para metros
-        const offsetX = 11424.40;
-        const offsetY = -343.13;
-        const offsetZ = 2.75;
+    try {
+      const loader = new OBJLoader();
+      loader.load(
+        '/assets/doblo.obj',
+        (obj) => {
+          const scale = 0.001; // Converte mm para metros
+          const offsetX = 11424.40;
+          const offsetY = -343.13;
+          const offsetZ = 2.75;
 
-        obj.traverse((child: any) => {
-          if (child.isMesh && child.geometry) {
-            const pos = child.geometry.attributes.position;
-            if (pos) {
-              for (let i = 0; i < pos.count; i++) {
-                const x_sk = pos.getX(i);
-                const y_sk = pos.getY(i);
-                const z_sk = pos.getZ(i);
+          obj.traverse((child: any) => {
+            if (child.isMesh && child.geometry) {
+              const pos = child.geometry.attributes.position;
+              if (pos) {
+                for (let i = 0; i < pos.count; i++) {
+                  const x_sk = pos.getX(i);
+                  const y_sk = pos.getY(i);
+                  const z_sk = pos.getZ(i);
 
-                pos.setXYZ(
-                  i,
-                  (x_sk - offsetX) * scale,
-                  (z_sk - offsetZ) * scale,
-                  -(y_sk - offsetY) * scale
-                );
+                  pos.setXYZ(
+                    i,
+                    (x_sk - offsetX) * scale,
+                    (z_sk - offsetZ) * scale,
+                    -(y_sk - offsetY) * scale
+                  );
+                }
+
+                // Inverte a ordem dos vértices/triângulos (winding) para que as normais continuem perfeitamente apontadas para fora
+                if (child.geometry.index) {
+                  const idx = child.geometry.index;
+                  for (let j = 0; j < idx.count; j += 3) {
+                    const b = idx.getX(j + 1);
+                    const c = idx.getX(j + 2);
+                    idx.setX(j + 1, c);
+                    idx.setX(j + 2, b);
+                  }
+                  idx.needsUpdate = true;
+                } else {
+                  for (let j = 0; j < pos.count; j += 3) {
+                    const x1 = pos.getX(j + 1), y1 = pos.getY(j + 1), z1 = pos.getZ(j + 1);
+                    const x2 = pos.getX(j + 2), y2 = pos.getY(j + 2), z2 = pos.getZ(j + 2);
+                    pos.setXYZ(j + 1, x2, y2, z2);
+                    pos.setXYZ(j + 2, x1, y1, z1);
+                  }
+                }
+
+                pos.needsUpdate = true;
+                child.geometry.computeVertexNormals();
+                child.geometry.computeBoundingBox();
+                child.geometry.computeBoundingSphere();
               }
 
-              // Inverte a ordem dos vértices/triângulos (winding) para que as normais continuem perfeitamente apontadas para fora
-              if (child.geometry.index) {
-                const idx = child.geometry.index;
-                for (let j = 0; j < idx.count; j += 3) {
-                  const b = idx.getX(j + 1);
-                  const c = idx.getX(j + 2);
-                  idx.setX(j + 1, c);
-                  idx.setX(j + 2, b);
-                }
-                idx.needsUpdate = true;
+              const matName = (child.name + ' ' + (child.material && child.material.name ? child.material.name : '')).toLowerCase();
+
+              if (matName.includes('glass') || matName.includes('vidro') || matName.includes('matte__a0c0c') || matName.includes('color_m09') || matName.includes('matte__ffe1e')) {
+                child.material = MaterialLibrary.materials.carGlass;
+              } else if (matName.includes('wheel') || matName.includes('roda') || matName.includes('pneu') || matName.includes('tire') || matName.includes('ferro')) {
+                child.material = MaterialLibrary.materials.tireRubber;
+              } else if (matName.includes('light') || matName.includes('farol') || matName.includes('stop') || matName.includes('vehiclelight')) {
+                child.material = new THREE.MeshStandardMaterial({
+                  color: matName.includes('stop') ? 0xdc2626 : 0xffffff,
+                  emissive: new THREE.Color(matName.includes('stop') ? 0x991b1b : 0xfef08a),
+                  emissiveIntensity: 0.45,
+                  roughness: 0.1
+                });
+              } else if (matName.includes('bumper') || matName.includes('preto') || matName.includes('matte__ff000') || matName.includes('zgara') || matName.includes('placa')) {
+                child.material = MaterialLibrary.materials.carBumper;
+              } else if (matName.includes('logo')) {
+                child.material = new THREE.MeshStandardMaterial({ color: 0x991b1b, metalness: 0.8, roughness: 0.2 });
               } else {
-                for (let j = 0; j < pos.count; j += 3) {
-                  const x1 = pos.getX(j + 1), y1 = pos.getY(j + 1), z1 = pos.getZ(j + 1);
-                  const x2 = pos.getX(j + 2), y2 = pos.getY(j + 2), z2 = pos.getZ(j + 2);
-                  pos.setXYZ(j + 1, x2, y2, z2);
-                  pos.setXYZ(j + 2, x1, y1, z1);
-                }
+                child.material = MaterialLibrary.materials.carPaint;
               }
 
-              pos.needsUpdate = true;
-              child.geometry.computeVertexNormals();
-              child.geometry.computeBoundingBox();
-              child.geometry.computeBoundingSphere();
+              child.material.side = THREE.DoubleSide;
+              child.castShadow = true;
+              child.receiveShadow = true;
             }
+          });
 
-            const matName = (child.name + ' ' + (child.material && child.material.name ? child.material.name : '')).toLowerCase();
-
-            if (matName.includes('glass') || matName.includes('vidro') || matName.includes('matte__a0c0c') || matName.includes('color_m09') || matName.includes('matte__ffe1e')) {
-              child.material = MaterialLibrary.materials.carGlass;
-            } else if (matName.includes('wheel') || matName.includes('roda') || matName.includes('pneu') || matName.includes('tire') || matName.includes('ferro')) {
-              child.material = MaterialLibrary.materials.tireRubber;
-            } else if (matName.includes('light') || matName.includes('farol') || matName.includes('stop') || matName.includes('vehiclelight')) {
-              child.material = new THREE.MeshStandardMaterial({
-                color: matName.includes('stop') ? 0xdc2626 : 0xffffff,
-                emissive: new THREE.Color(matName.includes('stop') ? 0x991b1b : 0xfef08a),
-                emissiveIntensity: 0.45,
-                roughness: 0.1
-              });
-            } else if (matName.includes('bumper') || matName.includes('preto') || matName.includes('matte__ff000') || matName.includes('zgara') || matName.includes('placa')) {
-              child.material = MaterialLibrary.materials.carBumper;
-            } else if (matName.includes('logo')) {
-              child.material = new THREE.MeshStandardMaterial({ color: 0x991b1b, metalness: 0.8, roughness: 0.2 });
-            } else {
-              child.material = MaterialLibrary.materials.carPaint;
-            }
-
-            child.material.side = THREE.DoubleSide;
-            child.castShadow = true;
-            child.receiveShadow = true;
+          while (this.group.children.length > 0) {
+            const c = this.group.children.find(ch => ch.name !== '__roof_collider');
+            if (!c) break;
+            this.group.remove(c);
+            if ((c as any).geometry) (c as any).geometry.dispose();
           }
-        });
-
-        while (this.group.children.length > 0) {
-          const c = this.group.children.find(ch => ch.name !== '__roof_collider');
-          if (!c) break;
-          this.group.remove(c);
-          if ((c as any).geometry) (c as any).geometry.dispose();
+          // O modelo 3D da Doblò está nativamente alinhado: dianteira/capô para +Z, traseira/porta-malas para -Z, motorista para +X e passageiro para -X
+          this.group.add(obj);
+          this.buildRoofRails();
+          console.log('✅ Fiat Doblò real carregada com sucesso a partir de /assets/doblo.obj!');
+        },
+        undefined,
+        (err) => {
+          console.warn('Não foi possível carregar /assets/doblo.obj, mantendo modelo procedural:', err);
+          this.buildProceduralVehicle();
         }
-        // O modelo 3D da Doblò está nativamente alinhado: dianteira/capô para +Z, traseira/porta-malas para -Z, motorista para +X e passageiro para -X
-        this.group.add(obj);
-        console.log('✅ Fiat Doblò real carregada com sucesso a partir de /assets/doblo.obj!');
-      },
-      undefined,
-      (err) => {
-        console.warn('Não foi possível carregar /assets/doblo.obj, mantendo modelo procedural:', err);
-        this.buildProceduralVehicle();
-      }
-    );
+      );
+    } catch {
+      this.buildProceduralVehicle();
+    }
   }
 
   /**
@@ -197,6 +202,101 @@ export class DobloVehicle {
     vehicleBody.add(roofSheet);
 
     this.group.add(vehicleBody);
+    this.buildRoofRails();
+  }
+
+  /**
+   * Constrói as longarinas de teto originais da Fiat Doblò.
+   * Conforme especificação:
+   * - Distância entre centros: exatamente 110cm (X = ±0.55m)
+   * - Não possui hover e não entra na lista de peças / corte (userData.ignoreHover = true, sem isBar)
+   */
+  buildRoofRails() {
+    const existing = this.group.getObjectByName('DobloRoofRailsGroup');
+    if (existing) {
+      this.group.remove(existing);
+    }
+
+    const railsGroup = new THREE.Group();
+    railsGroup.name = 'DobloRoofRailsGroup';
+
+    const railMat = new THREE.MeshStandardMaterial({
+      color: 0x1c2026,
+      metalness: 0.70,
+      roughness: 0.35,
+      name: 'DobloRoofRailMaterial'
+    });
+
+    const railRadius = 0.016; // Tubo com 32mm de diâmetro (raio 16mm)
+    const railLength = 1.75;  // Encurtado em 30cm (de 2.05m para 1.75m)
+    const centerZ = -1.075;   // Deslocado 30cm mais para trás (de -0.775 para -1.075: vai de z = -1.95 até z = -0.20)
+    const railY = 1.855;      // Posicionado rente ao teto da Doblò (lataria do teto em y ≈ 1.80m)
+
+    // A distância entre os pontos centrais das longarinas é de exatamente 110cm (±0.55m do eixo X)
+    const longarinaX = 0.55;
+    const sides = [-longarinaX, longarinaX];
+
+    sides.forEach(x => {
+      // 1. Tubo Longitudinal Principal
+      const tubeGeo = new THREE.CylinderGeometry(railRadius, railRadius, railLength, 20);
+      tubeGeo.rotateX(Math.PI / 2);
+      const tubeMesh = new THREE.Mesh(tubeGeo, railMat);
+      tubeMesh.position.set(x, railY, centerZ);
+      tubeMesh.castShadow = true;
+      tubeMesh.receiveShadow = true;
+      tubeMesh.name = 'DobloRoofRail';
+      tubeMesh.userData = { isVehiclePart: true, ignoreHover: true };
+      railsGroup.add(tubeMesh);
+
+      // 2. Ponteiras Aerodinâmicas Arredondadas (Dianteira e Traseira)
+      const capGeo = new THREE.SphereGeometry(railRadius, 16, 16);
+
+      const frontCap = new THREE.Mesh(capGeo, railMat);
+      frontCap.position.set(x, railY, centerZ + railLength / 2);
+      frontCap.castShadow = true;
+      frontCap.name = 'DobloRoofRail';
+      frontCap.userData = { isVehiclePart: true, ignoreHover: true };
+      railsGroup.add(frontCap);
+
+      const rearCap = new THREE.Mesh(capGeo, railMat);
+      rearCap.position.set(x, railY, centerZ - railLength / 2);
+      rearCap.castShadow = true;
+      rearCap.name = 'DobloRoofRail';
+      rearCap.userData = { isVehiclePart: true, ignoreHover: true };
+      railsGroup.add(rearCap);
+
+      // 3. Sapatas / Pedestais de Apoio ao Teto (Apenas 2 pilares: Dianteiro e Traseiro)
+      const pedestalZPositions = [
+        centerZ + railLength / 2 - 0.08, // Dianteiro: z ~ +0.02
+        centerZ - railLength / 2 + 0.08  // Traseiro: z ~ -1.57
+      ];
+
+      const pedestalH = 0.055; // Altura do pedestal assentando perfeitamente sobre o teto (1.855 - 0.055 = 1.80m)
+      const pedestalY = railY - pedestalH / 2;
+
+      pedestalZPositions.forEach(pz => {
+        // Pedestal em formato aerodinâmico cônico
+        const pedGeo = new THREE.CylinderGeometry(railRadius * 1.1, railRadius * 1.5, pedestalH, 16);
+        const pedMesh = new THREE.Mesh(pedGeo, railMat);
+        pedMesh.position.set(x, pedestalY, pz);
+        pedMesh.castShadow = true;
+        pedMesh.receiveShadow = true;
+        pedMesh.name = 'DobloRoofRail';
+        pedMesh.userData = { isVehiclePart: true, ignoreHover: true };
+        railsGroup.add(pedMesh);
+
+        // Sapata / base de fixação de vedação no teto
+        const footPadGeo = new THREE.CylinderGeometry(railRadius * 1.7, railRadius * 2.0, 0.015, 16);
+        const footPadMesh = new THREE.Mesh(footPadGeo, railMat);
+        footPadMesh.position.set(x, railY - pedestalH, pz);
+        footPadMesh.castShadow = true;
+        footPadMesh.name = 'DobloRoofRail';
+        footPadMesh.userData = { isVehiclePart: true, ignoreHover: true };
+        railsGroup.add(footPadMesh);
+      });
+    });
+
+    this.group.add(railsGroup);
   }
 
   addWheel(parent: THREE.Group, x: number, y: number, z: number) {

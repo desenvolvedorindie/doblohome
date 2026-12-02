@@ -7,25 +7,65 @@ import {
   BarMeasurementData,
   HumanFigureGender,
   HumanFigureItem,
-  DEFAULT_HUMAN_FIGURES
+  DEFAULT_HUMAN_FIGURES,
+  SavedConfig
 } from '../../types';
 import { CollisionSummary } from '../../three/CollisionChecker';
 import { FloatingSummary } from '../../three/FloatingChecker';
 import { dbSet } from '../../data/db';
+import { ActiveModalId } from './SolarContextTypes';
+import { getSavedConfigSync } from './SolarPersistence';
 
 export function useViewAndInspectionActions(
   sceneManager: any,
   flashToast: (msg: string) => void,
   isDbLoaded: boolean,
   isolatedBoxId: string | null,
-  setIsolatedBoxId: (id: string | null) => void
+  setIsolatedBoxId: (id: string | null) => void,
+  saveConfig?: (overrides?: Partial<SavedConfig>) => void
 ) {
-  const [isVehicleVisible, setIsVehicleVisible] = useState<boolean>(true);
-  const [vehicleOpacity, setVehicleOpacityState] = useState<number>(1.0);
-  const [isDimensionsVisible, setIsDimensionsVisible] = useState<boolean>(true);
+  const initialCfg = getSavedConfigSync();
+
+  const [isVehicleVisible, setIsVehicleVisible] = useState<boolean>(() => {
+    return initialCfg?.isVehicleVisible !== undefined ? initialCfg.isVehicleVisible : true;
+  });
+  const [isPanelsVisible, setIsPanelsVisibleState] = useState<boolean>(() => {
+    return initialCfg?.isPanelsVisible !== undefined ? initialCfg.isPanelsVisible : true;
+  });
+  const [isCargoBoxVisible, setIsCargoBoxVisibleState] = useState<boolean>(() => {
+    return initialCfg?.isCargoBoxVisible !== undefined ? initialCfg.isCargoBoxVisible : true;
+  });
+  const [isWaterTankVisible, setIsWaterTankVisibleState] = useState<boolean>(() => {
+    return initialCfg?.isWaterTankVisible !== undefined ? initialCfg.isWaterTankVisible : true;
+  });
+  const [isBaseRackVisible, setIsBaseRackVisibleState] = useState<boolean>(() => {
+    return initialCfg?.isBaseRackVisible !== undefined ? initialCfg.isBaseRackVisible : true;
+  });
+  const [isTraysVisible, setIsTraysVisibleState] = useState<boolean>(() => {
+    return initialCfg?.isTraysVisible !== undefined ? initialCfg.isTraysVisible : true;
+  });
+  const [isRailsVisible, setIsRailsVisibleState] = useState<boolean>(() => {
+    return initialCfg?.isRailsVisible !== undefined ? initialCfg.isRailsVisible : true;
+  });
+  const [isAwningVisible, setIsAwningVisibleState] = useState<boolean>(() => {
+    return initialCfg?.isAwningVisible !== undefined ? initialCfg.isAwningVisible : true;
+  });
+  const [isCorkVisible, setIsCorkVisibleState] = useState<boolean>(() => {
+    return initialCfg?.isCorkVisible !== undefined ? initialCfg.isCorkVisible : true;
+  });
+  const [vehicleOpacity, setVehicleOpacityState] = useState<number>(() => {
+    return initialCfg?.vehicleOpacity !== undefined ? initialCfg.vehicleOpacity : 1.0;
+  });
+  const [isDimensionsVisible, setIsDimensionsVisible] = useState<boolean>(() => {
+    return initialCfg?.isDimensionsVisible !== undefined ? initialCfg.isDimensionsVisible : false;
+  });
   const [isChainVisible, setIsChainVisible] = useState<boolean>(false);
-  const [isTransparent, setIsTransparent] = useState<boolean>(false);
-  const [isSoundEnabled, setIsSoundEnabled] = useState<boolean>(true);
+  const [isTransparent, setIsTransparent] = useState<boolean>(() => {
+    return initialCfg?.isTransparent !== undefined ? initialCfg.isTransparent : false;
+  });
+  const [isSoundEnabled, setIsSoundEnabled] = useState<boolean>(() => {
+    return initialCfg?.isSoundEnabled !== undefined ? initialCfg.isSoundEnabled : true;
+  });
   const [isAutoAnimating, setIsAutoAnimating] = useState<boolean>(false);
   const [viewMode, setViewModeState] = useState<ViewMode>('assembled');
 
@@ -136,16 +176,23 @@ export function useViewAndInspectionActions(
   const toggleHumanFigure = () => {
     const next = !humanFigureVisible;
     setHumanFigureVisibleState(next);
-    if (sceneManager?.humanFigure) sceneManager.humanFigure.setVisible(next);
+    if (sceneManager) {
+      if (typeof (sceneManager as any).setHumanFigureVisible === 'function') {
+        (sceneManager as any).setHumanFigureVisible(next);
+      } else if (sceneManager.humanFigure) {
+        sceneManager.humanFigure.setVisible(next);
+      }
+    }
   };
 
   // Sincroniza bonecos com a cena 3D sempre que o SceneManager estiver pronto
   useEffect(() => {
     if (sceneManager?.humanFigure) {
       sceneManager.humanFigure.setFigures(humanFigures);
-      sceneManager.humanFigure.setVisible(humanFigureVisible);
+      const shouldBeVisible = humanFigureVisible && viewMode === 'assembled';
+      sceneManager.humanFigure.setVisible(shouldBeVisible);
     }
-  }, [sceneManager, humanFigures, humanFigureVisible]);
+  }, [sceneManager, humanFigures, humanFigureVisible, viewMode]);
   const [partsFilter, setPartsFilterState] = useState<PartsGroupFilter>(() => {
     try {
       const saved = localStorage.getItem('doblo_parts_filter');
@@ -157,11 +204,13 @@ export function useViewAndInspectionActions(
   });
   const [activeCameraPreset, setActiveCameraPreset] = useState<CameraPreset>('iso');
   const [isQuadView, setIsQuadViewState] = useState<boolean>(false);
-  const [isTechnicalDrawing, setIsTechnicalDrawingState] = useState<boolean>(false);
+  const [isTechnicalDrawing, setIsTechnicalDrawingState] = useState<boolean>(() => {
+    return initialCfg?.isWireframe !== undefined ? initialCfg.isWireframe : false;
+  });
   const [rackLayerMask, setRackLayerMaskState] = useState<RackLayerMask>('all');
   const [sunHour, setSunHourState] = useState<number>(12.0);
 
-  const [activeModal, setActiveModal] = useState<'loads' | 'battery' | 'mppt' | 'bom' | 'b2b' | 'usina' | 'panel-presets' | 'cargo-presets' | 'fridge-presets' | 'portapotti-presets' | 'stove-presets' | 'battery-presets' | 'mppt-presets' | 'b2b-presets' | 'help' | 'about' | null>(null);
+  const [activeModal, setActiveModal] = useState<ActiveModalId>(null);
   const [hoveredBar, setHoveredBar] = useState<BarMeasurementData | null>(null);
   const [hoverPos, setHoverPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [soloBar, setSoloBarState] = useState<BarMeasurementData | null>(null);
@@ -180,11 +229,125 @@ export function useViewAndInspectionActions(
     const next = !isVehicleVisible;
     setIsVehicleVisible(next);
     if (sceneManager) sceneManager.vehicle.setVisible(next);
+    saveConfig?.({ isVehicleVisible: next });
+  };
+
+  const setPanelsVisible = (visible: boolean) => {
+    setIsPanelsVisibleState(visible);
+    if (sceneManager?.solarSystem?.setPanelsVisible) {
+      sceneManager.solarSystem.setPanelsVisible(visible);
+    }
+    saveConfig?.({ isPanelsVisible: visible });
+  };
+
+  const togglePanels = () => {
+    const next = !isPanelsVisible;
+    setPanelsVisible(next);
+    flashToast(next ? '☀️ Placas Solares visíveis' : '👁️ Placas Solares ocultadas (inspeção das bandejas)');
+  };
+
+  const setCargoBoxVisible = (visible: boolean) => {
+    setIsCargoBoxVisibleState(visible);
+    if (sceneManager?.solarSystem?.setCargoBoxVisible) {
+      sceneManager.solarSystem.setCargoBoxVisible(visible);
+    }
+    saveConfig?.({ isCargoBoxVisible: visible });
+  };
+
+  const toggleCargoBoxVisibility = () => {
+    const next = !isCargoBoxVisible;
+    setCargoBoxVisible(next);
+    flashToast(next ? '📦 Baú de Teto visível' : '👁️ Baú de Teto ocultado (inspeção interna/teto)');
+  };
+
+  const setWaterTankVisible = (visible: boolean) => {
+    setIsWaterTankVisibleState(visible);
+    if (sceneManager?.solarSystem?.setWaterTankVisible) {
+      sceneManager.solarSystem.setWaterTankVisible(visible);
+    }
+    saveConfig?.({ isWaterTankVisible: visible });
+  };
+
+  const toggleWaterTankVisibility = () => {
+    const next = !isWaterTankVisible;
+    setWaterTankVisible(next);
+    flashToast(next ? '💧 Tubulação PVC e Água visíveis' : '👁️ Tubulação PVC e Água ocultadas');
+  };
+
+  const setBaseRackVisible = (visible: boolean) => {
+    setIsBaseRackVisibleState(visible);
+    if (sceneManager?.solarSystem?.setBaseRackVisible) {
+      sceneManager.solarSystem.setBaseRackVisible(visible);
+    }
+    saveConfig?.({ isBaseRackVisible: visible });
+  };
+
+  const toggleBaseRackVisibility = () => {
+    const next = !isBaseRackVisible;
+    setBaseRackVisible(next);
+    flashToast(next ? '🔩 Rack Base e Subchassi visíveis' : '👁️ Rack Base e Subchassi ocultados');
+  };
+
+  const setTraysVisible = (visible: boolean) => {
+    setIsTraysVisibleState(visible);
+    if (sceneManager?.solarSystem?.setTraysVisible) {
+      sceneManager.solarSystem.setTraysVisible(visible);
+    }
+    saveConfig?.({ isTraysVisible: visible });
+  };
+
+  const toggleTraysVisibility = () => {
+    const next = !isTraysVisible;
+    setTraysVisible(next);
+    flashToast(next ? '🗄️ Bandejas Solares visíveis' : '👁️ Bandejas Solares ocultadas');
+  };
+
+  const setAwningVisible = (visible: boolean) => {
+    setIsAwningVisibleState(visible);
+    if (sceneManager?.solarSystem?.setAwningVisible) {
+      sceneManager.solarSystem.setAwningVisible(visible);
+    }
+    saveConfig?.({ isAwningVisible: visible });
+  };
+
+  const toggleAwningVisibility = () => {
+    const next = !isAwningVisible;
+    setAwningVisible(next);
+    flashToast(next ? '⛺ Toldo Retrátil visível' : '👁️ Toldo Retrátil ocultado');
+  };
+
+  const setCorkVisible = (visible: boolean) => {
+    setIsCorkVisibleState(visible);
+    if (sceneManager?.solarSystem?.setCorkVisible) {
+      sceneManager.solarSystem.setCorkVisible(visible);
+    }
+    saveConfig?.({ isCorkVisible: visible });
+  };
+
+  const toggleCorkVisibility = () => {
+    const next = !isCorkVisible;
+    setCorkVisible(next);
+    flashToast(next ? '🪵 Filetes de Cortiça visíveis' : '👁️ Filetes de Cortiça ocultados');
+  };
+
+  const setRailsVisible = (visible: boolean) => {
+    setIsRailsVisibleState(visible);
+    if (sceneManager?.solarSystem?.setRailsVisible) {
+      sceneManager.solarSystem.setRailsVisible(visible);
+    }
+    saveConfig?.({ isRailsVisible: visible });
+  };
+
+  const toggleRailsVisibility = () => {
+    const next = !isRailsVisible;
+    setRailsVisible(next);
+    flashToast(next ? '🛤️ Trilhos e Guias visíveis' : '👁️ Trilhos e Guias ocultados');
   };
 
   const setVehicleOpacity = (op: number) => {
     setVehicleOpacityState(op);
     if (sceneManager) sceneManager.setVehicleOpacity(op);
+    saveConfig?.({ vehicleOpacity: op });
   };
 
   const setDimensionsVisible = (visible: boolean) => {
@@ -196,6 +359,7 @@ export function useViewAndInspectionActions(
         sceneManager.solarSystem.setDimensionsVisible(visible);
       }
     }
+    saveConfig?.({ isDimensionsVisible: visible });
   };
 
   const toggleDimensions = () => {
@@ -212,12 +376,14 @@ export function useViewAndInspectionActions(
     const next = !isTransparent;
     setIsTransparent(next);
     if (sceneManager) sceneManager.solarSystem.setUpperTransparency(next);
+    saveConfig?.({ isTransparent: next });
   };
 
   const toggleSound = () => {
     const next = !isSoundEnabled;
     setIsSoundEnabled(next);
     if (sceneManager) sceneManager.audio.toggleSound(next);
+    saveConfig?.({ isSoundEnabled: next });
   };
 
   const toggleAutoAnim = () => {
@@ -241,12 +407,14 @@ export function useViewAndInspectionActions(
     const next = !isTechnicalDrawing;
     setIsTechnicalDrawingState(next);
     if (sceneManager) sceneManager.setTechnicalDrawing(next);
+    saveConfig?.({ isWireframe: next });
     flashToast(next ? '📐 Modo Desenho Técnico CAD ativado (arestas das caixas sem diagonais)' : '🎨 Modo Sólido restaurado');
   };
 
   const setTechnicalDrawing = (enabled: boolean) => {
     setIsTechnicalDrawingState(enabled);
     if (sceneManager) sceneManager.setTechnicalDrawing(enabled);
+    saveConfig?.({ isWireframe: enabled });
   };
 
   const toggleWireframe = toggleTechnicalDrawing;
@@ -273,7 +441,7 @@ export function useViewAndInspectionActions(
     if (sceneManager) sceneManager.takeScreenshot();
   };
 
-  const openModal = (modal: 'loads' | 'battery' | 'mppt' | 'bom' | 'b2b' | 'usina' | 'panel-presets' | 'cargo-presets' | 'fridge-presets' | 'portapotti-presets' | 'stove-presets' | 'battery-presets' | 'mppt-presets' | 'b2b-presets' | 'help' | 'about' | null) => {
+  const openModal = (modal: ActiveModalId) => {
     setActiveModal(modal);
   };
 
@@ -322,13 +490,19 @@ export function useViewAndInspectionActions(
       sceneManager.setViewMode(mode, isVehicleVisible);
       if (mode === 'internal_boxes') {
         flashToast('📦 Modo 1: Caixas Internas (Grid & Armazenadores Camper)');
+      } else if (mode === 'assembled') {
+        flashToast('🚐 Modo 2: Doblò + Estrutura Solar Completa');
       } else if (mode === 'bars_lineup') {
         const total = sceneManager.barsLineupGroup.userData.totalBars || 0;
         flashToast(`📏 Modo 3: Bancada de Peças (${total} peças alinhadas)`);
+      } else if (mode === 'technical_drawing') {
+        flashToast('📐 Modo 4: Prancha de Desenho Técnico Mecânico 2D (Folha ABNT)');
       } else if (mode === 'electrical_planar') {
-        flashToast('⚡ Modo 4: Planejamento Elétrico Planar (2D)');
+        flashToast('⚡ Modo 5: Planejamento Elétrico Planar (2D)');
       } else if (mode === 'hydraulic_planar') {
-        flashToast('💧 Modo 5: Planejamento Hidráulico Planar (2D)');
+        flashToast('💧 Modo 6: Planejamento Hidráulico Planar (2D)');
+      } else if (mode === 'weights') {
+        flashToast('⚖️ Modo 7: Balanço de Peso Total e Distribuição de Carga');
       } else {
         flashToast('🚐 Modo 2: Doblò + Estrutura Solar Completa');
       }
@@ -371,6 +545,38 @@ export function useViewAndInspectionActions(
   return {
     isVehicleVisible,
     setIsVehicleVisible,
+    isPanelsVisible,
+    setIsPanelsVisibleState,
+    setPanelsVisible,
+    togglePanels,
+    isCargoBoxVisible,
+    setIsCargoBoxVisibleState,
+    setCargoBoxVisible,
+    toggleCargoBoxVisibility,
+    isWaterTankVisible,
+    setIsWaterTankVisibleState,
+    setWaterTankVisible,
+    toggleWaterTankVisibility,
+    isBaseRackVisible,
+    setIsBaseRackVisibleState,
+    setBaseRackVisible,
+    toggleBaseRackVisibility,
+    isTraysVisible,
+    setIsTraysVisibleState,
+    setTraysVisible,
+    toggleTraysVisibility,
+    isRailsVisible,
+    setIsRailsVisibleState,
+    setRailsVisible,
+    toggleRailsVisibility,
+    isAwningVisible,
+    setIsAwningVisibleState,
+    setAwningVisible,
+    toggleAwningVisibility,
+    isCorkVisible,
+    setIsCorkVisibleState,
+    setCorkVisible,
+    toggleCorkVisibility,
     vehicleOpacity,
     setVehicleOpacity,
     isDimensionsVisible,

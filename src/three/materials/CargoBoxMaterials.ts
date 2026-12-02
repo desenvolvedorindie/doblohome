@@ -59,15 +59,15 @@ export function initCargoBoxMaterials(materials: Record<string, any>) {
   });
 
   materials.stainlessHinge = new THREE.MeshStandardMaterial({
-    color: 0xd1d5db, // Dobradiça industrial aço inox 304 escovado
-    metalness: 0.94,
+    color: 0xf1f5f9, // Dobradiça industrial aço inox 304 escovado claro
+    metalness: 0.65,
     roughness: 0.22,
-    envMapIntensity: 1.5
+    envMapIntensity: 1.3
   });
 
   materials.toggleClamp = new THREE.MeshStandardMaterial({
-    color: 0xcfd8dc, // Corpo de aço zincado do fecho rápido
-    metalness: 0.90,
+    color: 0xf1f5f9, // Corpo de aço zincado claro do fecho rápido
+    metalness: 0.65,
     roughness: 0.22
   });
 

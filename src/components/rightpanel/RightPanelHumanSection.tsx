@@ -1,7 +1,13 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { useRackWeightAndHeight } from './useRackWeightAndHeight';
-import { PersonStandingIcon, PlusIcon, Trash2Icon } from '../layout/IdeIcons';
+import {
+  PersonStandingIcon,
+  PlusIcon,
+  Trash2Icon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+} from '../layout/IdeIcons';
 import { HumanFigureGender, HumanFigureItem } from '../../types';
 
 interface GenderOption {
@@ -62,6 +68,40 @@ export const RightPanelHumanSection: React.FC = () => {
 
   const dobloRoofH = rackHeightStats?.vehicleBaseHeightM ?? 1.84;
   const totalRackH = rackHeightStats?.totalVehicleHeightM ?? 2.20;
+
+  // Estado dos acordeões por ID de boneco (recolhidos por padrão para economizar espaço vertical)
+  const [expandedFigureIds, setExpandedFigureIds] = useState<Record<string, boolean>>({});
+  const prevCountRef = useRef(humanFigures.length);
+
+  // Auto-expandir novo boneco quando for adicionado
+  useEffect(() => {
+    if (humanFigures.length > prevCountRef.current) {
+      const lastFig = humanFigures[humanFigures.length - 1];
+      if (lastFig) {
+        setExpandedFigureIds((prev) => ({ ...prev, [lastFig.id]: true }));
+      }
+    }
+    prevCountRef.current = humanFigures.length;
+  }, [humanFigures]);
+
+  const toggleExpand = (id: string) => {
+    setExpandedFigureIds((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
+
+  const expandAll = () => {
+    const all: Record<string, boolean> = {};
+    humanFigures.forEach((f) => {
+      all[f.id] = true;
+    });
+    setExpandedFigureIds(all);
+  };
+
+  const collapseAll = () => {
+    setExpandedFigureIds({});
+  };
 
   return (
     <div className="expansion-widget-section" style={{ marginBottom: '8px' }}>
@@ -141,32 +181,98 @@ export const RightPanelHumanSection: React.FC = () => {
         </div>
       )}
 
+      {/* Ações em lote: Expandir / Recolher todos (quando houver bonecos) */}
+      {humanFigures.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '6px',
+            padding: '0 2px',
+          }}
+        >
+          <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+            Propriedades dos bonecos:
+          </span>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <button
+              type="button"
+              onClick={expandAll}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#38bdf8',
+                cursor: 'pointer',
+                fontSize: '10px',
+                padding: '1px 4px',
+                textDecoration: 'underline',
+              }}
+            >
+              Expandir todos
+            </button>
+            <span style={{ color: 'rgba(255, 255, 255, 0.2)', fontSize: '10px' }}>•</span>
+            <button
+              type="button"
+              onClick={collapseAll}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--text-muted)',
+                cursor: 'pointer',
+                fontSize: '10px',
+                padding: '1px 4px',
+                textDecoration: 'underline',
+              }}
+            >
+              Recolher todos
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Lista de Bonecos Ativos */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {humanFigures.map((fig: HumanFigureItem, idx: number) => {
           const type = fig.type || 'man';
           const genderOpt = GENDER_OPTIONS.find((g) => g.type === type) || GENDER_OPTIONS[0];
           const limits = LIMITS_BY_TYPE[type];
           const presets = PRESETS_BY_TYPE[type];
           const diffRoof = +(fig.heightM - dobloRoofH).toFixed(2);
+          const isExpanded = Boolean(expandedFigureIds[fig.id]);
 
           return (
             <div
               key={fig.id}
               style={{
                 background: 'rgba(15, 23, 42, 0.70)',
-                border: `1px solid ${genderOpt.color}40`,
+                border: `1px solid ${isExpanded ? genderOpt.color + '60' : genderOpt.color + '30'}`,
                 borderRadius: '8px',
-                padding: '10px 12px',
+                padding: isExpanded ? '10px 12px' : '8px 10px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '8px',
+                gap: isExpanded ? '8px' : '0px',
                 position: 'relative',
+                transition: 'all 0.2s ease',
               }}
             >
-              {/* Header do Card do Boneco */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              {/* Header do Card do Boneco (clicável para expandir/recolher) */}
+              <div
+                onClick={() => toggleExpand(fig.id)}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                  padding: '2px 0',
+                }}
+                title={isExpanded ? 'Clique para recolher propriedades' : 'Clique para expandir propriedades'}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span style={{ color: genderOpt.color, display: 'flex', alignItems: 'center' }}>
+                    {isExpanded ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
+                  </span>
                   <span style={{ fontSize: '15px' }}>{genderOpt.icon}</span>
                   <span
                     style={{
@@ -179,162 +285,221 @@ export const RightPanelHumanSection: React.FC = () => {
                     #{idx + 1} {genderOpt.label}
                   </span>
                   <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-                    (Posição {idx === 0 ? 'Frente' : idx === 1 ? 'Meio' : 'Atrás'})
+                    ({idx === 0 ? 'Frente' : idx === 1 ? 'Meio' : 'Atrás'})
                   </span>
                 </div>
 
-                {/* Botão de Exclusão (ativo apenas se tiver mais de 1) */}
-                {humanFigures.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeHumanFigure(fig.id)}
-                    title={`Remover boneco #${idx + 1}`}
-                    style={{
-                      background: 'rgba(239, 68, 68, 0.15)',
-                      border: '1px solid rgba(239, 68, 68, 0.3)',
-                      borderRadius: '4px',
-                      color: '#f87171',
-                      cursor: 'pointer',
-                      padding: '3px 6px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      fontSize: '10px',
-                    }}
-                  >
-                    <Trash2Icon size={12} />
-                    <span>Remover</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Seletor de Tipo (Homem / Mulher / Criança) */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '4px' }}>
-                {GENDER_OPTIONS.map((g) => {
-                  const isSelected = type === g.type;
-                  return (
-                    <button
-                      key={g.type}
-                      type="button"
-                      onClick={() => updateHumanFigure(fig.id, { type: g.type })}
-                      style={{
-                        padding: '4px 6px',
-                        fontSize: '10.5px',
-                        fontWeight: isSelected ? 700 : 500,
-                        borderRadius: '5px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '4px',
-                        background: isSelected ? g.bgActive : 'rgba(30, 41, 59, 0.6)',
-                        border: `1px solid ${isSelected ? g.color : 'rgba(255, 255, 255, 0.08)'}`,
-                        color: isSelected ? g.color : 'var(--text-muted)',
-                        transition: 'all 0.15s ease',
-                      }}
-                    >
-                      <span>{g.icon}</span>
-                      <span>{g.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Ajuste de Altura */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '2px' }}>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Altura configurada:</span>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  {/* Pílula com Altura Configurada */}
                   <span
                     style={{
-                      fontSize: '15px',
-                      fontWeight: 800,
-                      color: '#f8fafc',
+                      fontSize: '11px',
                       fontFamily: 'var(--font-mono)',
+                      fontWeight: 700,
+                      color: '#f8fafc',
+                      background: 'rgba(30, 41, 59, 0.8)',
+                      border: `1px solid ${genderOpt.color}40`,
+                      borderRadius: '4px',
+                      padding: '1px 6px',
                     }}
                   >
-                    {fig.heightM.toFixed(2)}
+                    {fig.heightM.toFixed(2)} m
                   </span>
-                  <span style={{ fontSize: '11px', color: '#94a3b8' }}>m</span>
-                  <span style={{ fontSize: '10px', color: '#64748b' }}>
-                    ({Math.round(fig.heightM * 100)} cm)
-                  </span>
-                </div>
-              </div>
 
-              {/* Slider de Altura */}
-              <input
-                type="range"
-                className="custom-slider"
-                min={limits.min}
-                max={limits.max}
-                step="0.01"
-                value={fig.heightM}
-                onChange={(e) => updateHumanFigure(fig.id, { heightM: parseFloat(e.target.value) })}
-                title={`Ajuste de altura (${limits.min}m a ${limits.max}m)`}
-              />
+                  {/* Botão de Expandir / Recolher */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleExpand(fig.id);
+                    }}
+                    style={{
+                      background: isExpanded ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+                      border: `1px solid ${isExpanded ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.1)'}`,
+                      borderRadius: '4px',
+                      color: isExpanded ? '#38bdf8' : 'var(--text-muted)',
+                      cursor: 'pointer',
+                      padding: '2px 6px',
+                      fontSize: '9.5px',
+                      fontWeight: 600,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                    }}
+                  >
+                    <span>{isExpanded ? 'Recolher' : 'Propriedades'}</span>
+                  </button>
 
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  fontSize: '9.5px',
-                  color: 'var(--text-muted)',
-                }}
-              >
-                <span>{limits.min.toFixed(2)} m</span>
-                <span style={{ color: genderOpt.color }}>
-                  {type === 'child' ? '1.15m' : type === 'woman' ? '1.65m' : '1.75m'} (Média)
-                </span>
-                <span>{limits.max.toFixed(2)} m</span>
-              </div>
-
-              {/* Presets Rápidos Específicos por Tipo */}
-              <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap', marginTop: '2px' }}>
-                {presets.map((p) => {
-                  const isSelected = Math.abs(fig.heightM - p.value) < 0.005;
-                  return (
+                  {/* Botão de Exclusão (ativo apenas se tiver mais de 1) */}
+                  {humanFigures.length > 1 && (
                     <button
-                      key={p.label}
                       type="button"
-                      className={`cam-btn ${isSelected ? 'active' : ''}`}
-                      style={{
-                        flex: '1 1 auto',
-                        minWidth: '48px',
-                        padding: '3px 4px',
-                        fontSize: '9.5px',
-                        borderRadius: '4px',
-                        background: isSelected ? genderOpt.bgActive : 'rgba(30, 41, 59, 0.7)',
-                        borderColor: isSelected ? genderOpt.color : '#334155',
-                        color: isSelected ? genderOpt.color : '#cbd5e1',
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeHumanFigure(fig.id);
                       }}
-                      onClick={() => updateHumanFigure(fig.id, { heightM: p.value })}
+                      title={`Remover boneco #${idx + 1}`}
+                      style={{
+                        background: 'rgba(239, 68, 68, 0.15)',
+                        border: '1px solid rgba(239, 68, 68, 0.3)',
+                        borderRadius: '4px',
+                        color: '#f87171',
+                        cursor: 'pointer',
+                        padding: '3px 6px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontSize: '10px',
+                      }}
                     >
-                      {p.label}
+                      <Trash2Icon size={12} />
+                      <span>Remover</span>
                     </button>
-                  );
-                })}
-              </div>
-
-              {/* Comparativo de Referência com a Doblò */}
-              <div
-                style={{
-                  borderTop: '1px solid rgba(255, 255, 255, 0.06)',
-                  paddingTop: '5px',
-                  marginTop: '2px',
-                  fontSize: '10px',
-                  color: '#94a3b8',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '2px',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>🚗 Diferença vs Teto Doblò ({dobloRoofH.toFixed(2)}m):</span>
-                  <strong style={{ color: diffRoof >= 0 ? '#34d399' : '#38bdf8' }}>
-                    {diffRoof >= 0 ? `+${diffRoof} m` : `${diffRoof} m`}
-                  </strong>
+                  )}
                 </div>
               </div>
+
+              {/* Corpo Expansível das Propriedades */}
+              {isExpanded && (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                    paddingTop: '8px',
+                    marginTop: '2px',
+                  }}
+                >
+                  {/* Seletor de Tipo (Homem / Mulher / Criança) */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '4px' }}>
+                    {GENDER_OPTIONS.map((g) => {
+                      const isSelected = type === g.type;
+                      return (
+                        <button
+                          key={g.type}
+                          type="button"
+                          onClick={() => updateHumanFigure(fig.id, { type: g.type })}
+                          style={{
+                            padding: '4px 6px',
+                            fontSize: '10.5px',
+                            fontWeight: isSelected ? 700 : 500,
+                            borderRadius: '5px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '4px',
+                            background: isSelected ? g.bgActive : 'rgba(30, 41, 59, 0.6)',
+                            border: `1px solid ${isSelected ? g.color : 'rgba(255, 255, 255, 0.08)'}`,
+                            color: isSelected ? g.color : 'var(--text-muted)',
+                            transition: 'all 0.15s ease',
+                          }}
+                        >
+                          <span>{g.icon}</span>
+                          <span>{g.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Ajuste de Altura */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '2px' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Altura configurada:</span>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
+                      <span
+                        style={{
+                          fontSize: '15px',
+                          fontWeight: 800,
+                          color: '#f8fafc',
+                          fontFamily: 'var(--font-mono)',
+                        }}
+                      >
+                        {fig.heightM.toFixed(2)}
+                      </span>
+                      <span style={{ fontSize: '11px', color: '#94a3b8' }}>m</span>
+                      <span style={{ fontSize: '10px', color: '#64748b' }}>
+                        ({Math.round(fig.heightM * 100)} cm)
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Slider de Altura */}
+                  <input
+                    type="range"
+                    className="custom-slider"
+                    min={limits.min}
+                    max={limits.max}
+                    step="0.01"
+                    value={fig.heightM}
+                    onChange={(e) => updateHumanFigure(fig.id, { heightM: parseFloat(e.target.value) })}
+                    title={`Ajuste de altura (${limits.min}m a ${limits.max}m)`}
+                  />
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: '9.5px',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    <span>{limits.min.toFixed(2)} m</span>
+                    <span style={{ color: genderOpt.color }}>
+                      {type === 'child' ? '1.15m' : type === 'woman' ? '1.65m' : '1.75m'} (Média)
+                    </span>
+                    <span>{limits.max.toFixed(2)} m</span>
+                  </div>
+
+                  {/* Presets Rápidos Específicos por Tipo */}
+                  <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap', marginTop: '2px' }}>
+                    {presets.map((p) => {
+                      const isSelected = Math.abs(fig.heightM - p.value) < 0.005;
+                      return (
+                        <button
+                          key={p.label}
+                          type="button"
+                          className={`cam-btn ${isSelected ? 'active' : ''}`}
+                          style={{
+                            flex: '1 1 auto',
+                            minWidth: '48px',
+                            padding: '3px 4px',
+                            fontSize: '9.5px',
+                            borderRadius: '4px',
+                            background: isSelected ? genderOpt.bgActive : 'rgba(30, 41, 59, 0.7)',
+                            borderColor: isSelected ? genderOpt.color : '#334155',
+                            color: isSelected ? genderOpt.color : '#cbd5e1',
+                          }}
+                          onClick={() => updateHumanFigure(fig.id, { heightM: p.value })}
+                        >
+                          {p.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Comparativo de Referência com a Doblò */}
+                  <div
+                    style={{
+                      borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+                      paddingTop: '5px',
+                      marginTop: '2px',
+                      fontSize: '10px',
+                      color: '#94a3b8',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '2px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span>🚗 Diferença vs Teto Doblò ({dobloRoofH.toFixed(2)}m):</span>
+                      <strong style={{ color: diffRoof >= 0 ? '#34d399' : '#38bdf8' }}>
+                        {diffRoof >= 0 ? `+${diffRoof} m` : `${diffRoof} m`}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}

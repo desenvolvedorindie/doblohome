@@ -4,6 +4,7 @@ import { SolarTrayBuilder, TrayDimensions } from '../SolarTrayBuilder';
 import { SpacerPostsBuilder } from '../SpacerPosts';
 import { PowerStorageBuilder } from '../PowerStorage';
 import { DimensionOverlayBuilder } from '../DimensionOverlay';
+import { RackTechnical2DBuilder, RackTechnicalDims } from './RackTechnical2DBuilder';
 
 export class SolarAssemblyBuilder {
   static build(sys: any) {
@@ -70,32 +71,45 @@ export class SolarAssemblyBuilder {
 
     const curBaseY = sys.currentBaseY;
     const yLevel1 = curBaseY + 0.040;
+    const hasSubLevels = Boolean(sys.level1?.subLevels);
+    // Altura de um sub-nível de bandeja (perfil 30x30 + folga livre de deslizamento de 8mm = 38mm)
+    const subLevelDeltaY = hasSubLevels ? 0.038 : 0.0;
     sys.Y_LEVEL1_LOWER = yLevel1;
-    sys.Y_LEVEL1_UPPER = yLevel1;
+    sys.Y_LEVEL1_UPPER = yLevel1 + subLevelDeltaY;
 
     // Folga vertical entre bandejas:
-    // Nível 1 está em yLevel1. A face superior da bandeja/placa fica nivelada em yLevel1 + 0.015.
-    // O perfil inferior do berço superior (face inferior das travessas) fica em yLevel1 + 0.015 + folga (6mm).
-    // Como yTopRail fica a 15mm acima da face inferior das travessas e Y_LEVEL2 = yTopRail + 0.030,
-    // o delta compacto total é 0.015 + 0.006 + 0.015 + 0.030 = 0.066m.
+    // O nível superior (Nível 2) precisa ficar acima do andar mais alto do Nível 1 (Y_LEVEL1_UPPER)
     const minSlidingGap = 0.006; // 6mm de folga livre de deslizamento sem vão excessivo
     const requiredTrayDeltaY = 0.015 + minSlidingGap + 0.015 + 0.030;
-    sys.Y_LEVEL2 = yLevel1 + requiredTrayDeltaY;
+    sys.Y_LEVEL2 = sys.Y_LEVEL1_UPPER + requiredTrayDeltaY;
 
     // 1. Dimensões geométricas das bandejas
-    const trayDimsL1 = SolarTrayBuilder.calculateTrayDimensions(sys.level1.panels, sys.level1.orientation, sys.PANEL_SPECS);
+    const spacingM = (sys.panelSpacingMm ?? 1.0) / 1000;
+    const frameGapM = (sys.panelFrameGapMm ?? 1.0) / 1000;
+    const trayDimsL1 = SolarTrayBuilder.calculateTrayDimensions(sys.level1.panels, sys.level1.orientation, sys.PANEL_SPECS, spacingM, frameGapM);
     const trayDimsL2 = (sys.stackLevels === 2)
-      ? SolarTrayBuilder.calculateTrayDimensions(sys.level2.panels, sys.level2.orientation, sys.PANEL_SPECS)
+      ? SolarTrayBuilder.calculateTrayDimensions(sys.level2.panels, sys.level2.orientation, sys.PANEL_SPECS, spacingM, frameGapM)
       : trayDimsL1;
     sys.currentTrayDims = trayDimsL2;
+
+    const maxTrayW = (sys.stackLevels === 2)
+      ? Math.max(trayDimsL1.trayWidth, trayDimsL2.trayWidth)
+      : trayDimsL1.trayWidth;
+    const maxTrayL = (sys.stackLevels === 2)
+      ? Math.max(trayDimsL1.trayLength, trayDimsL2.trayLength)
+      : trayDimsL1.trayLength;
+
+    // Folga lateral para gavetas e trilhos de correr (24mm de cada lado + folga livre dentro das longarinas)
+    const neededRackW = maxTrayW > 1.30 ? +(maxTrayW + 0.06).toFixed(3) : 1.40;
 
     // 2. Rack Base
     const rackW = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
       ? sys.cargoBoxSystem.subchassisWidth
-      : 1.40;
+      : Math.max(1.40, neededRackW);
+    const minRackL = Math.max(1.80, maxTrayL, trayDimsL2?.trayLength ?? 0);
     const rackL = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
-      ? sys.cargoBoxSystem.subchassisLength
-      : Math.max(1.80, trayDimsL2.trayLength);
+      ? Math.max(sys.cargoBoxSystem.subchassisLength, minRackL)
+      : minRackL;
 
     BaseRackBuilder.buildBaseRack(
       sys.fixedFrameGroup,
@@ -112,11 +126,23 @@ export class SolarAssemblyBuilder {
       sys.steelProfileUnit,
       sys.metalonThickness40,
       rackW,
-      rackL
+      rackL,
+      false,
+      false,
+      sys.rackJointType
     );
 
+    // Atualiza o Toldo Retrátil com as dimensões sincronizadas da longarina lateral do rack
+    if (sys.awningSystem) {
+      sys.awningSystem.baseY = sys.BASE_Y;
+      sys.awningSystem.rackOffsetZ = sys.RACK_OFFSET_Z;
+      sys.awningSystem.rackWidth = rackW;
+      sys.awningSystem.rackLength = rackL;
+      sys.awningSystem.build();
+    }
+
     // 3. Empilhamento em andares
-    SolarAssemblyBuilder.buildStackStructure(sys, trayDimsL2);
+    SolarAssemblyBuilder.buildStackStructure(sys, trayDimsL2, trayDimsL1);
 
     // 4. Componentes elétricos
     if (!sys.assignedElectronics.has('battery')) {
@@ -152,7 +178,7 @@ export class SolarAssemblyBuilder {
       (sys.cargoBoxConfig.width || 1000) / 1000
     );
 
-    // 5. Cotas Técnicas
+    // 5. Cotas Técnicas Tridimensionais Gerais
     DimensionOverlayBuilder.buildDimensionLines(
       sys.dimensionsGroup,
       trayDimsL2,
@@ -164,6 +190,36 @@ export class SolarAssemblyBuilder {
       sys.panelsPerLevel
     );
 
+    // 6. Desenhos Técnicos 2D Ortogonais do Rack (Planta, Elevação e Perfil com Cotas de Engenharia)
+    if (sys.technicalTopGroup && sys.technicalFrontGroup && sys.technicalSideGroup) {
+      const isL2Fixed = !sys.level2?.slideDirection || sys.level2.slideDirection === 'fixed' || (sys.level2 as any).direction === 'fixed';
+      const techDims: RackTechnicalDims = {
+        rackWidth: rackW,
+        rackLength: rackL,
+        rackCenterZ: sys.RACK_OFFSET_Z,
+        baseY: curBaseY,
+        upperTrayY: sys.UPPER_TRAY_Y,
+        trayWidthL1: trayDimsL1.trayWidth,
+        trayLengthL1: trayDimsL1.trayLength,
+        trayWidthL2: trayDimsL2.trayWidth,
+        trayLengthL2: trayDimsL2.trayLength,
+        stackLevels: sys.stackLevels,
+        isL2Fixed
+      };
+
+      sys.clearGroup(sys.technicalTopGroup);
+      sys.clearGroup(sys.technicalFrontGroup);
+      sys.clearGroup(sys.technicalSideGroup);
+
+      sys.technicalTopGroup.add(RackTechnical2DBuilder.buildTopViewDrawing(techDims));
+      sys.technicalFrontGroup.add(RackTechnical2DBuilder.buildFrontViewDrawing(techDims));
+      sys.technicalSideGroup.add(RackTechnical2DBuilder.buildSideViewDrawing(techDims));
+
+      sys.technicalTopGroup.visible = false;
+      sys.technicalFrontGroup.visible = false;
+      sys.technicalSideGroup.visible = false;
+    }
+
     sys.dimensionsGroup.visible = sys.showDimensions;
     sys.cableChainGroup.visible = false;
 
@@ -174,7 +230,7 @@ export class SolarAssemblyBuilder {
     }
   }
 
-  static buildStackStructure(sys: any, dimsL2: TrayDimensions) {
+  static buildStackStructure(sys: any, dimsL2: TrayDimensions, dimsL1?: TrayDimensions) {
     const zCenter = sys.RACK_OFFSET_Z;
     const yLevel1_Lower = sys.Y_LEVEL1_LOWER;
     const yLevel1_Upper = sys.Y_LEVEL1_UPPER;
@@ -185,6 +241,13 @@ export class SolarAssemblyBuilder {
     sys.UPPER_TRAY_Y = (sys.stackLevels === 2) ? effectiveL2Y : yLevel1_Upper;
 
     const baseTopY = sys.currentBaseY + sys.BASE_PROFILE_H / 2;
+
+    const rackL = sys.awningSystem?.rackLength || Math.max(1.80, dimsL2?.trayLength || 1.80);
+    const rackW = Math.max(1.40, dimsL2?.trayWidth || 1.40);
+
+    const dimsL2WithRack = dimsL2
+      ? { ...dimsL2, rackLength: rackL, rackWidth: rackW }
+      : { trayLength: rackL, trayWidth: rackW, rackLength: rackL, rackWidth: rackW };
 
     // Nível 1
     sys.level1Motion = SolarTrayBuilder.buildLevel(
@@ -197,14 +260,16 @@ export class SolarAssemblyBuilder {
       sys.fixedFrameGroup,
       sys.intermediateRailsGroup1,
       sys.intermediateRailsGroup2,
-      dimsL2,
+      dimsL2WithRack,
       zCenter,
       baseTopY,
       sys.structureMaterial,
       sys.aluminumColor,
       sys.PANEL_SPECS,
       sys.steelProfileUnit,
-      sys.metalonThickness30
+      sys.metalonThickness30,
+      sys.slideRailType,
+      sys.rackJointType
     );
 
     // Nível 2
@@ -219,19 +284,28 @@ export class SolarAssemblyBuilder {
         sys.fixedFrameGroup,
         sys.intermediateRailsGroup3,
         sys.intermediateRailsGroup4,
-        dimsL2,
+        dimsL2WithRack,
         zCenter,
         baseTopY,
         sys.structureMaterial,
         sys.aluminumColor,
         sys.PANEL_SPECS,
         sys.steelProfileUnit,
-        sys.metalonThickness30
+        sys.metalonThickness30,
+        sys.slideRailType,
+        sys.rackJointType
       );
 
+      const maxTrayW = Math.max(dimsL2.trayWidth, dimsL1?.trayWidth ?? 0);
+      const neededRackW = maxTrayW > 1.30 ? +(maxTrayW + 0.06).toFixed(3) : 1.40;
       const rackW = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
         ? sys.cargoBoxSystem.subchassisWidth
-        : 1.40;
+        : Math.max(1.40, neededRackW);
+      const maxTrayL = Math.max(dimsL2.trayLength, dimsL1?.trayLength ?? 0);
+      const minRackL = Math.max(1.80, maxTrayL, dimsL2?.trayLength ?? 0);
+      const rackL = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
+        ? Math.max(sys.cargoBoxSystem.subchassisLength, minRackL)
+        : minRackL;
 
       SpacerPostsBuilder.addSpacerPosts(
         sys.fixedFrameGroup,
@@ -246,7 +320,8 @@ export class SolarAssemblyBuilder {
         sys.metalonThickness30,
         rackW,
         true,
-        isL2Fixed ? sys.upperLayerGroup : sys.fixedFrameGroup
+        isL2Fixed ? sys.upperLayerGroup : sys.fixedFrameGroup,
+        dimsL1?.trayWidth
       );
     } else {
       sys.level2Motion = { dir: 'fixed', travelA: 0, travelB: 0 };

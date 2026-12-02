@@ -1,6 +1,8 @@
 import type {
   StackLevels,
   SlideDirection,
+  SlideRailType,
+  RackJointType,
   PanelOrientation,
   StructureMaterial,
   SteelProfileUnit,
@@ -26,6 +28,15 @@ export const DEFAULT_HUMAN_FIGURES: HumanFigureItem[] = [
   { id: 'fig-1', type: 'man', heightM: 1.75, label: 'Homem' }
 ];
 
+export interface CargoBoxItem {
+  id: string;
+  name: string;        // Nome do item (ex: "Barraca Iglu 3 Pessoas", "Caixa de Ferramentas")
+  weightKg: number;    // Peso unitário em kg (ex: 4.5)
+  quantity: number;    // Quantidade (padrão: 1)
+  category?: string;   // Categoria (ex: "Camping", "Ferramentas", "Cozinha", "Vestuário", "Recuperação", "Outros")
+  notes?: string;      // Observações adicionais
+}
+
 export interface CargoBoxConfig {
   enabled: boolean;
   length: number;    // em mm (padrão: 1600mm)
@@ -36,6 +47,7 @@ export interface CargoBoxConfig {
   hingeSide: 'driver' | 'passenger'; // lado da dobradiça (padrão: 'driver', abre para calçada/passageiro)
   tiltAngle: number; // ângulo de basculamento da estrutura solar em graus (0 a 70°)
   lidAngle: number;  // ângulo de abertura da tampa do próprio baú em graus (0 a 45°)
+  items?: CargoBoxItem[]; // Itens cadastrados guardados dentro do baú para cálculo de peso e centro de gravidade
 }
 
 export interface WaterTankConfig {
@@ -97,6 +109,7 @@ export interface LevelConfig {
   panels: number;
   direction: SlideDirection;
   orientation: PanelOrientation;
+  subLevels?: boolean; // Se true, distribui as placas/gavetas deslizantes em 2 sub-níveis de altura (escalonadas)
 }
 
 export interface SolarPanelPreset {
@@ -141,6 +154,8 @@ export interface SavedConfig {
   metalonWallThickness?: number;
   metalonThickness40?: number;
   metalonThickness30?: number;
+  slideRailType?: SlideRailType;
+  rackJointType?: RackJointType;
   cargoBox?: CargoBoxConfig;
   waterTank?: WaterTankConfig;
   awning?: AwningConfig;
@@ -158,6 +173,23 @@ export interface SavedConfig {
   b2bPresetId?: string;
   internalBoxes?: InternalBoxItem[];
   internalGrid?: InternalGridConfig;
+  isVehicleVisible?: boolean;
+  vehicleOpacity?: number;
+  isDimensionsVisible?: boolean;
+  isTransparent?: boolean;
+  isSoundEnabled?: boolean;
+  isWireframe?: boolean;
+  showWeldBeads?: boolean;
+  isPanelsVisible?: boolean;
+  isCargoBoxVisible?: boolean;
+  isWaterTankVisible?: boolean;
+  isBaseRackVisible?: boolean;
+  isTraysVisible?: boolean;
+  isRailsVisible?: boolean;
+  isAwningVisible?: boolean;
+  isCorkVisible?: boolean;
+  panelSpacingMm?: number;
+  panelFrameGapMm?: number;
 }
 
 export interface ApplianceItem {

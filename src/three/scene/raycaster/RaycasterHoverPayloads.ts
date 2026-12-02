@@ -105,8 +105,10 @@ export function buildTargetHoverPayload(target: THREE.Object3D): BarMeasurementD
   if (d.isLineupPart) {
     return {
       name: d.name || 'Peça da Bancada',
-      category: d.category || (d.isWoodPart ? '🪵 Madeira 15mm' : '🔩 Perfil Metálico'),
+      category: d.category || (d.isWoodPart ? '🪵 Madeira 15mm' : d.isFabric ? '🎪 Corte de Tecido & Alfaiataria do Toldo' : '🔩 Perfil Metálico'),
       isMetalonCap: d.isMetalonCap,
+      isFabric: Boolean(d.isFabric),
+      isAwningPart: Boolean(d.isAwningPart),
       barLength: d.barLength,
       barWidth: d.barWidth,
       barProfile: d.profileSpec,
@@ -164,6 +166,44 @@ export function buildTargetHoverPayload(target: THREE.Object3D): BarMeasurementD
       material: d.material,
       purpose: d.purpose,
       features: d.features
+    };
+  }
+  if (d.isWeldBead) {
+    return {
+      name: d.barLabel || 'Cordão de Solda Contínuo (MIG)',
+      category: '🔥 Junção por Solda do Rack',
+      isWeldBead: true,
+      weldType: d.weldType,
+      barProfile: d.profileSpec || 'Cordão de Solda MIG Penetração Total',
+      material: d.fillerMaterial || 'Arame AWS ER70S-6 (Aço Carbono Cobreado)',
+      purpose: d.purpose || 'União estrutural rígida monolítica permanente entre os perfis de metalon do rack.',
+      statusText: d.weldProcess || 'Solda MIG/MAG Contínua'
+    };
+  }
+  if (d.isCargoBox || d.isCargoBoxVolume) {
+    const L = d.boxLength || 1600;
+    const W = d.boxWidth || 1000;
+    const H = d.boxHeight || 330;
+    return {
+      name: d.barLabel || 'Baú de Teto Motobul Off Road',
+      category: '🧰 Baú de Teto & Bagageiro',
+      isCargoBox: true,
+      barLength: L / 1000,
+      barWidth: W / 1000,
+      barProfile: `${L} × ${W} × ${H} mm`,
+      capacity: d.volumeLiters ? `${d.volumeLiters} Litros (${d.maxLoadKg || 50} kg útil)` : '600 Litros (50 kg útil)',
+      material: d.material || 'Plástico ABS com Proteção UV e Chassi Estrutural',
+      purpose: d.purpose || 'Bagageiro de teto aerodinâmico para transporte seguro de bagagens e equipamentos off-road sobre a Fiat Doblò'
+    };
+  }
+  if (d.isCorkGasket) {
+    return {
+      name: d.barLabel || 'Filete de Cortiça 1mm',
+      category: '🧱 Vedação & Isolamento de Cortiça',
+      isCorkGasket: true,
+      barProfile: d.profileSpec || 'Fita de Cortiça Emborrachada 1mm',
+      material: d.material || 'Cortiça Emborrachada Alta Densidade 1mm',
+      purpose: d.purpose || 'Isolamento acústico contra vibrações veiculares e separador galvânico entre as placas solares e a estrutura do rack'
     };
   }
   if (d.isWoodPart) {

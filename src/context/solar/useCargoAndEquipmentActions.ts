@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import {
   CargoBoxConfig,
+  CargoBoxItem,
   WaterTankConfig,
   AwningConfig,
   B2BChargerConfig,
@@ -209,6 +210,33 @@ export function useCargoAndEquipmentActions(
     flashToast(`🔄 Dobradiças no lado do ${hingeSide === 'driver' ? 'Motorista (abre para calçada)' : 'Passageiro'}`);
   };
 
+  const addCargoBoxItem = (item: Omit<CargoBoxItem, 'id'>) => {
+    const newItem: CargoBoxItem = {
+      ...item,
+      id: `citem_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
+    };
+    const nextItems = [...(cargoBox.items || []), newItem];
+    setCargoBox({ items: nextItems });
+    flashToast(`🎒 ${item.name} adicionado ao baú (${item.weightKg} kg)`);
+  };
+
+  const updateCargoBoxItem = (id: string, updates: Partial<CargoBoxItem>) => {
+    const nextItems = (cargoBox.items || []).map((it) => (it.id === id ? { ...it, ...updates } : it));
+    setCargoBox({ items: nextItems });
+  };
+
+  const removeCargoBoxItem = (id: string) => {
+    const removed = (cargoBox.items || []).find((it) => it.id === id);
+    const nextItems = (cargoBox.items || []).filter((it) => it.id !== id);
+    setCargoBox({ items: nextItems });
+    if (removed) flashToast(`🗑️ ${removed.name} removido do baú`);
+  };
+
+  const clearCargoBoxItems = () => {
+    setCargoBox({ items: [] });
+    flashToast('🗑️ Todos os itens do baú foram removidos');
+  };
+
   const setTiltAngle = (tiltAngle: number) => {
     const next = { ...cargoBox, tiltAngle };
     setCargoBoxState(next);
@@ -385,11 +413,17 @@ export function useCargoAndEquipmentActions(
   const setAwning = (updates: Partial<AwningConfig>) => {
     let next: AwningConfig = { ...awning, ...updates };
     if (updates.type === 'batwing_270' && (!updates.lengthMm || next.lengthMm <= 1600)) {
-      next.lengthMm = 2000;
-      next.extensionMm = updates.extensionMm || 2200;
+      next.lengthMm = 1750;
+      next.extensionMm = updates.extensionMm || 1700;
     } else if (updates.type === 'rear' && (!updates.lengthMm || next.lengthMm >= 1800)) {
       next.lengthMm = 1400;
       next.extensionMm = updates.extensionMm || 2000;
+    }
+    if (updates.openProgress !== undefined) {
+      next.openProgress = Math.max(0.0, Math.min(1.0, updates.openProgress));
+      next.isOpen = next.openProgress > 0.01;
+    } else if (updates.isOpen !== undefined && updates.openProgress === undefined) {
+      next.openProgress = updates.isOpen ? 1.0 : 0.0;
     }
     setAwningState(next);
     if (sceneManager) {
@@ -406,7 +440,12 @@ export function useCargoAndEquipmentActions(
   };
 
   const toggleAwningOpen = () => {
-    const next: AwningConfig = { ...awning, isOpen: !awning.isOpen };
+    const nextOpen = !awning.isOpen;
+    const next: AwningConfig = {
+      ...awning,
+      isOpen: nextOpen,
+      openProgress: nextOpen ? 1.0 : 0.0
+    };
     setAwningState(next);
     if (sceneManager) {
       sceneManager.solarSystem.setAwningConfig(next);
@@ -507,6 +546,10 @@ export function useCargoAndEquipmentActions(
     setCargoBoxVerticalLift,
     setCargoBoxTelescopic,
     setCargoBoxHingeSide,
+    addCargoBoxItem,
+    updateCargoBoxItem,
+    removeCargoBoxItem,
+    clearCargoBoxItems,
     setTiltAngle,
     setBoxLidAngle,
     tiltSolarRack,

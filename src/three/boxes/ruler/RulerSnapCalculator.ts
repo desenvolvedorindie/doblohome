@@ -16,9 +16,13 @@ export function extractPartName(mesh: THREE.Mesh): string {
   for (let depth = 0; depth < 5 && cur; depth++) {
     const u = cur.userData;
     if (u) {
+      if (typeof u.barLabel === 'string' && u.barLabel.trim()) return u.barLabel.trim();
       if (typeof u.partLabel === 'string' && u.partLabel.trim()) return u.partLabel.trim();
       if (typeof u.name === 'string' && u.name.trim()) return u.name.trim();
       if (typeof u.boxName === 'string' && u.boxName.trim()) return u.boxName.trim();
+    }
+    if (cur.name && typeof cur.name === 'string' && !cur.name.startsWith('__')) {
+      return cur.name.trim();
     }
     cur = cur.parent;
   }
@@ -34,7 +38,7 @@ export function computeRulerSnap(
   const renderer = sceneManager.renderer;
   const camera = sceneManager.camera;
   const builder = sceneManager.internalBoxesBuilder;
-  if (!renderer || !camera || !builder) return null;
+  if (!renderer || !camera) return null;
 
   const rect = renderer.domElement.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return null;
@@ -46,11 +50,18 @@ export function computeRulerSnap(
 
   raycaster.setFromCamera(ndc, camera);
 
-  const roots: THREE.Object3D[] = [
-    builder.floorGroup,
-    builder.boxesGroup,
-    builder.ceilingGroup
-  ];
+  const roots: THREE.Object3D[] = [];
+  if (builder) {
+    if (builder.floorGroup) roots.push(builder.floorGroup);
+    if (builder.boxesGroup) roots.push(builder.boxesGroup);
+    if (builder.ceilingGroup) roots.push(builder.ceilingGroup);
+  }
+  if (sceneManager.solarSystem?.group) {
+    roots.push(sceneManager.solarSystem.group);
+  }
+  if (sceneManager.vehicle?.group) {
+    roots.push(sceneManager.vehicle.group);
+  }
   const intersects = raycaster.intersectObjects(roots, true);
 
   const isAncestorVisible = (node: THREE.Object3D): boolean => {

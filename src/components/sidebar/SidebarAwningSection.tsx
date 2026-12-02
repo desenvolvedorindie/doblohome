@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
+import { useRackWeightAndHeight } from '../rightpanel/useRackWeightAndHeight';
 
 export const SidebarAwningSection: React.FC = () => {
   const {
@@ -7,6 +8,12 @@ export const SidebarAwningSection: React.FC = () => {
     setAwning,
     toggleAwningOpen,
   } = useSolar();
+  const { rackWidthStats } = useRackWeightAndHeight();
+
+  const isRear = awning.type === 'rear' && awning.side === 'rear';
+  const autoSpanMm = isRear
+    ? (rackWidthStats.rackWidthMm || 1400)
+    : 1800;
 
   return (
     <>
@@ -21,7 +28,7 @@ export const SidebarAwningSection: React.FC = () => {
               color: awning.enabled ? '#38bdf8' : 'var(--text-muted)'
             }}
           >
-            {awning.enabled ? (awning.type === 'batwing_270' ? 'Asa 270°' : 'Traseiro') : 'Desativado'}
+            {awning.enabled ? (awning.type === 'batwing_270' ? 'Asa 270°' : 'Dobrável (2 Pivôs)') : 'Desativado'}
           </span>
         </div>
 
@@ -68,19 +75,20 @@ export const SidebarAwningSection: React.FC = () => {
                 <button
                   type="button"
                   className={`btn-compact ${awning.type === 'rear' ? 'active' : ''}`}
-                  onClick={() => setAwning({ type: 'rear', lengthMm: 1400, extensionMm: 2000 })}
+                  onClick={() => setAwning({ type: 'rear', side: awning.side || 'rear', lengthMm: awning.side === 'rear' ? 1400 : 1800, extensionMm: awning.extensionMm || (awning.side === 'rear' ? 1400 : 1800) })}
                   style={{
                     fontSize: '11px',
                     padding: '7px 4px',
                     fontWeight: 700
                   }}
+                  title="Toldo Dobrável (2 Pivôs): 2 pivôs (1 em cada lado) desdobrando os braços em arco de 90° e esticando a lona"
                 >
-                  🚗 Traseiro Reto
+                  📖 Toldo 2 Pivôs
                 </button>
                 <button
                   type="button"
                   className={`btn-compact ${awning.type === 'batwing_270' ? 'active accent-amber' : ''}`}
-                  onClick={() => setAwning({ type: 'batwing_270', lengthMm: 2000, extensionMm: 2200 })}
+                  onClick={() => setAwning({ type: 'batwing_270', side: awning.side === 'driver' ? 'driver' : 'passenger', lengthMm: 1750, extensionMm: 1700, fabricPattern: awning.fabricPattern || 'continuous' })}
                   style={{
                     fontSize: '11px',
                     padding: '7px 4px',
@@ -92,35 +100,171 @@ export const SidebarAwningSection: React.FC = () => {
               </div>
             </div>
 
-            {/* Lado de Fixação se for Asa de Morcego */}
+            {/* Padrão de Corte da Lona (quando for Toldo Asa de Morcego 270°) */}
             {awning.type === 'batwing_270' && (
-              <div style={{ background: 'rgba(15, 23, 42, 0.4)', borderRadius: '6px', padding: '6px 8px', border: '1px solid rgba(148, 163, 184, 0.15)' }}>
+              <div style={{ background: 'rgba(15, 23, 42, 0.45)', borderRadius: '6px', padding: '6px 8px', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#94a3b8', marginBottom: '4px' }}>
-                  <span>Montagem do Estojo no Rack:</span>
-                  <span style={{ color: '#38bdf8', fontWeight: 700 }}>
-                    {awning.side === 'passenger' ? 'Passageiro (Direita)' : 'Motorista (Esquerda)'}
+                  <span>Padrão de Corte do Tecido:</span>
+                  <span style={{ color: '#fbbf24', fontWeight: 700 }}>
+                    {awning.fabricPattern === 'batwing_sectors' ? '5 Gomos' : 'Corte Inteiro (1 Peça)'}
                   </span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
                   <button
                     type="button"
-                    className={`btn-compact ${awning.side === 'passenger' ? 'active' : ''}`}
-                    onClick={() => setAwning({ side: 'passenger' })}
-                    style={{ fontSize: '10px', padding: '5px 4px' }}
+                    className={`btn-compact ${awning.fabricPattern !== 'batwing_sectors' ? 'active accent-amber' : ''}`}
+                    onClick={() => setAwning({ fabricPattern: 'continuous' })}
+                    style={{ fontSize: '10px', padding: '6px 4px', fontWeight: 700 }}
+                    title="Corte inteiro contínuo do leque de 270°: 100% estanque contra chuva (zero emendas entre gomos) com passadeiras para os 5 braços"
                   >
-                    Direita (Passageiro)
+                    ✂️ Corte Inteiro (1 Peça)
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-compact ${awning.fabricPattern === 'batwing_sectors' ? 'active accent-sky' : ''}`}
+                    onClick={() => setAwning({ fabricPattern: 'batwing_sectors' })}
+                    style={{ fontSize: '10px', padding: '6px 4px', fontWeight: 700 }}
+                    title="5 Gomos Radiais costurados com costura francesa de 30mm"
+                  >
+                    🧩 5 Gomos Radiais
+                  </button>
+                </div>
+                <div style={{ fontSize: '9px', color: '#cbd5e1', marginTop: '4px', lineHeight: 1.35 }}>
+                  {awning.fabricPattern === 'batwing_sectors'
+                    ? '5 gomos triangulares cortados separadamente e unidos por costura francesa dupla.'
+                    : 'Peça única contínua de 270° sem emendas entre os gomos: elimina costuras e vazamentos, braços correm em passadeiras.'}
+                </div>
+              </div>
+            )}
+
+            {/* Posição de Montagem no Rack */}
+            <div style={{ background: 'rgba(15, 23, 42, 0.4)', borderRadius: '6px', padding: '6px 8px', border: '1px solid rgba(148, 163, 184, 0.15)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#94a3b8', marginBottom: '4px' }}>
+                <span>Posição / Lado de Fixação:</span>
+                <span style={{ color: '#38bdf8', fontWeight: 700 }}>
+                  {awning.side === 'rear'
+                    ? 'Traseira (Atrás)'
+                    : awning.side === 'driver'
+                      ? 'Motorista (Esquerda)'
+                      : 'Passageiro (Direita)'}
+                </span>
+              </div>
+              {awning.type === 'rear' ? (
+                /* 3 Posições para o Toldo Reto: Passageiro, Motorista ou Atrás */
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '4px' }}>
+                  <button
+                    type="button"
+                    className={`btn-compact ${awning.side === 'passenger' ? 'active' : ''}`}
+                    onClick={() => setAwning({ side: 'passenger', lengthMm: 1800, extensionMm: awning.extensionMm || 1800 })}
+                    style={{ fontSize: '10px', padding: '6px 2px', fontWeight: 700 }}
+                    title="Montagem na longarina direita (Lado Passageiro)"
+                  >
+                    Passageiro
                   </button>
                   <button
                     type="button"
                     className={`btn-compact ${awning.side === 'driver' ? 'active' : ''}`}
-                    onClick={() => setAwning({ side: 'driver' })}
-                    style={{ fontSize: '10px', padding: '5px 4px' }}
+                    onClick={() => setAwning({ side: 'driver', lengthMm: 1800, extensionMm: awning.extensionMm || 1800 })}
+                    style={{ fontSize: '10px', padding: '6px 2px', fontWeight: 700 }}
+                    title="Montagem na longarina esquerda (Lado Motorista)"
                   >
-                    Esquerda (Motorista)
+                    Motorista
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-compact ${awning.side === 'rear' ? 'active' : ''}`}
+                    onClick={() => setAwning({ side: 'rear', lengthMm: Math.min(1600, rackWidthStats.rackWidthMm || 1400), extensionMm: awning.extensionMm || 1400 })}
+                    style={{ fontSize: '10px', padding: '6px 2px', fontWeight: 700 }}
+                    title="Montagem na travessa traseira (Atrás da Doblò)"
+                  >
+                    Atrás
                   </button>
                 </div>
+              ) : (
+                /* 2 Lados para Asa de Morcego: Passageiro (Direita) ou Motorista (Esquerda) */
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                  <button
+                    type="button"
+                    className={`btn-compact ${awning.side !== 'driver' ? 'active accent-sky' : ''}`}
+                    onClick={() => setAwning({ side: 'passenger' })}
+                    style={{
+                      fontSize: '10.5px',
+                      padding: '7px 4px',
+                      fontWeight: 700,
+                      boxShadow: awning.side !== 'driver' ? '0 2px 8px rgba(2, 132, 199, 0.4)' : 'none'
+                    }}
+                    title="Montagem na longarina direita (Lado Passageiro / Calçada). Abre cobrindo a lateral direita e a traseira."
+                  >
+                    👉 Direita (Passageiro)
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-compact ${awning.side === 'driver' ? 'active accent-sky' : ''}`}
+                    onClick={() => setAwning({ side: 'driver' })}
+                    style={{
+                      fontSize: '10.5px',
+                      padding: '7px 4px',
+                      fontWeight: 700,
+                      boxShadow: awning.side === 'driver' ? '0 2px 8px rgba(2, 132, 199, 0.4)' : 'none'
+                    }}
+                    title="Montagem na longarina esquerda (Lado Motorista / Rua). Abre cobrindo a lateral esquerda e a traseira."
+                  >
+                    👈 Esquerda (Motorista)
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Dimensões da Bolsa e Profundidade de Abertura */}
+            <div
+              style={{
+                background: 'rgba(15, 23, 42, 0.55)',
+                border: '1px solid rgba(56, 189, 248, 0.25)',
+                borderRadius: '6px',
+                padding: '8px 10px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px'
+              }}
+            >
+              {/* 1. Largura da Bolsa no Rack (Comprimento do Estojo - Fixo no Rack) */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', marginBottom: '2px' }}>
+                  <span style={{ fontWeight: 700, color: '#e2e8f0' }}>📏 Largura da Bolsa no Rack:</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ fontWeight: 800, color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+                      {autoSpanMm} mm
+                    </span>
+                    <span style={{ fontSize: '9.5px', background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', padding: '1px 5px', borderRadius: '4px', fontWeight: 700 }}>
+                      ✓ Fixa no Rack
+                    </span>
+                  </div>
+                </div>
+                <div style={{ fontSize: '9.5px', color: '#94a3b8', marginTop: '2px' }}>
+                  {isRear
+                    ? 'Largura idêntica à largura total do rack traseiro'
+                    : 'Comprimento idêntico à longarina lateral do rack'}
+                </div>
               </div>
-            )}
+
+              {/* 2. Profundidade Aberta (Extensão dos Braços Articulados) */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', marginBottom: '2px' }}>
+                  <span style={{ fontWeight: 700, color: '#e2e8f0' }}>⛺ Profundidade (Extensão da Lona):</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ fontWeight: 800, color: '#f59e0b', fontFamily: 'var(--font-mono)' }}>
+                      {autoSpanMm} mm
+                    </span>
+                    <span style={{ fontSize: '9.5px', background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', padding: '1px 5px', borderRadius: '4px', fontWeight: 700 }}>
+                      ✓ Igual à Largura
+                    </span>
+                  </div>
+                </div>
+                <div style={{ fontSize: '9.5px', color: '#94a3b8', marginTop: '2px' }}>
+                  Os 2 braços pivotantes possuem o comprimento exato da bolsa ({autoSpanMm}mm)
+                </div>
+              </div>
+            </div>
 
             {/* Botão de Ação: Abrir / Recolher */}
             <button
@@ -142,6 +286,61 @@ export const SidebarAwningSection: React.FC = () => {
             >
               {awning.isOpen ? '⛺ Recolher Toldo no Estojo' : '⛺ Desdobrar Lona (Abrir Toldo)'}
             </button>
+
+            {/* Slider de Abertura Progressiva do Toldo */}
+            <div
+              style={{
+                background: 'rgba(15, 23, 42, 0.55)',
+                border: '1px solid rgba(56, 189, 248, 0.25)',
+                borderRadius: '6px',
+                padding: '8px 10px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px' }}>
+                <span style={{ fontWeight: 700, color: '#e2e8f0' }}>⛺ Abertura do Toldo:</span>
+                <span
+                  style={{
+                    fontWeight: 800,
+                    color: (awning.openProgress ?? (awning.isOpen ? 1 : 0)) >= 0.95 ? '#34d399' : '#38bdf8'
+                  }}
+                >
+                  {Math.round((awning.openProgress ?? (awning.isOpen ? 1 : 0)) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value={Math.round((awning.openProgress ?? (awning.isOpen ? 1 : 0)) * 100)}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setAwning({ openProgress: val / 100, isOpen: val > 0 });
+                }}
+                style={{
+                  width: '100%',
+                  accentColor: '#38bdf8',
+                  cursor: 'pointer',
+                  margin: '4px 0'
+                }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: '#94a3b8' }}>
+                <span>0% (Recolhido)</span>
+                <span style={{ color: (awning.openProgress ?? (awning.isOpen ? 1 : 0)) >= 0.95 ? '#34d399' : '#f59e0b', fontWeight: 600 }}>
+                  {(awning.openProgress ?? (awning.isOpen ? 1 : 0)) >= 0.95
+                    ? '📍 Ferro de trás & pés encaixados'
+                    : (awning.openProgress ?? (awning.isOpen ? 1 : 0)) > 0.5
+                      ? '🌪️ Desdobrando 2º braço...'
+                      : (awning.openProgress ?? (awning.isOpen ? 1 : 0)) > 0
+                        ? '🌪️ Desdobrando 1º braço...'
+                        : '🔒 No estojo'}
+                </span>
+                <span>100% (Aberto)</span>
+              </div>
+            </div>
 
             {/* Cor da Lona Ripstop */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 4px', fontSize: '10px', color: '#94a3b8' }}>
@@ -185,12 +384,20 @@ export const SidebarAwningSection: React.FC = () => {
               }}
             >
               <div style={{ fontWeight: 700, color: '#38bdf8', marginBottom: '2px' }}>
-                {awning.type === 'batwing_270' ? '🦇 Asa de Morcego 270° Overland' : '🚗 Toldo Reto Traseiro'}
+                {awning.type === 'batwing_270'
+                  ? '🦇 Asa de Morcego 270° Overland'
+                  : awning.side === 'rear'
+                    ? '🚗 Toldo Reto Traseiro'
+                    : awning.side === 'driver'
+                      ? '🚗 Toldo Reto Lateral (Motorista)'
+                      : '🚗 Toldo Reto Lateral (Passageiro)'}
               </div>
               <div>
                 {awning.type === 'batwing_270'
-                  ? 'Cobertura total de 270° contornando lateral e traseira da Doblò (~10 m² de sombra).'
-                  : 'Projeção reta traseira de 2,00m cobrindo a tampa aberta do porta-malas (~2,8 m² de sombra).'}
+                  ? 'Cobertura total de 270° contornando lateral e traseira da Doblò. Estojo de 1,75m e barras de 1,70m com folga de segurança para caber confortavelmente na bag do toldo.'
+                  : awning.side === 'rear'
+                    ? `Montagem na travessa traseira (largura da bolsa: ${(awning.lengthMm / 1000).toFixed(2)}m). Abertura reta para trás cobrindo o porta-malas aberto (profundidade útil: ${(awning.extensionMm / 1000).toFixed(2)}m).`
+                    : `Montagem na longarina lateral ${awning.side === 'driver' ? 'esquerda (motorista)' : 'direita (passageiro)'} (largura da bolsa: ${(awning.lengthMm / 1000).toFixed(2)}m). Abertura reta lateral com ${(awning.extensionMm / 1000).toFixed(2)}m de profundidade útil.`}
               </div>
             </div>
           </div>

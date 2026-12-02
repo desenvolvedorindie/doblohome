@@ -128,6 +128,51 @@ describe('Gavetas, Corrediças e Puxadores (Tirar/Colocar Puxador e Puxar/Recolh
     expect(foundHandleWithout).toBe(false);
   });
 
+  it('deve respeitar a propriedade bedHandle para incluir ou remover o puxador na cama (slat_bed ou módulo c/ hasBed)', () => {
+    const slatBuilder = new SlatBedBuilder();
+
+    // 1. Cama acoplada com bedHandle: false (sem puxador para puxar a cama)
+    const containerNoHandle = new THREE.Group();
+    const bedBoxNoHandle: InternalBoxItem = {
+      id: 'bed_attached_1',
+      name: 'Baú com Sofá-Cama',
+      type: 'chest',
+      hasBed: true,
+      colStart: 0,
+      colSpan: 1,
+      rowStart: 0,
+      rowSpan: 1,
+      heightMm: 400,
+      material: 'plywood',
+      bedHandle: false
+    };
+    slatBuilder.buildSlatBedModule(
+      containerNoHandle, 0.6, 1.2, 0.4, dummyMat, bedBoxNoHandle, false, false, 0.6, 1.2, false, [bedBoxNoHandle]
+    );
+
+    let hasHandle1 = false;
+    containerNoHandle.traverse((obj) => {
+      if (obj.userData?.partLabel?.includes('Puxador Metálico')) hasHandle1 = true;
+    });
+    expect(hasHandle1).toBe(false);
+
+    // 2. Cama acoplada com bedHandle: true (com puxador)
+    const containerWithHandle = new THREE.Group();
+    const bedBoxWithHandle: InternalBoxItem = {
+      ...bedBoxNoHandle,
+      bedHandle: true
+    };
+    slatBuilder.buildSlatBedModule(
+      containerWithHandle, 0.6, 1.2, 0.4, dummyMat, bedBoxWithHandle, false, false, 0.6, 1.2, false, [bedBoxWithHandle]
+    );
+
+    let hasHandle2 = false;
+    containerWithHandle.traverse((obj) => {
+      if (obj.userData?.partLabel?.includes('Puxador Metálico')) hasHandle2 = true;
+    });
+    expect(hasHandle2).toBe(true);
+  });
+
   it('deve simular o puxar (abrir) e recolher (fechar) da corrediça via isOpenPreview global no InternalBoxesBuilder', () => {
     const builder = new InternalBoxesBuilder();
     const grid: InternalGridConfig = {

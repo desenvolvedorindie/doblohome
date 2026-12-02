@@ -7,6 +7,8 @@ import { UpholsteryPiecesTab } from './UpholsteryPiecesTab';
 import { MetalBarsTab } from './MetalBarsTab';
 import { PvcPipesTab } from './PvcPipesTab';
 import { AwningHardwareTab } from './AwningHardwareTab';
+import { CorkPiecesTab } from './CorkPiecesTab';
+import { extractCorkStats } from '../../utils/corkUtils';
 import {
   extractWoodCutGroups,
   extractBarStats,
@@ -24,7 +26,8 @@ export type CuttingTabId =
   | 'upholstery_pieces'
   | 'metal_bars'
   | 'pvc_pipes'
-  | 'awning_hardware';
+  | 'awning_hardware'
+  | 'cork_pieces';
 
 interface CuttingPlanSidePanelProps {
   docked?: boolean;
@@ -52,9 +55,12 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
     level2,
     cargoBox,
     activePanelPreset,
+    rackJointType,
     waterTank,
     setWaterTankEnabled,
     awning,
+    isCorkVisible,
+    toggleCorkVisibility,
     flashToast
   } = useSolar();
 
@@ -62,7 +68,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
   const [internalActiveTab, setActiveTabState] = useState<CuttingTabId>(() => {
     try {
       const v = localStorage.getItem('doblo_cutting_active_tab');
-      if (v === 'cutting_plan' || v === 'wood_pieces' || v === 'upholstery_pieces' || v === 'metal_bars' || v === 'pvc_pipes' || v === 'awning_hardware') return v;
+      if (v === 'cutting_plan' || v === 'wood_pieces' || v === 'upholstery_pieces' || v === 'metal_bars' || v === 'pvc_pipes' || v === 'awning_hardware' || v === 'cork_pieces') return v;
     } catch { }
     return 'cutting_plan';
   });
@@ -149,7 +155,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         if (mounted && savedCollapsed !== undefined && savedCollapsed !== null) setIsCollapsedState(savedCollapsed);
 
         const savedTab = await dbGet<CuttingTabId>('doblo_cutting_active_tab');
-        if (mounted && savedTab && ['cutting_plan', 'wood_pieces', 'upholstery_pieces', 'metal_bars', 'pvc_pipes', 'awning_hardware'].includes(savedTab)) {
+        if (mounted && savedTab && ['cutting_plan', 'wood_pieces', 'upholstery_pieces', 'metal_bars', 'pvc_pipes', 'awning_hardware', 'cork_pieces'].includes(savedTab)) {
           setActiveTabState(savedTab);
         }
       } catch { }
@@ -195,8 +201,8 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
 
   // Relatório de Juntas e Soldagem das Quinas (Nós Estruturais)
   const weldedJointsReport = useMemo(() => {
-    return calculateWeldedJoints(sceneManager);
-  }, [sceneManager, structureMaterial, steelProfileUnit, stackLevels, level1, level2, cargoBox, activePanelPreset]);
+    return calculateWeldedJoints(sceneManager, 35.0, rackJointType);
+  }, [sceneManager, structureMaterial, steelProfileUnit, stackLevels, level1, level2, cargoBox, activePanelPreset, rackJointType]);
 
   // Extração de estatísticas hidráulicas dos tubos e conexões PVC da caixa d'água em U
   const pvcStats = useMemo(() => {
@@ -206,13 +212,70 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
   // Extração de estatísticas e plano de corte separado da ferragem do toldo overland
   const awningStats = useMemo(() => {
     return extractAwningHardwareStats(awning);
-  }, [awning.enabled, awning.type, awning.side, awning.lengthMm, awning.extensionMm]);
+  }, [awning.enabled, awning.type, awning.side, awning.lengthMm, awning.extensionMm, awning.fabricPattern]);
+
+  const awningFabricPiecesCount = awning.enabled
+    ? (awningStats.fabricCut.patternType === 'batwing_sectors' ? 5 : 1)
+    : 0;
+
+  // Extração de estatísticas dos filetes e fitas de cortiça emborrachada 1mm
+  const corkStats = useMemo(() => {
+    return extractCorkStats(sceneManager, {
+      panelLengthMm: Math.round((activePanelPreset.length || 1.27) * 1000),
+      panelWidthMm: Math.round((activePanelPreset.width || 0.676) * 1000),
+      hasAluminumFrame: activePanelPreset.hasAluminumFrame ?? true,
+      level1Panels: level1.panels || 2,
+      level2Panels: stackLevels === 2 ? (level2.panels || 2) : 0,
+    });
+  }, [sceneManager, activePanelPreset, level1, level2, stackLevels]);
 
   const totalAllPieces =
     woodStats.totalPieces +
     barStats.totalPieces +
+    corkStats.totalPieces +
     (waterTank.enabled ? pvcStats.totalPieces : 0) +
-    (awning.enabled ? awningStats.totalProfilePieces : 0);
+    (awning.enabled ? awningStats.totalProfilePieces + awningFabricPiecesCount : 0);
+
+  // Inclui as peças de corte de tecido/lona no otimizador de plano de corte 2D
+  const allCutGroups = useMemo(() => {
+    const groups = [...woodStats.cutGroups];
+    if (awning.enabled) {
+      const fc = awningStats.fabricCut;
+      const isBatwing = fc.patternType === 'batwing_sectors';
+      const isContinuous = fc.patternType === 'continuous';
+      const panelsCount = isBatwing ? 5 : 1;
+      const lenM = fc.cutLengthMm / 1000;
+      const widM = fc.cutWidthMm / 1000;
+      const aM2 = +(lenM * widM).toFixed(3);
+      groups.push({
+        key: 'awning_fabric_cut',
+        label: isContinuous
+          ? 'Toldo Contínuo Monobloco 270° (Peça Única)'
+          : isBatwing
+            ? 'Gomo Radial 270°'
+            : 'Lona Retangular do Toldo',
+        moduleName: isContinuous
+          ? '⛺ Toldo Asa de Morcego (Peça Única 270°)'
+          : isBatwing
+            ? '⛺ Toldo Asa de Morcego (5 Gomos)'
+            : '⛺ Toldo Reto Dobrável',
+        lengthMm: fc.cutLengthMm,
+        widthMm: fc.cutWidthMm,
+        thicknessMm: 1,
+        lengthM: lenM,
+        widthM: widM,
+        areaM2: aM2,
+        qty: panelsCount,
+        totalAreaM2: +(aM2 * panelsCount).toFixed(3),
+        material: fc.fabricType,
+        woodMaterial: '🎪 Tecido Oxford 600D (Toldo)',
+        isPerforated: false,
+        isUpholstery: false,
+        partType: 'awning_fabric'
+      });
+    }
+    return groups;
+  }, [woodStats.cutGroups, awning.enabled, awningStats.fabricCut]);
 
   // Efeito para ajustar o filtro no SceneManager quando o usuário alterna entre as abas do painel
   useEffect(() => {
@@ -227,6 +290,8 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
       if (partsFilter !== 'pvc') setPartsFilter('pvc');
     } else if (activeTab === 'awning_hardware') {
       if (partsFilter !== 'awning') setPartsFilter('awning');
+    } else if (activeTab === 'cork_pieces') {
+      if (partsFilter !== 'cork') setPartsFilter('cork');
     } else if (activeTab === 'cutting_plan') {
       const isFoam = activeGroupKey.includes('Espuma') || (woodStats.cutGroups.find((g) => g.key === activeGroupKey)?.isUpholstery ?? false);
       const targetFilter = isFoam ? 'upholstery' : 'wood';
@@ -334,7 +399,9 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
                     ? '💧'
                     : activeTab === 'awning_hardware'
                       ? '⛺'
-                      : '📐'}
+                      : activeTab === 'cork_pieces'
+                        ? '🪵'
+                        : '📐'}
           </span>
           <div>
             <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.01em' }}>
@@ -348,7 +415,9 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
                       ? "Lista de Corte & Tubulação PVC (Caixa d'Água)"
                       : activeTab === 'awning_hardware'
                         ? 'Plano de Corte Separado da Ferragem do Toldo'
-                        : 'Plano de Corte & Otimização 2D'}
+                        : activeTab === 'cork_pieces'
+                          ? 'Lista de Peças & Filetes de Cortiça (1 mm)'
+                          : 'Plano de Corte & Otimização 2D'}
             </h3>
             <span style={{ fontSize: '10.5px', color: '#94a3b8' }}>
               {activeTab === 'upholstery_pieces'
@@ -361,7 +430,9 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
                       ? 'Tubos Soldáveis PVC U • Joelhos 90° • Joelhos & Tampões'
                       : activeTab === 'awning_hardware'
                         ? 'Perfis de Alumínio • Braços Radiais • Postes Telescópicos • Mancal 270°'
-                        : 'Guillotine 2D • CorteCloud • Perfis do Rack • Canos PVC U • Toldo'}
+                        : activeTab === 'cork_pieces'
+                          ? 'Cortiça Emborrachada 1mm • Assentamento de Placas • Isolamento Galvânico & Anti-Atrito'
+                          : 'Guillotine 2D • CorteCloud • Perfis do Rack • Canos PVC U • Toldo • Cortiça'}
             </span>
           </div>
         </div>
@@ -423,70 +494,185 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         </div>
       </div>
 
-      {/* ─── 2. ABAS PRINCIPAIS ─── */}
-      <div style={{ display: 'flex', gap: '5px', background: 'rgba(15, 23, 42, 0.7)', padding: '4px', borderRadius: '8px', flexWrap: 'wrap' }}>
+      {/* ─── 2. ABAS PRINCIPAIS (Empilhadas Verticalmente: um abaixo do outro) ─── */}
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '4px',
+          background: 'rgba(15, 23, 42, 0.7)',
+          padding: '5px',
+          borderRadius: '8px'
+        }}
+      >
         <button
           className={`btn-compact ${activeTab === 'cutting_plan' ? 'active primary' : ''}`}
           onClick={() => setActiveTab('cutting_plan')}
-          style={{ flex: '1 1 80px', fontSize: '10.5px', padding: '6px 4px', fontWeight: 700 }}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '11px',
+            padding: '6px 10px',
+            fontWeight: 700,
+            borderRadius: '6px'
+          }}
         >
-          🧩 Otimizador 2D
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span>🧩</span>
+            <span>Otimizador 2D</span>
+          </span>
+          <span style={{ fontSize: '9.5px', opacity: 0.85, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+            Plano de Chapas
+          </span>
         </button>
 
         <button
           className={`btn-compact ${activeTab === 'wood_pieces' ? 'active primary' : ''}`}
           onClick={() => setActiveTab('wood_pieces')}
-          style={{ flex: '1 1 80px', fontSize: '10.5px', padding: '6px 4px', fontWeight: 700 }}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '11px',
+            padding: '6px 10px',
+            fontWeight: 700,
+            borderRadius: '6px'
+          }}
         >
-          🪵 Madeira ({woodOnlyStats.totalPieces})
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span>🪵</span>
+            <span>Madeira ({woodOnlyStats.totalPieces})</span>
+          </span>
+          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+            Módulos / Móveis
+          </span>
         </button>
 
         <button
           className={`btn-compact ${activeTab === 'upholstery_pieces' ? 'active primary' : ''}`}
           onClick={() => setActiveTab('upholstery_pieces')}
-          style={{ flex: '1 1 80px', fontSize: '10.5px', padding: '6px 4px', fontWeight: 700 }}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '11px',
+            padding: '6px 10px',
+            fontWeight: 700,
+            borderRadius: '6px'
+          }}
         >
-          🛏️ Colchão ({upholsteryStats.totalPieces})
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span>🛏️</span>
+            <span>Colchão ({upholsteryStats.totalPieces})</span>
+          </span>
+          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+            Espumas D33
+          </span>
         </button>
 
         <button
           className={`btn-compact ${activeTab === 'metal_bars' ? 'active primary' : ''}`}
           onClick={() => setActiveTab('metal_bars')}
-          style={{ flex: '1 1 80px', fontSize: '10.5px', padding: '6px 4px', fontWeight: 700 }}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '11px',
+            padding: '6px 10px',
+            fontWeight: 700,
+            borderRadius: '6px'
+          }}
         >
-          🔩 Rack ({barStats.totalPieces})
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span>🔩</span>
+            <span>Rack ({barStats.totalPieces})</span>
+          </span>
+          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+            Perfis Metálicos
+          </span>
         </button>
 
         <button
           className={`btn-compact ${activeTab === 'pvc_pipes' ? 'active primary' : ''}`}
           onClick={() => setActiveTab('pvc_pipes')}
           style={{
-            flex: '1 1 80px',
-            fontSize: '10.5px',
-            padding: '6px 4px',
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '11px',
+            padding: '6px 10px',
             fontWeight: 700,
+            borderRadius: '6px',
             opacity: waterTank.enabled ? 1 : 0.65
           }}
           title="Lista de corte dos tubos PVC e conexões hidráulicas da caixa d'água em U"
         >
-          💧 Canos PVC {waterTank.enabled ? `(${pvcStats.totalPieces})` : '(Off)'}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span>💧</span>
+            <span>Canos PVC {waterTank.enabled ? `(${pvcStats.totalPieces})` : '(Off)'}</span>
+          </span>
+          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+            Caixa d'Água U
+          </span>
         </button>
 
         <button
           className={`btn-compact ${activeTab === 'awning_hardware' ? 'active accent-amber' : ''}`}
           onClick={() => setActiveTab('awning_hardware')}
           style={{
-            flex: '1 1 80px',
-            fontSize: '10.5px',
-            padding: '6px 4px',
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '11px',
+            padding: '6px 10px',
             fontWeight: 700,
+            borderRadius: '6px',
             opacity: awning.enabled ? 1 : 0.65,
             borderColor: activeTab === 'awning_hardware' ? '#f59e0b' : undefined,
             color: activeTab === 'awning_hardware' ? '#fbbf24' : undefined
           }}
           title="Plano de corte e cálculo separado da ferragem do toldo retrátil overland"
         >
-          ⛺ Toldo {awning.enabled ? `(${awningStats.totalProfilePieces})` : '(Off)'}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span>⛺</span>
+            <span>Toldo {awning.enabled ? `(${awningStats.totalProfilePieces + awningFabricPiecesCount})` : '(Off)'}</span>
+          </span>
+          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+            Overland 270°
+          </span>
+        </button>
+
+        <button
+          className={`btn-compact ${activeTab === 'cork_pieces' ? 'active accent-amber' : ''}`}
+          onClick={() => setActiveTab('cork_pieces')}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '11px',
+            padding: '6px 10px',
+            fontWeight: 700,
+            borderRadius: '6px',
+            borderColor: activeTab === 'cork_pieces' ? '#f59e0b' : undefined,
+            color: activeTab === 'cork_pieces' ? '#fbbf24' : undefined
+          }}
+          title="Lista executiva de fitas e filetes de cortiça emborrachada 1mm para assentamento e vedação"
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span>🪵</span>
+            <span>Cortiça ({corkStats.totalPieces})</span>
+          </span>
+          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+            Filetes 1mm
+          </span>
         </button>
       </div>
 
@@ -515,6 +701,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
               else if (activeTab === 'metal_bars') setPartsFilter('metal');
               else if (activeTab === 'pvc_pipes') setPartsFilter('pvc');
               else if (activeTab === 'awning_hardware') setPartsFilter('awning');
+              else if (activeTab === 'cork_pieces') setPartsFilter('cork');
               else {
                 const isFoam = activeGroupKey.includes('Espuma') || (woodStats.cutGroups.find((g) => g.key === activeGroupKey)?.isUpholstery ?? false);
                 setPartsFilter(isFoam ? 'upholstery' : 'wood');
@@ -532,7 +719,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
       {activeTab === 'cutting_plan' && (
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           <CuttingPlanPanel
-            woodCutGroups={woodStats.cutGroups}
+            woodCutGroups={allCutGroups}
             selectedPieceKey={selectedPieceKey}
             onSelectPiece={setSelectedPieceKey}
             activeGroupKey={activeGroupKey}
@@ -592,6 +779,16 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
           flashToast={flashToast}
           setPartsFilter={setPartsFilter}
           setViewMode={setViewMode}
+        />
+      )}
+
+      {activeTab === 'cork_pieces' && (
+        <CorkPiecesTab
+          corkStats={corkStats}
+          isCorkVisible={isCorkVisible}
+          toggleCorkVisibility={toggleCorkVisibility}
+          setViewMode={setViewMode}
+          setPartsFilter={setPartsFilter}
         />
       )}
     </aside>

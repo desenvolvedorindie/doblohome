@@ -82,79 +82,127 @@ export const BomMetalTab: React.FC<BomMetalTabProps> = ({
               gap: '6px'
             }}
           >
-            <span style={{ fontSize: '11px', color: '#94a3b8' }}>Total de Nós:</span>
+            <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+              {weldedJointsReport?.rackJointType === 'aluminum_corner_bracket' ? 'Total de Cantoneiras:' : 'Total de Nós:'}
+            </span>
             <strong style={{ fontSize: '13px', color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
-              {weldedJointsReport.totalJoints} Quinas Estruturais
+              {weldedJointsReport?.rackJointType === 'aluminum_corner_bracket' && weldedJointsReport.cornerBrackets
+                ? `${weldedJointsReport.cornerBrackets.totalBrackets} Cantoneiras (${weldedJointsReport.cornerBrackets.brackets40x40.total} de 40x40 · ${weldedJointsReport.cornerBrackets.brackets30x30.total} de 30x30)`
+                : `${weldedJointsReport.totalJoints} Quinas Estruturais`}
             </strong>
           </div>
         </div>
 
-        {/* Texto explicativo fiel à solicitação do usuário */}
-        <p style={{ margin: 0, fontSize: '11px', lineHeight: 1.55, color: '#cbd5e1', background: 'rgba(15, 23, 42, 0.6)', padding: '10px 12px', borderRadius: '6px', borderLeft: '3px solid #38bdf8' }}>
-          Esta é a abordagem mais precisa se o seu projeto tem muitos recortes e cantos. Cada <strong>"quina"</strong> (o encontro entre dois ou mais tubos) exige um ciclo completo de trabalho: <strong>corte em esquadria (45º ou boca de lobo)</strong>, <strong>esquadrejamento no esquadro magnético</strong>, <strong>ponteamento nas 4 faces</strong>, <strong>solda definitiva</strong> e, o mais demorado, o <strong>lixamento com disco flap</strong>.
-        </p>
+        {weldedJointsReport?.rackJointType === 'aluminum_corner_bracket' && weldedJointsReport.cornerBrackets ? (
+          <>
+            <p style={{ margin: 0, fontSize: '11px', lineHeight: 1.55, color: '#cbd5e1', background: 'rgba(15, 23, 42, 0.6)', padding: '10px 12px', borderRadius: '6px', borderLeft: '3px solid #38bdf8' }}>
+              Estrutura montada pelo sistema de <strong>cantoneiras estruturais de alumínio injetado</strong> e parafusos autobrocantes inox M5/M6. Permite que todos os perfis sejam cortados com <strong>topo reto a 90°</strong> (sem necessidade de esquadria 45° ou boca de lobo), eliminando distorção térmica da soldagem e dispensando horas de desbaste e lixamento com disco flap.
+            </p>
 
-        {/* As 5 Etapas do Ciclo Completo da Quina */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '6px' }}>
-          <div style={{ background: 'rgba(30, 41, 59, 0.7)', padding: '6px 8px', borderRadius: '5px', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
-            <div style={{ fontSize: '9.5px', color: '#94a3b8', fontWeight: 700 }}>ETAPA 1</div>
-            <div style={{ fontSize: '10.5px', color: '#f8fafc', fontWeight: 600 }}>✂️ Corte em Esquadria</div>
-            <div style={{ fontSize: '9px', color: '#64748b' }}>45° ou boca de lobo</div>
-          </div>
-          <div style={{ background: 'rgba(30, 41, 59, 0.7)', padding: '6px 8px', borderRadius: '5px', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
-            <div style={{ fontSize: '9.5px', color: '#94a3b8', fontWeight: 700 }}>ETAPA 2</div>
-            <div style={{ fontSize: '10.5px', color: '#f8fafc', fontWeight: 600 }}>🧲 Esquadrejamento</div>
-            <div style={{ fontSize: '9px', color: '#64748b' }}>Esquadro magnético 90°</div>
-          </div>
-          <div style={{ background: 'rgba(30, 41, 59, 0.7)', padding: '6px 8px', borderRadius: '5px', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
-            <div style={{ fontSize: '9.5px', color: '#94a3b8', fontWeight: 700 }}>ETAPA 3</div>
-            <div style={{ fontSize: '10.5px', color: '#f8fafc', fontWeight: 600 }}>⚡ Ponteamento 4 Faces</div>
-            <div style={{ fontSize: '9px', color: '#64748b' }}>Trava anti-deformação</div>
-          </div>
-          <div style={{ background: 'rgba(30, 41, 59, 0.7)', padding: '6px 8px', borderRadius: '5px', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
-            <div style={{ fontSize: '9.5px', color: '#94a3b8', fontWeight: 700 }}>ETAPA 4</div>
-            <div style={{ fontSize: '10.5px', color: '#f8fafc', fontWeight: 600 }}>👨‍🏭 Solda Definitiva</div>
-            <div style={{ fontSize: '9px', color: '#64748b' }}>MIG/MAG penetração total</div>
-          </div>
-          <div style={{ background: 'rgba(56, 189, 248, 0.12)', padding: '6px 8px', borderRadius: '5px', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
-            <div style={{ fontSize: '9.5px', color: '#38bdf8', fontWeight: 700 }}>ETAPA 5 (DEMORADA)</div>
-            <div style={{ fontSize: '10.5px', color: '#38bdf8', fontWeight: 700 }}>🪚 Disco Flap</div>
-            <div style={{ fontSize: '9px', color: '#7dd3fc' }}>Faceamento e plano liso</div>
-          </div>
-        </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', paddingTop: '4px' }}>
+              <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+                <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block' }}>Cantoneiras 40×40 mm (Rack & Baú):</span>
+                <strong style={{ fontSize: '16px', color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+                  {weldedJointsReport.cornerBrackets.brackets40x40.total} un
+                </strong>
+                <div style={{ fontSize: '9.5px', color: '#cbd5e1', marginTop: '2px' }}>
+                  {weldedJointsReport.cornerBrackets.brackets40x40.rackBaseCorners} quinas + {weldedJointsReport.cornerBrackets.brackets40x40.rackBaseTee} em T (Rack Base)
+                  {weldedJointsReport.cornerBrackets.brackets40x40.cargoSubchassisCorners > 0 ? ` · ${weldedJointsReport.cornerBrackets.brackets40x40.cargoSubchassisCorners + weldedJointsReport.cornerBrackets.brackets40x40.cargoSubchassisTee} (Baú)` : ''}
+                </div>
+              </div>
 
-        {/* Indicadores Numéricos de Juntas & Quantitativo Total */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', paddingTop: '4px' }}>
-          <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-            <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block' }}>Total de Quinas / Nós:</span>
-            <strong style={{ fontSize: '16px', color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
-              {weldedJointsReport.totalJoints} quinas
-            </strong>
-            <div style={{ fontSize: '9.5px', color: '#cbd5e1', marginTop: '2px' }}>
-              {weldedJointsReport.miterCorners45} quinas 45° · {weldedJointsReport.teeJoints} em T · {weldedJointsReport.mountBracketsJoints} sapatas
-            </div>
-          </div>
+              <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(251, 191, 36, 0.3)' }}>
+                <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block' }}>Cantoneiras 30×30 mm (Bandejas):</span>
+                <strong style={{ fontSize: '16px', color: '#fbbf24', fontFamily: 'var(--font-mono)' }}>
+                  {weldedJointsReport.cornerBrackets.brackets30x30.total} un
+                </strong>
+                <div style={{ fontSize: '9.5px', color: '#cbd5e1', marginTop: '2px' }}>
+                  {weldedJointsReport.cornerBrackets.brackets30x30.total === 0
+                    ? 'Painéis rígidos autoportantes (sem gaveta 30x30)'
+                    : `${weldedJointsReport.cornerBrackets.brackets30x30.solarTraysCorners} quinas + ${weldedJointsReport.cornerBrackets.brackets30x30.solarTraysTee} em T`}
+                </div>
+              </div>
 
-          <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-            <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block' }}>Distribuição por Estrutura:</span>
-            <div style={{ fontSize: '11px', color: '#f8fafc', fontWeight: 600, marginTop: '2px' }}>
-              Rack: <strong style={{ color: '#38bdf8' }}>{weldedJointsReport.breakdown.rackBase.total}</strong> · Bandejas: <strong style={{ color: '#38bdf8' }}>{weldedJointsReport.breakdown.solarTrays.total}</strong> · Baú: <strong style={{ color: '#38bdf8' }}>{weldedJointsReport.breakdown.cargoSubchassis.total}</strong>
+              <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(52, 211, 153, 0.3)' }}>
+                <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block' }}>Parafusos Autobrocantes Inox:</span>
+                <strong style={{ fontSize: '16px', color: '#34d399', fontFamily: 'var(--font-mono)' }}>
+                  {weldedJointsReport.cornerBrackets.totalScrews} parafusos
+                </strong>
+                <div style={{ fontSize: '9.5px', color: '#cbd5e1', marginTop: '2px' }}>
+                  4 parafusos por cantoneira (2 por aba) · Inox 304 anti-corrosão
+                </div>
+              </div>
             </div>
-            <div style={{ fontSize: '9.5px', color: '#cbd5e1', marginTop: '2px' }}>
-              {weldedJointsReport.breakdown.solarTrays.traysCount} bandejas móveis ({weldedJointsReport.breakdown.solarTrays.miter45} quinas 45° + {weldedJointsReport.breakdown.solarTrays.tee} em T)
-            </div>
-          </div>
+          </>
+        ) : (
+          <>
+            <p style={{ margin: 0, fontSize: '11px', lineHeight: 1.55, color: '#cbd5e1', background: 'rgba(15, 23, 42, 0.6)', padding: '10px 12px', borderRadius: '6px', borderLeft: '3px solid #38bdf8' }}>
+              Esta é a abordagem mais precisa se o seu projeto tem muitos recortes e cantos. Cada <strong>"quina"</strong> (o encontro entre dois ou mais tubos) exige um ciclo completo de trabalho: <strong>corte em esquadria (45º ou boca de lobo)</strong>, <strong>esquadrejamento no esquadro magnético</strong>, <strong>ponteamento nas 4 faces</strong>, <strong>solda definitiva</strong> e, o mais demorado, o <strong>lixamento com disco flap</strong>.
+            </p>
 
-          <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
-            <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block' }}>Consumíveis Estimados (Quantidade):</span>
-            <div style={{ fontSize: '11px', color: '#f8fafc', fontWeight: 600, marginTop: '2px' }}>
-              📦 ~{weldedJointsReport.consumables.cuttingDiscs4Half} cortes 4 ½" · ~{weldedJointsReport.consumables.flapDiscsGrinding + weldedJointsReport.consumables.flapDiscsFinishing} flaps
+            {/* As 5 Etapas do Ciclo Completo da Quina */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '6px' }}>
+              <div style={{ background: 'rgba(30, 41, 59, 0.7)', padding: '6px 8px', borderRadius: '5px', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
+                <div style={{ fontSize: '9.5px', color: '#94a3b8', fontWeight: 700 }}>ETAPA 1</div>
+                <div style={{ fontSize: '10.5px', color: '#f8fafc', fontWeight: 600 }}>✂️ Corte em Esquadria</div>
+                <div style={{ fontSize: '9px', color: '#64748b' }}>45° ou boca de lobo</div>
+              </div>
+              <div style={{ background: 'rgba(30, 41, 59, 0.7)', padding: '6px 8px', borderRadius: '5px', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
+                <div style={{ fontSize: '9.5px', color: '#94a3b8', fontWeight: 700 }}>ETAPA 2</div>
+                <div style={{ fontSize: '10.5px', color: '#f8fafc', fontWeight: 600 }}>🧲 Esquadrejamento</div>
+                <div style={{ fontSize: '9px', color: '#64748b' }}>Esquadro magnético 90°</div>
+              </div>
+              <div style={{ background: 'rgba(30, 41, 59, 0.7)', padding: '6px 8px', borderRadius: '5px', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
+                <div style={{ fontSize: '9.5px', color: '#94a3b8', fontWeight: 700 }}>ETAPA 3</div>
+                <div style={{ fontSize: '10.5px', color: '#f8fafc', fontWeight: 600 }}>⚡ Ponteamento 4 Faces</div>
+                <div style={{ fontSize: '9px', color: '#64748b' }}>Trava anti-deformação</div>
+              </div>
+              <div style={{ background: 'rgba(30, 41, 59, 0.7)', padding: '6px 8px', borderRadius: '5px', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
+                <div style={{ fontSize: '9.5px', color: '#94a3b8', fontWeight: 700 }}>ETAPA 4</div>
+                <div style={{ fontSize: '10.5px', color: '#f8fafc', fontWeight: 600 }}>👨‍🏭 Solda Definitiva</div>
+                <div style={{ fontSize: '9px', color: '#64748b' }}>MIG/MAG penetração total</div>
+              </div>
+              <div style={{ background: 'rgba(56, 189, 248, 0.12)', padding: '6px 8px', borderRadius: '5px', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
+                <div style={{ fontSize: '9.5px', color: '#38bdf8', fontWeight: 700 }}>ETAPA 5 (DEMORADA)</div>
+                <div style={{ fontSize: '10.5px', color: '#38bdf8', fontWeight: 700 }}>🪚 Disco Flap</div>
+                <div style={{ fontSize: '9px', color: '#7dd3fc' }}>Faceamento e plano liso</div>
+              </div>
             </div>
-            <div style={{ fontSize: '9.5px', color: '#cbd5e1', marginTop: '2px' }}>
-              ⚡ ~{weldedJointsReport.consumables.migWireKg} kg arame MIG · 4 esquadros magnéticos
+
+            {/* Indicadores Numéricos de Juntas & Quantitativo Total */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px', paddingTop: '4px' }}>
+              <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+                <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block' }}>Total de Quinas / Nós:</span>
+                <strong style={{ fontSize: '16px', color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+                  {weldedJointsReport.totalJoints} quinas
+                </strong>
+                <div style={{ fontSize: '9.5px', color: '#cbd5e1', marginTop: '2px' }}>
+                  {weldedJointsReport.miterCorners45} quinas 45° · {weldedJointsReport.teeJoints} em T · {weldedJointsReport.mountBracketsJoints} sapatas
+                </div>
+              </div>
+
+              <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+                <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block' }}>Distribuição por Estrutura:</span>
+                <div style={{ fontSize: '11px', color: '#f8fafc', fontWeight: 600, marginTop: '2px' }}>
+                  Rack: <strong style={{ color: '#38bdf8' }}>{weldedJointsReport.breakdown.rackBase.total}</strong> · Bandejas: <strong style={{ color: '#38bdf8' }}>{weldedJointsReport.breakdown.solarTrays.total}</strong> · Baú: <strong style={{ color: '#38bdf8' }}>{weldedJointsReport.breakdown.cargoSubchassis.total}</strong>
+                </div>
+                <div style={{ fontSize: '9.5px', color: '#cbd5e1', marginTop: '2px' }}>
+                  {weldedJointsReport.breakdown.solarTrays.traysCount} bandejas móveis ({weldedJointsReport.breakdown.solarTrays.miter45} quinas 45° + {weldedJointsReport.breakdown.solarTrays.tee} em T)
+                </div>
+              </div>
+
+              <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
+                <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block' }}>Consumíveis Estimados (Quantidade):</span>
+                <div style={{ fontSize: '11px', color: '#f8fafc', fontWeight: 600, marginTop: '2px' }}>
+                  📦 ~{weldedJointsReport.consumables.cuttingDiscs4Half} cortes 4 ½" · ~{weldedJointsReport.consumables.flapDiscsGrinding + weldedJointsReport.consumables.flapDiscsFinishing} flaps
+                </div>
+                <div style={{ fontSize: '9.5px', color: '#cbd5e1', marginTop: '2px' }}>
+                  ⚡ ~{weldedJointsReport.consumables.migWireKg} kg arame MIG · 4 esquadros magnéticos
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          </>
+        )}
       </div>
 
       {/* Tabela Totalizadora Agrupada por Espessura dos Tubos */}
@@ -368,24 +416,38 @@ export const BomMetalTab: React.FC<BomMetalTabProps> = ({
             <td>{barStats?.metalonCaps ? barStats.metalonCaps.filter((c: any) => c.sizeSpec === '30x30').reduce((acc: number, c: any) => acc + c.qty, 0) : 4} un</td>
             <td>Fechamento e proteção das extremidades abertas das bandejas solares e travessas superiores 30×30</td>
           </tr>
-          <tr>
-            <td><strong>Trilhos de Alumínio para Janela de Correr (Perfis Guia de Esquadria)</strong></td>
-            <td>Perfil de alumínio extrudado para esquadria de correr com calha guia, crista central de rolamento e batentes limitadores em borracha vulcanizada</td>
-            <td>{barStats?.cutGroups ? (barStats.cutGroups.find((g: any) => g.label.includes('Trilho de Janela'))?.qty ?? 4) : 4} un ({barStats?.cutGroups ? (barStats.cutGroups.find((g: any) => g.label.includes('Trilho de Janela'))?.totalLengthM.toFixed(2) ?? '5.05') : '5.05'} m)</td>
-            <td>Pista de rolagem e guia contínua de alta resistência externa para as bandejas solares deslizantes</td>
-          </tr>
-          <tr>
-            <td><strong>Roldanas de Nylon com Rolamento Blindado Inox (Janela de Correr)</strong></td>
-            <td>Roldana de nylon usinado/injetado Ø24 mm c/ garganta côncava central + rolamento de esferas blindado inox 608ZZ + eixo parafuso M8 flangeado e porca Parlock</td>
-            <td>{barStats?.rackHardware?.find((h: any) => h.name.includes('Roldanas'))?.qty ?? 12} un</td>
-            <td>Deslizamento suave, silencioso e imune a travamentos por areia, lama e água da chuva (com trava anti-descarrilamento)</td>
-          </tr>
-          <tr>
-            <td><strong>Batentes de Fim de Curso em Borracha Vulcanizada (Stoppers)</strong></td>
-            <td>Batente amortecedor de borracha sintética 16×18 mm c/ parafuso de trava em inox</td>
-            <td>{barStats?.rackHardware?.find((h: any) => h.name.includes('Batentes'))?.qty ?? 8} un</td>
-            <td>Amortecimento de parada no final de curso da gaveta solar nas duas pontas do trilho de janela</td>
-          </tr>
+          {/* Ferragens e Acessórios do Sistema Deslizante do Rack Solar */}
+          {barStats?.rackHardware && barStats.rackHardware.length > 0 ? (
+            barStats.rackHardware.map((hw: any) => (
+              <tr key={hw.name}>
+                <td><strong>{hw.icon ? `${hw.icon} ` : ''}{hw.name}</strong></td>
+                <td>{hw.spec}</td>
+                <td>{hw.qty} un</td>
+                <td>{hw.purpose}</td>
+              </tr>
+            ))
+          ) : (
+            <>
+              <tr>
+                <td><strong>Trilhos de Alumínio para Janela de Correr (Perfis Guia de Esquadria)</strong></td>
+                <td>Perfil de alumínio extrudado para esquadria de correr com calha guia, crista central de rolamento e batentes limitadores em borracha vulcanizada</td>
+                <td>{barStats?.cutGroups ? (barStats.cutGroups.find((g: any) => g.label.includes('Trilho de Janela'))?.qty ?? 4) : 4} un ({barStats?.cutGroups ? (barStats.cutGroups.find((g: any) => g.label.includes('Trilho de Janela'))?.totalLengthM.toFixed(2) ?? '5.05') : '5.05'} m)</td>
+                <td>Pista de rolagem e guia contínua de alta resistência externa para as bandejas solares deslizantes</td>
+              </tr>
+              <tr>
+                <td><strong>Parafusos Guia Deslizantes M8 × 25 mm Inox c/ Arruelas Teflon (Sistema 3 Parafusos)</strong></td>
+                <td>Parafuso M8 × 25 mm Aço Inox 304 flangeado DIN 6921/7380 + 2x Arruelas Teflon Anti-Atrito Ø18×2mm + Porca Parlock M8 DIN 985 (recalculado anti-transpasse)</td>
+                <td>6 un</td>
+                <td>Guia deslizante e retenção anti-tombamento com curso suave na fenda do tubo retangular guia</td>
+              </tr>
+              <tr>
+                <td><strong>Batentes de Fim de Curso em Borracha Vulcanizada (Stoppers)</strong></td>
+                <td>Batente amortecedor de borracha sintética 16×18 mm c/ parafuso de trava em inox</td>
+                <td>4 un</td>
+                <td>Amortecimento de parada no final de curso da gaveta solar nas duas pontas do trilho</td>
+              </tr>
+            </>
+          )}
           <tr>
             <td><strong>Cantoneiras T-Slot / Esquadros Metalon</strong></td>
             <td>AL fundido 2020/3030 ou cantoneira aço estampada</td>

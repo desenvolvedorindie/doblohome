@@ -86,7 +86,8 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         setSelectedBoxIdState(null);
         sceneManager?.clearBarHover();
       }
-    }
+    },
+    (overrides) => saveConfig(overrides)
   );
 
   // Internal Boxes & Grid
@@ -125,6 +126,10 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setMetalonWallThicknessState: structureMgr.setMetalonWallThicknessState,
     setMetalonThickness40State: structureMgr.setMetalonThickness40State,
     setMetalonThickness30State: structureMgr.setMetalonThickness30State,
+    setPanelSpacingMmState: structureMgr.setPanelSpacingMmState,
+    setPanelFrameGapMmState: structureMgr.setPanelFrameGapMmState,
+    setSlideRailTypeState: structureMgr.setSlideRailTypeState,
+    setRackJointTypeState: structureMgr.setRackJointTypeState,
     setCargoBoxState: cargoAndEquipMgr.setCargoBoxState,
     setWaterTankState: cargoAndEquipMgr.setWaterTankState,
     setAwningState: cargoAndEquipMgr.setAwningState,
@@ -145,6 +150,21 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setInternalGridState: boxesMgr.setInternalGridState,
     setInternalBoxesState: boxesMgr.setInternalBoxesState,
     setPartsFilterState: viewMgr.setPartsFilterState,
+    setIsVehicleVisibleState: viewMgr.setIsVehicleVisible,
+    setIsPanelsVisibleState: viewMgr.setIsPanelsVisibleState,
+    setIsCargoBoxVisibleState: viewMgr.setIsCargoBoxVisibleState,
+    setIsWaterTankVisibleState: viewMgr.setIsWaterTankVisibleState,
+    setIsBaseRackVisibleState: viewMgr.setIsBaseRackVisibleState,
+    setIsTraysVisibleState: viewMgr.setIsTraysVisibleState,
+    setIsRailsVisibleState: viewMgr.setIsRailsVisibleState,
+    setIsAwningVisibleState: viewMgr.setIsAwningVisibleState,
+    setIsCorkVisibleState: viewMgr.setIsCorkVisibleState,
+    setVehicleOpacityState: viewMgr.setVehicleOpacity,
+    setIsDimensionsVisibleState: viewMgr.setDimensionsVisible,
+    setIsTransparentState: viewMgr.setIsTransparent,
+    setIsSoundEnabledState: viewMgr.setIsSoundEnabled,
+    setIsTechnicalDrawingState: viewMgr.setTechnicalDrawing,
+    setShowWeldBeadsState: structureMgr.setShowWeldBeadsState,
     loadPanelPresets,
     loadCargoBoxPresets,
     sceneManager,
@@ -230,21 +250,71 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     sceneManager.solarSystem.setLevel1Panels(structureMgr.level1.panels);
     sceneManager.solarSystem.setLevel1Direction(structureMgr.level1.direction);
     sceneManager.solarSystem.setLevel1Orientation(structureMgr.level1.orientation);
+    if (typeof structureMgr.level1.subLevels === 'boolean') {
+      sceneManager.solarSystem.setLevel1SubLevels(structureMgr.level1.subLevels);
+    }
 
     sceneManager.solarSystem.setLevel2Panels(structureMgr.level2.panels);
     sceneManager.solarSystem.setLevel2Direction(structureMgr.level2.direction);
     sceneManager.solarSystem.setLevel2Orientation(structureMgr.level2.orientation);
 
     sceneManager.solarSystem.setStructureMaterial(structureMgr.structureMaterial);
+    sceneManager.solarSystem.setSlideRailType(structureMgr.slideRailType);
+    if (sceneManager.solarSystem?.setRackJointType) {
+      sceneManager.solarSystem.setRackJointType(structureMgr.rackJointType);
+    }
     sceneManager.solarSystem.setSteelProfileUnit(structureMgr.steelProfileUnit);
     sceneManager.solarSystem.setAluminumColor(structureMgr.aluminumColor);
     sceneManager.solarSystem.setMetalonColor(structureMgr.metalonColor);
     sceneManager.solarSystem.setMetalonThickness(structureMgr.metalonThickness40, structureMgr.metalonThickness30);
+    sceneManager.solarSystem.setPanelSpacing(structureMgr.panelSpacingMm, structureMgr.panelFrameGapMm);
 
     if (typeof sceneManager.setDimensionsVisible === 'function') {
       sceneManager.setDimensionsVisible(viewMgr.isDimensionsVisible);
     } else if (sceneManager.solarSystem?.setDimensionsVisible) {
       sceneManager.solarSystem.setDimensionsVisible(viewMgr.isDimensionsVisible);
+    }
+    if (sceneManager.vehicle?.setVisible) {
+      sceneManager.vehicle.setVisible(viewMgr.isVehicleVisible);
+    }
+    if (sceneManager.solarSystem?.setPanelsVisible) {
+      sceneManager.solarSystem.setPanelsVisible(viewMgr.isPanelsVisible);
+    }
+    if (sceneManager.solarSystem?.setCargoBoxVisible) {
+      sceneManager.solarSystem.setCargoBoxVisible(viewMgr.isCargoBoxVisible);
+    }
+    if (sceneManager.solarSystem?.setWaterTankVisible) {
+      sceneManager.solarSystem.setWaterTankVisible(viewMgr.isWaterTankVisible);
+    }
+    if (sceneManager.solarSystem?.setBaseRackVisible) {
+      sceneManager.solarSystem.setBaseRackVisible(viewMgr.isBaseRackVisible);
+    }
+    if (sceneManager.solarSystem?.setTraysVisible) {
+      sceneManager.solarSystem.setTraysVisible(viewMgr.isTraysVisible);
+    }
+    if (sceneManager.solarSystem?.setRailsVisible) {
+      sceneManager.solarSystem.setRailsVisible(viewMgr.isRailsVisible);
+    }
+    if (sceneManager.solarSystem?.setAwningVisible) {
+      sceneManager.solarSystem.setAwningVisible(viewMgr.isAwningVisible);
+    }
+    if (sceneManager.solarSystem?.setCorkVisible) {
+      sceneManager.solarSystem.setCorkVisible(viewMgr.isCorkVisible);
+    }
+    if (sceneManager.setVehicleOpacity) {
+      sceneManager.setVehicleOpacity(viewMgr.vehicleOpacity);
+    }
+    if (sceneManager.solarSystem?.setUpperTransparency) {
+      sceneManager.solarSystem.setUpperTransparency(viewMgr.isTransparent);
+    }
+    if (sceneManager.audio?.toggleSound) {
+      sceneManager.audio.toggleSound(viewMgr.isSoundEnabled);
+    }
+    if (sceneManager.setTechnicalDrawing) {
+      sceneManager.setTechnicalDrawing(viewMgr.isWireframe);
+    }
+    if (sceneManager.solarSystem?.setWeldBeadsVisible) {
+      sceneManager.solarSystem.setWeldBeadsVisible(structureMgr.showWeldBeads);
     }
     sceneManager.solarSystem.setGroupOffsetZ(structureMgr.offsetZ);
     sceneManager.solarSystem.setGroupOffsetY(structureMgr.offsetY);
@@ -370,6 +440,11 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       metalonWallThickness: overrides?.metalonWallThickness ?? structureMgr.metalonWallThickness,
       metalonThickness40: overrides?.metalonThickness40 ?? structureMgr.metalonThickness40,
       metalonThickness30: overrides?.metalonThickness30 ?? structureMgr.metalonThickness30,
+      panelSpacingMm: overrides?.panelSpacingMm ?? structureMgr.panelSpacingMm,
+      panelFrameGapMm: overrides?.panelFrameGapMm ?? structureMgr.panelFrameGapMm,
+      slideRailType: overrides?.slideRailType ?? structureMgr.slideRailType,
+      rackJointType: overrides?.rackJointType ?? structureMgr.rackJointType,
+      showWeldBeads: overrides?.showWeldBeads ?? structureMgr.showWeldBeads,
       cargoBox: overrides?.cargoBox ?? cargoAndEquipMgr.cargoBox,
       waterTank: overrides?.waterTank ?? cargoAndEquipMgr.waterTank,
       awning: overrides?.awning ?? cargoAndEquipMgr.awning,
@@ -384,7 +459,21 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       stovePresetId: overrides?.stovePresetId ?? presetsMgr.activeStovePresetId,
       batteryPresetId: overrides?.batteryPresetId ?? presetsMgr.activeBatteryPresetId,
       mpptPresetId: overrides?.mpptPresetId ?? presetsMgr.activeMpptPresetId,
-      b2bPresetId: overrides?.b2bPresetId ?? presetsMgr.activeB2bPresetId
+      b2bPresetId: overrides?.b2bPresetId ?? presetsMgr.activeB2bPresetId,
+      isVehicleVisible: overrides?.isVehicleVisible ?? viewMgr.isVehicleVisible,
+      isPanelsVisible: overrides?.isPanelsVisible ?? viewMgr.isPanelsVisible,
+      isCargoBoxVisible: overrides?.isCargoBoxVisible ?? viewMgr.isCargoBoxVisible,
+      isWaterTankVisible: overrides?.isWaterTankVisible ?? viewMgr.isWaterTankVisible,
+      isBaseRackVisible: overrides?.isBaseRackVisible ?? viewMgr.isBaseRackVisible,
+      isTraysVisible: overrides?.isTraysVisible ?? viewMgr.isTraysVisible,
+      isRailsVisible: overrides?.isRailsVisible ?? viewMgr.isRailsVisible,
+      isAwningVisible: overrides?.isAwningVisible ?? viewMgr.isAwningVisible,
+      isCorkVisible: overrides?.isCorkVisible ?? viewMgr.isCorkVisible,
+      vehicleOpacity: overrides?.vehicleOpacity ?? viewMgr.vehicleOpacity,
+      isDimensionsVisible: overrides?.isDimensionsVisible ?? viewMgr.isDimensionsVisible,
+      isTransparent: overrides?.isTransparent ?? viewMgr.isTransparent,
+      isSoundEnabled: overrides?.isSoundEnabled ?? viewMgr.isSoundEnabled,
+      isWireframe: overrides?.isWireframe ?? viewMgr.isWireframe
     };
     SolarPersistence.saveConfig(configToSave, currentProject?.id, {
       internalBoxes: boxesMgr.internalBoxes,
@@ -407,6 +496,13 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         steelProfileUnit: structureMgr.steelProfileUnit,
         aluminumColor: structureMgr.aluminumColor,
         metalonColor: structureMgr.metalonColor,
+        slideRailType: structureMgr.slideRailType,
+        setSlideRailType: structureMgr.setSlideRailType,
+        rackJointType: structureMgr.rackJointType,
+        setRackJointType: structureMgr.setRackJointType,
+        showWeldBeads: structureMgr.showWeldBeads,
+        setShowWeldBeads: structureMgr.setShowWeldBeads,
+        toggleWeldBeads: structureMgr.toggleWeldBeads,
         offsetZ: structureMgr.offsetZ,
         offsetY: structureMgr.offsetY,
         expansionProgress: structureMgr.expansionProgress,
@@ -555,6 +651,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         setLevel1Panels: structureMgr.setLevel1Panels,
         setLevel1Direction: structureMgr.setLevel1Direction,
         setLevel1Orientation: structureMgr.setLevel1Orientation,
+        setLevel1SubLevels: structureMgr.setLevel1SubLevels,
         setLevel2Panels: structureMgr.setLevel2Panels,
         setLevel2Direction: structureMgr.setLevel2Direction,
         setLevel2Orientation: structureMgr.setLevel2Orientation,
@@ -565,6 +662,10 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         metalonWallThickness: structureMgr.metalonWallThickness,
         metalonThickness40: structureMgr.metalonThickness40,
         metalonThickness30: structureMgr.metalonThickness30,
+        panelSpacingMm: structureMgr.panelSpacingMm,
+        panelFrameGapMm: structureMgr.panelFrameGapMm,
+        setPanelSpacing: structureMgr.setPanelSpacing,
+        setPanelFrameGap: structureMgr.setPanelFrameGap,
         setMetalonWallThickness: structureMgr.setMetalonWallThickness,
         setMetalonThickness40: structureMgr.setMetalonThickness40,
         setMetalonThickness30: structureMgr.setMetalonThickness30,
@@ -577,6 +678,10 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         setCargoBoxVerticalLift: cargoAndEquipMgr.setCargoBoxVerticalLift,
         setCargoBoxTelescopic: cargoAndEquipMgr.setCargoBoxTelescopic,
         setCargoBoxHingeSide: cargoAndEquipMgr.setCargoBoxHingeSide,
+        addCargoBoxItem: cargoAndEquipMgr.addCargoBoxItem,
+        updateCargoBoxItem: cargoAndEquipMgr.updateCargoBoxItem,
+        removeCargoBoxItem: cargoAndEquipMgr.removeCargoBoxItem,
+        clearCargoBoxItems: cargoAndEquipMgr.clearCargoBoxItems,
         setTiltAngle: cargoAndEquipMgr.setTiltAngle,
         setBoxLidAngle: cargoAndEquipMgr.setBoxLidAngle,
         tiltSolarRack: cargoAndEquipMgr.tiltSolarRack,
@@ -611,6 +716,30 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         checkFloating: viewMgr.checkFloating,
         clearFloating: viewMgr.clearFloating,
         toggleVehicle: viewMgr.toggleVehicle,
+        isPanelsVisible: viewMgr.isPanelsVisible,
+        togglePanels: viewMgr.togglePanels,
+        setPanelsVisible: viewMgr.setPanelsVisible,
+        isCargoBoxVisible: viewMgr.isCargoBoxVisible,
+        toggleCargoBoxVisibility: viewMgr.toggleCargoBoxVisibility,
+        setCargoBoxVisible: viewMgr.setCargoBoxVisible,
+        isWaterTankVisible: viewMgr.isWaterTankVisible,
+        toggleWaterTankVisibility: viewMgr.toggleWaterTankVisibility,
+        setWaterTankVisible: viewMgr.setWaterTankVisible,
+        isBaseRackVisible: viewMgr.isBaseRackVisible,
+        toggleBaseRackVisibility: viewMgr.toggleBaseRackVisibility,
+        setBaseRackVisible: viewMgr.setBaseRackVisible,
+        isTraysVisible: viewMgr.isTraysVisible,
+        toggleTraysVisibility: viewMgr.toggleTraysVisibility,
+        setTraysVisible: viewMgr.setTraysVisible,
+        isRailsVisible: viewMgr.isRailsVisible,
+        toggleRailsVisibility: viewMgr.toggleRailsVisibility,
+        setRailsVisible: viewMgr.setRailsVisible,
+        isAwningVisible: viewMgr.isAwningVisible,
+        toggleAwningVisibility: viewMgr.toggleAwningVisibility,
+        setAwningVisible: viewMgr.setAwningVisible,
+        isCorkVisible: viewMgr.isCorkVisible,
+        toggleCorkVisibility: viewMgr.toggleCorkVisibility,
+        setCorkVisible: viewMgr.setCorkVisible,
         toggleDimensions: viewMgr.toggleDimensions,
         setDimensionsVisible: viewMgr.setDimensionsVisible,
         toggleChain: viewMgr.toggleChain,

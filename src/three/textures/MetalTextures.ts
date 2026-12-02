@@ -44,22 +44,22 @@ export class MetalTextures {
     const ctx = canvas.getContext('2d');
     if (!ctx) return new THREE.CanvasTexture(canvas);
 
-    ctx.fillStyle = isBlack ? '#1e2430' : '#cfd8dc';
+    ctx.fillStyle = isBlack ? '#1e2430' : '#f8fafc';
     ctx.fillRect(0, 0, 512, 512);
 
     for (let i = 0; i < 350; i++) {
       const y = Math.random() * 512;
       const h = Math.random() * 1.5 + 0.5;
       const alpha = Math.random() * 0.08 + 0.02;
-      ctx.fillStyle = isBlack ? `rgba(255, 255, 255, ${alpha})` : `rgba(255, 255, 255, ${alpha * 1.4})`;
+      ctx.fillStyle = isBlack ? `rgba(255, 255, 255, ${alpha})` : `rgba(255, 255, 255, ${alpha * 1.2})`;
       ctx.fillRect(0, y, 512, h);
     }
 
-    for (let i = 0; i < 250; i++) {
+    for (let i = 0; i < 200; i++) {
       const y = Math.random() * 512;
-      const h = Math.random() * 1.2 + 0.5;
-      const alpha = Math.random() * 0.10 + 0.02;
-      ctx.fillStyle = isBlack ? `rgba(0, 0, 0, ${alpha})` : `rgba(0, 0, 0, ${alpha * 0.6})`;
+      const h = Math.random() * 1.0 + 0.5;
+      const alpha = Math.random() * 0.04 + 0.01;
+      ctx.fillStyle = isBlack ? `rgba(0, 0, 0, ${alpha})` : `rgba(180, 195, 210, ${alpha * 0.3})`;
       ctx.fillRect(0, y, 512, h);
     }
 

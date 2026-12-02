@@ -30,8 +30,8 @@ describe('Reflexão Completa de Todas as Peças do Rack em Peças & Corte', () =
 
     const stats = extractBarStats({ solarSystem });
 
-    // 1. Todas as peças devem estar presentes (mais de 65 peças estruturais com otimizações)
-    expect(stats.totalPieces).toBeGreaterThanOrEqual(65);
+    // 1. Todas as peças devem estar presentes (mais de 60 peças estruturais com otimizações)
+    expect(stats.totalPieces).toBeGreaterThanOrEqual(60);
     expect(stats.totalMeters).toBeGreaterThan(40);
 
     // 2. Trilhos de Janela em Alumínio devem estar refletidos
@@ -45,10 +45,9 @@ describe('Reflexão Completa de Todas as Peças do Rack em Peças & Corte', () =
     expect(runners).toBeDefined();
     expect(runners!.qty).toBe(4);
 
-    // 4. Braquetes de Ancoragem e de Acoplamento do Trilho de Janela devem estar refletidos
+    // 4. Braquetes de Acoplamento do Trilho de Janela devem estar refletidos (Braquetes de Ancoragem removidos)
     const railBrackets = stats.cutGroups.find(g => g.label.includes('Braquete de Ancoragem'));
-    expect(railBrackets).toBeDefined();
-    expect(railBrackets!.qty).toBeGreaterThanOrEqual(4);
+    expect(railBrackets).toBeUndefined();
 
     const trayBrackets = stats.cutGroups.find(g => g.label.includes('Braquete de Acoplamento'));
     expect(trayBrackets).toBeDefined();
@@ -75,7 +74,7 @@ describe('Reflexão Completa de Todas as Peças do Rack em Peças & Corte', () =
 
     const lineup = BarsLineupCollector.collect(solarSystem, { group: new THREE.Group() });
 
-    expect(lineup.metalItems.length).toBeGreaterThanOrEqual(65);
+    expect(lineup.metalItems.length).toBeGreaterThanOrEqual(60);
 
     // Deve conter linhas para tubos 40x40, 30x30, trilhos de janela e braquetes
     const windowRailRow = lineup.sortedMetalRows.find(r => r.profileSpec?.includes('Canal de Janela') || r.title.includes('CANAL DE JANELA'));

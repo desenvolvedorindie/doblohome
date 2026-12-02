@@ -111,7 +111,7 @@ export function handleRaycasterCanvasClick(sceneManager: any, screenX: number, s
       const obj = hit.object;
       if (!isAncestorVisible(obj)) continue;
       if ((obj as any).isSprite || (obj as any).isLine || (obj as any).isLineSegments) continue;
-      if (obj.name === '__box_hitbox' || obj.name === '__roof_collider' || obj.name === '__pvc_hitbox') continue;
+      if (obj.name === '__box_hitbox' || obj.name === '__roof_collider' || obj.name === '__pvc_hitbox' || obj.name === 'DobloRoofRail' || obj.userData?.ignoreHover || obj.userData?.isVehiclePart) continue;
 
       let targetBar: THREE.Object3D | null = null;
       if (obj.userData && (obj.userData.isBar || obj.userData.isFrame || obj.userData.isLineupPart)) {

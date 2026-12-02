@@ -50,13 +50,16 @@ export const DEFAULT_AWNING_CONFIG: AwningConfig = {
   lengthMm: 1500,
   extensionMm: 2000,
   isOpen: false,
-  fabricColor: '#374151'
+  openProgress: 0.0,
+  fabricColor: '#374151',
+  fabricPattern: 'continuous'
 };
 
 export const DEFAULT_LEVEL1_CONFIG = {
   panels: 2,
   slideDirection: 'longitudinal' as SlideDirection,
-  orientation: 'longitudinal' as PanelOrientation
+  orientation: 'longitudinal' as PanelOrientation,
+  subLevels: false
 };
 
 export const DEFAULT_LEVEL2_CONFIG = {

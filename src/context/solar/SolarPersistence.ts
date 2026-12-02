@@ -59,6 +59,10 @@ export interface RestoreHandlers {
   setMetalonWallThicknessState: (val: any) => void;
   setMetalonThickness40State: (val: any) => void;
   setMetalonThickness30State: (val: any) => void;
+  setPanelSpacingMmState?: (val: any) => void;
+  setPanelFrameGapMmState?: (val: any) => void;
+  setSlideRailTypeState?: (val: any) => void;
+  setRackJointTypeState?: (val: any) => void;
   setCargoBoxState: (val: any) => void;
   setWaterTankState: (val: any) => void;
   setAwningState: (val: any) => void;
@@ -79,6 +83,21 @@ export interface RestoreHandlers {
   setInternalGridState: (val: any) => void;
   setInternalBoxesState: (val: any) => void;
   setPartsFilterState: (val: any) => void;
+  setIsVehicleVisibleState?: (val: boolean) => void;
+  setIsPanelsVisibleState?: (val: boolean) => void;
+  setIsCargoBoxVisibleState?: (val: boolean) => void;
+  setIsWaterTankVisibleState?: (val: boolean) => void;
+  setIsBaseRackVisibleState?: (val: boolean) => void;
+  setIsTraysVisibleState?: (val: boolean) => void;
+  setIsRailsVisibleState?: (val: boolean) => void;
+  setIsAwningVisibleState?: (val: boolean) => void;
+  setIsCorkVisibleState?: (val: boolean) => void;
+  setVehicleOpacityState?: (val: number) => void;
+  setIsDimensionsVisibleState?: (val: boolean) => void;
+  setIsTransparentState?: (val: boolean) => void;
+  setIsSoundEnabledState?: (val: boolean) => void;
+  setIsTechnicalDrawingState?: (val: boolean) => void;
+  setShowWeldBeadsState?: (val: boolean) => void;
   loadPanelPresets?: () => SolarPanelPreset[];
   loadCargoBoxPresets?: () => CargoBoxPreset[];
   sceneManager?: any;
@@ -123,17 +142,18 @@ export class SolarPersistence {
       if (cfg.level1 && typeof cfg.level1.panels === 'number' && [1, 2, 3, 4].includes(cfg.level1.panels)) {
         handlers.setLevel1State(cfg.level1);
         if (handlers.sceneManager) {
-          handlers.sceneManager.solarSystem.setLevel1Panels(cfg.level1.panels);
-          if (cfg.level1.direction) handlers.sceneManager.solarSystem.setLevel1Direction(cfg.level1.direction);
-          if (cfg.level1.orientation) handlers.sceneManager.solarSystem.setLevel1Orientation(cfg.level1.orientation);
+          handlers.sceneManager.solarSystem?.setLevel1Panels?.(cfg.level1.panels);
+          if (cfg.level1.direction) handlers.sceneManager.solarSystem?.setLevel1Direction?.(cfg.level1.direction);
+          if (cfg.level1.orientation) handlers.sceneManager.solarSystem?.setLevel1Orientation?.(cfg.level1.orientation);
+          if (typeof cfg.level1.subLevels === 'boolean') handlers.sceneManager.solarSystem?.setLevel1SubLevels?.(cfg.level1.subLevels);
         }
       }
       if (cfg.level2 && typeof cfg.level2.panels === 'number' && [1, 2, 3, 4].includes(cfg.level2.panels)) {
         handlers.setLevel2State(cfg.level2);
         if (handlers.sceneManager) {
-          handlers.sceneManager.solarSystem.setLevel2Panels(cfg.level2.panels);
-          if (cfg.level2.direction) handlers.sceneManager.solarSystem.setLevel2Direction(cfg.level2.direction);
-          if (cfg.level2.orientation) handlers.sceneManager.solarSystem.setLevel2Orientation(cfg.level2.orientation);
+          handlers.sceneManager.solarSystem?.setLevel2Panels?.(cfg.level2.panels);
+          if (cfg.level2.direction) handlers.sceneManager.solarSystem?.setLevel2Direction?.(cfg.level2.direction);
+          if (cfg.level2.orientation) handlers.sceneManager.solarSystem?.setLevel2Orientation?.(cfg.level2.orientation);
         }
       }
       if (cfg.structureMaterial) {
@@ -150,9 +170,26 @@ export class SolarPersistence {
       }
       if (cfg.aluminumColor) handlers.setAluminumColorState(cfg.aluminumColor);
       if (cfg.metalonColor) handlers.setMetalonColorState(cfg.metalonColor);
+      if (cfg.slideRailType && handlers.setSlideRailTypeState) {
+        handlers.setSlideRailTypeState(cfg.slideRailType);
+        if (handlers.sceneManager) {
+          handlers.sceneManager.solarSystem.setSlideRailType(cfg.slideRailType);
+        }
+      }
+      if (cfg.rackJointType && handlers.setRackJointTypeState) {
+        handlers.setRackJointTypeState(cfg.rackJointType);
+        if (handlers.sceneManager?.solarSystem?.setRackJointType) {
+          handlers.sceneManager.solarSystem.setRackJointType(cfg.rackJointType);
+        }
+      }
       if (cfg.metalonWallThickness !== undefined) handlers.setMetalonWallThicknessState(cfg.metalonWallThickness);
       if (cfg.metalonThickness40 !== undefined) handlers.setMetalonThickness40State(cfg.metalonThickness40);
       if (cfg.metalonThickness30 !== undefined) handlers.setMetalonThickness30State(cfg.metalonThickness30);
+      if (cfg.panelSpacingMm !== undefined && handlers.setPanelSpacingMmState) handlers.setPanelSpacingMmState(cfg.panelSpacingMm);
+      if (cfg.panelFrameGapMm !== undefined && handlers.setPanelFrameGapMmState) handlers.setPanelFrameGapMmState(cfg.panelFrameGapMm);
+      if ((cfg.panelSpacingMm !== undefined || cfg.panelFrameGapMm !== undefined) && handlers.sceneManager?.solarSystem?.setPanelSpacing) {
+        handlers.sceneManager.solarSystem.setPanelSpacing(cfg.panelSpacingMm ?? 1.0, cfg.panelFrameGapMm ?? 1.0);
+      }
 
       if (cfg.cargoBox) {
         const maxLift = Math.max(60, Math.floor(((cfg.cargoBox.height || 330) - 100) / 10) * 10);
@@ -270,7 +307,7 @@ export class SolarPersistence {
         }
         handlers.setOffsetZState(zVal);
         if (handlers.sceneManager) {
-          handlers.sceneManager.solarSystem.setGroupOffsetZ(zVal);
+          handlers.sceneManager.solarSystem?.setGroupOffsetZ?.(zVal);
         }
       }
       if (cfg.offsetY !== undefined) {
@@ -280,13 +317,107 @@ export class SolarPersistence {
         }
         handlers.setOffsetYState(safeOffsetY);
         if (handlers.sceneManager) {
-          handlers.sceneManager.solarSystem.setGroupOffsetY(safeOffsetY);
+          handlers.sceneManager.solarSystem?.setGroupOffsetY?.(safeOffsetY);
         }
       }
       if (cfg.expansionProgress !== undefined) {
         handlers.setExpansionProgressState(cfg.expansionProgress);
         if (handlers.sceneManager) {
-          handlers.sceneManager.setExpansion(cfg.expansionProgress);
+          handlers.sceneManager.setExpansion?.(cfg.expansionProgress);
+        }
+      }
+      if (cfg.isVehicleVisible !== undefined && handlers.setIsVehicleVisibleState) {
+        handlers.setIsVehicleVisibleState(cfg.isVehicleVisible);
+        if (handlers.sceneManager?.vehicle?.setVisible) {
+          handlers.sceneManager.vehicle.setVisible(cfg.isVehicleVisible);
+        }
+      }
+      if (cfg.isPanelsVisible !== undefined && handlers.setIsPanelsVisibleState) {
+        handlers.setIsPanelsVisibleState(cfg.isPanelsVisible);
+        if (handlers.sceneManager?.solarSystem?.setPanelsVisible) {
+          handlers.sceneManager.solarSystem.setPanelsVisible(cfg.isPanelsVisible);
+        }
+      }
+      if (cfg.isCargoBoxVisible !== undefined && handlers.setIsCargoBoxVisibleState) {
+        handlers.setIsCargoBoxVisibleState(cfg.isCargoBoxVisible);
+        if (handlers.sceneManager?.solarSystem?.setCargoBoxVisible) {
+          handlers.sceneManager.solarSystem.setCargoBoxVisible(cfg.isCargoBoxVisible);
+        }
+      }
+      if (cfg.isWaterTankVisible !== undefined && handlers.setIsWaterTankVisibleState) {
+        handlers.setIsWaterTankVisibleState(cfg.isWaterTankVisible);
+        if (handlers.sceneManager?.solarSystem?.setWaterTankVisible) {
+          handlers.sceneManager.solarSystem.setWaterTankVisible(cfg.isWaterTankVisible);
+        }
+      }
+      if (cfg.isBaseRackVisible !== undefined && handlers.setIsBaseRackVisibleState) {
+        handlers.setIsBaseRackVisibleState(cfg.isBaseRackVisible);
+        if (handlers.sceneManager?.solarSystem?.setBaseRackVisible) {
+          handlers.sceneManager.solarSystem.setBaseRackVisible(cfg.isBaseRackVisible);
+        }
+      }
+      if (cfg.isTraysVisible !== undefined && handlers.setIsTraysVisibleState) {
+        handlers.setIsTraysVisibleState(cfg.isTraysVisible);
+        if (handlers.sceneManager?.solarSystem?.setTraysVisible) {
+          handlers.sceneManager.solarSystem.setTraysVisible(cfg.isTraysVisible);
+        }
+      }
+      if (cfg.isRailsVisible !== undefined && handlers.setIsRailsVisibleState) {
+        handlers.setIsRailsVisibleState(cfg.isRailsVisible);
+        if (handlers.sceneManager?.solarSystem?.setRailsVisible) {
+          handlers.sceneManager.solarSystem.setRailsVisible(cfg.isRailsVisible);
+        }
+      }
+      if (cfg.isAwningVisible !== undefined && handlers.setIsAwningVisibleState) {
+        handlers.setIsAwningVisibleState(cfg.isAwningVisible);
+        if (handlers.sceneManager?.solarSystem?.setAwningVisible) {
+          handlers.sceneManager.solarSystem.setAwningVisible(cfg.isAwningVisible);
+        }
+      }
+      if (cfg.isCorkVisible !== undefined && handlers.setIsCorkVisibleState) {
+        handlers.setIsCorkVisibleState(cfg.isCorkVisible);
+        if (handlers.sceneManager?.solarSystem?.setCorkVisible) {
+          handlers.sceneManager.solarSystem.setCorkVisible(cfg.isCorkVisible);
+        }
+      }
+      if (cfg.vehicleOpacity !== undefined && handlers.setVehicleOpacityState) {
+        handlers.setVehicleOpacityState(cfg.vehicleOpacity);
+        if (handlers.sceneManager?.setVehicleOpacity) {
+          handlers.sceneManager.setVehicleOpacity(cfg.vehicleOpacity);
+        }
+      }
+      if (cfg.isDimensionsVisible !== undefined && handlers.setIsDimensionsVisibleState) {
+        handlers.setIsDimensionsVisibleState(cfg.isDimensionsVisible);
+        if (handlers.sceneManager) {
+          if (typeof handlers.sceneManager.setDimensionsVisible === 'function') {
+            handlers.sceneManager.setDimensionsVisible(cfg.isDimensionsVisible);
+          } else if (handlers.sceneManager.solarSystem?.setDimensionsVisible) {
+            handlers.sceneManager.solarSystem.setDimensionsVisible(cfg.isDimensionsVisible);
+          }
+        }
+      }
+      if (cfg.isTransparent !== undefined && handlers.setIsTransparentState) {
+        handlers.setIsTransparentState(cfg.isTransparent);
+        if (handlers.sceneManager?.solarSystem?.setUpperTransparency) {
+          handlers.sceneManager.solarSystem.setUpperTransparency(cfg.isTransparent);
+        }
+      }
+      if (cfg.isSoundEnabled !== undefined && handlers.setIsSoundEnabledState) {
+        handlers.setIsSoundEnabledState(cfg.isSoundEnabled);
+        if (handlers.sceneManager?.audio?.toggleSound) {
+          handlers.sceneManager.audio.toggleSound(cfg.isSoundEnabled);
+        }
+      }
+      if (cfg.isWireframe !== undefined && handlers.setIsTechnicalDrawingState) {
+        handlers.setIsTechnicalDrawingState(cfg.isWireframe);
+        if (handlers.sceneManager?.setTechnicalDrawing) {
+          handlers.sceneManager.setTechnicalDrawing(cfg.isWireframe);
+        }
+      }
+      if (cfg.showWeldBeads !== undefined && handlers.setShowWeldBeadsState) {
+        handlers.setShowWeldBeadsState(cfg.showWeldBeads);
+        if (handlers.sceneManager?.solarSystem?.setWeldBeadsVisible) {
+          handlers.sceneManager.solarSystem.setWeldBeadsVisible(cfg.showWeldBeads);
         }
       }
     }
@@ -381,17 +512,18 @@ export class SolarPersistence {
         if (cfg.level1 && typeof cfg.level1.panels === 'number' && [1, 2, 3, 4].includes(cfg.level1.panels)) {
           handlers.setLevel1State(cfg.level1);
           if (handlers.sceneManager) {
-            handlers.sceneManager.solarSystem.setLevel1Panels(cfg.level1.panels);
-            if (cfg.level1.direction) handlers.sceneManager.solarSystem.setLevel1Direction(cfg.level1.direction);
-            if (cfg.level1.orientation) handlers.sceneManager.solarSystem.setLevel1Orientation(cfg.level1.orientation);
+            handlers.sceneManager.solarSystem?.setLevel1Panels?.(cfg.level1.panels);
+            if (cfg.level1.direction) handlers.sceneManager.solarSystem?.setLevel1Direction?.(cfg.level1.direction);
+            if (cfg.level1.orientation) handlers.sceneManager.solarSystem?.setLevel1Orientation?.(cfg.level1.orientation);
+            if (typeof cfg.level1.subLevels === 'boolean') handlers.sceneManager.solarSystem?.setLevel1SubLevels?.(cfg.level1.subLevels);
           }
         }
         if (cfg.level2 && typeof cfg.level2.panels === 'number' && [1, 2, 3, 4].includes(cfg.level2.panels)) {
           handlers.setLevel2State(cfg.level2);
           if (handlers.sceneManager) {
-            handlers.sceneManager.solarSystem.setLevel2Panels(cfg.level2.panels);
-            if (cfg.level2.direction) handlers.sceneManager.solarSystem.setLevel2Direction(cfg.level2.direction);
-            if (cfg.level2.orientation) handlers.sceneManager.solarSystem.setLevel2Orientation(cfg.level2.orientation);
+            handlers.sceneManager.solarSystem?.setLevel2Panels?.(cfg.level2.panels);
+            if (cfg.level2.direction) handlers.sceneManager.solarSystem?.setLevel2Direction?.(cfg.level2.direction);
+            if (cfg.level2.orientation) handlers.sceneManager.solarSystem?.setLevel2Orientation?.(cfg.level2.orientation);
           }
         }
         if (cfg.structureMaterial) {
@@ -408,9 +540,26 @@ export class SolarPersistence {
         }
         if (cfg.aluminumColor) handlers.setAluminumColorState(cfg.aluminumColor);
         if (cfg.metalonColor) handlers.setMetalonColorState(cfg.metalonColor);
+        if (cfg.slideRailType && handlers.setSlideRailTypeState) {
+          handlers.setSlideRailTypeState(cfg.slideRailType);
+          if (handlers.sceneManager) {
+            handlers.sceneManager.solarSystem.setSlideRailType(cfg.slideRailType);
+          }
+        }
+        if (cfg.rackJointType && handlers.setRackJointTypeState) {
+          handlers.setRackJointTypeState(cfg.rackJointType);
+          if (handlers.sceneManager?.solarSystem?.setRackJointType) {
+            handlers.sceneManager.solarSystem.setRackJointType(cfg.rackJointType);
+          }
+        }
         if (cfg.metalonWallThickness !== undefined) handlers.setMetalonWallThicknessState(cfg.metalonWallThickness);
         if (cfg.metalonThickness40 !== undefined) handlers.setMetalonThickness40State(cfg.metalonThickness40);
         if (cfg.metalonThickness30 !== undefined) handlers.setMetalonThickness30State(cfg.metalonThickness30);
+        if (cfg.panelSpacingMm !== undefined && handlers.setPanelSpacingMmState) handlers.setPanelSpacingMmState(cfg.panelSpacingMm);
+        if (cfg.panelFrameGapMm !== undefined && handlers.setPanelFrameGapMmState) handlers.setPanelFrameGapMmState(cfg.panelFrameGapMm);
+        if ((cfg.panelSpacingMm !== undefined || cfg.panelFrameGapMm !== undefined) && handlers.sceneManager?.solarSystem?.setPanelSpacing) {
+          handlers.sceneManager.solarSystem.setPanelSpacing(cfg.panelSpacingMm ?? 1.0, cfg.panelFrameGapMm ?? 1.0);
+        }
         if (cfg.cargoBox) {
           const maxLift = Math.max(60, Math.floor(((cfg.cargoBox.height || 330) - 100) / 10) * 10);
           const nextCargo = {
@@ -461,12 +610,12 @@ export class SolarPersistence {
           }
           handlers.setOffsetZState(zVal);
           if (handlers.sceneManager) {
-            handlers.sceneManager.solarSystem.setGroupOffsetZ(zVal);
+            handlers.sceneManager.solarSystem?.setGroupOffsetZ?.(zVal);
           }
         } else {
           handlers.setOffsetZState(-1.20);
           if (handlers.sceneManager) {
-            handlers.sceneManager.solarSystem.setGroupOffsetZ(-1.20);
+            handlers.sceneManager.solarSystem?.setGroupOffsetZ?.(-1.20);
           }
         }
         if (cfg.offsetY !== undefined) {
@@ -476,18 +625,112 @@ export class SolarPersistence {
           }
           handlers.setOffsetYState(safeOffsetY);
           if (handlers.sceneManager) {
-            handlers.sceneManager.solarSystem.setGroupOffsetY(safeOffsetY);
+            handlers.sceneManager.solarSystem?.setGroupOffsetY?.(safeOffsetY);
           }
         } else {
           handlers.setOffsetYState(-0.14);
           if (handlers.sceneManager) {
-            handlers.sceneManager.solarSystem.setGroupOffsetY(-0.14);
+            handlers.sceneManager.solarSystem?.setGroupOffsetY?.(-0.14);
           }
         }
         if (cfg.expansionProgress !== undefined) {
           handlers.setExpansionProgressState(cfg.expansionProgress);
           if (handlers.sceneManager) {
-            handlers.sceneManager.setExpansion(cfg.expansionProgress);
+            handlers.sceneManager.setExpansion?.(cfg.expansionProgress);
+          }
+        }
+        if (cfg.isVehicleVisible !== undefined && handlers.setIsVehicleVisibleState) {
+          handlers.setIsVehicleVisibleState(cfg.isVehicleVisible);
+          if (handlers.sceneManager?.vehicle?.setVisible) {
+            handlers.sceneManager.vehicle.setVisible(cfg.isVehicleVisible);
+          }
+        }
+        if (cfg.isPanelsVisible !== undefined && handlers.setIsPanelsVisibleState) {
+          handlers.setIsPanelsVisibleState(cfg.isPanelsVisible);
+          if (handlers.sceneManager?.solarSystem?.setPanelsVisible) {
+            handlers.sceneManager.solarSystem.setPanelsVisible(cfg.isPanelsVisible);
+          }
+        }
+        if (cfg.isCargoBoxVisible !== undefined && handlers.setIsCargoBoxVisibleState) {
+          handlers.setIsCargoBoxVisibleState(cfg.isCargoBoxVisible);
+          if (handlers.sceneManager?.solarSystem?.setCargoBoxVisible) {
+            handlers.sceneManager.solarSystem.setCargoBoxVisible(cfg.isCargoBoxVisible);
+          }
+        }
+        if (cfg.isWaterTankVisible !== undefined && handlers.setIsWaterTankVisibleState) {
+          handlers.setIsWaterTankVisibleState(cfg.isWaterTankVisible);
+          if (handlers.sceneManager?.solarSystem?.setWaterTankVisible) {
+            handlers.sceneManager.solarSystem.setWaterTankVisible(cfg.isWaterTankVisible);
+          }
+        }
+        if (cfg.isBaseRackVisible !== undefined && handlers.setIsBaseRackVisibleState) {
+          handlers.setIsBaseRackVisibleState(cfg.isBaseRackVisible);
+          if (handlers.sceneManager?.solarSystem?.setBaseRackVisible) {
+            handlers.sceneManager.solarSystem.setBaseRackVisible(cfg.isBaseRackVisible);
+          }
+        }
+        if (cfg.isTraysVisible !== undefined && handlers.setIsTraysVisibleState) {
+          handlers.setIsTraysVisibleState(cfg.isTraysVisible);
+          if (handlers.sceneManager?.solarSystem?.setTraysVisible) {
+            handlers.sceneManager.solarSystem.setTraysVisible(cfg.isTraysVisible);
+          }
+        }
+        if (cfg.isRailsVisible !== undefined && handlers.setIsRailsVisibleState) {
+          handlers.setIsRailsVisibleState(cfg.isRailsVisible);
+          if (handlers.sceneManager?.solarSystem?.setRailsVisible) {
+            handlers.sceneManager.solarSystem.setRailsVisible(cfg.isRailsVisible);
+          }
+        }
+        if (cfg.isAwningVisible !== undefined && handlers.setIsAwningVisibleState) {
+          handlers.setIsAwningVisibleState(cfg.isAwningVisible);
+          if (handlers.sceneManager?.solarSystem?.setAwningVisible) {
+            handlers.sceneManager.solarSystem.setAwningVisible(cfg.isAwningVisible);
+          }
+        }
+        if (cfg.isCorkVisible !== undefined && handlers.setIsCorkVisibleState) {
+          handlers.setIsCorkVisibleState(cfg.isCorkVisible);
+          if (handlers.sceneManager?.solarSystem?.setCorkVisible) {
+            handlers.sceneManager.solarSystem.setCorkVisible(cfg.isCorkVisible);
+          }
+        }
+        if (cfg.vehicleOpacity !== undefined && handlers.setVehicleOpacityState) {
+          handlers.setVehicleOpacityState(cfg.vehicleOpacity);
+          if (handlers.sceneManager?.setVehicleOpacity) {
+            handlers.sceneManager.setVehicleOpacity(cfg.vehicleOpacity);
+          }
+        }
+        if (cfg.isDimensionsVisible !== undefined && handlers.setIsDimensionsVisibleState) {
+          handlers.setIsDimensionsVisibleState(cfg.isDimensionsVisible);
+          if (handlers.sceneManager) {
+            if (typeof handlers.sceneManager.setDimensionsVisible === 'function') {
+              handlers.sceneManager.setDimensionsVisible(cfg.isDimensionsVisible);
+            } else if (handlers.sceneManager.solarSystem?.setDimensionsVisible) {
+              handlers.sceneManager.solarSystem.setDimensionsVisible(cfg.isDimensionsVisible);
+            }
+          }
+        }
+        if (cfg.isTransparent !== undefined && handlers.setIsTransparentState) {
+          handlers.setIsTransparentState(cfg.isTransparent);
+          if (handlers.sceneManager?.solarSystem?.setUpperTransparency) {
+            handlers.sceneManager.solarSystem.setUpperTransparency(cfg.isTransparent);
+          }
+        }
+        if (cfg.isSoundEnabled !== undefined && handlers.setIsSoundEnabledState) {
+          handlers.setIsSoundEnabledState(cfg.isSoundEnabled);
+          if (handlers.sceneManager?.audio?.toggleSound) {
+            handlers.sceneManager.audio.toggleSound(cfg.isSoundEnabled);
+          }
+        }
+        if (cfg.isWireframe !== undefined && handlers.setIsTechnicalDrawingState) {
+          handlers.setIsTechnicalDrawingState(cfg.isWireframe);
+          if (handlers.sceneManager?.setTechnicalDrawing) {
+            handlers.sceneManager.setTechnicalDrawing(cfg.isWireframe);
+          }
+        }
+        if (cfg.showWeldBeads !== undefined && handlers.setShowWeldBeadsState) {
+          handlers.setShowWeldBeadsState(cfg.showWeldBeads);
+          if (handlers.sceneManager?.solarSystem?.setWeldBeadsVisible) {
+            handlers.sceneManager.solarSystem.setWeldBeadsVisible(cfg.showWeldBeads);
           }
         }
 

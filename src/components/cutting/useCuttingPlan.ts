@@ -35,7 +35,9 @@ export function useCuttingPlan(
           ? 1900
           : sheetStandard === 'foam_2000'
             ? 2000
-            : customSheetW;
+            : sheetStandard === 'fabric_roll'
+              ? 3000
+              : customSheetW;
 
   const sheetHeightMm =
     sheetStandard === 'plywood_2440'
@@ -46,7 +48,9 @@ export function useCuttingPlan(
           ? 1400
           : sheetStandard === 'foam_2000'
             ? 1400
-            : customSheetH;
+            : sheetStandard === 'fabric_roll'
+              ? 1500
+              : customSheetH;
 
   // 1. Agrupamento de peças por [Material + Espessura]
   const materialGroups = useMemo<MaterialGroup[]>(() => {

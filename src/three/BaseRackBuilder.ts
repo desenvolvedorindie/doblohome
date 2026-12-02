@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { MaterialLibrary } from './Materials';
 import { AluminumExtrusionFactory } from './AluminumExtrusion';
 import { MetalonTubeFactory } from './MetalonTube';
-import { StructureMaterial, AluminumColor, SteelProfileUnit, getSteelProfileSpec } from '../types';
+import { StructureMaterial, AluminumColor, SteelProfileUnit, RackJointType, getSteelProfileSpec } from '../types';
+import { UClampBracketBuilder } from './UClampBracket';
+import { WeldBeadBuilder } from './WeldBead';
 
 /**
  * Construtor do Quadro Base (220 x 140 cm) em Perfil 40x40 (T-Slot ou Metalon)
@@ -27,12 +29,14 @@ export class BaseRackBuilder {
     rackWidthInput?: number,
     rackLengthInput?: number,
     includeOverhangRibs: boolean = false,
-    includeBedRibs: boolean = false
+    includeBedRibs: boolean = false,
+    rackJointType: RackJointType = 'welded'
   ) {
     const mats = MaterialLibrary.materials;
     const rack = new THREE.Group();
 
-    const length = rackLengthInput ?? 1.80;
+    const minPillarSpan = (trayDims && trayDims.trayLength) ? trayDims.trayLength : 0;
+    const length = Math.max(rackLengthInput ?? 1.80, minPillarSpan);
     const width = rackWidthInput ?? 1.40;
     const profileSize = 0.04;
     const thicknessM = Math.max(0.0005, (metalonThickness || 2.0) / 1000);
@@ -75,28 +79,31 @@ export class BaseRackBuilder {
     rack.add(barRight);
     rackMeshes.push(barRight);
 
-    // 2. Travessas Transversais Contínuas (Frente, Trás e Apoio sob as Quinas da Bandeja)
+    // 2. Travessas Transversais Contínuas (Apenas Dianteira e Traseira de ponta a ponta)
     const crossBarLength = width - profileSize * 2;
     const zFront = zCenter + length / 2 - profileSize / 2;
     const zRear = zCenter - length / 2 + profileSize / 2;
     const tL = (trayDims && trayDims.trayLength) ? trayDims.trayLength : 1.08;
-    // Clamp nas travessas centrais para manter distância mínima de 12cm das travessas de ponta (evita colisão quando tL >= 2.16m)
     const maxMidHalf = (length / 2) - profileSize * 3;
     const midHalf = Math.min(maxMidHalf, Math.max(0.20, (tL / 2) - 0.015));
     const zMidFront = zCenter + midHalf;
     const zMidRear = zCenter - midHalf;
-    const crossZPositions = [zFront, zRear, zMidFront, zMidRear];
+    const crossZConfigs = [
+      { z: zFront, label: 'Travessa Transversal do Rack Base (Dianteira)' },
+      { z: zRear, label: 'Travessa Transversal do Rack Base (Traseira)' }
+    ];
+    const crossZPositions = crossZConfigs.map(c => c.z);
 
-    crossZPositions.forEach(zPos => {
+    crossZConfigs.forEach(cfg => {
       let crossBar;
       if (isTSlot) {
         crossBar = AluminumExtrusionFactory.createProfileMesh(crossBarLength, frameMat, { axis: 'x' });
       } else {
         crossBar = MetalonTubeFactory.createTubeMesh(crossBarLength, frameMat, { axis: 'x', size: profileSize, thickness: thicknessM });
       }
-      crossBar.position.set(0, curBaseY, zPos);
+      crossBar.position.set(0, curBaseY, cfg.z);
       crossBar.castShadow = true;
-      crossBar.userData = { isBar: true, barLength: crossBarLength, barLabel: 'Travessa Transversal do Rack Base', profileSpec: profileSpec40 };
+      crossBar.userData = { isBar: true, barLength: crossBarLength, barLabel: cfg.label, profileSpec: profileSpec40 };
       rack.add(crossBar);
       rackMeshes.push(crossBar);
     });
@@ -144,33 +151,39 @@ export class BaseRackBuilder {
       });
     }
 
-    // 3. Cantoneiras com parafusos Allen (apenas para perfil T-Slot)
-    if (isTSlot) {
-      AluminumExtrusionFactory.addRackBrackets(aluminumBracketsGroup, width, length, zCenter, curBaseY, profileSize, [zMidFront, zMidRear]);
+    // 3. Cantoneiras de alumínio vs Cordões de solda contínuos
+    if (isTSlot || rackJointType === 'aluminum_corner_bracket') {
+      AluminumExtrusionFactory.addRackBrackets(aluminumBracketsGroup, width, length, zCenter, curBaseY, profileSize, []);
       aluminumBracketsGroup.visible = true;
       weldGussetsGroup.visible = false;
     } else {
       aluminumBracketsGroup.visible = false;
-      weldGussetsGroup.visible = false;
+      WeldBeadBuilder.addBaseRackWelds(weldGussetsGroup, width, length, zCenter, curBaseY, profileSize, crossZPositions);
+      weldGussetsGroup.visible = true;
     }
 
-    // 4. Sapatas de elevação para as calhas da Doblò (apenas quando sem baú)
+    // 4. Presilhas em U com 2 Parafusos de fixação nas longarinas do teto da Doblò (apenas quando sem baú)
+    // Alinhadas perfeitamente sob as travessas dianteira e traseira zFront e zRear
     if (!cargoBoxEnabled) {
       const riserH = 0.06;
-      const riserGeo = new THREE.BoxGeometry(0.05, riserH, 0.08);
       const riserY = vanBaseY - profileSize / 2 - riserH / 2;
+      // As longarinas do teto da Fiat Doblò têm exatamente 110cm de distância entre seus centros (±0.55m).
+      const longarinaX = 0.55;
       const risersPos = [
-        [-width / 2 + profileSize / 2, riserY, zCenter + 0.85],
-        [width / 2 - profileSize / 2, riserY, zCenter + 0.85],
-        [-width / 2 + profileSize / 2, riserY, zCenter - 0.85],
-        [width / 2 - profileSize / 2, riserY, zCenter - 0.85]
+        [-longarinaX, riserY, zFront],
+        [longarinaX, riserY, zFront],
+        [-longarinaX, riserY, zRear],
+        [longarinaX, riserY, zRear]
       ];
       risersPos.forEach((p, idx) => {
-        const riser = new THREE.Mesh(riserGeo, frameMat);
-        riser.position.set(p[0], p[1], p[2]);
-        riser.userData = { isBar: true, barLength: 0.08, barLabel: `Sapata do Rack Base (#${idx + 1})`, profileSpec: 'Sapata de Ancoragem 50x60x80mm' };
-        rack.add(riser);
-        rackMeshes.push(riser);
+        const clamp = UClampBracketBuilder.create({
+          label: `Presilha em U / Sapata com 2 Parafusos (Rack Base #${idx + 1})`,
+          profileSpec: 'Presilha em U c/ 2 Parafusos M8 e Porcas Travantes',
+          isSubchassis: true
+        });
+        clamp.position.set(p[0], p[1], p[2]);
+        rack.add(clamp);
+        rackMeshes.push(clamp);
       });
     }
 

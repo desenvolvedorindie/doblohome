@@ -152,29 +152,60 @@ export const CuttingSvgCanvas: React.FC<CuttingSvgCanvasProps> = ({
             const hasHoles = piece.holes && piece.holes.length > 0;
 
             const isFoamPiece = Boolean(piece.isUpholstery || piece.woodMaterial?.includes('Espuma'));
+            const isAwningFabric = piece.partType === 'awning_fabric';
+            const isAwningContinuous =
+              isAwningFabric &&
+              (piece.label.includes('Contínuo') || piece.label.includes('Monobloco') || piece.label.includes('270°') || !piece.label.includes('Gomo Radial'));
             const hasCustomOutline = Array.isArray(piece.cutOutlineNorm) && piece.cutOutlineNorm.length >= 4;
             const pieceFill = !collisionCheck.isValid
               ? 'rgba(239, 68, 68, 0.45)'
               : isSelected
                 ? 'rgba(56, 189, 248, 0.38)'
-                : isFoamPiece
-                  ? piece.hasCabinetCutout
-                    ? 'rgba(245, 158, 11, 0.28)'
-                    : 'rgba(30, 58, 138, 0.45)'
-                  : piece.isPerforated
-                    ? 'rgba(52, 211, 153, 0.22)'
-                    : 'rgba(51, 65, 85, 0.85)';
+                : isAwningFabric
+                  ? 'rgba(245, 158, 11, 0.22)'
+                  : isFoamPiece
+                    ? piece.hasCabinetCutout
+                      ? 'rgba(245, 158, 11, 0.28)'
+                      : 'rgba(30, 58, 138, 0.45)'
+                    : piece.isPerforated
+                      ? 'rgba(52, 211, 153, 0.22)'
+                      : 'rgba(51, 65, 85, 0.85)';
             const pieceStroke = !collisionCheck.isValid
               ? '#ef4444'
               : isSelected
                 ? '#38bdf8'
-                : isFoamPiece
-                  ? piece.hasCabinetCutout
-                    ? '#f59e0b'
-                    : '#60a5fa'
-                  : piece.isPerforated
-                    ? '#34d399'
-                    : 'rgba(245, 158, 11, 0.65)';
+                : isAwningFabric
+                  ? '#f59e0b'
+                  : isFoamPiece
+                    ? piece.hasCabinetCutout
+                      ? '#f59e0b'
+                      : '#60a5fa'
+                    : piece.isPerforated
+                      ? '#34d399'
+                      : 'rgba(245, 158, 11, 0.65)';
+
+            // Geometria do leque 270° monobloco em peça única
+            const fanCx = piece.w * 0.62;
+            const fanCy = piece.h * 0.52;
+            const fanRadius = Math.max(20, Math.min(fanCx * 0.95, fanCy * 0.95, (piece.w - fanCx) * 0.95, (piece.h - fanCy) * 0.95));
+            const fanArms = isAwningContinuous
+              ? [0, 1, 2, 3, 4].map((idx) => {
+                  const deg = 90 + idx * 67.5;
+                  const rad = (deg * Math.PI) / 180;
+                  return {
+                    idx: idx + 1,
+                    deg,
+                    x: +(fanCx + fanRadius * Math.cos(rad)).toFixed(1),
+                    y: +(fanCy - fanRadius * Math.sin(rad)).toFixed(1),
+                  };
+                })
+              : [];
+            const fanPolyPoints = isAwningContinuous
+              ? [
+                  `${fanCx.toFixed(1)},${fanCy.toFixed(1)}`,
+                  ...fanArms.map((a) => `${a.x},${a.y}`),
+                ].join(' ')
+              : '';
 
             return (
               <g
@@ -184,7 +215,90 @@ export const CuttingSvgCanvas: React.FC<CuttingSvgCanvasProps> = ({
                 style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
               >
                 <title>{piece.label} ({piece.w}×{piece.h} mm)</title>
-                {hasCustomOutline ? (
+                {isAwningContinuous ? (
+                  <>
+                    {/* Bounding Box Pontilhada da Lona Bruta */}
+                    <rect
+                      x="0"
+                      y="0"
+                      width={piece.w}
+                      height={piece.h}
+                      rx="3"
+                      ry="3"
+                      fill="rgba(15, 23, 42, 0.22)"
+                      stroke="rgba(245, 158, 11, 0.35)"
+                      strokeWidth={1}
+                      strokeDasharray="6,4"
+                    />
+
+                    {/* Polígono da Lona Contínua 270° Monobloco (Peça Única) */}
+                    <polygon
+                      points={fanPolyPoints}
+                      fill={pieceFill}
+                      stroke={pieceStroke}
+                      strokeWidth={isSelected || !collisionCheck.isValid ? 3 : 2}
+                      strokeLinejoin="round"
+                    />
+
+                    {/* 5 Linhas Radiais das Uniões / Fitas Passadeiras dos Braços */}
+                    {fanArms.map((arm) => (
+                      <g key={`fan-arm-${arm.idx}`}>
+                        <line
+                          x1={fanCx}
+                          y1={fanCy}
+                          x2={arm.x}
+                          y2={arm.y}
+                          stroke="#fbbf24"
+                          strokeWidth="1.8"
+                          strokeDasharray="5,3"
+                        />
+                        {/* Ilhós de latão no terminal de cada braço */}
+                        <circle cx={arm.x} cy={arm.y} r="3.5" fill="#fbbf24" stroke="#090d16" strokeWidth="1" />
+                      </g>
+                    ))}
+
+                    {/* Vértice do Mancal / Pivô com Reforço em PVC Náutico */}
+                    <circle cx={fanCx} cy={fanCy} r={Math.max(6, fanRadius * 0.1)} fill="rgba(239, 68, 68, 0.55)" stroke="#ef4444" strokeWidth="1.5" />
+
+                    {/* Rótulos dos Gomos dentro da Peça Única */}
+                    {fanArms.slice(0, 4).map((arm, gIdx) => {
+                      const nextArm = fanArms[gIdx + 1];
+                      const midAng = ((arm.deg + nextArm.deg) / 2) * (Math.PI / 180);
+                      const midDist = fanRadius * 0.58;
+                      const gx = fanCx + midDist * Math.cos(midAng);
+                      const gy = fanCy - midDist * Math.sin(midAng);
+                      return (
+                        <text
+                          key={`fan-gomo-${gIdx}`}
+                          x={gx}
+                          y={gy}
+                          fontSize={Math.max(7, Math.min(11, fanRadius * 0.1))}
+                          fontWeight="800"
+                          fill="#fef08a"
+                          textAnchor="middle"
+                          dominantBaseline="middle"
+                          pointerEvents="none"
+                        >
+                          Gomo #{gIdx + 1}
+                        </text>
+                      );
+                    })}
+
+                    {/* Cota Central do Ângulo e Medidas */}
+                    <text
+                      x={fanCx}
+                      y={fanCy + fanRadius * 0.3}
+                      fontSize={Math.max(7, Math.min(10, fanRadius * 0.08))}
+                      fontWeight="800"
+                      fill="#38bdf8"
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      pointerEvents="none"
+                    >
+                      270° Monobloco (Peça Única)
+                    </text>
+                  </>
+                ) : hasCustomOutline ? (
                   <>
                     {/* Contorno pontilhado sutil da área bruta do bloco necessária para o corte */}
                     <rect
@@ -260,56 +374,67 @@ export const CuttingSvgCanvas: React.FC<CuttingSvgCanvasProps> = ({
                 )}
 
                 {/* Texto da Peça: Nome e Medidas em mm */}
-                {/* 1. Peças Normais e Largas */}
-                {piece.w > 70 && piece.h > 40 && (
-                  <>
-                    <text
-                      x={piece.w / 2}
-                      y={piece.h / 2 - (piece.h > 65 ? 8 : 0)}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fill={isSelected ? '#ffffff' : '#f1f5f9'}
-                      fontSize={Math.min(18, Math.max(10, piece.w / 14))}
-                      fontWeight="800"
-                      fontFamily="sans-serif"
-                      pointerEvents="none"
-                    >
-                      {getDisplayLabel(piece.label, 26)}
+                {isAwningContinuous ? (
+                  <g pointerEvents="none">
+                    <rect x="8" y="8" width="190" height="22" rx="3" fill="rgba(15, 23, 42, 0.9)" stroke="rgba(245, 158, 11, 0.5)" strokeWidth="1" />
+                    <text x="14" y="22" fill="#fbbf24" fontSize="10" fontWeight="800">
+                      ✂️ {getDisplayLabel(piece.label, 22)} ({piece.w}×{piece.h}mm)
                     </text>
+                  </g>
+                ) : (
+                  <>
+                    {/* 1. Peças Normais e Largas */}
+                    {piece.w > 70 && piece.h > 40 && (
+                      <>
+                        <text
+                          x={piece.w / 2}
+                          y={piece.h / 2 - (piece.h > 65 ? 8 : 0)}
+                          textAnchor="middle"
+                          dominantBaseline="middle"
+                          fill={isSelected ? '#ffffff' : '#f1f5f9'}
+                          fontSize={Math.min(18, Math.max(10, piece.w / 14))}
+                          fontWeight="800"
+                          fontFamily="sans-serif"
+                          pointerEvents="none"
+                        >
+                          {getDisplayLabel(piece.label, 26)}
+                        </text>
 
-                    {piece.h > 65 && (
+                        {piece.h > 65 && (
+                          <text
+                            x={piece.w / 2}
+                            y={piece.h / 2 + 12}
+                            textAnchor="middle"
+                            dominantBaseline="middle"
+                            fill="#38bdf8"
+                            fontSize={Math.min(15, Math.max(9, piece.w / 16))}
+                            fontWeight="700"
+                            fontFamily="monospace"
+                            pointerEvents="none"
+                          >
+                            {piece.w} × {piece.h} mm {piece.rotated ? '↻' : ''}
+                          </text>
+                        )}
+                      </>
+                    )}
+
+                    {/* 2. Peças Estreitas Horizontais (ex: Ripas ou Pés de 35mm a 65mm na horizontal) */}
+                    {piece.w >= 50 && (piece.h <= 40 || (piece.w <= 70 && piece.h <= 65)) && piece.h >= 16 && (
                       <text
                         x={piece.w / 2}
-                        y={piece.h / 2 + 12}
+                        y={piece.h / 2}
                         textAnchor="middle"
                         dominantBaseline="middle"
-                        fill="#38bdf8"
-                        fontSize={Math.min(15, Math.max(9, piece.w / 16))}
-                        fontWeight="700"
-                        fontFamily="monospace"
+                        fill={isSelected ? '#ffffff' : '#f1f5f9'}
+                        fontSize={Math.min(11, Math.max(6.5, piece.h * 0.44))}
+                        fontWeight="800"
+                        fontFamily="sans-serif"
                         pointerEvents="none"
                       >
-                        {piece.w} × {piece.h} mm {piece.rotated ? '↻' : ''}
+                        {getDisplayLabel(piece.label, 22)} ({piece.w}×{piece.h})
                       </text>
                     )}
                   </>
-                )}
-
-                {/* 2. Peças Estreitas Horizontais (ex: Ripas ou Pés de 35mm a 65mm na horizontal) */}
-                {piece.w >= 50 && (piece.h <= 40 || (piece.w <= 70 && piece.h <= 65)) && piece.h >= 16 && (
-                  <text
-                    x={piece.w / 2}
-                    y={piece.h / 2}
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    fill={isSelected ? '#ffffff' : '#f1f5f9'}
-                    fontSize={Math.min(11, Math.max(6.5, piece.h * 0.44))}
-                    fontWeight="800"
-                    fontFamily="sans-serif"
-                    pointerEvents="none"
-                  >
-                    {getDisplayLabel(piece.label, 22)} ({piece.w}×{piece.h})
-                  </text>
                 )}
 
                 {/* 3. Peças Estreitas Verticais (ex: Ripas ou Pés de 35mm a 65mm de largura na vertical) */}

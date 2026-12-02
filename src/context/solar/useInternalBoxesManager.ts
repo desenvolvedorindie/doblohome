@@ -183,7 +183,7 @@ export function useInternalBoxesManager(
         return;
       }
 
-      if (viewMode === 'internal_boxes') {
+      if (viewMode === 'internal_boxes' || viewMode === 'assembled') {
         if ((e.key === 't' || e.key === 'T') && !e.ctrlKey && !e.metaKey && !e.altKey) {
           e.preventDefault();
           toggleRuler();

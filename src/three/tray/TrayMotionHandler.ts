@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TelescopicRailsBuilder } from '../TelescopicRails';
-import { StructureMaterial, AluminumColor, SteelProfileUnit, PanelOrientation } from '../../types';
+import { StructureMaterial, AluminumColor, SteelProfileUnit, PanelOrientation, SlideRailType, RackJointType } from '../../types';
 import { TrayDimensions, MotionPlan } from './TrayTypes';
 import { TrayLevelBuilder } from './TrayLevelBuilder';
 
@@ -17,8 +17,10 @@ export class TrayMotionHandler {
     orient: PanelOrientation,
     panelSpecs: any,
     zCenter: number,
-    yLevelUnified: number,
-    levelNumber: number,
+    yLower: number,
+    yUpper: number,
+    hasSubLevels: boolean = false,
+    levelNumber: number = 1,
     targetGroupA: THREE.Group,
     targetGroupB: THREE.Group,
     fixedFrameGroup: THREE.Group,
@@ -29,7 +31,9 @@ export class TrayMotionHandler {
     aluminumColor: AluminumColor,
     steelProfileUnit: SteelProfileUnit,
     metalonThickness: number,
-    refL2Dims?: any
+    refL2Dims?: any,
+    slideRailType: SlideRailType = 'window_profile',
+    rackJointType: RackJointType = 'welded'
   ): MotionPlan {
     let frontCount = 0;
     let rearCount = 0;
@@ -38,18 +42,34 @@ export class TrayMotionHandler {
     else if (panels === 3) { frontCount = 2; rearCount = 1; }
     else if (panels === 4) { frontCount = 2; rearCount = 2; }
 
-    const yFront = yLevelUnified;
-    const yRear = yLevelUnified;
+    const yFront = hasSubLevels ? yUpper : yLower;
+    const yRear = yLower;
     let travelFront = 0;
     let travelRear = 0;
+    const skipFrame = false;
 
     if (frontCount > 0 && rearCount > 0) {
       const frontDims = calcDims(frontCount, orient, panelSpecs);
       const rearDims = calcDims(rearCount, orient, panelSpecs);
       const centerGap = 0.02; // 20mm entre gavetas no centro
 
-      const zStartFront = zCenter + (centerGap / 2) + (frontDims.trayLength / 2);
-      const zStartRear = zCenter - (centerGap / 2) - (rearDims.trayLength / 2);
+      // Margem precisa (35mm) para garantir que a placa saia totalmente da projeção da bandeja superior sem avanço excessivo
+      const l2Length = (refL2Dims && refL2Dims.trayLength) ? refL2Dims.trayLength : (frontDims.trayLength * 2);
+      const rackLength = (refL2Dims && refL2Dims.rackLength) ? refL2Dims.rackLength : Math.max(1.80, l2Length);
+      const clearMargin = 0.05;
+
+      const borderFrontZ = zCenter + (l2Length / 2);
+      const borderRearZ = zCenter - (l2Length / 2);
+
+      // Na posição recolhida (fechada), a gaveta recua até a borda externa da estrutura superior (e não até o meio)
+      const zStartFront = +(borderFrontZ - (frontDims.trayLength / 2)).toFixed(4);
+      const zStartRear = +(borderRearZ + (rearDims.trayLength / 2)).toFixed(4);
+
+      const targetTravelFront = frontDims.trayLength + clearMargin;
+      travelFront = Math.max(0.20, +targetTravelFront.toFixed(4));
+
+      const targetTravelRear = rearDims.trayLength + clearMargin;
+      travelRear = Math.max(0.20, +targetTravelRear.toFixed(4));
 
       TrayLevelBuilder.buildTrayLevel(
         targetGroupA,
@@ -58,13 +78,18 @@ export class TrayMotionHandler {
         yFront,
         zStartFront,
         levelNumber,
-        `Nível ${levelNumber} (Gaveta Dianteira)`,
+        `Nível ${levelNumber} (Gaveta Dianteira${hasSubLevels ? ' - Sub-Nível Superior' : ''})`,
         structureMaterial,
         aluminumColor,
         panelSpecs.thickness,
         panelSpecs,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        skipFrame,
+        rackJointType,
+        slideRailType,
+        'longitudinal',
+        +1
       );
       TelescopicRailsBuilder.addLongitudinalRails(
         fixedFrameGroup,
@@ -76,13 +101,15 @@ export class TrayMotionHandler {
         yFront,
         zStartFront,
         +1,
-        baseTopY
+        hasSubLevels ? (yFront - 0.020) : baseTopY,
+        travelFront,
+        hasSubLevels,
+        rackLength,
+        baseTopY,
+        slideRailType,
+        zCenter,
+        l2Length
       );
-      // Margem precisa (35mm) para garantir que a placa saia totalmente da projeção da bandeja superior sem avanço excessivo
-      const l2Length = (refL2Dims && refL2Dims.trayLength) ? refL2Dims.trayLength : (frontDims.trayLength * 2);
-      const clearMargin = 0.035;
-      const targetTravelFront = (l2Length / 2) - (centerGap / 2) + clearMargin;
-      travelFront = Math.max(0.20, +targetTravelFront.toFixed(4));
 
       TrayLevelBuilder.buildTrayLevel(
         targetGroupB,
@@ -91,13 +118,18 @@ export class TrayMotionHandler {
         yRear,
         zStartRear,
         levelNumber,
-        `Nível ${levelNumber} (Gaveta Traseira)`,
+        `Nível ${levelNumber} (Gaveta Traseira${hasSubLevels ? ' - Sub-Nível Inferior' : ''})`,
         structureMaterial,
         aluminumColor,
         panelSpecs.thickness,
         panelSpecs,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        skipFrame,
+        rackJointType,
+        slideRailType,
+        'longitudinal',
+        -1
       );
       TelescopicRailsBuilder.addLongitudinalRails(
         fixedFrameGroup,
@@ -109,17 +141,29 @@ export class TrayMotionHandler {
         yRear,
         zStartRear,
         -1,
-        baseTopY
+        baseTopY,
+        travelRear,
+        hasSubLevels,
+        rackLength,
+        baseTopY,
+        slideRailType,
+        zCenter,
+        l2Length
       );
-      const targetTravelRear = (l2Length / 2) - (centerGap / 2) + clearMargin;
-      travelRear = Math.max(0.20, +targetTravelRear.toFixed(4));
 
       return { dir: 'longitudinal', travelA: travelFront, travelB: travelRear };
     }
 
     if (frontCount > 0) {
       const frontDims = calcDims(frontCount, orient, panelSpecs);
-      const zStartFront = zCenter;
+      const l2Length = (refL2Dims && refL2Dims.trayLength) ? refL2Dims.trayLength : frontDims.trayLength;
+      const rackLength = (refL2Dims && refL2Dims.rackLength) ? refL2Dims.rackLength : Math.max(1.80, l2Length);
+      const clearMargin = 0.05;
+      const borderFrontZ = zCenter + (l2Length / 2);
+      const zStartFront = +(borderFrontZ - (frontDims.trayLength / 2)).toFixed(4);
+      const targetTravelFront = frontDims.trayLength + clearMargin;
+      travelFront = Math.max(0.20, +targetTravelFront.toFixed(4));
+
       TrayLevelBuilder.buildTrayLevel(
         targetGroupA,
         frontDims,
@@ -133,7 +177,12 @@ export class TrayMotionHandler {
         panelSpecs.thickness,
         panelSpecs,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        skipFrame,
+        rackJointType,
+        slideRailType,
+        'longitudinal',
+        +1
       );
       TelescopicRailsBuilder.addLongitudinalRails(
         fixedFrameGroup,
@@ -145,17 +194,27 @@ export class TrayMotionHandler {
         yFront,
         zStartFront,
         +1,
-        baseTopY
+        baseTopY,
+        travelFront,
+        hasSubLevels,
+        rackLength,
+        baseTopY,
+        slideRailType,
+        zCenter,
+        l2Length
       );
-      const l2Length = (refL2Dims && refL2Dims.trayLength) ? refL2Dims.trayLength : frontDims.trayLength;
-      const clearMargin = 0.035;
-      const targetTravelFront = (l2Length / 2) + (frontDims.trayLength / 2) + clearMargin;
-      travelFront = Math.max(0.20, +targetTravelFront.toFixed(4));
     }
 
     if (rearCount > 0) {
       const rearDims = calcDims(rearCount, orient, panelSpecs);
-      const zStartRear = zCenter;
+      const l2Length = (refL2Dims && refL2Dims.trayLength) ? refL2Dims.trayLength : rearDims.trayLength;
+      const rackLength = (refL2Dims && refL2Dims.rackLength) ? refL2Dims.rackLength : Math.max(1.80, l2Length);
+      const clearMargin = 0.05;
+      const borderRearZ = zCenter - (l2Length / 2);
+      const zStartRear = +(borderRearZ + (rearDims.trayLength / 2)).toFixed(4);
+      const targetTravelRear = rearDims.trayLength + clearMargin;
+      travelRear = Math.max(0.20, +targetTravelRear.toFixed(4));
+
       TrayLevelBuilder.buildTrayLevel(
         targetGroupB,
         rearDims,
@@ -169,7 +228,12 @@ export class TrayMotionHandler {
         panelSpecs.thickness,
         panelSpecs,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        skipFrame,
+        rackJointType,
+        slideRailType,
+        'longitudinal',
+        -1
       );
       TelescopicRailsBuilder.addLongitudinalRails(
         fixedFrameGroup,
@@ -181,12 +245,15 @@ export class TrayMotionHandler {
         yRear,
         zStartRear,
         -1,
-        baseTopY
+        baseTopY,
+        travelRear,
+        hasSubLevels,
+        rackLength,
+        baseTopY,
+        slideRailType,
+        zCenter,
+        l2Length
       );
-      const l2Length = (refL2Dims && refL2Dims.trayLength) ? refL2Dims.trayLength : rearDims.trayLength;
-      const clearMargin = 0.035;
-      const targetTravelRear = (l2Length / 2) + (rearDims.trayLength / 2) + clearMargin;
-      travelRear = Math.max(0.20, +targetTravelRear.toFixed(4));
     }
 
     return { dir: 'longitudinal', travelA: travelFront, travelB: travelRear };
@@ -198,8 +265,10 @@ export class TrayMotionHandler {
     orient: PanelOrientation,
     panelSpecs: any,
     zCenter: number,
-    yLevelUnified: number,
-    levelNumber: number,
+    yLower: number,
+    yUpper: number,
+    hasSubLevels: boolean = false,
+    levelNumber: number = 1,
     targetGroupA: THREE.Group,
     targetGroupB: THREE.Group,
     fixedFrameGroup: THREE.Group,
@@ -210,7 +279,9 @@ export class TrayMotionHandler {
     aluminumColor: AluminumColor,
     steelProfileUnit: SteelProfileUnit,
     metalonThickness: number,
-    refL2Dims?: any
+    refL2Dims?: any,
+    slideRailType: SlideRailType = 'window_profile',
+    rackJointType: RackJointType = 'welded'
   ): MotionPlan {
     let leftCount = 0;
     let rightCount = 0;
@@ -219,17 +290,41 @@ export class TrayMotionHandler {
     else if (panels === 3) { leftCount = 2; rightCount = 1; }
     else if (panels === 4) { leftCount = 2; rightCount = 2; }
 
-    const yLeft = yLevelUnified;
-    const yRight = yLevelUnified;
+    const yLeft = hasSubLevels ? yUpper : yLower;
+    const yRight = yLower;
     let travelLeft = 0;
     let travelRight = 0;
+    const skipFrame = false;
 
     if (leftCount > 0 && rightCount > 0) {
       const leftDims = calcDims(leftCount, orient, panelSpecs);
       const rightDims = calcDims(rightCount, orient, panelSpecs);
       const centerGapX = 0.02; // 20mm entre gavetas laterais
-      const xStartLeft = - (centerGapX / 2) - (leftDims.trayWidth / 2);
-      const xStartRight = + (centerGapX / 2) + (rightDims.trayWidth / 2);
+
+      // Quando em 2 sub-níveis (hasSubLevels === true):
+      // As gavetas estão escalonadas em alturas diferentes (yUpper e yLower), permitindo
+      // sobreposição central em repouso sem empurrar as corrediças para fora das barras do rack!
+      const xStartLeft = hasSubLevels ? -0.015 : - (centerGapX / 2) - (leftDims.trayWidth / 2);
+      const xStartRight = hasSubLevels ? +0.015 : + (centerGapX / 2) + (rightDims.trayWidth / 2);
+
+      // Deslocamento lateral com margem pequena precisa (evita que a placa voe ou fique flutuando fora do rack)
+      const clearanceMargin = 0.035; // 35mm de folga livre além da cobertura central
+      const coverHalfWidth = (refL2Dims && refL2Dims.trayWidth)
+        ? (refL2Dims.trayWidth / 2)
+        : (leftDims.trayWidth / 2);
+      const rackWidth = (refL2Dims && refL2Dims.rackWidth) ? refL2Dims.rackWidth : Math.max(1.40, coverHalfWidth * 2);
+
+      if (hasSubLevels) {
+        // Ao abrir a partir da posição recolhida sobreposta central, a gaveta percorre sua própria largura até expor totalmente
+        const targetTravelSub = coverHalfWidth + (leftDims.trayWidth / 2) - Math.abs(xStartLeft) + clearanceMargin;
+        travelLeft = Math.max(0.25, +targetTravelSub.toFixed(4));
+        travelRight = Math.max(0.25, +targetTravelSub.toFixed(4));
+      } else {
+        // A borda interna parte de centerGapX / 2 e precisa chegar em coverHalfWidth + clearanceMargin
+        const targetTravel = Math.max(0.18, (coverHalfWidth + clearanceMargin) - (centerGapX / 2));
+        travelLeft = Math.max(0.20, +targetTravel.toFixed(4));
+        travelRight = Math.max(0.20, +targetTravel.toFixed(4));
+      }
 
       TrayLevelBuilder.buildTrayLevel(
         targetGroupA,
@@ -238,13 +333,15 @@ export class TrayMotionHandler {
         yLeft,
         zCenter,
         levelNumber,
-        `Nível ${levelNumber} (Gaveta Esquerda)`,
+        `Nível ${levelNumber} (Gaveta Esquerda${hasSubLevels ? ' - Sub-Nível Superior' : ''})`,
         structureMaterial,
         aluminumColor,
         panelSpecs.thickness,
         panelSpecs,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        skipFrame,
+        rackJointType
       );
       TelescopicRailsBuilder.addLateralRails(
         fixedFrameGroup,
@@ -256,7 +353,12 @@ export class TrayMotionHandler {
         yLeft,
         zCenter,
         -1,
-        baseTopY
+        hasSubLevels ? (yLeft - 0.020) : baseTopY,
+        travelLeft,
+        hasSubLevels,
+        rackWidth,
+        baseTopY,
+        slideRailType
       );
 
       TrayLevelBuilder.buildTrayLevel(
@@ -266,13 +368,15 @@ export class TrayMotionHandler {
         yRight,
         zCenter,
         levelNumber,
-        `Nível ${levelNumber} (Gaveta Direita)`,
+        `Nível ${levelNumber} (Gaveta Direita${hasSubLevels ? ' - Sub-Nível Inferior' : ''})`,
         structureMaterial,
         aluminumColor,
         panelSpecs.thickness,
         panelSpecs,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        skipFrame,
+        rackJointType
       );
       TelescopicRailsBuilder.addLateralRails(
         fixedFrameGroup,
@@ -284,20 +388,13 @@ export class TrayMotionHandler {
         yRight,
         zCenter,
         +1,
-        baseTopY
+        baseTopY,
+        travelRight,
+        hasSubLevels,
+        rackWidth,
+        baseTopY,
+        slideRailType
       );
-
-      // Deslocamento lateral com margem pequena precisa (evita que a placa voe ou fique flutuando fora do rack)
-      const clearanceMargin = 0.035; // 35mm de folga livre além da cobertura central
-      const coverHalfWidth = (refL2Dims && refL2Dims.trayWidth)
-        ? (refL2Dims.trayWidth / 2)
-        : (leftDims.trayWidth / 2);
-
-      // A borda interna parte de centerGapX / 2 e precisa chegar em coverHalfWidth + clearanceMargin
-      const targetTravel = Math.max(0.18, (coverHalfWidth + clearanceMargin) - (centerGapX / 2));
-      // Garante engaste mecânico seguro sobre os perfis guia (evita desengate)
-      travelLeft = Math.min(targetTravel, leftDims.trayWidth * 0.80);
-      travelRight = Math.min(targetTravel, rightDims.trayWidth * 0.80);
 
       return { dir: 'lateral', travelA: travelLeft, travelB: travelRight };
     }
@@ -305,6 +402,13 @@ export class TrayMotionHandler {
     if (leftCount > 0) {
       const leftDims = calcDims(leftCount, orient, panelSpecs);
       const xStartLeft = 0;
+      const clearanceMargin = 0.05;
+      const coverHalfWidth = (refL2Dims && refL2Dims.trayWidth)
+        ? (refL2Dims.trayWidth / 2)
+        : (leftDims.trayWidth / 2);
+      const rackWidth = (refL2Dims && refL2Dims.rackWidth) ? refL2Dims.rackWidth : Math.max(1.40, coverHalfWidth * 2);
+      travelLeft = Math.max(0.20, +(coverHalfWidth + clearanceMargin).toFixed(4));
+
       TrayLevelBuilder.buildTrayLevel(
         targetGroupA,
         leftDims,
@@ -318,7 +422,9 @@ export class TrayMotionHandler {
         panelSpecs.thickness,
         panelSpecs,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        skipFrame,
+        rackJointType
       );
       TelescopicRailsBuilder.addLateralRails(
         fixedFrameGroup,
@@ -330,18 +436,25 @@ export class TrayMotionHandler {
         yLeft,
         zCenter,
         -1,
-        baseTopY
+        baseTopY,
+        travelLeft,
+        hasSubLevels,
+        rackWidth,
+        baseTopY,
+        slideRailType
       );
-      const clearanceMargin = 0.035;
-      const coverHalfWidth = (refL2Dims && refL2Dims.trayWidth)
-        ? (refL2Dims.trayWidth / 2)
-        : (leftDims.trayWidth / 2);
-      travelLeft = Math.min(coverHalfWidth + clearanceMargin, leftDims.trayWidth * 0.80);
     }
 
     if (rightCount > 0) {
       const rightDims = calcDims(rightCount, orient, panelSpecs);
       const xStartRight = 0;
+      const clearanceMargin = 0.05;
+      const coverHalfWidth = (refL2Dims && refL2Dims.trayWidth)
+        ? (refL2Dims.trayWidth / 2)
+        : (rightDims.trayWidth / 2);
+      const rackWidth = (refL2Dims && refL2Dims.rackWidth) ? refL2Dims.rackWidth : Math.max(1.40, coverHalfWidth * 2);
+      travelRight = Math.max(0.20, +(coverHalfWidth + clearanceMargin).toFixed(4));
+
       TrayLevelBuilder.buildTrayLevel(
         targetGroupB,
         rightDims,
@@ -355,7 +468,9 @@ export class TrayMotionHandler {
         panelSpecs.thickness,
         panelSpecs,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        skipFrame,
+        rackJointType
       );
       TelescopicRailsBuilder.addLateralRails(
         fixedFrameGroup,
@@ -367,13 +482,13 @@ export class TrayMotionHandler {
         yRight,
         zCenter,
         +1,
-        baseTopY
+        baseTopY,
+        travelRight,
+        hasSubLevels,
+        rackWidth,
+        baseTopY,
+        slideRailType
       );
-      const clearanceMargin = 0.035;
-      const coverHalfWidth = (refL2Dims && refL2Dims.trayWidth)
-        ? (refL2Dims.trayWidth / 2)
-        : (rightDims.trayWidth / 2);
-      travelRight = Math.min(coverHalfWidth + clearanceMargin, rightDims.trayWidth * 0.80);
     }
 
     return { dir: 'lateral', travelA: travelLeft, travelB: travelRight };
@@ -397,9 +512,15 @@ export class TrayMotionHandler {
     aluminumColor: AluminumColor,
     steelProfileUnit: SteelProfileUnit,
     metalonThickness: number,
-    refL2Dims?: any
+    refL2Dims?: any,
+    slideRailType: SlideRailType = 'window_profile',
+    rackJointType: RackJointType = 'welded'
   ): MotionPlan {
     const dims = calcDims(panels, orient, panelSpecs);
+    const rackLength = (refL2Dims && refL2Dims.rackLength) ? refL2Dims.rackLength : Math.max(1.80, l2Length);
+    const travel = Math.max(0.20, dims.trayLength + 0.14);
+    const skipFrame = false;
+
     if (dir === 'rear_only') {
       const upperRearEdgeZ = zCenter - (l2Length / 2);
       const zStartRear = upperRearEdgeZ + (dims.trayLength / 2);
@@ -416,7 +537,12 @@ export class TrayMotionHandler {
         panelSpecs.thickness,
         panelSpecs,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        skipFrame,
+        rackJointType,
+        slideRailType,
+        'longitudinal',
+        -1
       );
       TelescopicRailsBuilder.addLongitudinalRails(
         fixedFrameGroup,
@@ -428,9 +554,15 @@ export class TrayMotionHandler {
         yLevel,
         zStartRear,
         -1,
-        baseTopY
+        baseTopY,
+        travel,
+        false,
+        rackLength,
+        baseTopY,
+        slideRailType,
+        zCenter,
+        l2Length
       );
-      const travel = Math.max(0.20, dims.trayLength + 0.14);
       return { dir: 'rear_only', travelA: 0, travelB: travel };
     } else {
       const upperFrontEdgeZ = zCenter + (l2Length / 2);
@@ -448,7 +580,12 @@ export class TrayMotionHandler {
         panelSpecs.thickness,
         panelSpecs,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        skipFrame,
+        rackJointType,
+        slideRailType,
+        'longitudinal',
+        +1
       );
       TelescopicRailsBuilder.addLongitudinalRails(
         fixedFrameGroup,
@@ -460,9 +597,15 @@ export class TrayMotionHandler {
         yLevel,
         zStartFront,
         +1,
-        baseTopY
+        baseTopY,
+        travel,
+        false,
+        rackLength,
+        baseTopY,
+        slideRailType,
+        zCenter,
+        l2Length
       );
-      const travel = Math.max(0.20, dims.trayLength + 0.14);
       return { dir: 'front_only', travelA: travel, travelB: 0 };
     }
   }

@@ -286,6 +286,50 @@ export const PlannerSlatBedSection: React.FC<PlannerSlatBedProps> = ({ selectedB
           </div>
         </div>
 
+        {/* Checkbox para incluir Puxador na Cama */}
+        <div style={{
+          background: 'rgba(15, 23, 42, 0.65)',
+          border: '1px solid rgba(56, 189, 248, 0.3)',
+          borderRadius: '6px',
+          padding: '8px 10px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between'
+        }}>
+          <label style={{
+            fontSize: '11px',
+            color: '#e2e8f0',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            cursor: 'pointer',
+            margin: 0
+          }}>
+            <input
+              type="checkbox"
+              checked={selectedBox.bedHandle !== undefined ? selectedBox.bedHandle : (selectedBox.drawerHandle ?? true)}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                updateInternalBox(selectedBox.id, {
+                  bedHandle: checked,
+                  ...(selectedBox.type === 'slat_bed' ? { drawerHandle: checked } : {})
+                });
+              }}
+              style={{ accentColor: '#38bdf8', width: '16px', height: '16px', cursor: 'pointer' }}
+            />
+            <span>🚪 Puxador para Puxar a Cama (Longarina Móvel)</span>
+          </label>
+          <span style={{
+            fontSize: '10px',
+            color: (selectedBox.bedHandle !== undefined ? selectedBox.bedHandle : (selectedBox.drawerHandle ?? true)) ? '#38bdf8' : '#94a3b8',
+            fontWeight: 800,
+            fontFamily: 'var(--font-mono)'
+          }}>
+            {(selectedBox.bedHandle !== undefined ? selectedBox.bedHandle : (selectedBox.drawerHandle ?? true)) ? 'Com Puxador' : 'Sem Puxador'}
+          </span>
+        </div>
+
         {/* Madeira independente: ripas (ou folha/tampo) e pés */}
         <div style={{ background: 'rgba(15, 23, 42, 0.65)', border: '1px solid rgba(56, 189, 248, 0.3)', borderRadius: '6px', padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8' }}>

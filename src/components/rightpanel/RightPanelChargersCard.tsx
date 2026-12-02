@@ -111,8 +111,8 @@ export const RightPanelChargersCard: React.FC = () => {
                     <button
                       type="button"
                       className="btn-compact"
-                      onClick={() => setB2BEngineHours(Math.min(12, b2bCharger.engineHoursPerDay + 0.5))}
-                      title="Aumentar 30 min"
+                      onClick={() => setB2BEngineHours(Math.min(24, b2bCharger.engineHoursPerDay + 0.5))}
+                      title="Aumentar 30 min (até 24h/dia)"
                       style={{ padding: '0 6px', fontSize: '11px', height: '18px', minWidth: '18px', lineHeight: '16px' }}
                     >
                       +

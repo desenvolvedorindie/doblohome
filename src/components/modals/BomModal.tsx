@@ -11,7 +11,9 @@ import { BomWoodTab } from './bom/BomWoodTab';
 import { BomMetalTab } from './bom/BomMetalTab';
 import { BomPvcTab } from './bom/BomPvcTab';
 import { BomAwningTab } from './bom/BomAwningTab';
+import { BomCorkTab } from './bom/BomCorkTab';
 import { extractAwningHardwareStats } from '../../utils/awningHardwareUtils';
+import { extractCorkStats } from '../../utils/corkUtils';
 
 export const BomModal: React.FC = () => {
   const {
@@ -33,21 +35,37 @@ export const BomModal: React.FC = () => {
     internalGrid,
     setPartsFilter,
     waterTank,
-    awning
+    awning,
+    rackJointType,
+    isCorkVisible,
+    toggleCorkVisibility
   } = useSolar();
 
-  const [mainViewMode, setMainViewMode] = useState<'wood_cutting' | 'upholstery' | 'metal' | 'pvc' | 'awning'>('wood_cutting');
+  const [mainViewMode, setMainViewMode] = useState<'wood_cutting' | 'upholstery' | 'metal' | 'pvc' | 'awning' | 'cork'>('wood_cutting');
   const [pvcBarStandard, setPvcBarStandard] = useState<'6m' | '3m'>('6m');
   const [selectedPieceKey, setSelectedPieceKey] = useState<string | null>(null);
   const [activeGroupKey, setActiveGroupKey] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
+
+  const corkStats = useMemo(() => {
+    return extractCorkStats(sceneManager, {
+      panelLengthMm: Math.round((activePanelPreset.length || 1.27) * 1000),
+      panelWidthMm: Math.round((activePanelPreset.width || 0.676) * 1000),
+      hasAluminumFrame: activePanelPreset.hasAluminumFrame ?? true,
+      level1Panels: level1.panels || 2,
+      level2Panels: stackLevels === 2 ? (level2.panels || 2) : 0,
+    });
+  }, [sceneManager, activePanelPreset, level1, level2, stackLevels]);
 
   const pvcStats = useMemo(() => {
     return extractPvcCutStats(waterTank);
   }, [waterTank]);
 
   const awningStats = useMemo(() => {
-    return extractAwningHardwareStats(awning);
+    const effectiveAwning = awning.type === 'batwing_270'
+      ? { ...awning, lengthMm: Math.min(awning.lengthMm || 1750, 1750), extensionMm: Math.min(awning.extensionMm || 1700, 1700) }
+      : awning;
+    return extractAwningHardwareStats(effectiveAwning);
   }, [awning]);
 
   // Totalizador de Ferragens e Perfis Metálicos (Alumínio T-Slot / Metalon Soldado)
@@ -68,10 +86,10 @@ export const BomModal: React.FC = () => {
     activePanelPreset
   ]);
 
-  // Relatório de Juntas/Nós Estruturais (A métrica das "Quinas")
+  // Relatório de Juntas/Nós Estruturais (A métrica das "Quinas" ou Cantoneiras)
   const weldedJointsReport = useMemo(() => {
-    return calculateWeldedJoints(sceneManager);
-  }, [sceneManager, activeModal, cargoBox, stackLevels, level1, level2]);
+    return calculateWeldedJoints(sceneManager, 35.0, rackJointType);
+  }, [sceneManager, activeModal, cargoBox, stackLevels, level1, level2, rackJointType]);
 
   // Totalizador e Plano de Corte do Grupo Madeira e Espuma
   const woodStats = useMemo(() => {
@@ -222,6 +240,20 @@ export const BomModal: React.FC = () => {
               >
                 ⛺ Toldo ({awning.enabled ? awningStats.totalProfilePieces : 0})
               </button>
+              <button
+                className={`btn-compact ${mainViewMode === 'cork' ? 'active' : ''}`}
+                onClick={() => setMainViewMode('cork')}
+                style={{
+                  padding: '5px 8px',
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  background: mainViewMode === 'cork' ? 'rgba(217, 119, 6, 0.25)' : 'rgba(15, 23, 42, 0.7)',
+                  borderColor: mainViewMode === 'cork' ? '#d97706' : 'rgba(148, 163, 184, 0.3)',
+                  color: mainViewMode === 'cork' ? '#fbbf24' : '#94a3b8'
+                }}
+              >
+                🪵 Cortiça ({corkStats.totalPieces})
+              </button>
             </div>
             <button
               className="btn-compact primary"
@@ -238,7 +270,9 @@ export const BomModal: React.FC = () => {
                           ? 'pvc'
                           : mainViewMode === 'awning'
                             ? 'awning'
-                            : 'all'
+                            : mainViewMode === 'cork'
+                              ? 'cork'
+                              : 'all'
                 );
                 setViewMode('bars_lineup');
               }}
@@ -298,10 +332,19 @@ export const BomModal: React.FC = () => {
             pvcBarStandard={pvcBarStandard}
             setPvcBarStandard={setPvcBarStandard}
           />
-        ) : (
+        ) : mainViewMode === 'awning' ? (
           <BomAwningTab
             awningStats={awningStats}
             awning={awning}
+          />
+        ) : (
+          <BomCorkTab
+            corkStats={corkStats}
+            isCorkVisible={isCorkVisible}
+            toggleCorkVisibility={toggleCorkVisibility}
+            setViewMode={setViewMode}
+            setPartsFilter={setPartsFilter}
+            closeModal={closeModal}
           />
         )}
       </div>

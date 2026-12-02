@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {
   SlideDirection,
+  SlideRailType,
+  RackJointType,
   PanelOrientation,
   StructureMaterial,
   AluminumColor,
@@ -15,6 +17,7 @@ import { CargoBoxSystem } from './CargoBox';
 import { MotionPlan, TrayDimensions } from './SolarTrayBuilder';
 import { AwningSystem } from './AwningSystem';
 import { MaterialLibrary } from './Materials';
+import { WeldBeadBuilder } from './WeldBead';
 import {
   DEFAULT_PANEL_SPECS,
   DEFAULT_CARGO_BOX_CONFIG,
@@ -48,7 +51,7 @@ export class SolarSystem {
   PANEL_SPECS: typeof DEFAULT_PANEL_SPECS;
 
   stackLevels: StackLevels;
-  level1: { panels: number; slideDirection: SlideDirection; orientation: PanelOrientation };
+  level1: { panels: number; slideDirection: SlideDirection; orientation: PanelOrientation; subLevels?: boolean };
   level2: { panels: number; slideDirection: SlideDirection; orientation: PanelOrientation };
   expansionProgress: number;
   explodedProgress: number;
@@ -59,6 +62,18 @@ export class SolarSystem {
   metalonWallThickness: number;
   metalonThickness40: number;
   metalonThickness30: number;
+  panelSpacingMm: number = 1.0;
+  panelFrameGapMm: number = 1.0;
+  panelsVisible: boolean = true;
+  cargoBoxVisible: boolean = true;
+  waterTankVisible: boolean = true;
+  baseRackVisible: boolean = true;
+  traysVisible: boolean = true;
+  railsVisible: boolean = true;
+  awningVisible: boolean = true;
+  corkVisible: boolean = true;
+  slideRailType: SlideRailType = 'window_profile';
+  rackJointType: RackJointType = 'welded';
   showDimensions: boolean;
   showCableChain: boolean;
   upperTransparent: boolean;
@@ -81,6 +96,9 @@ export class SolarSystem {
   intermediateRailsGroup3: THREE.Group;
   intermediateRailsGroup4: THREE.Group;
   dimensionsGroup: THREE.Group;
+  technicalTopGroup!: THREE.Group;
+  technicalFrontGroup!: THREE.Group;
+  technicalSideGroup!: THREE.Group;
   cableChainGroup: THREE.Group;
   batteryGroup: THREE.Group;
   weldGussetsGroup: THREE.Group;
@@ -159,10 +177,18 @@ export class SolarSystem {
     );
     this.group.add(this.cargoBoxSystem.group);
 
+    const initialRackW = (this.cargoBoxConfig && this.cargoBoxConfig.enabled && this.cargoBoxSystem)
+      ? this.cargoBoxSystem.subchassisWidth
+      : 1.40;
+    const initialRackL = (this.cargoBoxConfig && this.cargoBoxConfig.enabled && this.cargoBoxSystem)
+      ? this.cargoBoxSystem.subchassisLength
+      : 1.955;
     this.awningSystem = new AwningSystem(
       this.awningConfig,
       this.BASE_Y,
-      this.RACK_OFFSET_Z
+      this.RACK_OFFSET_Z,
+      initialRackW,
+      initialRackL
     );
     this.group.add(this.awningSystem.group);
 
@@ -214,6 +240,15 @@ export class SolarSystem {
     }
   }
 
+  setLevel1SubLevels(subLevels: boolean) {
+    this.level1.subLevels = Boolean(subLevels);
+    this.buildSystem();
+  }
+
+  getLevel1SubLevels(): boolean {
+    return Boolean(this.level1?.subLevels);
+  }
+
   setLevel2Panels(count: any) {
     const c = parseInt(count, 10);
     if ([1, 2, 3, 4].includes(c)) {
@@ -239,6 +274,20 @@ export class SolarSystem {
   setStructureMaterial(type: any) {
     if (['aluminum', 'aluminum_tube', 'steel'].includes(type)) {
       this.structureMaterial = type;
+      this.buildSystem();
+    }
+  }
+
+  setSlideRailType(type: SlideRailType) {
+    if (type === 'window_profile' || type === 'three_bolts' || type === 'heavy_duty') {
+      this.slideRailType = type;
+      this.buildSystem();
+    }
+  }
+
+  setRackJointType(type: RackJointType) {
+    if (type === 'welded' || type === 'aluminum_corner_bracket') {
+      this.rackJointType = type;
       this.buildSystem();
     }
   }
@@ -286,6 +335,170 @@ export class SolarSystem {
     this.buildSystem();
   }
 
+  /** Ajusta o espaçamento entre placas e a folga entre placas e estrutura (em mm) */
+  setPanelSpacing(spacingMm: number, frameGapMm?: number) {
+    if (typeof spacingMm === 'number') this.panelSpacingMm = Math.max(0, spacingMm);
+    if (typeof frameGapMm === 'number') this.panelFrameGapMm = Math.max(0, frameGapMm);
+    this.buildSystem();
+  }
+
+  /** Mostra / oculta todos os painéis solares instalados nas bandejas */
+  setPanelsVisible(visible: boolean) {
+    this.panelsVisible = visible;
+    this.group.traverse((obj: any) => {
+      if (obj.userData?.isPanel || obj.userData?.isSolarPanel) {
+        obj.visible = visible;
+      }
+    });
+  }
+
+  getPanelsVisible(): boolean {
+    return this.panelsVisible;
+  }
+
+  /** Mostra / oculta a carcaça do baú de teto aerodinâmico */
+  setCargoBoxVisible(visible: boolean) {
+    this.cargoBoxVisible = visible;
+    if (this.cargoBoxSystem) {
+      if (this.cargoBoxSystem.boxGroup) this.cargoBoxSystem.boxGroup.visible = visible;
+      if (this.cargoBoxSystem.boxLidGroup) this.cargoBoxSystem.boxLidGroup.visible = visible;
+    }
+  }
+
+  getCargoBoxVisible(): boolean {
+    return this.cargoBoxVisible;
+  }
+
+  /** Mostra / oculta a tubulação e reservatório de água em PVC */
+  setWaterTankVisible(visible: boolean) {
+    this.waterTankVisible = visible;
+    if (this.waterTankGroup) {
+      this.waterTankGroup.visible = visible;
+    }
+  }
+
+  getWaterTankVisible(): boolean {
+    return this.waterTankVisible;
+  }
+
+  /** Mostra / oculta a estrutura fixa do rack base, travessas e subchassi */
+  setBaseRackVisible(visible: boolean) {
+    this.baseRackVisible = visible;
+    if (this.fixedFrameGroup) {
+      this.fixedFrameGroup.visible = visible;
+    }
+    if (this.aluminumBracketsGroup) {
+      this.aluminumBracketsGroup.visible = visible;
+    }
+    if (this.cargoBoxSystem?.subchassisGroup) {
+      this.cargoBoxSystem.subchassisGroup.visible = visible;
+    }
+  }
+
+  getBaseRackVisible(): boolean {
+    return this.baseRackVisible;
+  }
+
+  /** Mostra / oculta as bandejas solares móveis e berço de topo (Níveis 1 e 2) */
+  setTraysVisible(visible: boolean) {
+    this.traysVisible = visible;
+    const groups = [
+      this.upperLayerGroup,
+      this.slidingLayerGroup1,
+      this.slidingLayerGroup2,
+      this.slidingLayerGroup3,
+      this.intermediateRailsGroup1,
+      this.intermediateRailsGroup2,
+      this.intermediateRailsGroup3,
+      this.intermediateRailsGroup4
+    ];
+    groups.forEach(g => {
+      if (g) g.visible = visible;
+    });
+  }
+
+  getTraysVisible(): boolean {
+    return this.traysVisible;
+  }
+
+  /** Mostra / oculta a estrutura e tecido do toldo retrátil */
+  setAwningVisible(visible: boolean) {
+    this.awningVisible = visible;
+    if (this.awningSystem?.group) {
+      this.awningSystem.group.visible = visible;
+    }
+  }
+
+  getAwningVisible(): boolean {
+    return this.awningVisible;
+  }
+
+  /** Mostra / oculta os filetes de vedação e amortecimento em cortiça emborrachada */
+  setCorkVisible(visible: boolean) {
+    this.corkVisible = visible;
+    this.group.traverse((obj: any) => {
+      if (obj.userData?.isCorkGasket) {
+        obj.visible = visible;
+      }
+    });
+  }
+
+  getCorkVisible(): boolean {
+    return this.corkVisible;
+  }
+
+  /** Mostra / oculta todos os trilhos, guias telescópicas, calhas e corrediças da estrutura */
+  setRailsVisible(visible: boolean) {
+    this.railsVisible = visible;
+    this.group.traverse((obj: any) => {
+      // Os parafusos guia pertencem à bandeja móvel (fixados nas longarinas da gaveta),
+      // portanto não devem ser ocultados ao desativar trilhos/guias da estrutura base.
+      if (
+        obj.userData?.isBoltGuide ||
+        obj.userData?.isThreeBoltsSlide ||
+        obj.userData?.isGuideBolt
+      ) {
+        return;
+      }
+
+      if (
+        obj.userData?.isTelescopicRail ||
+        obj.userData?.isRailGuide ||
+        obj.userData?.isRailIntermediate ||
+        obj.userData?.isRailRunner ||
+        obj.userData?.isRailStopper ||
+        obj.userData?.isWindowRail ||
+        obj.userData?.isHeavyDutySlide ||
+        obj.userData?.isThinGuideBar ||
+        obj.userData?.isWindowRunner ||
+        obj.userData?.isRoller ||
+        obj.userData?.isBallBearingStrip
+      ) {
+        obj.visible = visible;
+      }
+    });
+    if (this.intermediateRailsGroup1) {
+      if (!visible) this.intermediateRailsGroup1.visible = false;
+      else if (this.traysVisible) this.intermediateRailsGroup1.visible = true;
+    }
+    if (this.intermediateRailsGroup2) {
+      if (!visible) this.intermediateRailsGroup2.visible = false;
+      else if (this.traysVisible) this.intermediateRailsGroup2.visible = true;
+    }
+    if (this.intermediateRailsGroup3) {
+      if (!visible) this.intermediateRailsGroup3.visible = false;
+      else if (this.traysVisible) this.intermediateRailsGroup3.visible = true;
+    }
+    if (this.intermediateRailsGroup4) {
+      if (!visible) this.intermediateRailsGroup4.visible = false;
+      else if (this.traysVisible) this.intermediateRailsGroup4.visible = true;
+    }
+  }
+
+  getRailsVisible(): boolean {
+    return this.railsVisible;
+  }
+
   setCableChainVisible(visible: boolean) {
     this.showCableChain = visible;
     this.cableChainGroup.visible = visible;
@@ -294,6 +507,16 @@ export class SolarSystem {
   setDimensionsVisible(visible: boolean) {
     this.showDimensions = visible;
     this.dimensionsGroup.visible = visible;
+  }
+
+  /** Mostra / oculta todos os cordões de solda (rack base, bandejas e baú) */
+  setWeldBeadsVisible(visible: boolean) {
+    WeldBeadBuilder.beadsVisible = visible;
+    WeldBeadBuilder.applyVisibility(this.group, visible);
+  }
+
+  getWeldBeadsVisible(): boolean {
+    return WeldBeadBuilder.beadsVisible;
   }
 
   setUpperTransparency(transparent: boolean) {
@@ -394,8 +617,16 @@ export class SolarSystem {
   setAwningConfig(config: Partial<AwningConfig>) {
     this.awningConfig = { ...this.awningConfig, ...config };
     if (this.awningSystem) {
+      const rackW = (this.cargoBoxConfig && this.cargoBoxConfig.enabled && this.cargoBoxSystem)
+        ? this.cargoBoxSystem.subchassisWidth
+        : 1.40;
+      const rackL = (this.cargoBoxConfig && this.cargoBoxConfig.enabled && this.cargoBoxSystem)
+        ? this.cargoBoxSystem.subchassisLength
+        : 1.80;
       this.awningSystem.baseY = this.BASE_Y;
       this.awningSystem.rackOffsetZ = this.RACK_OFFSET_Z;
+      this.awningSystem.rackWidth = rackW;
+      this.awningSystem.rackLength = rackL;
       this.awningSystem.setConfig(this.awningConfig);
     }
   }
@@ -420,6 +651,30 @@ export class SolarSystem {
 
   buildSystem() {
     SolarAssemblyBuilder.build(this);
+    if (!this.panelsVisible) {
+      this.setPanelsVisible(false);
+    }
+    if (!this.cargoBoxVisible) {
+      this.setCargoBoxVisible(false);
+    }
+    if (!this.waterTankVisible) {
+      this.setWaterTankVisible(false);
+    }
+    if (!this.baseRackVisible) {
+      this.setBaseRackVisible(false);
+    }
+    if (!this.traysVisible) {
+      this.setTraysVisible(false);
+    }
+    if (!this.awningVisible) {
+      this.setAwningVisible(false);
+    }
+    if (!this.corkVisible) {
+      this.setCorkVisible(false);
+    }
+    if (!this.railsVisible) {
+      this.setRailsVisible(false);
+    }
   }
 
   updateExpansion(progress: number) {

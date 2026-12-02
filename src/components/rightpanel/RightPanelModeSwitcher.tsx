@@ -78,6 +78,23 @@ export const RightPanelModeSwitcher: React.FC = () => {
         📏 3. Peças
       </button>
       <button
+        onClick={() => setViewMode('technical_drawing')}
+        style={{
+          border: 'none',
+          borderRadius: '999px',
+          padding: '7px 16px',
+          fontSize: '12px',
+          fontWeight: 800,
+          cursor: 'pointer',
+          transition: 'all 0.2s ease',
+          background: viewMode === 'technical_drawing' ? 'linear-gradient(135deg, #0284c7, #0369a1)' : 'transparent',
+          color: viewMode === 'technical_drawing' ? '#ffffff' : '#94a3b8',
+          boxShadow: viewMode === 'technical_drawing' ? '0 2px 10px rgba(2, 132, 199, 0.45)' : 'none'
+        }}
+      >
+        📐 4. Prancha Técnica
+      </button>
+      <button
         onClick={() => setViewMode('electrical_planar')}
         style={{
           border: 'none',
@@ -92,7 +109,7 @@ export const RightPanelModeSwitcher: React.FC = () => {
           boxShadow: viewMode === 'electrical_planar' ? '0 2px 10px rgba(234, 179, 8, 0.45)' : 'none'
         }}
       >
-        ⚡ 4. Elétrica 2D
+        ⚡ 5. Elétrica 2D
       </button>
       <button
         onClick={() => setViewMode('hydraulic_planar')}
@@ -109,7 +126,7 @@ export const RightPanelModeSwitcher: React.FC = () => {
           boxShadow: viewMode === 'hydraulic_planar' ? '0 2px 10px rgba(2, 132, 199, 0.45)' : 'none'
         }}
       >
-        💧 5. Hidráulica 2D
+        💧 6. Hidráulica 2D
       </button>
     </div>
   );

@@ -18,15 +18,25 @@ export class AwningSystem {
   config: AwningConfig;
   baseY: number;
   rackOffsetZ: number;
+  rackWidth: number;
+  rackLength: number;
 
   private awningMeshesGroup: THREE.Group;
 
-  constructor(config: AwningConfig, baseY: number = 2.06, rackOffsetZ: number = 0.40) {
+  constructor(
+    config: AwningConfig,
+    baseY: number = 2.06,
+    rackOffsetZ: number = 0.40,
+    rackWidth: number = 1.40,
+    rackLength: number = 1.80
+  ) {
     this.group = new THREE.Group();
     this.group.name = 'AwningSystem';
     this.config = config;
     this.baseY = baseY;
     this.rackOffsetZ = rackOffsetZ;
+    this.rackWidth = rackWidth;
+    this.rackLength = rackLength;
 
     this.awningMeshesGroup = new THREE.Group();
     this.awningMeshesGroup.name = 'AwningMeshes';
@@ -37,6 +47,14 @@ export class AwningSystem {
 
   setConfig(newConfig: AwningConfig) {
     this.config = { ...newConfig };
+    this.build();
+  }
+
+  updateDimensions(baseY?: number, rackOffsetZ?: number, rackWidth?: number, rackLength?: number) {
+    if (baseY !== undefined) this.baseY = baseY;
+    if (rackOffsetZ !== undefined) this.rackOffsetZ = rackOffsetZ;
+    if (rackWidth !== undefined) this.rackWidth = rackWidth;
+    if (rackLength !== undefined) this.rackLength = rackLength;
     this.build();
   }
 
@@ -63,24 +81,38 @@ export class AwningSystem {
     this.group.visible = true;
 
     if (this.config.type === 'rear') {
-      this.buildRearAwning();
+      this.buildStraightAwning();
     } else {
       this.buildBatwingAwning();
     }
   }
 
   /**
-   * Constrói o Toldo Traseiro Reto
-   * Fixado firmemente na travessa traseira do rack (+1.50m) e estendendo-se para trás (+Z),
-   * cobrindo toda a área de convivência do porta-malas aberto e bancada externa.
+   * Constrói o Toldo Reto Overland
+   * Pode ser instalado em 3 posições do rack:
+   * 1. 'rear' (Atrás / Traseira): montado na travessa traseira, abre para trás cobrindo o porta-malas aberto
+   * 2. 'passenger' (Passageiro / Direita): montado na longarina direita, abre para a lateral do passageiro
+   * 3. 'driver' (Motorista / Esquerda): montado na longarina esquerda, abre para a lateral do motorista
+   *
+   * A profundidade ocupada no rack fechado corresponde à largura da bolsa (diâmetro do estojo ~90mm).
+   * A extensão/avanço da lona aberta corresponde à profundidade útil do toldo no camping.
    */
-  private buildRearAwning() {
-    const caseWidth = (this.config.lengthMm || 1400) / 1000; // ~1.40m
-    const extensionM = (this.config.extensionMm || 2000) / 1000; // ~2.00m
+  private buildStraightAwning() {
+    const side = this.config.side || 'rear';
+    const isRear = side === 'rear';
+    const isPassenger = side === 'passenger';
+
+    // A largura da bolsa e a profundidade do toldo são estritamente iguais:
+    // "a profundidade tem que ter o mesmo tamanho da largura"
+    // Os braços que dobram têm o mesmo comprimento da bolsa (rackWidth ou rackLength).
+    const caseSpanM = isRear
+      ? (this.rackWidth || 1.40)
+      : (this.rackLength || 1.80);
+
+    const extensionM = caseSpanM; // Profundidade estritamente igual à largura da bolsa
     const caseY = this.baseY + 0.04;
-    // O rack base de 2.20m centrado em rackOffsetZ tem sua travessa traseira em direção a -Z (porta-malas)
-    const rackRearZ = this.rackOffsetZ - 1.10;
-    const caseZ = rackRearZ - 0.045; // encostado na face traseira externa da travessa
+    const rackRearZ = this.rackOffsetZ - (this.rackLength / 2);
+    const halfRackW = this.rackWidth / 2;
 
     const darkAluMat = new THREE.MeshStandardMaterial({
       color: 0x18181b,
@@ -98,171 +130,409 @@ export class AwningSystem {
       roughness: 0.3
     });
 
-    // 1. Estojo Cilíndrico de Alumínio Preto Anodizado montado na travessa traseira
-    const caseRadius = 0.045;
-    const caseGeo = new THREE.CylinderGeometry(caseRadius, caseRadius, caseWidth, 24);
-    caseGeo.rotateZ(Math.PI / 2);
-    const caseMesh = new THREE.Mesh(caseGeo, darkAluMat);
-    caseMesh.position.set(0, caseY, caseZ);
-    caseMesh.castShadow = true;
-    caseMesh.receiveShadow = true;
-    caseMesh.userData = {
-      isAwning: true,
-      partLabel: 'Toldo Retrátil Traseiro Overland (Case Alumínio 1.40m)'
-    };
-    this.awningMeshesGroup.add(caseMesh);
+    const caseRadius = 0.045; // Diâmetro de 90mm = largura/espessura da bolsa do toldo
+    const progress = (this.config.openProgress !== undefined)
+      ? this.config.openProgress
+      : (this.config.isOpen ? 1.0 : 0.0);
 
-    // Tampas laterais usinadas CNC com chanfro
-    const capGeo = new THREE.CylinderGeometry(caseRadius + 0.003, caseRadius + 0.003, 0.015, 24);
-    capGeo.rotateZ(Math.PI / 2);
-    [-caseWidth / 2, caseWidth / 2].forEach(x => {
-      const cap = new THREE.Mesh(capGeo, capMat);
-      cap.position.set(x, caseY, caseZ);
-      this.awningMeshesGroup.add(cap);
-    });
+    if (isRear) {
+      // ═════════════════════════════════════════════════════════
+      // 1. TOLDO RETO TRASEIRO (Montado na travessa traseira)
+      // ═════════════════════════════════════════════════════════
+      const caseWidth = caseSpanM;
+      const caseZ = rackRearZ - 0.045;
 
-    // 2. Brackets reforçados em L em aço inox conectando o estojo à travessa traseira 40x40 do rack
-    [-caseWidth * 0.38, caseWidth * 0.38].forEach(x => {
-      // Aba horizontal que se apoia na travessa
-      const bTopGeo = new THREE.BoxGeometry(0.04, 0.008, 0.06);
-      const bTop = new THREE.Mesh(bTopGeo, bracketMat);
-      bTop.position.set(x, caseY + 0.01, rackRearZ);
-      this.awningMeshesGroup.add(bTop);
+      const caseGeo = new THREE.CylinderGeometry(caseRadius, caseRadius, caseWidth, 24);
+      caseGeo.rotateZ(Math.PI / 2);
+      const caseMesh = new THREE.Mesh(caseGeo, darkAluMat);
+      caseMesh.position.set(0, caseY, caseZ);
+      caseMesh.castShadow = true;
+      caseMesh.receiveShadow = true;
+      caseMesh.userData = {
+        isAwning: true,
+        partLabel: `Toldo Dobrável 2 Pivôs Traseiro Overland (Case ${caseWidth.toFixed(2)}m)`
+      };
+      this.awningMeshesGroup.add(caseMesh);
 
-      // Aba vertical que prende o estojo cilíndrico
-      const bFaceGeo = new THREE.BoxGeometry(0.04, 0.06, 0.008);
-      const bFace = new THREE.Mesh(bFaceGeo, bracketMat);
-      bFace.position.set(x, caseY - 0.02, caseZ + caseRadius);
-      this.awningMeshesGroup.add(bFace);
-    });
-
-    // 3. Estrutura Desdobrada quando Aberto (Lona, Barra Frontal, Braços Articulados e Postes)
-    if (this.config.isOpen) {
-      const fabricColor = new THREE.Color(this.config.fabricColor || '#c2b280');
-      const fabricMat = new THREE.MeshStandardMaterial({
-        color: fabricColor,
-        roughness: 0.88,
-        metalness: 0.03,
-        side: THREE.DoubleSide
+      // Tampas laterais
+      const capGeo = new THREE.CylinderGeometry(caseRadius + 0.003, caseRadius + 0.003, 0.015, 24);
+      capGeo.rotateZ(Math.PI / 2);
+      [-caseWidth / 2, caseWidth / 2].forEach(x => {
+        const cap = new THREE.Mesh(capGeo, capMat);
+        cap.position.set(x, caseY, caseZ);
+        this.awningMeshesGroup.add(cap);
       });
 
-      // Caimento suave de 12cm para escoamento pluvial
-      const dropY = 0.12;
-      const outerZ = caseZ - extensionM; // estende-se para trás (-Z), cobrindo a traseira da Doblò
-      const outerY = caseY - dropY;
+      // Brackets na travessa traseira
+      [-caseWidth * 0.38, caseWidth * 0.38].forEach(x => {
+        const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.008, 0.06), bracketMat);
+        bTop.position.set(x, caseY + 0.01, rackRearZ);
+        this.awningMeshesGroup.add(bTop);
+
+        const bFace = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.008), bracketMat);
+        bFace.position.set(x, caseY - 0.02, caseZ + caseRadius);
+        this.awningMeshesGroup.add(bFace);
+      });
+
+      // ═════════════════════════════════════════════════════════════════
+      // 2 PIVÔS (1 EM CADA LADO DESDOBRANDO OS BRAÇOS EM ARCO DE 90°)
+      // ═════════════════════════════════════════════════════════════════
       const hw = caseWidth * 0.48;
-
-      // 3.1 Lona Contínua Ripstop UV50+ ligando diretamente o estojo à barra externa
-      const canvasGeo = new THREE.BufferGeometry();
-      const vertices = new Float32Array([
-        // Face superior (2 triângulos)
-        -hw, caseY, caseZ,   // 0: Estojo esq
-         hw, caseY, caseZ,   // 1: Estojo dir
-         hw, outerY, outerZ,  // 2: Ponta externa dir
-
-        -hw, caseY, caseZ,   // 0
-         hw, outerY, outerZ,  // 2
-        -hw, outerY, outerZ,  // 3: Ponta externa esq
-
-        // Face inferior (backfaces para iluminação perfeita)
-        -hw, caseY, caseZ,
-         hw, outerY, outerZ,
-         hw, caseY, caseZ,
-
-        -hw, caseY, caseZ,
-        -hw, outerY, outerZ,
-         hw, outerY, outerZ
-      ]);
-      canvasGeo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
-      canvasGeo.computeVertexNormals();
-
-      const canvasMesh = new THREE.Mesh(canvasGeo, fabricMat);
-      canvasMesh.castShadow = true;
-      canvasMesh.receiveShadow = true;
-      this.awningMeshesGroup.add(canvasMesh);
-
-      // 3.2 Barra Frontal Externa em Perfil Retangular de Alumínio (borda externa da lona)
-      const leadBarW = caseWidth * 0.98;
-      const leadBarGeo = new THREE.BoxGeometry(leadBarW, 0.035, 0.035);
-      const leadBar = new THREE.Mesh(leadBarGeo, darkAluMat);
-      leadBar.position.set(0, outerY, outerZ);
-      leadBar.castShadow = true;
-      this.awningMeshesGroup.add(leadBar);
-
-      // Tampas da barra externa
-      const leadCapGeo = new THREE.BoxGeometry(0.008, 0.038, 0.038);
-      [-leadBarW / 2, leadBarW / 2].forEach(x => {
-        const c = new THREE.Mesh(leadCapGeo, capMat);
-        c.position.set(x, outerY, outerZ);
-        this.awningMeshesGroup.add(c);
+      const pivotMat = new THREE.MeshStandardMaterial({
+        color: 0xd4d4d8,
+        metalness: 0.92,
+        roughness: 0.18
       });
 
-      // 3.3 Braços Laterais Articulados Telescópicos (conectam firmemente o estojo à barra externa)
-      const armLength = Math.hypot(extensionM, dropY);
+      // Mancais verticais dos 2 pivôs (Canto Esquerdo -hw e Canto Direito +hw)
       [-hw, hw].forEach(x => {
-        // Haste principal do braço em perfil retangular
-        const armGeo = new THREE.BoxGeometry(0.024, 0.024, armLength);
-        const armMesh = new THREE.Mesh(armGeo, darkAluMat);
-        armMesh.position.set(x, (caseY + outerY) / 2, (caseZ + outerZ) / 2);
-        // Alinha o braço do estojo até a barra externa com caimento angular exato
-        armMesh.lookAt(new THREE.Vector3(x, outerY, outerZ));
-        armMesh.castShadow = true;
-        this.awningMeshesGroup.add(armMesh);
+        const pivotHub = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.06, 20), pivotMat);
+        pivotHub.position.set(x, caseY, caseZ);
+        pivotHub.castShadow = true;
+        this.awningMeshesGroup.add(pivotHub);
 
-        // Articulação / Knuckle no estojo
-        const hingeCaseGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.03, 16);
-        hingeCaseGeo.rotateZ(Math.PI / 2);
-        const hingeCase = new THREE.Mesh(hingeCaseGeo, capMat);
-        hingeCase.position.set(x, caseY, caseZ);
-        this.awningMeshesGroup.add(hingeCase);
-
-        // Articulação / Knuckle na barra frontal
-        const hingeOuterGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.03, 16);
-        hingeOuterGeo.rotateZ(Math.PI / 2);
-        const hingeOuter = new THREE.Mesh(hingeOuterGeo, capMat);
-        hingeOuter.position.set(x, outerY, outerZ);
-        this.awningMeshesGroup.add(hingeOuter);
+        const pivotBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.075, 16), darkAluMat);
+        pivotBolt.position.set(x, caseY, caseZ);
+        this.awningMeshesGroup.add(pivotBolt);
       });
 
-      // 3.4 Postes Telescópicos Verticais de Sustentação até o Solo
-      const poleMat = new THREE.MeshStandardMaterial({
-        color: 0x94a3b8,
-        metalness: 0.88,
-        roughness: 0.22
+      // Desdobramento dos 2 braços giratórios e da lona quando aberto:
+      // "ele abre um lado para outro" - Estágio 1: Desdobra Braço 1 | Estágio 2: Desdobra Braço 2
+      // "o ferro da parte de trás também encaixa após montagem, assim como os pés"
+      if (progress > 0.005) {
+        const fabricColor = new THREE.Color(this.config.fabricColor || '#c2b280');
+        const fabricMat = new THREE.MeshStandardMaterial({
+          color: fabricColor,
+          roughness: 0.88,
+          metalness: 0.03,
+          side: THREE.DoubleSide
+        });
+
+        // Profundidade é exatamente a largura da bolsa:
+        const armLen = caseWidth;
+        const currentDropY = 0.12 * progress;
+        const p1 = new THREE.Vector3(-hw, caseY, caseZ);
+        const p2 = new THREE.Vector3(hw, caseY, caseZ);
+
+        let t1: THREE.Vector3;
+        let t2: THREE.Vector3;
+        let vertices: Float32Array;
+
+        if (progress <= 0.5) {
+          // Estágio 1: Desdobra o primeiro lado (Braço 1 no Pivô 1 gira de 0° a 90°)
+          const subP1 = progress / 0.5; // 0 a 1
+          const theta1 = subP1 * (Math.PI / 2);
+          const tip1X = -hw + armLen * Math.cos(theta1);
+          const tip1Z = caseZ - armLen * Math.sin(theta1);
+          const tip1Y = caseY - currentDropY;
+          t1 = new THREE.Vector3(tip1X, tip1Y, tip1Z);
+
+          // Braço 2 permanece recolhido ao longo da bolsa (apontando de +hw para -hw)
+          t2 = new THREE.Vector3(hw - armLen, caseY, caseZ);
+
+          // Lona abre em triângulo técnico a partir do estojo
+          vertices = new Float32Array([
+            p1.x, p1.y, p1.z,   p2.x, p2.y, p2.z,   t1.x, t1.y, t1.z,
+            p1.x, p1.y, p1.z,   t1.x, t1.y, t1.z,   p2.x, p2.y, p2.z
+          ]);
+        } else {
+          // Estágio 2: Braço 1 já está 90° e Braço 2 desdobra o outro lado (0° a 90°)
+          t1 = new THREE.Vector3(-hw, caseY - currentDropY, caseZ - armLen);
+
+          const subP2 = (progress - 0.5) / 0.5; // 0 a 1
+          const theta2 = subP2 * (Math.PI / 2);
+          const tip2X = hw - armLen * Math.cos(theta2);
+          const tip2Z = caseZ - armLen * Math.sin(theta2);
+          const tip2Y = caseY - currentDropY;
+          t2 = new THREE.Vector3(tip2X, tip2Y, tip2Z);
+
+          // Lona desdobra em quadrilátero sem cruzar nem torcer
+          vertices = new Float32Array([
+            p1.x, p1.y, p1.z,   p2.x, p2.y, p2.z,   t2.x, t2.y, t2.z,
+            p1.x, p1.y, p1.z,   t2.x, t2.y, t2.z,   t1.x, t1.y, t1.z,
+            p1.x, p1.y, p1.z,   t2.x, t2.y, t2.z,   p2.x, p2.y, p2.z,
+            p1.x, p1.y, p1.z,   t1.x, t1.y, t1.z,   t2.x, t2.y, t2.z
+          ]);
+        }
+
+        // 1. Lona técnica
+        const canvasGeo = new THREE.BufferGeometry();
+        canvasGeo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+        canvasGeo.computeVertexNormals();
+        const canvasMesh = new THREE.Mesh(canvasGeo, fabricMat);
+        canvasMesh.castShadow = true;
+        canvasMesh.receiveShadow = true;
+        this.awningMeshesGroup.add(canvasMesh);
+
+        // 2. Braço 1 (Pivô 1 no canto esquerdo - Tubo Redondo Alumínio Ø25mm)
+        const mid1 = new THREE.Vector3().addVectors(p1, t1).multiplyScalar(0.5);
+        const armGeo = new THREE.CylinderGeometry(0.0125, 0.0125, armLen, 16);
+        armGeo.rotateX(Math.PI / 2);
+        const arm1 = new THREE.Mesh(armGeo, darkAluMat);
+        arm1.position.copy(mid1);
+        arm1.lookAt(t1);
+        arm1.castShadow = true;
+        this.awningMeshesGroup.add(arm1);
+
+        // 3. Braço 2 (Pivô 2 no canto direito - Tubo Redondo Alumínio Ø25mm)
+        const mid2 = new THREE.Vector3().addVectors(p2, t2).multiplyScalar(0.5);
+        const arm2 = new THREE.Mesh(armGeo, darkAluMat);
+        arm2.position.copy(mid2);
+        arm2.lookAt(t2);
+        arm2.castShadow = true;
+        this.awningMeshesGroup.add(arm2);
+
+        // 4. O ferro da parte de trás e os pés SÓ ENCAIXAM APÓS A MONTAGEM (progress >= 0.95)
+        if (progress >= 0.95) {
+          // Barra transversal externa (tubo redondo de alumínio Ø30mm)
+          const leadMid = new THREE.Vector3(0, caseY - currentDropY, caseZ - armLen);
+          const leadBarGeo = new THREE.CylinderGeometry(0.015, 0.015, caseWidth * 0.98, 16);
+          leadBarGeo.rotateZ(Math.PI / 2);
+          const leadBar = new THREE.Mesh(leadBarGeo, darkAluMat);
+          leadBar.position.copy(leadMid);
+          leadBar.castShadow = true;
+          this.awningMeshesGroup.add(leadBar);
+
+          const leadCapGeo = new THREE.CylinderGeometry(0.017, 0.017, 0.012, 16);
+          leadCapGeo.rotateZ(Math.PI / 2);
+          [t1, t2].forEach(pt => {
+            const c = new THREE.Mesh(leadCapGeo, capMat);
+            c.position.copy(pt);
+            this.awningMeshesGroup.add(c);
+          });
+
+          // Postes de solo (os pés telescópicos)
+          const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.22 });
+          [t1, t2].forEach(pt => {
+            const poleHeight = pt.y;
+            const upperH = poleHeight * 0.55;
+            const upperMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, upperH, 16), poleMat);
+            upperMesh.position.set(pt.x, poleHeight - upperH / 2, pt.z);
+            upperMesh.castShadow = true;
+            this.awningMeshesGroup.add(upperMesh);
+
+            const lockMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.035, 16), darkAluMat);
+            lockMesh.position.set(pt.x, poleHeight - upperH, pt.z);
+            this.awningMeshesGroup.add(lockMesh);
+
+            const lowerH = poleHeight * 0.50;
+            const lowerMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, lowerH, 16), poleMat);
+            lowerMesh.position.set(pt.x, lowerH / 2, pt.z);
+            lowerMesh.castShadow = true;
+            this.awningMeshesGroup.add(lowerMesh);
+
+            const footMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.012, 20), darkAluMat);
+            footMesh.position.set(pt.x, 0.006, pt.z);
+            footMesh.receiveShadow = true;
+            this.awningMeshesGroup.add(footMesh);
+          });
+        }
+      }
+    } else {
+      // ═════════════════════════════════════════════════════════
+      // 2. TOLDO DOBRÁVEL 2 PIVÔS LATERAL (Passageiro ou Motorista)
+      // ═════════════════════════════════════════════════════════
+      const caseLength = caseSpanM;
+      const caseZ = this.rackOffsetZ;
+      // Passageiro (direita): -X | Motorista (esquerda): +X
+      const sideDir = isPassenger ? -1 : 1;
+      const caseX = sideDir * (halfRackW + caseRadius);
+
+      const caseGeo = new THREE.CylinderGeometry(caseRadius, caseRadius, caseLength, 24);
+      caseGeo.rotateX(Math.PI / 2); // Orientado ao longo do eixo longitudinal Z
+      const caseMesh = new THREE.Mesh(caseGeo, darkAluMat);
+      caseMesh.position.set(caseX, caseY, caseZ);
+      caseMesh.castShadow = true;
+      caseMesh.receiveShadow = true;
+      caseMesh.userData = {
+        isAwning: true,
+        partLabel: `Toldo Dobrável 2 Pivôs Lateral Overland — ${isPassenger ? 'Passageiro' : 'Motorista'} (${caseLength.toFixed(2)}m)`
+      };
+      this.awningMeshesGroup.add(caseMesh);
+
+      // Tampas nas pontas dianteira e traseira do estojo
+      const capGeo = new THREE.CylinderGeometry(caseRadius + 0.003, caseRadius + 0.003, 0.015, 24);
+      capGeo.rotateX(Math.PI / 2);
+      [-caseLength / 2, caseLength / 2].forEach(dz => {
+        const cap = new THREE.Mesh(capGeo, capMat);
+        cap.position.set(caseX, caseY, caseZ + dz);
+        this.awningMeshesGroup.add(cap);
       });
 
-      [-hw, hw].forEach(x => {
-        const poleHeight = outerY;
-        // Tubo superior telescópico (mais espesso)
-        const upperH = poleHeight * 0.55;
-        const upperGeo = new THREE.CylinderGeometry(0.014, 0.014, upperH, 16);
-        const upperMesh = new THREE.Mesh(upperGeo, poleMat);
-        upperMesh.position.set(x, poleHeight - upperH / 2, outerZ);
-        upperMesh.castShadow = true;
-        this.awningMeshesGroup.add(upperMesh);
+      // Brackets de fixação na longarina lateral 40x40
+      [-caseLength * 0.38, caseLength * 0.38].forEach(dz => {
+        // Aba horizontal de apoio sobre a longarina
+        const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.008, 0.04), bracketMat);
+        bTop.position.set(caseX - sideDir * 0.035, caseY + 0.01, caseZ + dz);
+        this.awningMeshesGroup.add(bTop);
 
-        // Trava giratória de aperto rápido entre os estágios do poste
-        const lockGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.035, 16);
-        const lockMesh = new THREE.Mesh(lockGeo, darkAluMat);
-        lockMesh.position.set(x, poleHeight - upperH, outerZ);
-        this.awningMeshesGroup.add(lockMesh);
-
-        // Tubo inferior telescópico (mais fino, entra no superior)
-        const lowerH = poleHeight * 0.50;
-        const lowerGeo = new THREE.CylinderGeometry(0.011, 0.011, lowerH, 16);
-        const lowerMesh = new THREE.Mesh(lowerGeo, poleMat);
-        lowerMesh.position.set(x, lowerH / 2, outerZ);
-        lowerMesh.castShadow = true;
-        this.awningMeshesGroup.add(lowerMesh);
-
-        // Sapata de apoio no solo com furação para estacas
-        const footGeo = new THREE.CylinderGeometry(0.045, 0.055, 0.012, 20);
-        const footMesh = new THREE.Mesh(footGeo, darkAluMat);
-        footMesh.position.set(x, 0.006, outerZ);
-        footMesh.receiveShadow = true;
-        this.awningMeshesGroup.add(footMesh);
+        // Aba vertical que abraça o estojo
+        const bFace = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.06, 0.04), bracketMat);
+        bFace.position.set(caseX - sideDir * caseRadius, caseY - 0.02, caseZ + dz);
+        this.awningMeshesGroup.add(bFace);
       });
+
+      // ═════════════════════════════════════════════════════════════════
+      // 2 PIVÔS LATERAIS (1 NA PONTA DIANTEIRA E 1 NA PONTA TRASEIRA)
+      // ═════════════════════════════════════════════════════════════════
+      const hl = caseLength * 0.48;
+      const pivotMat = new THREE.MeshStandardMaterial({
+        color: 0xd4d4d8,
+        metalness: 0.92,
+        roughness: 0.18
+      });
+
+      [-hl, hl].forEach(dz => {
+        const pivotHub = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.06, 20), pivotMat);
+        pivotHub.position.set(caseX, caseY, caseZ + dz);
+        pivotHub.castShadow = true;
+        this.awningMeshesGroup.add(pivotHub);
+
+        const pivotBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.075, 16), darkAluMat);
+        pivotBolt.position.set(caseX, caseY, caseZ + dz);
+        this.awningMeshesGroup.add(pivotBolt);
+      });
+
+      // Desdobramento dos 2 braços laterais e da lona quando aberto:
+      // "ele abre um lado para outro" - Estágio 1: Desdobra Braço Dianteiro | Estágio 2: Desdobra Braço Traseiro
+      // "o ferro da parte de trás também encaixa após montagem, assim como os pés"
+      if (progress > 0.005) {
+        const fabricColor = new THREE.Color(this.config.fabricColor || '#c2b280');
+        const fabricMat = new THREE.MeshStandardMaterial({
+          color: fabricColor,
+          roughness: 0.88,
+          metalness: 0.03,
+          side: THREE.DoubleSide
+        });
+
+        // Profundidade é exatamente o comprimento da bolsa:
+        const armLen = caseLength;
+        const currentDropY = 0.12 * progress;
+        const p1 = new THREE.Vector3(caseX, caseY, caseZ - hl);
+        const p2 = new THREE.Vector3(caseX, caseY, caseZ + hl);
+
+        let t1: THREE.Vector3;
+        let t2: THREE.Vector3;
+        let vertices: Float32Array;
+
+        if (progress <= 0.5) {
+          // Estágio 1: Desdobra o primeiro lado (Braço 1 dianteiro gira de 0° a 90°)
+          const subP1 = progress / 0.5;
+          const theta1 = subP1 * (Math.PI / 2);
+          const tip1X = caseX + sideDir * armLen * Math.sin(theta1);
+          const tip1Z = (caseZ - hl) + armLen * Math.cos(theta1);
+          const tip1Y = caseY - currentDropY;
+          t1 = new THREE.Vector3(tip1X, tip1Y, tip1Z);
+
+          // Braço 2 permanece recolhido ao longo da bolsa (apontando de +hl para -hl)
+          t2 = new THREE.Vector3(caseX, caseY, (caseZ + hl) - armLen);
+
+          // Lona abre em triângulo a partir da longarina
+          vertices = new Float32Array([
+            p1.x, p1.y, p1.z,   p2.x, p2.y, p2.z,   t1.x, t1.y, t1.z,
+            p1.x, p1.y, p1.z,   t1.x, t1.y, t1.z,   p2.x, p2.y, p2.z
+          ]);
+        } else {
+          // Estágio 2: Braço 1 já está 90° e Braço 2 desdobra o outro lado (0° a 90°)
+          t1 = new THREE.Vector3(caseX + sideDir * armLen, caseY - currentDropY, caseZ - hl);
+
+          const subP2 = (progress - 0.5) / 0.5;
+          const theta2 = subP2 * (Math.PI / 2);
+          const tip2X = caseX + sideDir * armLen * Math.sin(theta2);
+          const tip2Z = (caseZ + hl) - armLen * Math.cos(theta2);
+          const tip2Y = caseY - currentDropY;
+          t2 = new THREE.Vector3(tip2X, tip2Y, tip2Z);
+
+          // Lona desdobra em quadrilátero sem cruzar nem torcer
+          vertices = new Float32Array([
+            p1.x, p1.y, p1.z,   p2.x, p2.y, p2.z,   t2.x, t2.y, t2.z,
+            p1.x, p1.y, p1.z,   t2.x, t2.y, t2.z,   t1.x, t1.y, t1.z,
+            p1.x, p1.y, p1.z,   t2.x, t2.y, t2.z,   p2.x, p2.y, p2.z,
+            p1.x, p1.y, p1.z,   t1.x, t1.y, t1.z,   t2.x, t2.y, t2.z
+          ]);
+        }
+
+        // 1. Lona técnica
+        const canvasGeo = new THREE.BufferGeometry();
+        canvasGeo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+        canvasGeo.computeVertexNormals();
+        const canvasMesh = new THREE.Mesh(canvasGeo, fabricMat);
+        canvasMesh.castShadow = true;
+        canvasMesh.receiveShadow = true;
+        this.awningMeshesGroup.add(canvasMesh);
+
+        // 2. Braço 1 (conectado ao Pivô 1 dianteiro - Tubo Redondo Alumínio Ø25mm)
+        const mid1 = new THREE.Vector3().addVectors(p1, t1).multiplyScalar(0.5);
+        const armGeo = new THREE.CylinderGeometry(0.0125, 0.0125, armLen, 16);
+        armGeo.rotateX(Math.PI / 2);
+        const arm1 = new THREE.Mesh(armGeo, darkAluMat);
+        arm1.position.copy(mid1);
+        arm1.lookAt(t1);
+        arm1.castShadow = true;
+        this.awningMeshesGroup.add(arm1);
+
+        // 3. Braço 2 (conectado ao Pivô 2 traseiro - Tubo Redondo Alumínio Ø25mm)
+        const mid2 = new THREE.Vector3().addVectors(p2, t2).multiplyScalar(0.5);
+        const arm2 = new THREE.Mesh(armGeo, darkAluMat);
+        arm2.position.copy(mid2);
+        arm2.lookAt(t2);
+        arm2.castShadow = true;
+        this.awningMeshesGroup.add(arm2);
+
+        // 4. O ferro da parte de trás e os pés SÓ ENCAIXAM APÓS A MONTAGEM (progress >= 0.95)
+        if (progress >= 0.95) {
+          // Barra longitudinal externa conectando as pontas dos 2 braços ao longo do eixo Z (tubo redondo Ø30mm)
+          const leadMid = new THREE.Vector3(caseX + sideDir * armLen, caseY - currentDropY, caseZ);
+          const leadBarGeo = new THREE.CylinderGeometry(0.015, 0.015, caseLength * 0.98, 16);
+          leadBarGeo.rotateX(Math.PI / 2);
+          const leadBar = new THREE.Mesh(leadBarGeo, darkAluMat);
+          leadBar.position.copy(leadMid);
+          leadBar.castShadow = true;
+          this.awningMeshesGroup.add(leadBar);
+
+          const leadCapGeo = new THREE.CylinderGeometry(0.017, 0.017, 0.012, 16);
+          leadCapGeo.rotateX(Math.PI / 2);
+          [t1, t2].forEach(pt => {
+            const c = new THREE.Mesh(leadCapGeo, capMat);
+            c.position.copy(pt);
+            this.awningMeshesGroup.add(c);
+          });
+
+          // Postes verticais telescópicos ao solo (os pés)
+          const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.22 });
+          [t1, t2].forEach(pt => {
+            const poleHeight = pt.y;
+            const upperH = poleHeight * 0.55;
+            const upperMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, upperH, 16), poleMat);
+            upperMesh.position.set(pt.x, poleHeight - upperH / 2, pt.z);
+            upperMesh.castShadow = true;
+            this.awningMeshesGroup.add(upperMesh);
+
+            const lockMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.035, 16), darkAluMat);
+            lockMesh.position.set(pt.x, poleHeight - upperH, pt.z);
+            this.awningMeshesGroup.add(lockMesh);
+
+            const lowerH = poleHeight * 0.50;
+            const lowerMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, lowerH, 16), poleMat);
+            lowerMesh.position.set(pt.x, lowerH / 2, pt.z);
+            lowerMesh.castShadow = true;
+            this.awningMeshesGroup.add(lowerMesh);
+
+            const footMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.012, 20), darkAluMat);
+            footMesh.position.set(pt.x, 0.006, pt.z);
+            footMesh.receiveShadow = true;
+            this.awningMeshesGroup.add(footMesh);
+          });
+        }
+      }
     }
+  }
+
+  /**
+   * Alias de compatibilidade com testes e código legado
+   */
+  private buildRearAwning() {
+    this.buildStraightAwning();
   }
 
   /**
@@ -274,13 +544,34 @@ export class AwningSystem {
   private buildBatwingAwning() {
     const isPassenger = this.config.side !== 'driver';
     const sideSign = isPassenger ? -1 : 1; // Passageiro = -X, Motorista = +X
-    const mountX = sideSign * 0.72; // Fixado no bordo lateral do rack base
-    const caseL = (this.config.lengthMm || 2000) / 1000; // ~2.00m
-    const radiusM = (this.config.extensionMm || 2200) / 1000; // Raio de cobertura ~2.20m
+    const caseW = 0.12;
+    const caseH = 0.14;
+    // O comprimento das barras e do estojo do toldo asa de morcego respeita uma margem de folga
+    // para acomodação na bag do toldo (zíper, mancal articulado e ponteiras) e na estrutura do rack.
+    const maxStructureL = this.rackLength || 1.80;
+    // Estojo (bag): 50mm menor que o rack para não ficar rente às pontas (ex: 1,75m para rack de 1,80m)
+    const maxBagL = Math.max(1.20, maxStructureL - 0.05);
+    const rawCaseL = this.config.lengthMm ? this.config.lengthMm / 1000 : maxBagL;
+    const caseL = Math.min(rawCaseL, maxBagL);
+
+    // Barras radiais: 50mm menores que a bag para caberem com folga confortável dentro do estojo fechado (ex: 1,70m)
+    const maxBarL = Math.max(1.10, caseL - 0.05);
+    const rawRadius = this.config.extensionMm ? this.config.extensionMm / 1000 : maxBarL;
+    const radiusM = Math.min(rawRadius, maxBarL);
     const caseY = this.baseY + 0.05;
-    // Pivô montado na quina traseira do rack (-Z)
-    const rackRearZ = this.rackOffsetZ - 1.10;
-    const pivotZ = rackRearZ;
+
+    // Face externa da longarina lateral do rack base
+    const rackOuterX = sideSign * (this.rackWidth / 2);
+    // Afastamento do suporte (standoff de 22mm para os brackets de fixação fora da barra de ferro)
+    const bracketStandoff = 0.022;
+    const mountX = rackOuterX + sideSign * (bracketStandoff + caseW / 2);
+
+    // Pivô montado com recuo técnico na quina traseira do rack (-Z)
+    const rackRearZ = this.rackOffsetZ - (this.rackLength / 2);
+    // Para que o braço transversal de 270° passe BEM RENTE à face traseira da travessa sem colidir com ela:
+    // A travessa do rack tem face traseira em rackRearZ. Com a espessura do braço de 24mm (semi-espessura 12mm),
+    // posicionamos o centro do pivô em rackRearZ - 0.015m, deixando uma folga precisa de 3mm rente à barra do rack.
+    const pivotZ = rackRearZ - 0.015;
     // O estojo se estende do pivô traseiro em direção à dianteira da van (+Z)
     const caseCenterZ = pivotZ + caseL / 2;
 
@@ -293,8 +584,8 @@ export class AwningSystem {
     const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.25 });
     const pivotMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.92, roughness: 0.18 });
 
-    // 1. Estojo Longitudinal (Capa PVC 1000D resistente ao longo da longarina)
-    const caseGeo = new THREE.BoxGeometry(0.12, 0.14, caseL);
+    // 1. Estojo Longitudinal (Capa PVC 1000D resistente fixada externamente na lateral do rack)
+    const caseGeo = new THREE.BoxGeometry(caseW, caseH, caseL);
     const caseMesh = new THREE.Mesh(caseGeo, caseMat);
     caseMesh.position.set(mountX, caseY, caseCenterZ);
     caseMesh.castShadow = true;
@@ -307,18 +598,33 @@ export class AwningSystem {
 
     // Cintas de fechamento rápido em nylon laranja
     [-0.55, 0, 0.55].forEach(offset => {
-      const strapGeo = new THREE.BoxGeometry(0.125, 0.145, 0.03);
+      const strapGeo = new THREE.BoxGeometry(caseW + 0.005, caseH + 0.005, 0.03);
       const strap = new THREE.Mesh(strapGeo, strapMat);
       strap.position.set(mountX, caseY, caseCenterZ + offset);
       this.awningMeshesGroup.add(strap);
     });
 
-    // Suportes em L conectando o estojo à longarina lateral do rack
+    // Suportes em L reforçados conectando o estojo à face externa da longarina lateral do rack
+    const bracketSpanX = bracketStandoff + 0.015;
+    const bracketCenterX = rackOuterX + sideSign * (bracketStandoff / 2);
     [-0.6, 0, 0.6].forEach(offset => {
-      const bGeo = new THREE.BoxGeometry(0.04, 0.05, 0.05);
-      const bMesh = new THREE.Mesh(bGeo, metalMat);
-      bMesh.position.set(mountX - sideSign * 0.05, caseY - 0.02, caseCenterZ + offset);
-      this.awningMeshesGroup.add(bMesh);
+      // Braço horizontal que projeta para fora da longarina
+      const bArmGeo = new THREE.BoxGeometry(bracketSpanX, 0.008, 0.05);
+      const bArm = new THREE.Mesh(bArmGeo, metalMat);
+      bArm.position.set(bracketCenterX, caseY - 0.02, caseCenterZ + offset);
+      this.awningMeshesGroup.add(bArm);
+
+      // Flange vertical aparafusada na face externa da longarina
+      const bFlangeGeo = new THREE.BoxGeometry(0.006, 0.05, 0.05);
+      const bFlange = new THREE.Mesh(bFlangeGeo, metalMat);
+      bFlange.position.set(rackOuterX - sideSign * 0.003, caseY - 0.02, caseCenterZ + offset);
+      this.awningMeshesGroup.add(bFlange);
+
+      // Placa de reforço vertical no dorso do estojo do toldo
+      const bBackGeo = new THREE.BoxGeometry(0.006, 0.06, 0.05);
+      const bBack = new THREE.Mesh(bBackGeo, metalMat);
+      bBack.position.set(mountX - sideSign * (caseW / 2 + 0.003), caseY, caseCenterZ + offset);
+      this.awningMeshesGroup.add(bBack);
     });
 
     // 2. Pivô Articulado de Alta Carga na quina traseira
@@ -327,8 +633,23 @@ export class AwningSystem {
     pivotMesh.position.set(mountX, caseY, pivotZ);
     this.awningMeshesGroup.add(pivotMesh);
 
-    // 3. Estrutura Aberta em Leque Contínuo 270°
-    if (this.config.isOpen) {
+    // Suporte reforçado do mancal do pivô conectado à quina traseira da longarina/travessa
+    const pivotArmDistX = Math.abs(mountX - rackOuterX);
+    const pivotBracketGeo = new THREE.BoxGeometry(pivotArmDistX + 0.02, 0.012, 0.06);
+    const pivotBracket = new THREE.Mesh(pivotBracketGeo, metalMat);
+    pivotBracket.position.set(
+      (mountX + rackOuterX) / 2,
+      caseY - 0.03,
+      rackRearZ + 0.01
+    );
+    this.awningMeshesGroup.add(pivotBracket);
+
+    // 3. Estrutura Desdobrada em Leque 270° com Abertura Progressiva Contínua
+    const progress = (this.config.openProgress !== undefined)
+      ? this.config.openProgress
+      : (this.config.isOpen ? 1.0 : 0.0);
+
+    if (progress > 0.005) {
       const fabricColor = new THREE.Color(this.config.fabricColor || '#c2b280');
       const fabricMat = new THREE.MeshStandardMaterial({
         color: fabricColor,
@@ -337,14 +658,10 @@ export class AwningSystem {
         side: THREE.DoubleSide
       });
 
-      // 5 Braços radiais cobrindo exatamente os 270°:
-      // A partir do pivô traseiro em (mountX, pivotZ):
-      // angle = 0: aponta para a dianteira (+Z, dirZ = +1), cobrindo a porta lateral da van
-      // angle = 67.5°: diagonal dianteira/lateral (+Z)
-      // angle = 135°: lateral exterior (perpendicular)
-      // angle = 202.5°: diagonal traseira cobrindo o vão do porta-malas (-Z)
-      // angle = 270°: atravessa a traseira da van até o lado oposto da carroceria
-      const angles = [
+      // 5 Braços radiais cobrindo o leque de 270°:
+      // angle = 0: aponta para a dianteira (+Z), ao longo do estojo
+      // angle = 270°: atravessa a traseira da van paralelamente à travessa traseira do rack
+      const targetAngles = [
         0,
         (Math.PI * 3) / 8,
         (Math.PI * 3) / 4,
@@ -355,31 +672,62 @@ export class AwningSystem {
       const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.22 });
       const outerPoints: THREE.Vector3[] = [];
 
-      angles.forEach((angle, idx) => {
-        // Direção trigonométrica do braço radial no plano horizontal
-        const dirX = sideSign * Math.sin(angle);
-        const dirZ = Math.cos(angle);
+      targetAngles.forEach((targetAngle, idx) => {
+        const isRearArm = (idx === targetAngles.length - 1);
+        const isSideArm = (idx === 0);
 
-        // Ponta externa com caimento de 14cm
-        const drop = 0.14;
+        // Abertura progressiva dos braços proporcional ao slider
+        const currentAngle = targetAngle * progress;
+        const dirX = sideSign * Math.sin(currentAngle);
+        const dirZ = Math.cos(currentAngle);
+
+        // Os braços de apoio estrutural no rack (traseiro e lateral) são mantidos rigorosamente nivelados
+        // sem caimento (drop = 0), garantindo alinhamento perfeitamente rente à travessa traseira do rack.
+        // Os braços intermediários em balanço possuem caimento suave proporcional para escoamento pluvial.
+        const drop = (isRearArm || isSideArm) ? 0.0 : +(0.14 * progress).toFixed(4);
         const tipX = mountX + dirX * radiusM;
         const tipY = caseY - drop;
-        const tipZ = pivotZ + dirZ * radiusM;
+        // Na abertura completa (100%), o braço traseiro fixa exatamente em pivotZ (paralelo e rente à barra de trás)
+        const tipZ = (isRearArm && progress >= 0.999) ? pivotZ : +(pivotZ + dirZ * radiusM).toFixed(4);
         outerPoints.push(new THREE.Vector3(tipX, tipY, tipZ));
 
-        // Braço radial em tubo retangular de alumínio estrutural
-        const armGeo = new THREE.BoxGeometry(0.024, 0.035, radiusM);
-        const armCenter = new THREE.Vector3(
-          mountX + (dirX * radiusM) / 2,
-          caseY - drop / 2,
-          pivotZ + (dirZ * radiusM) / 2
-        );
-        const armMesh = new THREE.Mesh(armGeo, metalMat);
-        armMesh.position.copy(armCenter);
-        // Orienta perfeitamente do pivô até a ponta externa
-        armMesh.lookAt(new THREE.Vector3(tipX, caseY - drop, tipZ));
-        armMesh.castShadow = true;
-        this.awningMeshesGroup.add(armMesh);
+        // Braço radial em tubo redondo de alumínio estrutural (Ø 24mm)
+        const armRadius = 0.012;
+        if (isRearArm && progress >= 0.999) {
+          // Quando totalmente aberto a 270°, o braço traseiro corre exatamente ao longo do eixo X,
+          // perfeitamente paralelo e rente à travessa traseira sem qualquer inclinação angular ou torção
+          const armGeo = new THREE.CylinderGeometry(armRadius, armRadius, radiusM, 16);
+          armGeo.rotateZ(Math.PI / 2);
+          const armMesh = new THREE.Mesh(armGeo, metalMat);
+          armMesh.userData = { isAwningProfile: true, isRearArm: true, lengthM: radiusM };
+          armMesh.position.set(mountX + (dirX * radiusM) / 2, caseY, pivotZ);
+          armMesh.rotation.set(0, 0, 0);
+          armMesh.castShadow = true;
+          this.awningMeshesGroup.add(armMesh);
+        } else if (isSideArm && currentAngle === 0) {
+          const armGeo = new THREE.CylinderGeometry(armRadius, armRadius, radiusM, 16);
+          armGeo.rotateX(Math.PI / 2);
+          const armMesh = new THREE.Mesh(armGeo, metalMat);
+          armMesh.userData = { isAwningProfile: true, isSideArm: true, lengthM: radiusM };
+          armMesh.position.set(mountX, caseY, pivotZ + radiusM / 2);
+          armMesh.rotation.set(0, 0, 0);
+          armMesh.castShadow = true;
+          this.awningMeshesGroup.add(armMesh);
+        } else {
+          const armGeo = new THREE.CylinderGeometry(armRadius, armRadius, radiusM, 16);
+          armGeo.rotateX(Math.PI / 2);
+          const armCenter = new THREE.Vector3(
+            mountX + (dirX * radiusM) / 2,
+            caseY - drop / 2,
+            pivotZ + (dirZ * radiusM) / 2
+          );
+          const armMesh = new THREE.Mesh(armGeo, metalMat);
+          armMesh.userData = { isAwningProfile: true, lengthM: radiusM };
+          armMesh.position.copy(armCenter);
+          armMesh.lookAt(new THREE.Vector3(tipX, tipY, tipZ));
+          armMesh.castShadow = true;
+          this.awningMeshesGroup.add(armMesh);
+        }
 
         // Terminal do braço com olhal
         const tipGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.04, 12);
@@ -387,8 +735,9 @@ export class AwningSystem {
         tipMesh.position.set(tipX, tipY, tipZ);
         this.awningMeshesGroup.add(tipMesh);
 
-        // Postes verticais telescópicos de apoio ao solo (nos braços 1, 3 e 5)
-        if (idx === 0 || idx === 2 || idx === 4) {
+        // Poste vertical telescópico central de apoio ao solo (apenas no braço do meio #3 / idx === 2):
+        // As pontas são auto-portantes / cantilever, mantendo apenas a sustentação central fincada ao solo.
+        if (progress >= 0.95 && idx === 2) {
           const poleH = tipY;
           const poleGeo = new THREE.CylinderGeometry(0.014, 0.014, poleH, 16);
           const poleMesh = new THREE.Mesh(poleGeo, poleMat);

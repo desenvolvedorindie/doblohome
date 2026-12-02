@@ -24,7 +24,9 @@ export class SpacerPostsBuilder {
     metalonThickness: number = 1.5,
     rackWidthInput?: number,
     includeUpperCrossbars: boolean = true,
-    upperFrameGroup?: THREE.Group
+    upperFrameGroup?: THREE.Group,
+    lowerTrayWidth?: number,
+    rackLengthInput?: number
   ) {
     const destUpperGroup = upperFrameGroup ?? targetGroup;
     const mats = MaterialLibrary.materials;
@@ -57,7 +59,11 @@ export class SpacerPostsBuilder {
     // Os pilares de sustentação alinham-se para encostar diretamente na face dos trilhos de esquadria/janela,
     // garantindo sustentação física sem peças flutuando no ar
     const railTouchX = (l2Width / 2) + railW + postSize / 2;
-    const pillarX = Math.min(rackOuterX, Math.max(topRailX, railTouchX));
+    // Espaço livre interno necessário para a passagem da gaveta inferior do Nível 1
+    const minLowerClearanceX = lowerTrayWidth ? (lowerTrayWidth / 2 + railW + postSize / 2) : 0;
+    const requiredPillarX = Math.max(topRailX, railTouchX, minLowerClearanceX);
+    // Os pilares de sustentação verticais apoiam-se diretamente sobre as longarinas externas do rack base
+    const pillarX = rackOuterX;
 
     // O berço estrutural de topo (travessas e longarinas superiores) fica
     // imediatamente abaixo da bandeja do Nível 2 (yTo - postSize).
@@ -69,11 +75,11 @@ export class SpacerPostsBuilder {
     const postH = Math.max(0.04, yTopPillar - yFrom);
     const yCenterPillar = yFrom + postH / 2;
 
-    // Alinhamento longitudinal perfeito com as travessas dianteira e traseira da bandeja L2
-    const zPillarFront = zCenter + (l2Length / 2 - postSize / 2);
-    const zPillarRear = zCenter - (l2Length / 2 - postSize / 2);
+    // Alinhamento longitudinal perfeito com o comprimento das placas / bandeja L2
+    const zPillarFront = +(zCenter + (l2Length / 2 - postSize / 2)).toFixed(4);
+    const zPillarRear = +(zCenter - (l2Length / 2 - postSize / 2)).toFixed(4);
 
-    // 1. Pilares Verticais nos 4 cantos (encurtados para receber a travessa superior por cima)
+    // 1. Pilares Verticais nos 4 cantos de apoio (assentados sobre as travessas do rack base)
     const pillarsConfig = [
       { xSign: -1, z: zPillarFront, label: 'Dianteira Esquerda' },
       { xSign: 1, z: zPillarFront, label: 'Dianteira Direita' },
@@ -104,10 +110,10 @@ export class SpacerPostsBuilder {
     // 2. Travessas Transversais Inteiriças no TOPO (Dianteira e Traseira)
     // Berço estrutural que recebe a bandeja L2 cobrindo toda a sua largura
     if (includeUpperCrossbars) {
-      const transLen = Math.max(rackWidth, l2Width);
+      const transLen = Math.max(l2Width, (pillarX + postSize / 2) * 2);
       const transCenterX = 0;
 
-      const transPositions = [
+      const transPositions: { z: number; label: string }[] = [
         { z: zPillarFront, label: 'Dianteira' },
         { z: zPillarRear, label: 'Traseira' }
       ];
@@ -131,12 +137,13 @@ export class SpacerPostsBuilder {
       });
     }
 
-    // 3. Longarinas Longitudinais Superiores (Esquerda e Direita)
-    // Conectam os pilares ao longo do eixo Z oferecendo berço longitudinal direto para a bandeja L2
-    const zLongStart = includeUpperCrossbars ? (zPillarRear + postSize / 2) : (zPillarRear - postSize / 2);
-    const zLongEnd = includeUpperCrossbars ? (zPillarFront - postSize / 2) : (zPillarFront + postSize / 2);
-    const longLen = Math.max(0.05, zLongEnd - zLongStart);
-    const longCenterZ = (zLongStart + zLongEnd) / 2;
+    // 3. Longarinas Longitudinais Superiores de Apoio (UMA em cada lateral, sem duplicidade)
+    // Conectam perfeitamente entre a face interna da travessa traseira e da dianteira,
+    // com comprimento fiel e restrito às dimensões das placas / bandeja L2.
+    const zLongStart = +(zPillarRear + postSize / 2).toFixed(4);
+    const zLongEnd = +(zPillarFront - postSize / 2).toFixed(4);
+    const longLen = Math.max(0.05, +(zLongEnd - zLongStart).toFixed(4));
+    const longCenterZ = +((zLongStart + zLongEnd) / 2).toFixed(4);
 
     const longSides = [
       { xSign: -1, label: 'Esquerda' },
@@ -144,7 +151,8 @@ export class SpacerPostsBuilder {
     ];
 
     longSides.forEach(side => {
-      const xPos = side.xSign * (includeUpperCrossbars ? topRailX : pillarX);
+      // Longarina única apoiada na lateral sob as placas / bandeja L2
+      const xPos = side.xSign * topRailX;
       let longMesh;
       if (isTSlot) {
         longMesh = AluminumExtrusionFactory.createProfileMesh(longLen, postMat, { axis: 'z', size: postSize, showCutFace: true });
@@ -156,7 +164,7 @@ export class SpacerPostsBuilder {
       longMesh.userData = {
         isBar: true,
         barLength: longLen,
-        barLabel: `Longarina Superior (${side.label})`,
+        barLabel: `Longarina Superior de Apoio (${side.label})`,
         profileSpec: profileSpec30
       };
       destUpperGroup.add(longMesh);

@@ -42,6 +42,7 @@ const WORKSPACE_SUBTITLES: Record<ViewMode, string> = {
   internal_boxes: 'Módulos',
   assembled: 'Doblò',
   bars_lineup: 'Peças & Corte',
+  technical_drawing: 'Prancha Técnica',
   electrical_planar: 'Elétrica 2D',
   hydraulic_planar: 'Hidráulica 2D',
   weights: 'Pesos & Cargas',

@@ -64,6 +64,24 @@ export const ChevronsRightIcon: React.FC<IconProps> = ({ size = 14, strokeWidth 
   </svg>
 );
 
+export const ChevronDownIcon: React.FC<IconProps> = ({ size = 14, strokeWidth = 2 }) => (
+  <svg {...base(size, strokeWidth)}>
+    <polyline points="6 9 12 15 18 9" />
+  </svg>
+);
+
+export const ChevronRightIcon: React.FC<IconProps> = ({ size = 14, strokeWidth = 2 }) => (
+  <svg {...base(size, strokeWidth)}>
+    <polyline points="9 18 15 12 9 6" />
+  </svg>
+);
+
+export const ChevronUpIcon: React.FC<IconProps> = ({ size = 14, strokeWidth = 2 }) => (
+  <svg {...base(size, strokeWidth)}>
+    <polyline points="18 15 12 9 6 15" />
+  </svg>
+);
+
 export const GridBoxesIcon: React.FC<IconProps> = ({ size = 19, strokeWidth = 1.9 }) => (
   <svg {...base(size, strokeWidth)}>
     <rect width="7" height="7" x="3" y="3" rx="1" />

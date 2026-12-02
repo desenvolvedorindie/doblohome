@@ -8,6 +8,22 @@ export const RightPanelEnvironmentSection: React.FC = () => {
     setSunHour,
     isVehicleVisible,
     toggleVehicle,
+    isPanelsVisible,
+    togglePanels,
+    isCargoBoxVisible,
+    toggleCargoBoxVisibility,
+    isWaterTankVisible,
+    toggleWaterTankVisibility,
+    isBaseRackVisible,
+    toggleBaseRackVisibility,
+    isTraysVisible,
+    toggleTraysVisibility,
+    isRailsVisible,
+    toggleRailsVisibility,
+    isAwningVisible,
+    toggleAwningVisibility,
+    isCorkVisible,
+    toggleCorkVisibility,
     isDimensionsVisible,
     toggleDimensions,
     isTransparent,
@@ -20,6 +36,10 @@ export const RightPanelEnvironmentSection: React.FC = () => {
     setQuadView,
     isWireframe,
     toggleWireframe,
+    rulerState,
+    toggleRuler,
+    showWeldBeads,
+    toggleWeldBeads,
   } = useSolar();
 
   const formatSunTime = (hour: number) => {
@@ -66,7 +86,91 @@ export const RightPanelEnvironmentSection: React.FC = () => {
 
       <div className="expansion-widget-divider"></div>
 
-      <div className="expansion-widget-subheader">🔍 VISIBILIDADE</div>
+      <div className="expansion-widget-subheader">🔍 PAINEL DE VISIBILIDADE DO RACK</div>
+
+      {/* Grupo 1: Componentes Estruturais do Rack e Equipamentos */}
+      <div style={{ fontSize: '10px', fontWeight: 700, color: '#38bdf8', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+        <span>⚡ Rack &amp; Equipamentos</span>
+      </div>
+      <div className="toggles-grid" style={{ marginBottom: '8px' }}>
+        <button
+          className={`toggle-btn ${isPanelsVisible ? 'active' : ''}`}
+          id="toggle-panels"
+          onClick={togglePanels}
+          title="Exibir ou ocultar as placas solares fotovoltaicas (inspeção das bandejas)"
+        >
+          <span>☀️ Placas Solares</span>
+          <div className="toggle-indicator"></div>
+        </button>
+        <button
+          className={`toggle-btn ${isCargoBoxVisible ? 'active' : ''}`}
+          id="toggle-cargo-box"
+          onClick={toggleCargoBoxVisibility}
+          title="Exibir ou ocultar a carcaça do baú de teto aerodinâmico"
+        >
+          <span>📦 Baú de Teto</span>
+          <div className="toggle-indicator"></div>
+        </button>
+        <button
+          className={`toggle-btn ${isWaterTankVisible ? 'active' : ''}`}
+          id="toggle-water-tank"
+          onClick={toggleWaterTankVisibility}
+          title="Exibir ou ocultar a caixa d'água e tubulação PVC"
+        >
+          <span>💧 Canos / Água</span>
+          <div className="toggle-indicator"></div>
+        </button>
+        <button
+          className={`toggle-btn ${isBaseRackVisible ? 'active' : ''}`}
+          id="toggle-base-rack"
+          onClick={toggleBaseRackVisibility}
+          title="Exibir ou ocultar o rack base, travessas transversais e subchassi"
+        >
+          <span>🔩 Rack Base</span>
+          <div className="toggle-indicator"></div>
+        </button>
+        <button
+          className={`toggle-btn ${isTraysVisible ? 'active' : ''}`}
+          id="toggle-trays"
+          onClick={toggleTraysVisibility}
+          title="Exibir ou ocultar as bandejas solares (Níveis 1 e 2)"
+        >
+          <span>🗄️ Bandejas</span>
+          <div className="toggle-indicator"></div>
+        </button>
+        <button
+          className={`toggle-btn ${isRailsVisible ? 'active' : ''}`}
+          id="toggle-rails"
+          onClick={toggleRailsVisibility}
+          title="Exibir ou ocultar os trilhos telescópicos, perfis guia, roldanas e corrediças"
+        >
+          <span>🛤️ Trilhos / Guias</span>
+          <div className="toggle-indicator"></div>
+        </button>
+        <button
+          className={`toggle-btn ${isAwningVisible ? 'active' : ''}`}
+          id="toggle-awning"
+          onClick={toggleAwningVisibility}
+          title="Exibir ou ocultar o toldo retrátil 270° / lateral"
+        >
+          <span>⛺ Toldo</span>
+          <div className="toggle-indicator"></div>
+        </button>
+        <button
+          className={`toggle-btn ${isCorkVisible ? 'active' : ''}`}
+          id="toggle-cork"
+          onClick={toggleCorkVisibility}
+          title="Exibir ou ocultar as fitas e filetes de cortiça emborrachada"
+        >
+          <span>🪵 Cortiça</span>
+          <div className="toggle-indicator"></div>
+        </button>
+      </div>
+
+      {/* Grupo 2: Veículo e Recursos de Inspeção Técnica */}
+      <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+        <span>🚐 Veículo &amp; Modos Técnicos</span>
+      </div>
       <div className="toggles-grid">
         <button
           className={`toggle-btn ${isVehicleVisible ? 'active' : ''}`}
@@ -74,6 +178,15 @@ export const RightPanelEnvironmentSection: React.FC = () => {
           onClick={toggleVehicle}
         >
           <span>Fiat Doblò</span>
+          <div className="toggle-indicator"></div>
+        </button>
+        <button
+          className={`toggle-btn ${showWeldBeads ? 'active' : ''}`}
+          id="toggle-weld-beads"
+          onClick={toggleWeldBeads}
+          title="Alternar visibilidade dos cordões de solda 3D"
+        >
+          <span>Cordões de Solda</span>
           <div className="toggle-indicator"></div>
         </button>
         <button
@@ -93,6 +206,15 @@ export const RightPanelEnvironmentSection: React.FC = () => {
           <div className="toggle-indicator"></div>
         </button>
         <button
+          className={`toggle-btn ${rulerState?.isActive ? 'active' : ''}`}
+          id="toggle-ruler"
+          onClick={toggleRuler}
+          title="Alternar régua 3D para medições de cotas e distâncias (Atalho: T)"
+        >
+          <span>📏 Régua 3D (T)</span>
+          <div className="toggle-indicator"></div>
+        </button>
+        <button
           className={`toggle-btn ${isWireframe ? 'active' : ''}`}
           id="toggle-wireframe"
           onClick={toggleWireframe}
@@ -105,8 +227,9 @@ export const RightPanelEnvironmentSection: React.FC = () => {
           className={`toggle-btn ${isSoundEnabled ? 'active' : ''}`}
           id="toggle-sound"
           onClick={toggleSound}
+          style={{ gridColumn: 'span 2' }}
         >
-          <span className="toggle-label">{isSoundEnabled ? 'Som: Ativado' : 'Som: Mudo'}</span>
+          <span className="toggle-label">{isSoundEnabled ? '🔊 Som: Ativado' : '🔇 Som: Mudo'}</span>
           <div className="toggle-indicator"></div>
         </button>
       </div>

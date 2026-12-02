@@ -19,6 +19,7 @@ import { UsinaModal } from './components/modals/UsinaModal';
 import { BomModal } from './components/modals/BomModal';
 import { PanelPresetsModal } from './components/modals/PanelPresetsModal';
 import { CargoBoxPresetsModal } from './components/modals/CargoBoxPresetsModal';
+import { CargoBoxItemsModal } from './components/modals/CargoBoxItemsModal';
 import { FridgePresetsModal } from './components/modals/FridgePresetsModal';
 import { PortaPottiPresetsModal } from './components/modals/PortaPottiPresetsModal';
 import { StovePresetsModal } from './components/modals/StovePresetsModal';
@@ -26,6 +27,7 @@ import { BatteryPresetsModal } from './components/modals/BatteryPresetsModal';
 import { MpptPresetsModal } from './components/modals/MpptPresetsModal';
 import { B2bPresetsModal } from './components/modals/B2bPresetsModal';
 import { AboutModal } from './components/modals/AboutModal';
+import { TechnicalDrawingModal, TechnicalDrawingView } from './components/modals/TechnicalDrawingModal';
 import { ElectricalPlanarView } from './components/electrical/ElectricalPlanarView';
 import { HydraulicPlanarView } from './components/hydraulic/HydraulicPlanarView';
 import { WeightsView } from './components/weights/WeightsView';
@@ -38,7 +40,10 @@ export const App: React.FC = () => {
   const [rightSidebarVisible, setRightSidebarVisible] = useState<boolean>(true);
 
   const isPlanarMode =
-    viewMode === 'electrical_planar' || viewMode === 'hydraulic_planar' || viewMode === 'weights';
+    viewMode === 'electrical_planar' ||
+    viewMode === 'hydraulic_planar' ||
+    viewMode === 'weights' ||
+    viewMode === 'technical_drawing';
 
   const toggleLeftSidebar = () => setLeftSidebarVisible((v) => !v);
   const toggleRightSidebar = () => setRightSidebarVisible((v) => !v);
@@ -100,6 +105,12 @@ export const App: React.FC = () => {
               onToggleRightSidebar={toggleRightSidebar}
             />
 
+            {viewMode === 'technical_drawing' && (
+              <TechnicalDrawingView
+                leftSidebarVisible={leftSidebarVisible}
+                onToggleLeftSidebar={toggleLeftSidebar}
+              />
+            )}
             {viewMode === 'weights' && <WeightsView />}
           </div>
 
@@ -114,6 +125,7 @@ export const App: React.FC = () => {
           <BomModal />
           <PanelPresetsModal />
           <CargoBoxPresetsModal />
+          <CargoBoxItemsModal />
           <FridgePresetsModal />
           <PortaPottiPresetsModal />
           <StovePresetsModal />
@@ -126,6 +138,7 @@ export const App: React.FC = () => {
       <StatusBar />
       <Toast />
       <AboutModal isOpen={activeModal === 'about'} onClose={closeModal} />
+      <TechnicalDrawingModal isOpen={activeModal === 'technical-drawing'} onClose={closeModal} />
     </div>
   );
 };

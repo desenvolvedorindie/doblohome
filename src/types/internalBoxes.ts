@@ -1,5 +1,6 @@
 import type { InstalledElectronicItem } from './electronics';
 import type { SinkShape, SinkFinish, FaucetType, FaucetPosition } from './sink';
+import type { CargoBoxItem } from './solar';
 
 export type InternalBoxType = 'chest' | 'drawer' | 'slide_tray' | 'open' | 'slat_bed' | 'vertical_lift';
 export type LiftMechanismType = 'pantograph' | 'telescopic';
@@ -367,6 +368,8 @@ export interface InternalBoxItem {
   liftMechanism?: LiftMechanismType; // Tipo estrutural do mecanismo de ferro: 'pantograph' (Tesoura em X) ou 'telescopic' (4 Colunas Guia de Canto)
   drawerMode?: DrawerMode;       // Alternância entre 'drawer' (gaveteiro alto fechado) ou 'slide_tray' (bandeja corrediça rasa)
   drawerHandle?: boolean;     // Puxador/maçaneta metálica na gaveta ou bandeja corrediça (padrão true, pode ser desativado para abertura por toque/cava)
+  bedHandle?: boolean;           // Puxador metálico na longarina móvel da cama para puxar (padrão true, pode ser desativado via checkbox na cama)
+  chestItems?: CargoBoxItem[];   // Itens cadastrados guardados dentro do baú interno para cálculo de peso e inventário
   hasBed?: boolean;              // Componente Cama (Sofá-Cama) acoplado sobre o módulo (permite combinar com bandeja corrediça, gavetão, baú ou nicho)
   isBedOpen?: boolean;           // Estado aberto/estendido individual da cama acoplada (independente da gaveta/bandeja)
   bedMode?: BedMode;             // Modo da cama: 'slat' (retrátil com ripas) ou 'hinged' (articulada com dobradiça)

@@ -1,6 +1,6 @@
 import { CutPieceInput, PlacedPiece, SheetPlan, CuttingResult } from '../../utils/cuttingOptimizer';
 
-export type SheetStandard = 'plywood_2440' | 'mdf_2750' | 'foam_1900' | 'foam_2000' | 'custom';
+export type SheetStandard = 'plywood_2440' | 'mdf_2750' | 'foam_1900' | 'foam_2000' | 'fabric_roll' | 'custom';
 
 export interface WoodCutGroupInput {
   key: string;

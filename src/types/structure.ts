@@ -2,9 +2,13 @@ export type StackLevels = 1 | 2;
 
 export type SlideDirection = 'longitudinal' | 'lateral' | 'fixed' | 'rear_only' | 'front_only';
 
+export type SlideRailType = 'window_profile' | 'three_bolts' | 'heavy_duty';
+
 export type PanelOrientation = 'longitudinal' | 'transverse';
 
 export type StructureMaterial = 'aluminum' | 'aluminum_tube' | 'steel';
+
+export type RackJointType = 'welded' | 'aluminum_corner_bracket';
 
 export type SteelProfileUnit = 'mm' | 'inch';
 
@@ -50,8 +54,8 @@ export function getMetalonColorLabel(color?: string): string {
   return found ? found.name : color.toUpperCase();
 }
 
-export type ViewMode = 'internal_boxes' | 'assembled' | 'bars_lineup' | 'electrical_planar' | 'hydraulic_planar' | 'weights';
-export type PartsGroupFilter = 'all' | 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cutting';
+export type ViewMode = 'internal_boxes' | 'assembled' | 'bars_lineup' | 'technical_drawing' | 'electrical_planar' | 'hydraulic_planar' | 'weights';
+export type PartsGroupFilter = 'all' | 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cork' | 'cutting';
 
 export interface BarMeasurementData {
   name: string;
@@ -65,12 +69,18 @@ export interface BarMeasurementData {
   purpose?: string;
   level?: string;
   isCover?: boolean;
+  isFabric?: boolean;
+  isAwningPart?: boolean;
   isMetalonCap?: boolean;
   capProfileSize?: 30 | 40;
   isElectrical?: boolean;
   electricalType?: 'battery' | 'mppt' | 'b2b' | 'usina' | 'water' | 'panel';
   isAppliance?: boolean;
   applianceType?: 'stove' | 'fridge' | 'portapotti';
+  isWeldBead?: boolean;
+  weldType?: string;
+  isCargoBox?: boolean;
+  isCorkGasket?: boolean;
   weightText?: string;
   voltage?: string;
   capacity?: string;

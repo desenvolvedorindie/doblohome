@@ -4,6 +4,8 @@ import { FloatingSummary } from '../../three/FloatingChecker';
 import {
   StackLevels,
   SlideDirection,
+  SlideRailType,
+  RackJointType,
   PanelOrientation,
   StructureMaterial,
   SteelProfileUnit,
@@ -17,6 +19,7 @@ import {
   LevelConfig,
   CargoBoxConfig,
   CargoBoxPreset,
+  CargoBoxItem,
   WaterTankConfig,
   AwningConfig,
   SolarPanelPreset,
@@ -42,6 +45,27 @@ import {
   RulerAxisLock
 } from '../../types';
 
+export type ActiveModalId =
+  | 'loads'
+  | 'battery'
+  | 'mppt'
+  | 'bom'
+  | 'b2b'
+  | 'usina'
+  | 'panel-presets'
+  | 'cargo-presets'
+  | 'cargo-items'
+  | 'fridge-presets'
+  | 'portapotti-presets'
+  | 'stove-presets'
+  | 'battery-presets'
+  | 'mppt-presets'
+  | 'b2b-presets'
+  | 'technical-drawing'
+  | 'help'
+  | 'about'
+  | null;
+
 export interface SolarContextType {
   sceneManager: SceneManager | null;
   setSceneManager: (mgr: SceneManager | null) => void;
@@ -54,6 +78,8 @@ export interface SolarContextType {
   steelProfileUnit: SteelProfileUnit;
   aluminumColor: AluminumColor;
   metalonColor: string;
+  slideRailType: SlideRailType;
+  rackJointType: RackJointType;
   offsetZ: number;
   offsetY: number;
   expansionProgress: number;
@@ -76,6 +102,14 @@ export interface SolarContextType {
   usinaCharger: UsinaChargerConfig;
 
   isVehicleVisible: boolean;
+  isPanelsVisible: boolean;
+  isCargoBoxVisible: boolean;
+  isWaterTankVisible: boolean;
+  isBaseRackVisible: boolean;
+  isTraysVisible: boolean;
+  isRailsVisible: boolean;
+  isAwningVisible: boolean;
+  isCorkVisible: boolean;
   vehicleOpacity: number;
   setVehicleOpacity: (opacity: number) => void;
   isDimensionsVisible: boolean;
@@ -103,7 +137,7 @@ export interface SolarContextType {
   hoverPos: { x: number; y: number };
   soloBar: BarMeasurementData | null;
   clearSoloBar: () => void;
-  activeModal: 'loads' | 'battery' | 'mppt' | 'bom' | 'b2b' | 'usina' | 'panel-presets' | 'cargo-presets' | 'fridge-presets' | 'portapotti-presets' | 'stove-presets' | 'battery-presets' | 'mppt-presets' | 'b2b-presets' | 'help' | 'about' | null;
+  activeModal: ActiveModalId;
   toastMessage: string | null;
 
   panelPresets: SolarPanelPreset[];
@@ -166,16 +200,26 @@ export interface SolarContextType {
   setLevel1Panels: (count: number) => void;
   setLevel1Direction: (direction: SlideDirection) => void;
   setLevel1Orientation: (orientation: PanelOrientation) => void;
+  setLevel1SubLevels: (enabled: boolean) => void;
   setLevel2Panels: (count: number) => void;
   setLevel2Direction: (direction: SlideDirection) => void;
   setLevel2Orientation: (orientation: PanelOrientation) => void;
   setStructureMaterial: (mat: StructureMaterial) => void;
+  setSlideRailType: (type: SlideRailType) => void;
+  setRackJointType: (type: RackJointType) => void;
+  showWeldBeads: boolean;
+  setShowWeldBeads: (visible: boolean) => void;
+  toggleWeldBeads: () => void;
   setSteelProfileUnit: (unit: SteelProfileUnit) => void;
   setAluminumColor: (color: AluminumColor) => void;
   setMetalonColor: (color: string) => void;
   metalonWallThickness: number;
   metalonThickness40: number;
   metalonThickness30: number;
+  panelSpacingMm: number;
+  panelFrameGapMm: number;
+  setPanelSpacing: (spacingMm: number) => void;
+  setPanelFrameGap: (gapMm: number) => void;
   setMetalonWallThickness: (thickness: number) => void;
   setMetalonThickness40: (thickness: number) => void;
   setMetalonThickness30: (thickness: number) => void;
@@ -190,6 +234,10 @@ export interface SolarContextType {
   setCargoBoxVerticalLift: (liftMm: number) => void;
   setCargoBoxTelescopic: (isTelescopic: boolean) => void;
   setCargoBoxHingeSide: (side: 'driver' | 'passenger') => void;
+  addCargoBoxItem: (item: Omit<CargoBoxItem, 'id'>) => void;
+  updateCargoBoxItem: (id: string, updates: Partial<CargoBoxItem>) => void;
+  removeCargoBoxItem: (id: string) => void;
+  clearCargoBoxItems: () => void;
   setTiltAngle: (angle: number) => void;
   setBoxLidAngle: (angle: number) => void;
   tiltSolarRack: () => void;
@@ -233,6 +281,22 @@ export interface SolarContextType {
   clearFloating: () => void;
 
   toggleVehicle: () => void;
+  togglePanels: () => void;
+  setPanelsVisible: (visible: boolean) => void;
+  toggleCargoBoxVisibility: () => void;
+  setCargoBoxVisible: (visible: boolean) => void;
+  toggleWaterTankVisibility: () => void;
+  setWaterTankVisible: (visible: boolean) => void;
+  toggleBaseRackVisibility: () => void;
+  setBaseRackVisible: (visible: boolean) => void;
+  toggleTraysVisibility: () => void;
+  setTraysVisible: (visible: boolean) => void;
+  toggleRailsVisibility: () => void;
+  setRailsVisible: (visible: boolean) => void;
+  toggleAwningVisibility: () => void;
+  setAwningVisible: (visible: boolean) => void;
+  toggleCorkVisibility: () => void;
+  setCorkVisible: (visible: boolean) => void;
   toggleDimensions: () => void;
   setDimensionsVisible: (visible: boolean) => void;
   toggleChain: () => void;
@@ -260,7 +324,7 @@ export interface SolarContextType {
   setSunHour: (hour: number) => void;
   takeScreenshot: () => void;
 
-  openModal: (modal: 'loads' | 'battery' | 'mppt' | 'bom' | 'b2b' | 'usina' | 'panel-presets' | 'cargo-presets' | 'fridge-presets' | 'portapotti-presets' | 'stove-presets' | 'battery-presets' | 'mppt-presets' | 'b2b-presets' | 'help' | 'about' | null) => void;
+  openModal: (modal: ActiveModalId) => void;
   closeModal: () => void;
   flashToast: (msg: string) => void;
 

@@ -2,6 +2,8 @@ import React, { useState, useMemo } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { calculateWeightBalance, WeightCategory } from '../../utils/weightCalculator';
 import { SearchIcon, ScaleIcon } from '../layout/IdeIcons';
+import { CenterOfGravityAxesChart } from './CenterOfGravityAxesChart';
+import { SsfRiskDetailModal } from './SsfRiskDetailModal';
 
 export const WeightsView: React.FC = () => {
   const {
@@ -23,8 +25,13 @@ export const WeightsView: React.FC = () => {
     activeFridgePreset,
     activePortaPottiPreset,
     activeStovePreset,
+    slideRailType,
+    rackJointType,
+    openModal,
   } = useSolar();
 
+  const [activeMainTab, setActiveMainTab] = useState<'list' | 'axes' | 'kpis'>('list');
+  const [showSsfModal, setShowSsfModal] = useState<boolean>(false);
   const [isWaterFull, setIsWaterFull] = useState<boolean>(true);
   const [isPortaPottiFull, setIsPortaPottiFull] = useState<boolean>(false);
   const [selectedCategory, setSelectedCategory] = useState<WeightCategory | 'all'>('all');
@@ -50,6 +57,8 @@ export const WeightsView: React.FC = () => {
       activeFridgePreset,
       activePortaPottiPreset,
       activeStovePreset,
+    slideRailType,
+    rackJointType,
       isWaterFull,
       isPortaPottiFull,
     });
@@ -72,6 +81,8 @@ export const WeightsView: React.FC = () => {
     activeFridgePreset,
     activePortaPottiPreset,
     activeStovePreset,
+    slideRailType,
+    rackJointType,
     isWaterFull,
     isPortaPottiFull,
   ]);
@@ -107,7 +118,19 @@ export const WeightsView: React.FC = () => {
   };
 
   return (
-    <div className="weights-view-container">
+    <div
+      className="weights-view-container"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        overflowY: 'auto',
+        padding: '20px 24px 60px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '20px',
+        boxSizing: 'border-box'
+      }}
+    >
       {/* ── Toolbar Superior ── */}
       <div
         style={{
@@ -186,6 +209,40 @@ export const WeightsView: React.FC = () => {
             <span>Porta Potti: {isPortaPottiFull ? 'Cheio' : 'Vazio'}</span>
           </button>
 
+          {/* Botão de Atalho Rápido para Itens do Baú */}
+          <button
+            type="button"
+            className="welcome-btn welcome-btn-secondary"
+            style={{
+              height: '34px',
+              padding: '0 12px',
+              fontSize: '12.5px',
+              background: summary.isCargoBoxOverloaded ? 'rgba(239, 68, 68, 0.2)' : 'rgba(56, 189, 248, 0.12)',
+              borderColor: summary.isCargoBoxOverloaded ? '#ef4444' : 'rgba(56, 189, 248, 0.35)',
+              color: summary.isCargoBoxOverloaded ? '#f87171' : '#38bdf8',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+            onClick={() => openModal('cargo-items')}
+            title="Gerenciar itens e bagagens cadastradas no baú de teto"
+          >
+            <span>🎒</span>
+            <span>Baú: {summary.cargoBoxItemsWeightKg} kg / {summary.cargoBoxMaxLoadKg} kg</span>
+            <span
+              style={{
+                fontSize: '10px',
+                padding: '1px 6px',
+                borderRadius: '999px',
+                background: summary.isCargoBoxOverloaded ? '#ef4444' : 'rgba(56, 189, 248, 0.25)',
+                color: summary.isCargoBoxOverloaded ? '#fff' : '#bae6fd',
+                fontWeight: 800,
+              }}
+            >
+              {cargoBox.items?.length || 0}
+            </span>
+          </button>
+
           <button
             type="button"
             className="welcome-btn welcome-btn-primary"
@@ -198,376 +255,853 @@ export const WeightsView: React.FC = () => {
         </div>
       </div>
 
-      {/* ── Cards de Indicadores de Engenharia ── */}
+      {/* ── Mini Barra de Indicadores Resumidos (Sempre Visível) ── */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: '16px',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+          gap: '12px',
+          background: '#090e17',
+          padding: '12px 16px',
+          borderRadius: '10px',
+          border: '1px solid #1e293b',
         }}
       >
-        {/* Card 1: Capacidade da Fiat Doblò */}
-        <div
-          style={{
-            background: '#111827',
-            border: `1px solid ${summary.isVehicleOverloaded ? 'rgba(239, 68, 68, 0.5)' : '#1f2937'}`,
-            borderRadius: '12px',
-            padding: '16px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Carga Útil da Doblò
-            </span>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                padding: '2px 8px',
-                borderRadius: '4px',
-                background: summary.isVehicleOverloaded ? 'rgba(239, 68, 68, 0.2)' : 'rgba(16, 185, 129, 0.2)',
-                color: summary.isVehicleOverloaded ? '#f87171' : '#34d399',
-                border: `1px solid ${summary.isVehicleOverloaded ? 'rgba(239, 68, 68, 0.4)' : 'rgba(16, 185, 129, 0.4)'}`,
-              }}
-            >
-              {summary.isVehicleOverloaded ? 'Sobrecarga' : 'Dentro do Limite'}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-            <span style={{ fontSize: '28px', fontWeight: 800, color: '#f8fafc' }}>
-              {summary.activeTotalKg} kg
-            </span>
-            <span style={{ fontSize: '13px', color: '#64748b' }}>
-              / {summary.dobloPayloadLimitKg} kg máx útil
-            </span>
-          </div>
-
-          {/* Barra de progresso */}
-          <div style={{ width: '100%', height: '8px', background: '#1f2937', borderRadius: '4px', overflow: 'hidden' }}>
-            <div
-              style={{
-                height: '100%',
-                width: `${Math.min(100, summary.payloadUsagePct)}%`,
-                background: getStatusColor(summary.payloadUsagePct),
-                borderRadius: '4px',
-                transition: 'width 0.3s ease',
-              }}
-            />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#94a3b8' }}>
-            <span>{summary.payloadUsagePct}% utilizado</span>
-            <span>Sobra: <strong style={{ color: summary.remainingPayloadKg > 0 ? '#38bdf8' : '#f87171' }}>{summary.remainingPayloadKg} kg</strong></span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span style={{ fontSize: '20px' }}>⚖️</span>
+          <div>
+            <div style={{ fontSize: '11px', color: '#64748b' }}>Carga Total Ativa</div>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: summary.isVehicleOverloaded ? '#f87171' : '#f8fafc' }}>
+              {summary.activeTotalKg} kg{' '}
+              <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
+                / {summary.dobloPayloadLimitKg} kg ({summary.payloadUsagePct}%)
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Card 2: Carga no Teto (Rack & Overland) */}
-        <div
-          style={{
-            background: '#111827',
-            border: `1px solid ${summary.isRoofOverloaded ? 'rgba(239, 68, 68, 0.5)' : '#1f2937'}`,
-            borderRadius: '12px',
-            padding: '16px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Carga no Teto da Van
-            </span>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                padding: '2px 8px',
-                borderRadius: '4px',
-                background: summary.isRoofOverloaded ? 'rgba(239, 68, 68, 0.2)' : 'rgba(56, 189, 248, 0.2)',
-                color: summary.isRoofOverloaded ? '#f87171' : '#38bdf8',
-                border: `1px solid ${summary.isRoofOverloaded ? 'rgba(239, 68, 68, 0.4)' : 'rgba(56, 189, 248, 0.4)'}`,
-              }}
-            >
-              {summary.isRoofOverloaded ? 'Acima de 100 kg' : 'Gabarito Ok'}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-            <span style={{ fontSize: '28px', fontWeight: 800, color: summary.isRoofOverloaded ? '#f87171' : '#f8fafc' }}>
-              {summary.roofTotalKg} kg
-            </span>
-            <span style={{ fontSize: '13px', color: '#64748b' }}>
-              (Limite Dinâmico: 100 kg)
-            </span>
-          </div>
-
-          {/* Barra de progresso */}
-          <div style={{ width: '100%', height: '8px', background: '#1f2937', borderRadius: '4px', overflow: 'hidden' }}>
-            <div
-              style={{
-                height: '100%',
-                width: `${Math.min(100, summary.roofDynamicUsagePct)}%`,
-                background: getStatusColor(summary.roofDynamicUsagePct),
-                borderRadius: '4px',
-                transition: 'width 0.3s ease',
-              }}
-            />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#94a3b8' }}>
-            <span>{summary.roofDynamicUsagePct}% do teto</span>
-            <span>Estático no camping: <strong>{summary.roofStaticLimitKg} kg</strong></span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span style={{ fontSize: '20px' }}>🚐</span>
+          <div>
+            <div style={{ fontSize: '11px', color: '#64748b' }}>Carga no Teto</div>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: summary.isRoofOverloaded ? '#f87171' : '#38bdf8' }}>
+              {summary.roofTotalKg} kg{' '}
+              <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
+                / 100 kg ({summary.roofDynamicUsagePct}%)
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Card 3: Distribuição de Massa (CG) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span style={{ fontSize: '20px' }}>🎯</span>
+          <div>
+            <div style={{ fontSize: '11px', color: '#64748b' }}>Centro de Gravidade (Y)</div>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: '#34d399' }}>
+              {summary.cg.combinedCg.yMm} mm{' '}
+              <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
+                (Piso: {summary.floorSharePct}% | Teto: {summary.roofSharePct}%)
+              </span>
+            </div>
+          </div>
+        </div>
+
         <div
           style={{
-            background: '#111827',
-            border: '1px solid #1f2937',
-            borderRadius: '12px',
-            padding: '16px',
             display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            background: summary.cg.stabilityRating === 'critical' ? 'rgba(239, 68, 68, 0.12)' : 'transparent',
+            padding: '4px 8px',
+            borderRadius: '6px',
+            border: summary.cg.stabilityRating === 'critical' ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid transparent',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Centro de Gravidade & Massa
-            </span>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: '#a78bfa' }}>
-              Estabilidade
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '20px' }}>🛡️</span>
             <div>
-              <div style={{ fontSize: '11px', color: '#64748b' }}>No Assoalho / Interior</div>
-              <div style={{ fontSize: '20px', fontWeight: 800, color: '#38bdf8' }}>
-                {summary.floorSharePct}%
+              <div style={{ fontSize: '11px', color: '#64748b' }}>Estabilidade Dinâmica</div>
+              <div
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color:
+                    summary.cg.stabilityRating === 'excellent'
+                      ? '#34d399'
+                      : summary.cg.stabilityRating === 'good'
+                      ? '#38bdf8'
+                      : summary.cg.stabilityRating === 'warning'
+                      ? '#f59e0b'
+                      : '#f87171',
+                }}
+              >
+                {summary.cg.stabilityRating === 'excellent'
+                  ? '● Excelente'
+                  : summary.cg.stabilityRating === 'good'
+                  ? '● Boa'
+                  : summary.cg.stabilityRating === 'warning'
+                  ? '▲ Atenção Vento'
+                  : '⚠️ Risco'}
+                {' '}(SSF {summary.cg.staticStabilityFactor})
               </div>
             </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '11px', color: '#64748b' }}>No Teto / Rack</div>
-              <div style={{ fontSize: '20px', fontWeight: 800, color: summary.roofSharePct > 30 ? '#f59e0b' : '#34d399' }}>
-                {summary.roofSharePct}%
-              </div>
-            </div>
           </div>
-
-          {/* Barra bipartida */}
-          <div style={{ width: '100%', height: '8px', display: 'flex', borderRadius: '4px', overflow: 'hidden' }}>
-            <div style={{ width: `${summary.floorSharePct}%`, background: '#38bdf8' }} title="Assoalho" />
-            <div style={{ width: `${summary.roofSharePct}%`, background: '#f59e0b' }} title="Teto" />
-          </div>
-
-          <div style={{ fontSize: '11px', color: '#94a3b8', lineHeight: '1.4' }}>
-            {summary.roofSharePct > 25
-              ? '⚠️ Recomenda-se manter o peso do teto abaixo de 25% do total para maior estabilidade em ventos laterais.'
-              : '✅ Excelente distribuição: a maior parte da massa está concentrada no piso do veículo.'}
-          </div>
+          <button
+            type="button"
+            className="btn-compact"
+            onClick={() => setShowSsfModal(true)}
+            style={{
+              fontSize: '10.5px',
+              padding: '3px 8px',
+              fontWeight: 800,
+              background: summary.cg.stabilityRating === 'critical' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(56, 189, 248, 0.15)',
+              borderColor: summary.cg.stabilityRating === 'critical' ? '#ef4444' : '#38bdf8',
+              color: summary.cg.stabilityRating === 'critical' ? '#fca5a5' : '#38bdf8',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              cursor: 'pointer'
+            }}
+            title="Abrir detalhamento completo do Fator de Estabilidade Estática (SSF)"
+          >
+            <span>🔍</span>
+            <span>Detalhes</span>
+          </button>
         </div>
       </div>
 
-      {/* ── Filtros por Categoria & Busca ── */}
+      {/* ── Banner de Alerta e Recomendações de Estabilidade (Sempre que em Atenção ou Risco) ── */}
+      {(summary.cg.stabilityRating === 'warning' || summary.cg.stabilityRating === 'critical') && (
+        <div
+          style={{
+            background: summary.cg.stabilityRating === 'critical' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(245, 158, 11, 0.12)',
+            border: `1px solid ${summary.cg.stabilityRating === 'critical' ? 'rgba(239, 68, 68, 0.45)' : 'rgba(245, 158, 11, 0.45)'}`,
+            borderRadius: '10px',
+            padding: '12px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: '280px' }}>
+            <span style={{ fontSize: '24px' }}>
+              {summary.cg.stabilityRating === 'critical' ? '⚠️' : '▲'}
+            </span>
+            <div>
+              <div style={{ fontSize: '13px', fontWeight: 800, color: summary.cg.stabilityRating === 'critical' ? '#f87171' : '#fbbf24' }}>
+                {summary.cg.stabilityRating === 'critical'
+                  ? 'Alerta Crítico de Rollover: Centro de Gravidade Alto (SSF ' + summary.cg.staticStabilityFactor + ')'
+                  : 'Atenção à Estabilidade: Massa Elevada no Teto (SSF ' + summary.cg.staticStabilityFactor + ')'}
+              </div>
+              <div style={{ fontSize: '11.5px', color: '#cbd5e1', marginTop: '2px', lineHeight: 1.45 }}>
+                {summary.cg.stabilityMessage}{' '}
+                {summary.roofSharePct > 25 && (
+                  <strong style={{ color: '#fca5a5' }}>
+                    O teto concentra {summary.roofSharePct}% da carga total (recomendado &lt; 25%).
+                  </strong>
+                )}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="welcome-btn"
+            onClick={() => setShowSsfModal(true)}
+            style={{
+              padding: '6px 14px',
+              fontSize: '11px',
+              fontWeight: 800,
+              background: summary.cg.stabilityRating === 'critical' ? 'linear-gradient(135deg, #ef4444, #dc2626)' : 'linear-gradient(135deg, #d97706, #b45309)',
+              borderColor: summary.cg.stabilityRating === 'critical' ? '#f87171' : '#f59e0b',
+              color: '#ffffff',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              cursor: 'pointer',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+              minWidth: 'auto',
+              height: '32px'
+            }}
+          >
+            <span>🔍</span>
+            <span>Ver Detalhamento do Risco (SSF)</span>
+          </button>
+        </div>
+      )}
+
+      {/* ── Navegação por Abas Principais da Tela ── */}
       <div
         style={{
           display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
+          gap: '8px',
+          background: '#0b1120',
+          padding: '4px',
+          borderRadius: '10px',
+          border: '1px solid #1e293b',
+          width: 'fit-content',
           flexWrap: 'wrap',
-          gap: '12px',
-          marginTop: '8px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-          {[
-            { id: 'all', label: 'Todos os Itens', count: summary.items.length },
-            { id: 'roof', label: 'Teto & Estrutura', count: summary.items.filter((i) => i.category === 'roof').length },
-            { id: 'furniture', label: 'Móveis & Módulos', count: summary.items.filter((i) => i.category === 'furniture').length },
-            { id: 'electrical', label: 'Sistema Elétrico', count: summary.items.filter((i) => i.category === 'electrical').length },
-            { id: 'appliances', label: 'Eletrodomésticos', count: summary.items.filter((i) => i.category === 'appliances').length },
-            { id: 'water', label: 'Água & Hidráulica', count: summary.items.filter((i) => i.category === 'water').length },
-          ].map((cat) => {
-            const isActive = selectedCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                className={`welcome-btn ${isActive ? 'welcome-btn-primary' : 'welcome-btn-secondary'}`}
-                style={{
-                  height: '32px',
-                  padding: '0 12px',
-                  fontSize: '12px',
-                  minWidth: 'auto',
-                  borderRadius: '6px',
-                }}
-                onClick={() => setSelectedCategory(cat.id as any)}
-              >
-                <span>{cat.label}</span>
-                <span
-                  style={{
-                    padding: '1px 5px',
-                    borderRadius: '10px',
-                    background: isActive ? 'rgba(255,255,255,0.25)' : '#334155',
-                    fontSize: '10.5px',
-                  }}
-                >
-                  {cat.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Busca */}
-        <div style={{ position: 'relative', minWidth: '240px' }}>
-          <input
-            type="text"
-            className="welcome-search-input"
-            style={{ width: '100%', paddingLeft: '28px', height: '32px' }}
-            placeholder="Filtrar por nome ou local..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <div style={{ position: 'absolute', left: '8px', top: '8px', color: '#64748b' }}>
-            <SearchIcon size={14} />
-          </div>
-        </div>
-      </div>
-
-      {/* ── Tabela Detalhada de Elementos ── */}
-      <div className="weights-table-card">
-        <div style={{ overflowX: 'auto' }}>
-          <table
+        <button
+          type="button"
+          onClick={() => setActiveMainTab('list')}
+          style={{
+            border: 'none',
+            background: activeMainTab === 'list' ? '#0284c7' : 'transparent',
+            color: activeMainTab === 'list' ? '#ffffff' : '#94a3b8',
+            padding: '8px 18px',
+            fontSize: '13px',
+            fontWeight: 700,
+            borderRadius: '8px',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            boxShadow: activeMainTab === 'list' ? '0 2px 8px rgba(2, 132, 199, 0.4)' : 'none',
+            transition: 'all 0.15s ease',
+          }}
+        >
+          <span>📋</span>
+          <span>Listagem de Elementos & Equipamentos</span>
+          <span
             style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              textAlign: 'left',
-              fontSize: '13px',
+              background: activeMainTab === 'list' ? 'rgba(255,255,255,0.25)' : '#1e293b',
+              padding: '2px 7px',
+              borderRadius: '999px',
+              fontSize: '11px',
             }}
           >
-            <thead>
-              <tr
+            {summary.items.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveMainTab('axes')}
+          style={{
+            border: 'none',
+            background: activeMainTab === 'axes' ? '#0284c7' : 'transparent',
+            color: activeMainTab === 'axes' ? '#ffffff' : '#94a3b8',
+            padding: '8px 18px',
+            fontSize: '13px',
+            fontWeight: 700,
+            borderRadius: '8px',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            boxShadow: activeMainTab === 'axes' ? '0 2px 8px rgba(2, 132, 199, 0.4)' : 'none',
+            transition: 'all 0.15s ease',
+          }}
+        >
+          <span>📐</span>
+          <span>Visualização dos Eixos & Centro de Gravidade</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveMainTab('kpis')}
+          style={{
+            border: 'none',
+            background: activeMainTab === 'kpis' ? '#0284c7' : 'transparent',
+            color: activeMainTab === 'kpis' ? '#ffffff' : '#94a3b8',
+            padding: '8px 18px',
+            fontSize: '13px',
+            fontWeight: 700,
+            borderRadius: '8px',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            boxShadow: activeMainTab === 'kpis' ? '0 2px 8px rgba(2, 132, 199, 0.4)' : 'none',
+            transition: 'all 0.15s ease',
+          }}
+        >
+          <span>📊</span>
+          <span>Balanço Geral & Capacidades</span>
+        </button>
+      </div>
+
+      {/* ── ABA 1: VISUALIZAÇÃO DOS EIXOS & CENTRO DE GRAVIDADE ── */}
+      {activeMainTab === 'axes' && (
+        <CenterOfGravityAxesChart summary={summary} />
+      )}
+
+      {/* ── ABA 2: LISTAGEM DE ELEMENTOS & EQUIPAMENTOS ── */}
+      {activeMainTab === 'list' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Card de Carga Cadastrada no Baú (Conforme solicitação visual) */}
+          <div
+            style={{
+              padding: '12px 16px',
+              background: summary.isCargoBoxOverloaded ? 'rgba(239, 68, 68, 0.15)' : 'rgba(15, 23, 42, 0.75)',
+              border: `1px solid ${summary.isCargoBoxOverloaded ? 'rgba(239, 68, 68, 0.45)' : 'rgba(56, 189, 248, 0.3)'}`,
+              borderRadius: '10px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.25)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span
                 style={{
-                  borderBottom: '1px solid #1f2937',
-                  color: '#94a3b8',
-                  fontSize: '11px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.6px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  color: summary.isCargoBoxOverloaded ? '#f87171' : '#38bdf8',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  letterSpacing: '0.3px',
                 }}
               >
-                <th style={{ padding: '12px 16px' }}>Elemento / Equipamento</th>
-                <th style={{ padding: '12px 16px' }}>Categoria</th>
-                <th style={{ padding: '12px 16px' }}>Localização</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center' }}>Qtd</th>
-                <th style={{ padding: '12px 16px', textAlign: 'right' }}>Peso Unit.</th>
-                <th style={{ padding: '12px 16px', textAlign: 'right' }}>Peso Total</th>
-                <th style={{ padding: '12px 16px', width: '120px' }}>% Impacto</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredItems.length === 0 ? (
-                <tr>
-                  <td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
-                    Nenhum elemento encontrado com os filtros atuais.
-                  </td>
-                </tr>
-              ) : (
-                filteredItems.map((item, idx) => {
-                  const sharePct = summary.activeTotalKg > 0 ? (item.totalWeightKg / summary.activeTotalKg) * 100 : 0;
-                  return (
-                    <tr
-                      key={item.id}
-                      className="weights-table-row"
+                <span>🎒</span>
+                <span>Carga Cadastrada no Baú:</span>
+              </span>
+              <span
+                style={{
+                  fontSize: '13px',
+                  fontWeight: 900,
+                  color: summary.isCargoBoxOverloaded ? '#f87171' : '#f8fafc',
+                  fontFamily: 'var(--font-mono)',
+                }}
+              >
+                {summary.cargoBoxItemsWeightKg} kg{' '}
+                <small style={{ color: '#94a3b8', fontSize: '10px', fontWeight: 600 }}>
+                  / {summary.cargoBoxMaxLoadKg} kg
+                </small>
+              </span>
+            </div>
+
+            {/* Barra de Progresso do Baú */}
+            <div
+              style={{
+                width: '100%',
+                height: '7px',
+                background: 'rgba(30, 41, 59, 0.8)',
+                borderRadius: '4px',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  height: '100%',
+                  width: `${Math.min(100, summary.cargoBoxPayloadUsagePct)}%`,
+                  background: summary.isCargoBoxOverloaded
+                    ? '#ef4444'
+                    : summary.cargoBoxPayloadUsagePct > 80
+                    ? '#f59e0b'
+                    : '#10b981',
+                  borderRadius: '4px',
+                  transition: 'width 0.3s ease',
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+                {cargoBox.items?.length || 0} {(cargoBox.items?.length || 0) === 1 ? 'item cadastrado' : 'itens cadastrados'}
+                {summary.cargoBoxPayloadUsagePct > 0 && ` (${summary.cargoBoxPayloadUsagePct}% ocupado)`}
+                {!cargoBox.enabled && ' • (Baú atualmente desativado no rack)'}
+              </span>
+              <button
+                type="button"
+                className="btn-compact primary"
+                onClick={() => openModal('cargo-items')}
+                style={{
+                  fontSize: '11px',
+                  padding: '4px 12px',
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  cursor: 'pointer',
+                }}
+              >
+                <span>🎒</span>
+                <span>Gerenciar Itens &rarr;</span>
+              </button>
+            </div>
+          </div>
+          {/* Filtros por Categoria & Busca */}
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              {[
+                { id: 'all', label: 'Todos os Itens', count: summary.items.length },
+                { id: 'roof', label: 'Teto & Estrutura', count: summary.items.filter((i) => i.category === 'roof').length },
+                { id: 'furniture', label: 'Móveis & Módulos', count: summary.items.filter((i) => i.category === 'furniture').length },
+                { id: 'electrical', label: 'Sistema Elétrico', count: summary.items.filter((i) => i.category === 'electrical').length },
+                { id: 'appliances', label: 'Eletrodomésticos', count: summary.items.filter((i) => i.category === 'appliances').length },
+                { id: 'water', label: 'Água & Hidráulica', count: summary.items.filter((i) => i.category === 'water').length },
+              ].map((cat) => {
+                const isActive = selectedCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    className={`welcome-btn ${isActive ? 'welcome-btn-primary' : 'welcome-btn-secondary'}`}
+                    style={{
+                      height: '32px',
+                      padding: '0 12px',
+                      fontSize: '12px',
+                      minWidth: 'auto',
+                      borderRadius: '6px',
+                    }}
+                    onClick={() => setSelectedCategory(cat.id as any)}
+                  >
+                    <span>{cat.label}</span>
+                    <span
                       style={{
-                        borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
-                        backgroundColor: idx % 2 === 0 ? 'transparent' : 'rgba(255, 255, 255, 0.015)',
-                        transition: 'background-color 0.15s ease',
+                        padding: '1px 5px',
+                        borderRadius: '10px',
+                        background: isActive ? 'rgba(255,255,255,0.25)' : '#334155',
+                        fontSize: '10.5px',
                       }}
                     >
-                      <td style={{ padding: '12px 16px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ fontSize: '16px' }}>{item.icon || '📦'}</span>
-                          <div>
-                            <div style={{ fontWeight: 600, color: '#f1f5f9' }}>{item.name}</div>
-                            <div style={{ fontSize: '11px', color: '#64748b' }}>{item.specification}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td style={{ padding: '12px 16px' }}>
-                        <span
-                          style={{
-                            fontSize: '11px',
-                            fontWeight: 600,
-                            padding: '2px 8px',
-                            borderRadius: '4px',
-                            background: '#1e293b',
-                            color: '#94a3b8',
-                            border: '1px solid #334155',
-                          }}
-                        >
-                          {item.categoryLabel}
-                        </span>
-                      </td>
-                      <td style={{ padding: '12px 16px', color: '#cbd5e1' }}>{item.location}</td>
-                      <td style={{ padding: '12px 16px', textAlign: 'center', color: '#94a3b8' }}>
-                        {item.quantity}
-                      </td>
-                      <td style={{ padding: '12px 16px', textAlign: 'right', color: '#94a3b8' }}>
-                        {item.unitWeightKg} kg
-                      </td>
-                      <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: '#38bdf8' }}>
-                        {item.totalWeightKg} kg
-                      </td>
-                      <td style={{ padding: '12px 16px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <div style={{ flex: 1, height: '6px', background: '#1e293b', borderRadius: '3px', overflow: 'hidden' }}>
-                            <div
-                              style={{
-                                height: '100%',
-                                width: `${Math.min(100, sharePct * 2)}%`,
-                                background: sharePct > 15 ? '#f59e0b' : '#38bdf8',
-                              }}
-                            />
-                          </div>
-                          <span style={{ fontSize: '10.5px', color: '#64748b', width: '32px', textAlign: 'right' }}>
-                            {sharePct.toFixed(1)}%
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-            <tfoot>
-              <tr
+                      {cat.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Busca */}
+            <div style={{ position: 'relative', minWidth: '240px' }}>
+              <input
+                type="text"
+                className="welcome-search-input"
+                style={{ width: '100%', paddingLeft: '28px', height: '32px' }}
+                placeholder="Filtrar por nome ou local..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <div style={{ position: 'absolute', left: '8px', top: '8px', color: '#64748b' }}>
+                <SearchIcon size={14} />
+              </div>
+            </div>
+          </div>
+
+          {/* Tabela Detalhada de Elementos */}
+          <div className="weights-table-card">
+            <div style={{ overflowX: 'auto' }}>
+              <table
                 style={{
-                  borderTop: '2px solid #334155',
-                  fontWeight: 700,
+                  width: '100%',
+                  borderCollapse: 'collapse',
+                  textAlign: 'left',
+                  fontSize: '13px',
                 }}
               >
-                <td colSpan={5} style={{ padding: '14px 16px', textAlign: 'right', color: '#cbd5e1' }}>
-                  Subtotal dos Itens Listados ({filteredItems.length} itens):
-                </td>
-                <td style={{ padding: '14px 16px', textAlign: 'right', fontSize: '15px', color: '#38bdf8' }}>
-                  {filteredItems.reduce((acc, curr) => acc + curr.totalWeightKg, 0).toFixed(1)} kg
-                </td>
-                <td style={{ padding: '14px 16px' }} />
-              </tr>
-            </tfoot>
-          </table>
+                <thead>
+                  <tr
+                    style={{
+                      borderBottom: '1px solid #1f2937',
+                      color: '#94a3b8',
+                      fontSize: '11px',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.6px',
+                    }}
+                  >
+                    <th style={{ padding: '12px 16px' }}>Elemento / Equipamento</th>
+                    <th style={{ padding: '12px 16px' }}>Categoria</th>
+                    <th style={{ padding: '12px 16px' }}>Localização</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'center' }}>Qtd</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Peso Unit.</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Peso Total</th>
+                    <th style={{ padding: '12px 16px', width: '120px' }}>% Impacto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
+                        Nenhum elemento encontrado com os filtros atuais.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredItems.map((item, idx) => {
+                      const sharePct = summary.activeTotalKg > 0 ? (item.totalWeightKg / summary.activeTotalKg) * 100 : 0;
+                      return (
+                        <tr
+                          key={item.id}
+                          className="weights-table-row"
+                          style={{
+                            borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
+                            backgroundColor: idx % 2 === 0 ? 'transparent' : 'rgba(255, 255, 255, 0.015)',
+                            transition: 'background-color 0.15s ease',
+                          }}
+                        >
+                          <td style={{ padding: '12px 16px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <span style={{ fontSize: '16px' }}>{item.icon || '📦'}</span>
+                              <div>
+                                <div style={{ fontWeight: 600, color: '#f1f5f9' }}>{item.name}</div>
+                                <div style={{ fontSize: '11px', color: '#64748b' }}>{item.specification}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td style={{ padding: '12px 16px' }}>
+                            <span
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                padding: '2px 8px',
+                                borderRadius: '4px',
+                                background: '#1e293b',
+                                color: '#94a3b8',
+                                border: '1px solid #334155',
+                              }}
+                            >
+                              {item.categoryLabel}
+                            </span>
+                          </td>
+                          <td style={{ padding: '12px 16px', color: '#cbd5e1' }}>{item.location}</td>
+                          <td style={{ padding: '12px 16px', textAlign: 'center', color: '#94a3b8' }}>
+                            {item.quantity}
+                          </td>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', color: '#94a3b8' }}>
+                            {item.unitWeightKg} kg
+                          </td>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: '#38bdf8' }}>
+                            {item.totalWeightKg} kg
+                          </td>
+                          <td style={{ padding: '12px 16px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <div style={{ flex: 1, height: '6px', background: '#1e293b', borderRadius: '3px', overflow: 'hidden' }}>
+                                <div
+                                  style={{
+                                    height: '100%',
+                                    width: `${Math.min(100, sharePct * 2)}%`,
+                                    background: sharePct > 15 ? '#f59e0b' : '#38bdf8',
+                                  }}
+                                />
+                              </div>
+                              <span style={{ fontSize: '10.5px', color: '#64748b', width: '32px', textAlign: 'right' }}>
+                                {sharePct.toFixed(1)}%
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+                <tfoot>
+                  <tr
+                    style={{
+                      borderTop: '2px solid #334155',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <td colSpan={5} style={{ padding: '14px 16px', textAlign: 'right', color: '#cbd5e1' }}>
+                      Subtotal dos Itens Listados ({filteredItems.length} itens):
+                    </td>
+                    <td style={{ padding: '14px 16px', textAlign: 'right', fontSize: '15px', color: '#38bdf8' }}>
+                      {filteredItems.reduce((acc, curr) => acc + curr.totalWeightKg, 0).toFixed(1)} kg
+                    </td>
+                    <td style={{ padding: '14px 16px' }} />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* ── ABA 3: BALANÇO GERAL & CAPACIDADES ── */}
+      {activeMainTab === 'kpis' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gap: '16px',
+            }}
+          >
+            {/* Card 1: Capacidade da Fiat Doblò */}
+            <div
+              style={{
+                background: '#111827',
+                border: `1px solid ${summary.isVehicleOverloaded ? 'rgba(239, 68, 68, 0.5)' : '#1f2937'}`,
+                borderRadius: '12px',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+                boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Carga Útil da Doblò
+                </span>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: '4px',
+                    background: summary.isVehicleOverloaded ? 'rgba(239, 68, 68, 0.2)' : 'rgba(16, 185, 129, 0.2)',
+                    color: summary.isVehicleOverloaded ? '#f87171' : '#34d399',
+                    border: `1px solid ${summary.isVehicleOverloaded ? 'rgba(239, 68, 68, 0.4)' : 'rgba(16, 185, 129, 0.4)'}`,
+                  }}
+                >
+                  {summary.isVehicleOverloaded ? 'Sobrecarga' : 'Dentro do Limite'}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
+                <span style={{ fontSize: '28px', fontWeight: 800, color: '#f8fafc' }}>
+                  {summary.activeTotalKg} kg
+                </span>
+                <span style={{ fontSize: '13px', color: '#64748b' }}>
+                  / {summary.dobloPayloadLimitKg} kg máx útil
+                </span>
+              </div>
+
+              {/* Barra de progresso */}
+              <div style={{ width: '100%', height: '8px', background: '#1f2937', borderRadius: '4px', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.min(100, summary.payloadUsagePct)}%`,
+                    background: getStatusColor(summary.payloadUsagePct),
+                    borderRadius: '4px',
+                    transition: 'width 0.3s ease',
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#94a3b8' }}>
+                <span>{summary.payloadUsagePct}% utilizado</span>
+                <span>Sobra: <strong style={{ color: summary.remainingPayloadKg > 0 ? '#38bdf8' : '#f87171' }}>{summary.remainingPayloadKg} kg</strong></span>
+              </div>
+            </div>
+
+            {/* Card 2: Carga no Teto (Rack & Overland) */}
+            <div
+              style={{
+                background: '#111827',
+                border: `1px solid ${summary.isRoofOverloaded ? 'rgba(239, 68, 68, 0.5)' : '#1f2937'}`,
+                borderRadius: '12px',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+                boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Carga no Teto da Van
+                </span>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: '4px',
+                    background: summary.isRoofOverloaded ? 'rgba(239, 68, 68, 0.2)' : 'rgba(56, 189, 248, 0.2)',
+                    color: summary.isRoofOverloaded ? '#f87171' : '#38bdf8',
+                    border: `1px solid ${summary.isRoofOverloaded ? 'rgba(239, 68, 68, 0.4)' : 'rgba(56, 189, 248, 0.4)'}`,
+                  }}
+                >
+                  {summary.isRoofOverloaded ? 'Acima de 100 kg' : 'Gabarito Ok'}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
+                <span style={{ fontSize: '28px', fontWeight: 800, color: summary.isRoofOverloaded ? '#f87171' : '#f8fafc' }}>
+                  {summary.roofTotalKg} kg
+                </span>
+                <span style={{ fontSize: '13px', color: '#64748b' }}>
+                  (Limite Dinâmico: 100 kg)
+                </span>
+              </div>
+
+              {/* Barra de progresso */}
+              <div style={{ width: '100%', height: '8px', background: '#1f2937', borderRadius: '4px', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.min(100, summary.roofDynamicUsagePct)}%`,
+                    background: getStatusColor(summary.roofDynamicUsagePct),
+                    borderRadius: '4px',
+                    transition: 'width 0.3s ease',
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#94a3b8' }}>
+                <span>{summary.roofDynamicUsagePct}% do teto</span>
+                <span>Estático no camping: <strong>{summary.roofStaticLimitKg} kg</strong></span>
+              </div>
+            </div>
+
+            {/* Card 3: Carga Seca vs Operacional */}
+            <div
+              style={{
+                background: '#111827',
+                border: '1px solid #1f2937',
+                borderRadius: '12px',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+                boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
+              }}
+            >
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                Comparativo Seco vs Cheio
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <div style={{ fontSize: '11px', color: '#64748b' }}>Peso Seco (Sem Fluidos)</div>
+                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#94a3b8' }}>
+                    {summary.totalDryKg} kg
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: '11px', color: '#64748b' }}>Carga Cheia (Água + Potti)</div>
+                  <div style={{ fontSize: '20px', fontWeight: 800, color: '#38bdf8' }}>
+                    {summary.totalFullKg} kg
+                  </div>
+                </div>
+              </div>
+              <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+                Diferença operacional: <strong>+{(summary.totalFullKg - summary.totalDryKg).toFixed(1)} kg</strong> em água e dejetos.
+              </div>
+            </div>
+
+            {/* Card 4: Carga do Baú de Teto / Bagageiro */}
+            <div
+              style={{
+                background: '#111827',
+                border: `1px solid ${summary.isCargoBoxOverloaded ? 'rgba(239, 68, 68, 0.5)' : '#1f2937'}`,
+                borderRadius: '12px',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+                boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Carga Útil do Baú de Teto
+                </span>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: '4px',
+                    background: summary.isCargoBoxOverloaded ? 'rgba(239, 68, 68, 0.2)' : 'rgba(16, 185, 129, 0.2)',
+                    color: summary.isCargoBoxOverloaded ? '#f87171' : '#34d399',
+                    border: `1px solid ${summary.isCargoBoxOverloaded ? 'rgba(239, 68, 68, 0.4)' : 'rgba(16, 185, 129, 0.4)'}`,
+                  }}
+                >
+                  {summary.isCargoBoxOverloaded ? 'Sobrecarga' : 'Capacidade Ok'}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
+                <span style={{ fontSize: '28px', fontWeight: 800, color: summary.isCargoBoxOverloaded ? '#f87171' : '#f8fafc' }}>
+                  {summary.cargoBoxItemsWeightKg} kg
+                </span>
+                <span style={{ fontSize: '13px', color: '#64748b' }}>
+                  / {summary.cargoBoxMaxLoadKg} kg máx útil
+                </span>
+              </div>
+
+              {/* Barra de progresso */}
+              <div style={{ width: '100%', height: '8px', background: '#1f2937', borderRadius: '4px', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.min(100, summary.cargoBoxPayloadUsagePct)}%`,
+                    background: summary.isCargoBoxOverloaded ? '#ef4444' : summary.cargoBoxPayloadUsagePct > 80 ? '#f59e0b' : '#10b981',
+                    borderRadius: '4px',
+                    transition: 'width 0.3s ease',
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11.5px', color: '#94a3b8' }}>
+                <span>{summary.cargoBoxPayloadUsagePct}% ocupado</span>
+                <button
+                  type="button"
+                  className="btn-compact primary"
+                  onClick={() => openModal('cargo-items')}
+                  style={{ fontSize: '10.5px', padding: '3px 8px', fontWeight: 700 }}
+                >
+                  🎒 Gerenciar Itens &rarr;
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Detalhamento por Categoria */}
+          <div
+            style={{
+              background: '#111827',
+              border: '1px solid #1f2937',
+              borderRadius: '12px',
+              padding: '16px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Distribuição de Massa por Setor
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+              {[
+                { label: 'Teto & Estrutura', kg: summary.roofTotalKg, color: '#f59e0b', icon: '🏗️' },
+                { label: 'Marcenaria & Móveis', kg: summary.furnitureTotalKg, color: '#38bdf8', icon: '🗄️' },
+                { label: 'Sistema Elétrico', kg: summary.electricalTotalKg, color: '#10b981', icon: '⚡' },
+                { label: 'Eletrodomésticos', kg: summary.appliancesTotalKg, color: '#a78bfa', icon: '❄️' },
+                { label: 'Água & Hidráulica', kg: summary.waterTotalKg, color: '#06b6d4', icon: '💧' },
+              ].map((sector) => {
+                const pct = summary.activeTotalKg > 0 ? (sector.kg / summary.activeTotalKg) * 100 : 0;
+                return (
+                  <div key={sector.label} style={{ background: '#090d16', padding: '12px', borderRadius: '8px', border: '1px solid #1e293b' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#cbd5e1', marginBottom: '4px' }}>
+                      <span>{sector.icon} {sector.label}</span>
+                      <strong>{sector.kg} kg</strong>
+                    </div>
+                    <div style={{ height: '6px', background: '#1e293b', borderRadius: '3px', overflow: 'hidden' }}>
+                      <div style={{ width: `${Math.min(100, pct)}%`, height: '100%', background: sector.color }} />
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '4px', textAlign: 'right' }}>
+                      {pct.toFixed(1)}% do total
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal de Detalhamento Técnico do SSF e Risco de Tombamento ── */}
+      <SsfRiskDetailModal
+        isOpen={showSsfModal}
+        onClose={() => setShowSsfModal(false)}
+        summary={summary}
+      />
     </div>
   );
 };

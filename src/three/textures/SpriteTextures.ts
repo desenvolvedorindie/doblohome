@@ -10,6 +10,7 @@ export class SpriteTextures {
     bgColor: string = 'rgba(15, 23, 42, 0.92)',
     textColor: string = '#38bdf8'
   ): THREE.Sprite {
+    if (typeof document === 'undefined') return new THREE.Sprite();
     const canvas = document.createElement('canvas');
     const measureCtx = canvas.getContext('2d');
     if (!measureCtx) return new THREE.Sprite();

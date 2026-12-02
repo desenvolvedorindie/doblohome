@@ -16,10 +16,6 @@ export const CanvasViewport: React.FC = () => {
     internalBoxes,
     isQuadView,
     setQuadView,
-    isTechnicalDrawing,
-    toggleTechnicalDrawing,
-    rackLayerMask,
-    setRackLayerMask,
     setCameraPreset,
     soloBar,
     clearSoloBar
@@ -142,114 +138,6 @@ export const CanvasViewport: React.FC = () => {
         >
           <span>🔲</span> 4 Visões (Grid)
         </button>
-
-        <div style={{ width: '1px', height: '18px', background: 'rgba(100, 116, 139, 0.35)', margin: '0 2px' }} />
-
-        <button
-          type="button"
-          onClick={toggleTechnicalDrawing}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            background: isTechnicalDrawing ? 'linear-gradient(135deg, #0ea5e9, #0284c7)' : 'transparent',
-            color: isTechnicalDrawing ? '#ffffff' : '#94a3b8',
-            border: 'none',
-            borderRadius: '7px',
-            padding: '6px 12px',
-            fontSize: '11.5px',
-            fontWeight: 800,
-            cursor: 'pointer',
-            boxShadow: isTechnicalDrawing ? '0 2px 8px rgba(14, 165, 233, 0.4)' : 'none',
-            transition: 'all 0.15s ease'
-          }}
-          title="Alternar modo Desenho Técnico CAD (contornos limpos das caixas sem diagonais)"
-        >
-          <span>📐</span> Desenho Técnico
-        </button>
-
-        <div style={{ width: '1px', height: '18px', background: 'rgba(100, 116, 139, 0.35)', margin: '0 2px' }} />
-
-        {/* ── Fatiamento / Máscara de Camadas do Rack ── */}
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            background: 'rgba(2, 6, 23, 0.55)',
-            border: '1px solid rgba(56, 189, 248, 0.25)',
-            borderRadius: '7px',
-            padding: '2px',
-            gap: '2px'
-          }}
-          title="Fatiamento do Rack: Escolha visualizar a estrutura completa ou isolar a camada inferior (base) / superior (solar)"
-        >
-          <button
-            type="button"
-            onClick={() => setRackLayerMask('all')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              background: rackLayerMask === 'all' ? 'linear-gradient(135deg, #0284c7, #0369a1)' : 'transparent',
-              color: rackLayerMask === 'all' ? '#ffffff' : '#94a3b8',
-              border: 'none',
-              borderRadius: '5px',
-              padding: '4px 8px',
-              fontSize: '11px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              boxShadow: rackLayerMask === 'all' ? '0 1px 6px rgba(2, 132, 199, 0.4)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
-            title="Estrutura Completa: Exibe tanto o rack base inferior quanto os painéis solares superiores"
-          >
-            <span>🏢</span> Tudo
-          </button>
-          <button
-            type="button"
-            onClick={() => setRackLayerMask('lower')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              background: rackLayerMask === 'lower' ? 'linear-gradient(135deg, #10b981, #059669)' : 'transparent',
-              color: rackLayerMask === 'lower' ? '#ffffff' : '#94a3b8',
-              border: 'none',
-              borderRadius: '5px',
-              padding: '4px 8px',
-              fontSize: '11px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              boxShadow: rackLayerMask === 'lower' ? '0 1px 6px rgba(16, 185, 129, 0.4)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
-            title="Inferior (Base): Isola as longarinas 40x40, travessas de fixação, sapatas na calha do teto e pilares verticais (oculta os painéis solares para visualizar a estrutura)"
-          >
-            <span>⬇️</span> Base (Inferior)
-          </button>
-          <button
-            type="button"
-            onClick={() => setRackLayerMask('upper')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              background: rackLayerMask === 'upper' ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'transparent',
-              color: rackLayerMask === 'upper' ? '#ffffff' : '#94a3b8',
-              border: 'none',
-              borderRadius: '5px',
-              padding: '4px 8px',
-              fontSize: '11px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              boxShadow: rackLayerMask === 'upper' ? '0 1px 6px rgba(245, 158, 11, 0.4)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
-            title="Superior (Solar): Isola os painéis solares, bandejas e trilhos de correr telescópicos (oculta o rack base inferior)"
-          >
-            <span>⬆️</span> Solar (Superior)
-          </button>
-        </div>
       </div>
 
       {/* ── Overlay do Grid de 4 Visões Técnicas (Quad View CAD) ── */}

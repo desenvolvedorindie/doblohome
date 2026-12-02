@@ -1,5 +1,5 @@
 import { PlannerBoxPanelsSection } from './PlannerBoxPanelsSection';
-import React from 'react';
+import React, { useState } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import {
   InternalBoxItem,
@@ -9,7 +9,8 @@ import {
   BoxSlideDirection,
   getAvailableSlideDirections,
   BoxPanelsConfig,
-  calculateMaxVerticalLift
+  calculateMaxVerticalLift,
+  CargoBoxItem
 } from '../../types';
 import { PlannerSlatBedSection } from './PlannerSlatBedSection';
 import { PlannerRearTableSection } from './PlannerRearTableSection';
@@ -43,6 +44,9 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
 
   const cols = propCols ?? Math.max(1, internalGrid.colsX);
   const rows = propRows ?? Math.max(1, internalGrid.rowsZ);
+
+  const [chestItemName, setChestItemName] = useState('');
+  const [chestItemWeight, setChestItemWeight] = useState('2.5');
 
   const selectedBox = internalBoxes.find((b) => b.id === selectedBoxId);
   if (!selectedBox) return null;
@@ -830,14 +834,14 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
               <label style={{ fontSize: '11px', color: '#e2e8f0', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}>
                 <input
                   type="checkbox"
-                  checked={selectedBox.drawerHandle ?? true}
-                  onChange={(e) => updateInternalBox(selectedBox.id, { drawerHandle: e.target.checked })}
+                  checked={selectedBox.bedHandle !== undefined ? selectedBox.bedHandle : (selectedBox.drawerHandle ?? true)}
+                  onChange={(e) => updateInternalBox(selectedBox.id, { bedHandle: e.target.checked, drawerHandle: e.target.checked })}
                   style={{ accentColor: '#38bdf8', width: '15px', height: '15px', cursor: 'pointer' }}
                 />
-                <span>🚪 Puxador Metálico na Longarina Móvel</span>
+                <span>🚪 Puxador para Puxar a Cama (Longarina Móvel)</span>
               </label>
-              <span style={{ fontSize: '9.5px', color: (selectedBox.drawerHandle ?? true) ? '#38bdf8' : '#94a3b8', fontWeight: 700 }}>
-                {(selectedBox.drawerHandle ?? true) ? 'Com Puxador' : 'Sem Puxador'}
+              <span style={{ fontSize: '9.5px', color: (selectedBox.bedHandle !== undefined ? selectedBox.bedHandle : (selectedBox.drawerHandle ?? true)) ? '#38bdf8' : '#94a3b8', fontWeight: 700 }}>
+                {(selectedBox.bedHandle !== undefined ? selectedBox.bedHandle : (selectedBox.drawerHandle ?? true)) ? 'Com Puxador' : 'Sem Puxador'}
               </span>
             </div>
           </div>
@@ -981,6 +985,123 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
               <option value="left">◀ Esquerda (Dobradiça Lado Motorista)</option>
               <option value="right">▶ Direita (Dobradiça Lado Passageiro)</option>
             </select>
+
+            {/* Cadastro de Itens & Carga Guardada no Baú Interno */}
+            <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px dashed rgba(245, 158, 11, 0.3)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                <span style={{ fontSize: '10.5px', color: '#fbbf24', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <span>📦</span>
+                  <span>Itens Guardados no Baú:</span>
+                </span>
+                <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+                  Total: {((selectedBox.chestItems || []).reduce((s, it) => s + (it.weightKg * (it.quantity || 1)), 0)).toFixed(1)} kg
+                </span>
+              </div>
+
+              {/* Formulário rápido */}
+              <div style={{ display: 'flex', gap: '4px', marginBottom: '6px' }}>
+                <input
+                  type="text"
+                  placeholder="Nome do item (ex: Cobertores)"
+                  value={chestItemName}
+                  onChange={(e) => setChestItemName(e.target.value)}
+                  style={{
+                    flex: 2,
+                    padding: '4px 8px',
+                    borderRadius: '4px',
+                    background: 'rgba(30, 41, 59, 0.9)',
+                    border: '1px solid rgba(148, 163, 184, 0.3)',
+                    color: '#ffffff',
+                    fontSize: '11px'
+                  }}
+                />
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  placeholder="kg"
+                  value={chestItemWeight}
+                  onChange={(e) => setChestItemWeight(e.target.value)}
+                  style={{
+                    width: '65px',
+                    padding: '4px 6px',
+                    borderRadius: '4px',
+                    background: 'rgba(30, 41, 59, 0.9)',
+                    border: '1px solid rgba(148, 163, 184, 0.3)',
+                    color: '#ffffff',
+                    fontSize: '11px'
+                  }}
+                />
+                <button
+                  type="button"
+                  className="btn-compact primary"
+                  onClick={() => {
+                    if (!chestItemName.trim()) return;
+                    const parsedWeight = parseFloat(chestItemWeight) || 1.0;
+                    const newItem: CargoBoxItem = {
+                      id: `citem_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+                      name: chestItemName.trim(),
+                      weightKg: parsedWeight,
+                      quantity: 1,
+                      category: 'Interior'
+                    };
+                    const nextItems = [...(selectedBox.chestItems || []), newItem];
+                    updateInternalBox(selectedBox.id, { chestItems: nextItems });
+                    setChestItemName('');
+                    setChestItemWeight('2.5');
+                  }}
+                  style={{ padding: '4px 8px', fontSize: '10.5px', fontWeight: 700 }}
+                  title="Adicionar item guardado neste baú"
+                >
+                  ➕
+                </button>
+              </div>
+
+              {/* Lista de itens */}
+              {(selectedBox.chestItems || []).length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', maxHeight: '110px', overflowY: 'auto' }}>
+                  {(selectedBox.chestItems || []).map((it) => (
+                    <div
+                      key={it.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '3px 6px',
+                        borderRadius: '4px',
+                        background: 'rgba(30, 41, 59, 0.7)',
+                        fontSize: '10px'
+                      }}
+                    >
+                      <span style={{ color: '#f1f5f9' }}>{it.name}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ color: '#38bdf8', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                          {(it.weightKg * (it.quantity || 1)).toFixed(1)} kg
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextItems = (selectedBox.chestItems || []).filter((x) => x.id !== it.id);
+                            updateInternalBox(selectedBox.id, { chestItems: nextItems });
+                          }}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#f87171',
+                            cursor: 'pointer',
+                            padding: '0 2px',
+                            fontSize: '10px'
+                          }}
+                          title="Remover item"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 

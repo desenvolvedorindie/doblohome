@@ -48,7 +48,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
   const [assembledTab, setAssembledTab] = useState<AssembledLeftTab>('all');
   const [cuttingTab, setCuttingTab] = useState<CuttingTabId>('cutting_plan');
 
-  if (viewMode === 'electrical_planar' || viewMode === 'hydraulic_planar' || viewMode === 'weights') {
+  if (viewMode === 'electrical_planar' || viewMode === 'hydraulic_planar' || viewMode === 'weights' || viewMode === 'technical_drawing') {
     return null;
   }
 

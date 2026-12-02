@@ -147,37 +147,39 @@ export const B2bModal: React.FC = () => {
             </div>
           </div>
 
-          {/* Slider de Tempo Diário */}
+          {/* Slider de Tempo Diário (Até 24h) */}
           <div style={{ marginBottom: '10px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: 'var(--text-muted)', marginBottom: '4px' }}>
-              <span>0h (Van Parada / Apenas Solar)</span>
-              <span>1h (Urbano)</span>
-              <span>2h (Média Viagem)</span>
-              <span>4h (Estrada)</span>
-              <span>8h (Expedição)</span>
+              <span>0h (Van Parada)</span>
+              <span>2h (Urbano)</span>
+              <span>6h (Viagem)</span>
+              <span>12h (Turno)</span>
+              <span>24h (Non-Stop)</span>
             </div>
             <input
               type="range"
               min="0"
-              max="8"
-              step="0.25"
+              max="24"
+              step="0.5"
               value={b2bCharger.engineHoursPerDay}
               onChange={(e) => setB2BEngineHours(parseFloat(e.target.value))}
               style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer', height: '6px' }}
             />
           </div>
 
-          {/* Botões Pré-definidos (Presets Rápidos) */}
+          {/* Botões Pré-definidos (Presets Rápidos até 24h) */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '14px' }}>
             {[
               { label: '🅿️ 0h (Estacionado)', val: 0 },
               { label: '30 min (0.5h)', val: 0.5 },
               { label: '1 hora', val: 1.0 },
-              { label: '1.5 hora', val: 1.5 },
               { label: '2 horas', val: 2.0 },
-              { label: '3 horas', val: 3.0 },
               { label: '4 horas', val: 4.0 },
-              { label: '6 horas', val: 6.0 }
+              { label: '6 horas', val: 6.0 },
+              { label: '8 horas (Expedição)', val: 8.0 },
+              { label: '12 horas (Longo Curso)', val: 12.0 },
+              { label: '16 horas', val: 16.0 },
+              { label: '24 horas (Non-Stop)', val: 24.0 }
             ].map(preset => (
               <button
                 key={preset.val}

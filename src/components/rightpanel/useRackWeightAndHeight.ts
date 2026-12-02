@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useSolar } from '../../context/SolarContext';
+import { SolarTrayBuilder } from '../../three/SolarTrayBuilder';
 
 export function useRackWeightAndHeight() {
   const {
     structureMaterial,
     metalonThickness40,
     metalonThickness30,
+    slideRailType,
     stackLevels,
     energyStats,
     activePanelPreset,
@@ -13,6 +15,7 @@ export function useRackWeightAndHeight() {
     cargoBox,
     activeCargoBoxPreset,
     awning,
+    level1,
     level2,
   } = useSolar();
 
@@ -47,8 +50,10 @@ export function useRackWeightAndHeight() {
     const nominalTraysWeight = stackLevels * (isSteel ? 5.2 : isAluTube ? 1.2 : 2.3);
     const traysWeight = +(nominalTraysWeight * k30).toFixed(1);
 
-    // Trilhos de alumínio para janela de correr + roldanas de nylon com rolamento blindado
-    const slidesWeight = Math.max(0, stackLevels - 1) * 0.8;
+    // Trilhos de alumínio para janela de correr (+0.8kg), 3 parafusos guia (+1.2kg) ou corrediças telescópicas heavy duty (+7.5kg)
+    const slidesWeight = Math.max(0, stackLevels - 1) * (
+      slideRailType === 'heavy_duty' ? 7.5 : slideRailType === 'three_bolts' ? 1.2 : 0.8
+    );
     const structureWeight = +(baseWeight + traysWeight + slidesWeight).toFixed(1);
 
     // 2. Placas Fotovoltaicas
@@ -141,6 +146,7 @@ export function useRackWeightAndHeight() {
     structureMaterial,
     metalonThickness40,
     metalonThickness30,
+    slideRailType,
     stackLevels,
     energyStats.panelCount,
     activePanelPreset,
@@ -170,7 +176,8 @@ export function useRackWeightAndHeight() {
     }
 
     const isL2Fixed = !level2?.direction || level2.direction === 'fixed' || (level2 as any).slideDirection === 'fixed';
-    const solarTraysH_Mm = stackLevels === 2 ? (isL2Fixed ? 45 : 75) : 30;
+    const subLevelsH_Mm = Boolean(level1?.subLevels) ? 38 : 0;
+    const solarTraysH_Mm = (stackLevels === 2 ? (isL2Fixed ? 45 : 75) : 30) + subLevelsH_Mm;
     const panelThicknessMm = Math.round((activePanelPreset?.thickness ?? 0.003) * 1000);
 
     const totalRackHeightMm = baseProfileMm + cargoBoxH_Mm + clearanceHingesMm + verticalLiftMm + solarTraysH_Mm + panelThicknessMm;
@@ -218,9 +225,75 @@ export function useRackWeightAndHeight() {
     cargoBox.isTelescopic,
     stackLevels,
     activePanelPreset?.thickness,
+    level1?.subLevels,
     level2,
     level2?.direction,
     (level2 as any)?.slideDirection
+  ]);
+
+  // --- ESTIMATIVA DE LARGURA DO RACK & PLACAS vs LIMITE DA CARROCERIA (FIAT DOBLÒ) ---
+  const rackWidthStats = useMemo(() => {
+    const pSpecs = activePanelPreset ?? { width: 0.59, length: 0.875, thickness: 0.003 };
+    const dimsL1 = SolarTrayBuilder.calculateTrayDimensions(level1.panels, level1.orientation, pSpecs);
+    const dimsL2 = stackLevels === 2
+      ? SolarTrayBuilder.calculateTrayDimensions(level2.panels, level2.orientation, pSpecs)
+      : dimsL1;
+
+    const trayWidthL1Mm = Math.round(dimsL1.trayWidth * 1000);
+    const trayWidthL2Mm = stackLevels === 2 ? Math.round(dimsL2.trayWidth * 1000) : 0;
+    const maxSolarWidthMm = Math.max(trayWidthL1Mm, trayWidthL2Mm);
+
+    // Folga lateral para gavetas e trilhos de correr (24mm de cada lado + folga interna)
+    const neededRackWidthMm = maxSolarWidthMm > 1300 ? maxSolarWidthMm + 60 : 1400;
+    const rackWidthMm = cargoBox.enabled && cargoBox.width ? cargoBox.width : Math.max(1400, neededRackWidthMm);
+
+    const effectiveWidthMm = Math.max(maxSolarWidthMm, rackWidthMm);
+    const effectiveWidthM = +(effectiveWidthMm / 1000).toFixed(3);
+    const effectiveWidthCm = +(effectiveWidthMm / 10).toFixed(1);
+
+    // Limite máximo da carroceria da Fiat Doblò (sem retrovisores - CONTRAN Res. 349/2010): 1.72 m (1720 mm)
+    const limitVehicleWidthMm = 1720;
+    const limitVehicleWidthM = 1.72;
+    const limitVehicleWidthCm = 172.0;
+
+    const diffMm = effectiveWidthMm - limitVehicleWidthMm;
+    const diffCm = +(diffMm / 10).toFixed(1);
+    const pctOfLimit = Math.round((effectiveWidthMm / limitVehicleWidthMm) * 100);
+    const isAboveLimit = effectiveWidthMm > limitVehicleWidthMm;
+    const pctAbove = isAboveLimit ? Math.round(((effectiveWidthMm - limitVehicleWidthMm) / limitVehicleWidthMm) * 100) : 0;
+
+    // Folga lateral até a borda da lataria em cada lado
+    const marginSideMm = Math.max(0, Math.round((limitVehicleWidthMm - effectiveWidthMm) / 2));
+    const marginSideCm = +(marginSideMm / 10).toFixed(1);
+
+    return {
+      trayWidthL1Mm,
+      trayWidthL2Mm,
+      maxSolarWidthMm,
+      rackWidthMm,
+      effectiveWidthMm,
+      effectiveWidthM,
+      effectiveWidthCm,
+      limitVehicleWidthMm,
+      limitVehicleWidthM,
+      limitVehicleWidthCm,
+      diffMm,
+      diffCm,
+      pctOfLimit,
+      isAboveLimit,
+      pctAbove,
+      marginSideMm,
+      marginSideCm
+    };
+  }, [
+    level1.panels,
+    level1.orientation,
+    level2.panels,
+    level2.orientation,
+    stackLevels,
+    activePanelPreset,
+    cargoBox.enabled,
+    cargoBox.width
   ]);
 
   return {
@@ -230,5 +303,6 @@ export function useRackWeightAndHeight() {
     setShowWeightDetails,
     rackWeightStats,
     rackHeightStats,
+    rackWidthStats,
   };
 }

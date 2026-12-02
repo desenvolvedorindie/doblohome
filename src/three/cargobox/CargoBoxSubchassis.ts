@@ -4,6 +4,7 @@ import { AluminumExtrusionFactory } from '../AluminumExtrusion';
 import { MetalonTubeFactory } from '../MetalonTube';
 import { StructureMaterial, AluminumColor, SteelProfileUnit, getSteelProfileSpec, getMetalonGauge } from '../../types';
 import { CargoBoxHardware } from './CargoBoxHardware';
+import { UClampBracketBuilder } from '../UClampBracket';
 
 export interface SubchassisBuildParams {
   boxL: number;
@@ -138,10 +139,11 @@ export class CargoBoxSubchassis {
       label: 'Travessa do Subchassi (Dianteira)'
     });
 
-    // 2 travessas dedicadas de apoio ao baú (dianteira e traseira da cuba do baú, onde prendem os U-Bolts)
-    // Inteiriças de ponta a ponta: o cano de água apoia-se acima delas sem cortar as barras
-    const zBoxFront = Math.min(zPipeClearFront - pSize / 2, boxCenterZ + safeSupportHalfFront);
-    const zBoxRear = Math.max(zPipeClearRear + pSize / 2, boxCenterZ - safeSupportHalfRear);
+    // 2 travessas dedicadas de apoio ao baú e fixação nas presilhas do teto da van
+    // Alinhadas exatamente com as presilhas em U (1,00m entre eixos: zCenter ± sapataOffsetZ)
+    const sapataOffsetZ = 0.50; // Presilhas aproximadas do centro (distância longitudinal de 1,00m entre eixos)
+    const zBoxFront = zCenter + sapataOffsetZ;
+    const zBoxRear = zCenter - sapataOffsetZ;
 
     crossbarsConfig.push({
       z: zBoxFront,
@@ -172,21 +174,25 @@ export class CargoBoxSubchassis {
       targetGroup.add(cross);
     });
 
-    // 3. Sapatas de ancoragem
+    // 3. Presilhas em U com 2 Parafusos de fixação nas longarinas do teto da Doblò (110cm entre centros: ±0.55m)
+    // Alinhadas exatamente sob as travessas do subchassi em zBoxFront e zBoxRear
     const riserH = 0.06;
-    const riserGeo = new THREE.BoxGeometry(0.05, riserH, 0.08);
     const riserY = yBase - pSize / 2 - riserH / 2;
+    const longarinaX = 0.55;
     const risersPos = [
-      [-width / 2 + pSize / 2, riserY, zCenter + 0.85],
-      [width / 2 - pSize / 2, riserY, zCenter + 0.85],
-      [-width / 2 + pSize / 2, riserY, zCenter - 0.85],
-      [width / 2 - pSize / 2, riserY, zCenter - 0.85]
+      [-longarinaX, riserY, zBoxFront],
+      [longarinaX, riserY, zBoxFront],
+      [-longarinaX, riserY, zBoxRear],
+      [longarinaX, riserY, zBoxRear]
     ];
     risersPos.forEach((p, idx) => {
-      const riser = new THREE.Mesh(riserGeo, frameMat);
-      riser.position.set(p[0], p[1], p[2]);
-      riser.userData = { isBar: true, barLength: 0.08, barLabel: `Sapata do Subchassi Base (#${idx + 1})`, profileSpec: 'Sapata de Ancoragem 50x60x80mm' };
-      targetGroup.add(riser);
+      const clamp = UClampBracketBuilder.create({
+        label: `Presilha em U / Sapata com 2 Parafusos (Subchassi Base #${idx + 1})`,
+        profileSpec: 'Presilha em U c/ 2 Parafusos M8 e Porcas Travantes',
+        isSubchassis: true
+      });
+      clamp.position.set(p[0], p[1], p[2]);
+      targetGroup.add(clamp);
     });
 
     // 4. Torres Verticais de Sustentação
@@ -212,19 +218,55 @@ export class CargoBoxSubchassis {
     const collarMat = mats.telescopicBracket || mats.weldedSteelMetalon;
     const pinHoleMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
 
-    const maxTowerHalf = (length / 2) - pSize;
-    const towerHalfZ = Math.min(maxTowerHalf, boxL / 2 + 0.14);
-    // As torres fixas de sustentação ficam nas longarinas externas (fora da área central dos canos de PVC)
-    // e avançam para a frente até a altura das sapatas dianteiras de ancoragem (zCenter + 0.85m),
-    // garantindo apoio rígido, firme e direto sobre os pontos de fixação do teto do veículo.
-    const frontTowerZ = Math.min(zInnerFront - pSize / 2, Math.min(boxCenterZ + towerHalfZ, zCenter + 0.85));
+    // As torres fixas de sustentação ficam nas longarinas externas (fora da área central dos canos de PVC).
+    // A torre dianteira posiciona-se no canto mais frontal possível (alinhada à travessa dianteira de extremidade zFrontCross).
+    const frontTowerZ = zFrontCross;
     const rearTowerZ = Math.max(zInnerRear + pSize / 2, isRear ? (zPipeClearRear + pSize / 2) : (boxCenterZ - (boxL / 2 + 0.12)));
     const towerZCoords = [rearTowerZ, frontTowerZ];
 
     const buildTower = (xPos: number, zPos: number, roleLabel: string, outwardSign: number, destGroup: THREE.Group = targetGroup) => {
+      const isTiltingFoot = roleLabel.includes('Apoio') || roleLabel.includes('Basculante');
+      const rubberThick = isTiltingFoot ? 0.008 : 0; // 8mm de borracha vulcanizada amortecedora
+
+      if (isTiltingFoot) {
+        // Sapata de Borracha Vulcanizada Anti-Vibração no pé do basculante
+        const rubberSize = pSize + 0.004; // 44mm (aba protetora 2mm em cada lado do perfil 40x40)
+        const rubberMat = mats.tireRubber || mats.blackPlastic || new THREE.MeshStandardMaterial({
+          color: 0x18181b,
+          roughness: 0.90,
+          metalness: 0.10
+        });
+
+        // Bloco amortecedor de borracha
+        const rubberFoot = new THREE.Mesh(
+          new THREE.BoxGeometry(rubberSize, rubberThick, rubberSize),
+          rubberMat
+        );
+        rubberFoot.position.set(xPos, towerBottomY + rubberThick / 2, zPos);
+        rubberFoot.castShadow = true;
+        rubberFoot.userData = {
+          isHardware: true,
+          isRubberFoot: true,
+          barLabel: `Sapata de Borracha do Pé do Basculante (${roleLabel})`,
+          profileSpec: 'Sapata de Borracha EPDM 44×44×8mm Anti-Vibração e Amortecimento'
+        };
+        destGroup.add(rubberFoot);
+
+        // Inserto / parafuso central de fixação inox
+        const screwMat = mats.allenScrew || mats.stainlessHinge || mats.aluminumProfileSilver;
+        const rubberCore = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.006, 0.006, rubberThick + 0.001, 16),
+          screwMat
+        );
+        rubberCore.position.set(xPos, towerBottomY + rubberThick / 2, zPos);
+        destGroup.add(rubberCore);
+      }
+
+      const effectiveBottomY = towerBottomY + rubberThick;
+
       if (!isTelescopic) {
-        const fixedTowerH = Math.max(0.05, towerTopY - towerBottomY);
-        const fixedTowerCenterY = (towerBottomY + towerTopY) / 2;
+        const fixedTowerH = Math.max(0.05, towerTopY - effectiveBottomY);
+        const fixedTowerCenterY = (effectiveBottomY + towerTopY) / 2;
         const fixedTower = isTSlot
           ? AluminumExtrusionFactory.createProfileMesh(fixedTowerH, frameMat, { axis: 'y', size: 0.040 })
           : MetalonTubeFactory.createTubeMesh(fixedTowerH, frameMat, { axis: 'y', size: pSize, thickness: thickness40M });
@@ -237,19 +279,27 @@ export class CargoBoxSubchassis {
           profileSpec: profileSpec40
         };
         destGroup.add(fixedTower);
+
+        // Cap plástico de acabamento no topo da torre fixa
+        const cap40 = MetalonTubeFactory.createMetalonCapMesh(0.040, 0.040, thickness40M, mats.metalonCap || mats.blackPlastic, { centered: false });
+        cap40.rotation.x = -Math.PI / 2;
+        cap40.position.set(xPos, towerTopY, zPos);
+        destGroup.add(cap40);
         return;
       }
 
       // Camisa Inferior
+      const sleeveH = Math.max(0.05, baseSleeveH - rubberThick);
+      const sleeveCenterY = effectiveBottomY + sleeveH / 2;
       const lowerTower = isTSlot
-        ? AluminumExtrusionFactory.createProfileMesh(baseSleeveH, frameMat, { axis: 'y', size: 0.040 })
-        : MetalonTubeFactory.createTubeMesh(baseSleeveH, frameMat, { axis: 'y', size: pSize, thickness: thickness40M });
-      lowerTower.position.set(xPos, baseSleeveCenterY, zPos);
+        ? AluminumExtrusionFactory.createProfileMesh(sleeveH, frameMat, { axis: 'y', size: 0.040 })
+        : MetalonTubeFactory.createTubeMesh(sleeveH, frameMat, { axis: 'y', size: pSize, thickness: thickness40M });
+      lowerTower.position.set(xPos, sleeveCenterY, zPos);
       lowerTower.castShadow = true;
       lowerTower.userData = {
         isBar: true,
         isTelescopicRail: true,
-        barLength: baseSleeveH,
+        barLength: sleeveH,
         barLabel: `Torre Base Fixa (${roleLabel})`,
         profileSpec: profileSpec40
       };
@@ -269,6 +319,12 @@ export class CargoBoxSubchassis {
         profileSpec: profileSpec30
       };
       destGroup.add(upperSlide);
+
+      // Cap plástico de proteção e acabamento no topo da coluna da torre de sustentação
+      const cap30 = MetalonTubeFactory.createMetalonCapMesh(0.030, 0.030, thickness30M, mats.metalonCap || mats.blackPlastic, { centered: false });
+      cap30.rotation.x = -Math.PI / 2;
+      cap30.position.set(xPos, towerTopY, zPos);
+      destGroup.add(cap30);
 
       // Colar e Pino
       const collar = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.022, 0.046), collarMat);

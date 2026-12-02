@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import * as THREE from 'three';
+import { AwningSystem } from '../src/three/AwningSystem';
 import {
   extractAwningHardwareStats,
   computeAwningLinearBarPlan
@@ -19,8 +21,8 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
     expect(stats.typeLabel).toContain('Asa de Morcego 270°');
     expect(stats.sideLabel).toContain('Passageiro');
 
-    // 1 backbone + 5 braços + 3 postes superiores + 3 postes inferiores = 12 peças de perfil
-    expect(stats.totalProfilePieces).toBe(12);
+    // 1 backbone + 5 braços + 1 poste superior + 1 poste inferior = 8 peças de perfil
+    expect(stats.totalProfilePieces).toBe(8);
 
     // Backbone de 2000mm
     const backbone = stats.profileItems.find((p) => p.key === 'awning_backbone');
@@ -35,20 +37,20 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
     expect(arms!.qty).toBe(5);
     expect(arms!.totalLengthM).toBeCloseTo(11.0, 1);
 
-    // 3 postes superiores de 1150mm
+    // 1 poste central superior de 1150mm
     const upperPoles = stats.profileItems.find((p) => p.key === 'awning_poles_upper');
     expect(upperPoles).toBeDefined();
     expect(upperPoles!.lengthMm).toBe(1150);
-    expect(upperPoles!.qty).toBe(3);
+    expect(upperPoles!.qty).toBe(1);
 
-    // 3 postes inferiores de 1100mm
+    // 1 poste central inferior de 1100mm
     const lowerPoles = stats.profileItems.find((p) => p.key === 'awning_poles_lower');
     expect(lowerPoles).toBeDefined();
     expect(lowerPoles!.lengthMm).toBe(1100);
-    expect(lowerPoles!.qty).toBe(3);
+    expect(lowerPoles!.qty).toBe(1);
 
     // Metragem linear total de perfis: 2.0 + 11.0 + 3.45 + 3.30 = 19.75m
-    expect(stats.totalLinearMeters).toBeCloseTo(19.75, 2);
+    expect(stats.totalLinearMeters).toBeCloseTo(15.25, 2);
 
     // Ferragens separadas: mancal do pivô, terminais, suportes L, parafusos, travas, sapatas, kit ancoragem
     expect(stats.fittings.length).toBeGreaterThanOrEqual(8);
@@ -142,5 +144,302 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
     expect(statsDefault.totalProfilePieces).toBeGreaterThan(0);
     expect(statsDefault.profileItems.length).toBeGreaterThan(0);
     expect(statsDefault.fittings.length).toBeGreaterThan(0);
+  });
+
+  it('5. Barras do Toldo Asa de Morcego devem respeitar folga para a bag do toldo e estrutura (estojo 1750mm, barras 1700mm)', () => {
+    const stats = extractAwningHardwareStats({
+      enabled: true,
+      type: 'batwing_270',
+      side: 'passenger',
+      lengthMm: 1750,
+      extensionMm: 1700
+    });
+
+    const backbone = stats.profileItems.find((p) => p.key === 'awning_backbone');
+    expect(backbone?.lengthMm).toBe(1750);
+
+    const arms = stats.profileItems.find((p) => p.key === 'awning_radial_arms');
+    expect(arms?.lengthMm).toBe(1700);
+    expect(arms?.qty).toBe(5);
+  });
+
+  it('6. Braço traseiro do Toldo Asa de Morcego deve ser perfeitamente horizontal e rente à travessa traseira sem ângulo', () => {
+    const awning = new AwningSystem(
+      {
+        enabled: true,
+        type: 'batwing_270',
+        side: 'passenger',
+        lengthMm: 1750,
+        extensionMm: 1700,
+        isOpen: true,
+        openProgress: 1.0,
+        fabricColor: '#c2b280'
+      },
+      2.06,
+      0.40,
+      1.40,
+      1.80
+    );
+
+    const rackRearZ = 0.40 - 1.80 / 2; // -0.50m (face traseira da travessa do rack)
+
+    // Localiza o braço traseiro (mesh com isRearArm)
+    const meshes = awning.group.children[0].children;
+    const rearArm = meshes.find((m: any) => m.userData?.isRearArm);
+
+    expect(rearArm).toBeDefined();
+    // Rigorosamente nivelado (Y constante = caseY, drop = 0, sem inclinação angular)
+    expect(rearArm!.position.y).toBeCloseTo(2.11, 2);
+    expect(rearArm!.rotation.x).toBe(0);
+    expect(rearArm!.rotation.y).toBe(0);
+    expect(rearArm!.rotation.z).toBe(0);
+
+    // Rente à travessa traseira com folga precisa de 3mm
+    const armRadius = rearArm!.geometry?.parameters?.radiusTop ?? 0.012;
+    const armFrontZ = rearArm!.position.z + armRadius;
+    expect(Math.abs(armFrontZ - rackRearZ)).toBeCloseTo(0.003, 3);
+  });
+
+  it('7. Abertura progressiva do toldo via slider: postes só aparecem no final (>= 95%)', () => {
+    // A 50% de abertura: braços desdobrando, postes guardados
+    const awningHalf = new AwningSystem(
+      {
+        enabled: true,
+        type: 'batwing_270',
+        side: 'passenger',
+        lengthMm: 1750,
+        extensionMm: 1700,
+        isOpen: true,
+        openProgress: 0.50,
+        fabricColor: '#c2b280'
+      },
+      2.06,
+      0.40,
+      1.40,
+      1.80
+    );
+
+    const meshesHalf = awningHalf.group.children[0].children;
+    // Postes têm CylinderGeometry com radius ~0.014
+    const polesHalf = meshesHalf.filter((m: any) => {
+      return m.geometry?.type === 'CylinderGeometry' && m.geometry.parameters?.radiusTop === 0.014;
+    });
+    expect(polesHalf.length).toBe(0); // Sem postes no solo a 50%
+
+    // A 100% de abertura: postes colocados no solo
+    const awningFull = new AwningSystem(
+      {
+        enabled: true,
+        type: 'batwing_270',
+        side: 'passenger',
+        lengthMm: 1750,
+        extensionMm: 1700,
+        isOpen: true,
+        openProgress: 1.0,
+        fabricColor: '#c2b280'
+      },
+      2.06,
+      0.40,
+      1.40,
+      1.80
+    );
+
+    const meshesFull = awningFull.group.children[0].children;
+    const polesFull = meshesFull.filter((m: any) => {
+      return m.geometry?.type === 'CylinderGeometry' && m.geometry.parameters?.radiusTop === 0.014;
+    });
+    expect(polesFull.length).toBe(1); // 1 poste central colocado no solo a 100%
+  });
+
+  it('8. Toldo Reto deve suportar montagem atrás, passageiro e motorista com largura da bolsa e profundidade', () => {
+    // 8.1 Montagem Atrás (Traseira)
+    const awningRear = new AwningSystem(
+      {
+        enabled: true,
+        type: 'rear',
+        side: 'rear',
+        lengthMm: 1400,
+        extensionMm: 1400,
+        isOpen: true,
+        openProgress: 1.0,
+        fabricColor: '#c2b280'
+      },
+      2.06,
+      0.40,
+      1.40,
+      1.80
+    );
+    const meshesRear = awningRear.group.children[0].children;
+    const caseRear = meshesRear.find((m: any) => m.userData?.isAwning);
+    expect(caseRear).toBeDefined();
+    // Estojo atrás centrado em X=0 e em Z = rackRearZ - 0.045 (-0.545)
+    expect(caseRear!.position.x).toBeCloseTo(0, 2);
+    expect(caseRear!.position.z).toBeCloseTo(-0.545, 2);
+
+    // 8.2 Montagem Lado Passageiro (Direita, -X)
+    const awningPass = new AwningSystem(
+      {
+        enabled: true,
+        type: 'rear',
+        side: 'passenger',
+        lengthMm: 1800,
+        extensionMm: 1800,
+        isOpen: true,
+        openProgress: 1.0,
+        fabricColor: '#c2b280'
+      },
+      2.06,
+      0.40,
+      1.40,
+      1.80
+    );
+    const meshesPass = awningPass.group.children[0].children;
+    const casePass = meshesPass.find((m: any) => m.userData?.isAwning);
+    expect(casePass).toBeDefined();
+    // Estojo no lado passageiro em X = -halfRackW - 0.045 (-0.745)
+    expect(casePass!.position.x).toBeCloseTo(-0.745, 2);
+    expect(casePass!.position.z).toBeCloseTo(0.40, 2);
+
+    // 8.3 Montagem Lado Motorista (Esquerda, +X)
+    const awningDriver = new AwningSystem(
+      {
+        enabled: true,
+        type: 'rear',
+        side: 'driver',
+        lengthMm: 1800,
+        extensionMm: 1800,
+        isOpen: true,
+        openProgress: 1.0,
+        fabricColor: '#c2b280'
+      },
+      2.06,
+      0.40,
+      1.40,
+      1.80
+    );
+    const meshesDriver = awningDriver.group.children[0].children;
+    const caseDriver = meshesDriver.find((m: any) => m.userData?.isAwning);
+    expect(caseDriver).toBeDefined();
+    // Estojo no lado motorista em X = +halfRackW + 0.045 (+0.745)
+    expect(caseDriver!.position.x).toBeCloseTo(0.745, 2);
+    expect(caseDriver!.position.z).toBeCloseTo(0.40, 2);
+  });
+
+  it('9. Deve calcular com precisão o plano de corte de tecido 2D da lona com margens de bainha (+80mm)', () => {
+    // 9.1 Toldo Retangular Traseiro (largura 1400mm, profundidade travada em 1400mm)
+    const statsRear = extractAwningHardwareStats({
+      enabled: true,
+      type: 'rear',
+      side: 'rear',
+      lengthMm: 1400,
+      extensionMm: 1400
+    });
+
+    expect(statsRear.fabricCut).toBeDefined();
+    expect(statsRear.fabricCut.patternType).toBe('single_rectangular');
+    expect(statsRear.fabricCut.finishedWidthMm).toBe(1400);
+    expect(statsRear.fabricCut.finishedLengthMm).toBe(1400); // Profundidade igual à largura
+    expect(statsRear.fabricCut.cutWidthMm).toBe(1480); // 1400 + 80mm de bainha dupla
+    expect(statsRear.fabricCut.cutLengthMm).toBe(1480); // 1400 + 80mm de bainha dupla
+    expect(statsRear.fabricCut.hemmingMarginMm).toBe(40);
+    expect(statsRear.fabricCut.eyeletsQty).toBe(4);
+    expect(statsRear.fabricCut.reinforcementPatchesQty).toBe(4);
+    expect(statsRear.fabricCut.netAreaM2).toBeCloseTo(1.96, 2);
+    expect(statsRear.fabricCut.grossAreaM2).toBeCloseTo(2.19, 2);
+
+    // O painel cortado da lona deve constar também na lista de ferragens/acessórios
+    const fabricFittingRear = statsRear.fittings.find(f => f.key === 'awning_cut_fabric_panel');
+    expect(fabricFittingRear).toBeDefined();
+    expect(fabricFittingRear!.spec).toContain('1480×1480mm');
+
+    // 9.2 Toldo Asa de Morcego 270° (5 gomos radiais)
+    const statsBatwing = extractAwningHardwareStats({
+      enabled: true,
+      type: 'batwing_270',
+      side: 'passenger',
+      lengthMm: 1750,
+      extensionMm: 1700
+    });
+
+    expect(statsBatwing.fabricCut).toBeDefined();
+    expect(statsBatwing.fabricCut.patternType).toBe('batwing_sectors');
+    expect(statsBatwing.fabricCut.sectorCount).toBe(5);
+    expect(statsBatwing.fabricCut.sectorAngleDeg).toBe(54);
+    expect(statsBatwing.fabricCut.cutLengthMm).toBe(1780); // 1700 + 80mm
+    expect(statsBatwing.fabricCut.finishedLengthMm).toBe(1700);
+    expect(statsBatwing.fabricCut.eyeletsQty).toBe(8);
+    expect(statsBatwing.fabricCut.reinforcementPatchesQty).toBe(6);
+
+    const fabricFittingBatwing = statsBatwing.fittings.find(f => f.key === 'awning_cut_fabric_panel');
+    expect(fabricFittingBatwing).toBeDefined();
+    expect(fabricFittingBatwing!.label).toContain('5 Gomos Radiais');
+    // 9.3 Toldo Asa de Morcego 270° com corte inteiro contínuo (peça única monobloco)
+    const statsContinuous = extractAwningHardwareStats({
+      enabled: true,
+      type: 'batwing_270',
+      side: 'passenger',
+      lengthMm: 1750,
+      extensionMm: 1700,
+      fabricPattern: 'continuous'
+    });
+
+    expect(statsContinuous.fabricCut).toBeDefined();
+    expect(statsContinuous.fabricCut.patternType).toBe('continuous');
+    expect(statsContinuous.fabricCut.sectorCount).toBe(1);
+    expect(statsContinuous.fabricCut.sectorAngleDeg).toBe(270);
+    expect(statsContinuous.fabricCut.cutLengthMm).toBe(1780); // 1700 + 80mm
+    expect(statsContinuous.fabricCut.finishedLengthMm).toBe(1700);
+    expect(statsContinuous.fabricCut.eyeletsQty).toBe(8);
+    expect(statsContinuous.fabricCut.reinforcementPatchesQty).toBe(6);
+
+    const fabricFittingContinuous = statsContinuous.fittings.find(f => f.key === 'awning_cut_fabric_panel');
+    expect(fabricFittingContinuous).toBeDefined();
+    expect(fabricFittingContinuous!.label).toContain('Peça Única Contínua');
+
+    // 9.4 Folha 02 do Desenho Técnico deve ter molde contínuo com 5 marcações radiais de passadeiras
+    expect(statsContinuous.fabricCut.hemmingInstructions).toContain('5 fitas passadeiras/túneis');
+    expect(statsContinuous.fabricCut.cuttingNotes).toContain('270° (Monobloco sem emendas radiais)');
+  });
+
+  it('10. BarsLineupCollector e BarsLineupBuilder devem renderizar o leque em formato HEXAGONAL para o Toldo 270°', async () => {
+    const { BarsLineupCollector } = await import('../src/three/scene/BarsLineupCollector');
+    const { BarsLineupBuilder } = await import('../src/three/scene/BarsLineupBuilder');
+
+    const mockSolarSystem = {
+      group: new THREE.Group(),
+      awningConfig: {
+        enabled: true,
+        type: 'batwing_270',
+        side: 'passenger',
+        lengthMm: 1750,
+        extensionMm: 1700,
+        fabricPattern: 'continuous'
+      },
+      awningSystem: { group: new THREE.Group() },
+      stackLevels: 1
+    };
+    const mockInternalBoxesBuilder = {
+      group: new THREE.Group()
+    };
+
+    const collected = BarsLineupCollector.collect(mockSolarSystem, mockInternalBoxesBuilder);
+    const fabricRow = collected.sortedAwningRows.find((r) => r.key === 'awning_fabric_row');
+    expect(fabricRow).toBeDefined();
+    expect(fabricRow!.title).toContain('LEQUE HEXAGONAL 270°');
+
+    const hexItem = fabricRow!.items.find((i) => i.isHexFan);
+    expect(hexItem).toBeDefined();
+    expect(hexItem!.name).toContain('Hexagonal');
+
+    // Constrói na cena 3D do BarsLineupBuilder
+    const lineupGroup = new THREE.Group();
+    const total = BarsLineupBuilder.build(lineupGroup, mockSolarSystem, mockInternalBoxesBuilder, 'awning');
+    expect(total).toBeGreaterThan(0);
+
+    // Deve conter o objeto do leque hexagonal com userData devidamente preenchido
+    const hexFanObj = lineupGroup.children.find((c: any) => c.userData?.name?.includes('Hexagonal'));
+    expect(hexFanObj).toBeDefined();
+    expect(hexFanObj!.userData.isFabric).toBe(true);
+    expect(hexFanObj!.userData.purpose).toContain('hexagonal');
   });
 });

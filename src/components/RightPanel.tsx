@@ -49,7 +49,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   const [widths, setWidths] = useState(DEFAULT_WIDTHS);
   const [assembledTab, setAssembledTab] = useState<AssembledRightTab>('all');
 
-  if (viewMode === 'electrical_planar' || viewMode === 'hydraulic_planar' || viewMode === 'weights') {
+  if (viewMode === 'electrical_planar' || viewMode === 'hydraulic_planar' || viewMode === 'weights' || viewMode === 'technical_drawing') {
     return null;
   }
 

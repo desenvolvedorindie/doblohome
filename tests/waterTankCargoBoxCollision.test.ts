@@ -312,6 +312,16 @@ describe('Reorganização Estrutural e Prevenção de Colisão entre Canos d\'Á
       });
       expect(latchUpperTower).not.toBeNull();
 
+      // Sapata de borracha vulcanizada nos pés de apoio do basculante
+      let rubberFeetCount = 0;
+      cargoBox.hingeUpperLeavesGroup.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (mesh.isMesh && (mesh.userData?.isRubberFoot || mesh.userData?.barLabel?.includes('Sapata de Borracha'))) {
+          rubberFeetCount++;
+        }
+      });
+      expect(rubberFeetCount).toBeGreaterThanOrEqual(2); // Pelo menos 2 sapatas de borracha (dianteira e traseira)
+
       // 2. Testa basculado ao máximo (65°)
       cargoBox.setTiltAngle(65);
       targetGroup.updateMatrixWorld(true);

@@ -14,6 +14,9 @@ import {
   PortaPottiPreset,
   StovePreset,
   StructureMaterial,
+  SlideRailType,
+  RackJointType,
+  AwningSide,
 } from '../types';
 
 export type WeightCategory = 'roof' | 'furniture' | 'electrical' | 'appliances' | 'water';
@@ -31,6 +34,45 @@ export interface InstalledWeightItem {
   isOptionalOrVariable?: boolean;
   notes?: string;
   icon?: string;
+  coords?: { x: number; y: number; z: number }; // Coordenadas aproximadas no veículo (em metros)
+}
+
+export interface CenterOfGravityInfo {
+  // Posição do CG da Carga Adicionada (m e mm)
+  payloadCg: {
+    xMm: number; // Lateral: - para esquerda (motorista), + para direita (passageiro)
+    yMm: number; // Altura a partir do solo
+    zMm: number; // Longitudinal: + para dianteira, - para traseira
+    xM: number;
+    yM: number;
+    zM: number;
+  };
+  // Posição do CG Combinado (Veículo Base 1250kg + Carga Adicionada)
+  combinedCg: {
+    xMm: number;
+    yMm: number;
+    zMm: number;
+    xM: number;
+    yM: number;
+    zM: number;
+  };
+  // Distribuição de carga nos eixos (Veículo total)
+  frontAxlePct: number;
+  rearAxlePct: number;
+  frontAxleKg: number;
+  rearAxleKg: number;
+  // Distribuição lateral (Veículo total)
+  leftSidePct: number;
+  rightSidePct: number;
+  leftSideKg: number;
+  rightSideKg: number;
+  // Fator de estabilidade estática e ângulo de tombamento (SSF - Static Stability Factor)
+  staticStabilityFactor: number;
+  rolloverAngleDeg: number;
+  // Classificação geral de estabilidade
+  stabilityRating: 'excellent' | 'good' | 'warning' | 'critical';
+  stabilityScore: number; // 0 a 100
+  stabilityMessage: string;
 }
 
 export interface WeightBalanceSummary {
@@ -56,9 +98,16 @@ export interface WeightBalanceSummary {
   roofStaticLimitKg: number;  // 300 kg (acampamento parado)
   roofDynamicUsagePct: number;
 
+  // Carga e Itens no Baú de Teto
+  cargoBoxItemsWeightKg: number;
+  cargoBoxMaxLoadKg: number;
+  isCargoBoxOverloaded: boolean;
+  cargoBoxPayloadUsagePct: number;
+
   // Centro de Gravidade / Distribuição
   roofSharePct: number;
   floorSharePct: number;
+  cg: CenterOfGravityInfo;
 
   isRoofOverloaded: boolean;
   isVehicleOverloaded: boolean;
@@ -68,6 +117,8 @@ export interface WeightCalculatorParams {
   structureMaterial: StructureMaterial;
   metalonThickness40?: number;
   metalonThickness30?: number;
+  slideRailType?: SlideRailType;
+  rackJointType?: RackJointType;
   stackLevels: number;
   panelCount: number;
   activePanelPreset?: SolarPanelPreset | null;
@@ -92,6 +143,8 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     structureMaterial,
     metalonThickness40 = 2.0,
     metalonThickness30 = 1.5,
+    slideRailType = 'window_profile',
+    rackJointType = 'welded',
     stackLevels = 2,
     panelCount = 4,
     activePanelPreset,
@@ -148,23 +201,60 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
   });
 
   // Bandejas retráteis dos leitos solares
+  const isHeavyDuty = slideRailType === 'heavy_duty';
+  const isThreeBolts = slideRailType === 'three_bolts';
   const nominalTrays = stackLevels * (isSteel ? 5.2 : isAluTube ? 1.2 : 2.3);
   const traysWeight = +(nominalTrays * k30).toFixed(1);
-  const guideHardwareWeight = Math.max(0, stackLevels - 1) * 0.8; // Trilhos de alumínio de janela + roldanas de nylon c/ rolamento inox
+  const guideHardwareWeight = isHeavyDuty
+    ? Math.max(0, stackLevels - 1) * 7.5 // Par de Corrediças Telescópicas Heavy Duty industrial de aço (~7.5 kg)
+    : isThreeBolts
+      ? Math.max(0, stackLevels - 1) * 1.5 // 2 Tubos retangulares de alumínio 30×20mm c/ fenda longitudinal + 6 parafusos guia M8 inox c/ teflon (~1.5 kg)
+      : Math.max(0, stackLevels - 1) * 0.8; // Trilhos de alumínio de janela + roldanas de nylon c/ rolamento inox
   const slidingSystemWeight = +(traysWeight + guideHardwareWeight).toFixed(1);
 
   items.push({
     id: 'sliding_trays_slides',
-    name: 'Bandejas Solares & Trilhos de Janela de Correr',
-    specification: `${stackLevels} Níveis retráteis c/ trilhos de alumínio para janela de correr e roldanas de nylon blindadas (sem corrediças metálicas)`,
+    name: isHeavyDuty
+      ? 'Bandejas Solares & Corrediças Telescópicas Heavy Duty'
+      : isThreeBolts
+        ? 'Bandejas Solares & Sistema Deslizante 3 Parafusos Guia'
+        : 'Bandejas Solares & Trilhos de Janela de Correr',
+    specification: isHeavyDuty
+      ? `${stackLevels} Níveis retráteis c/ corrediças telescópicas industriais Heavy Duty em aço laminado zincado (esferas inox, cap. 150kg)`
+      : isThreeBolts
+        ? `${stackLevels} Níveis retráteis c/ tubo retangular alumínio 30×20mm cavado/fenda contínua e 3 parafusos M8 inox (2 anti-tombamento + 1 de trava)`
+        : `${stackLevels} Níveis retráteis c/ trilhos de alumínio para janela de correr e roldanas de nylon blindadas (sem corrediças metálicas)`,
     category: 'roof',
     categoryLabel: 'Teto & Estrutura',
     location: 'Rack de Teto',
     quantity: 1,
     unitWeightKg: slidingSystemWeight,
     totalWeightKg: slidingSystemWeight,
-    icon: '🪟',
+    icon: isHeavyDuty ? '🗄️' : isThreeBolts ? '🔩' : '🪟',
   });
+
+  // Junções por Cantoneiras de Alumínio e Parafusos Inox
+  if (rackJointType === 'aluminum_corner_bracket') {
+    const brackets40Count = 4 + 4 * 2 + (cargoBox.enabled ? 4 + 4 : 0);
+    const isSelfFramed = Boolean(isThreeBolts && activePanelPreset?.hasAluminumFrame);
+    const brackets30Count = isSelfFramed ? 0 : stackLevels * 4 + 4;
+    const totalBrackets = brackets40Count + brackets30Count;
+    const totalScrews = totalBrackets * 4;
+    const bracketsWeight = +(brackets40Count * 0.045 + brackets30Count * 0.025 + totalScrews * 0.005).toFixed(1);
+
+    items.push({
+      id: 'rack_corner_brackets',
+      name: 'Cantoneiras de Alumínio & Parafusos Inox (Junção do Rack)',
+      specification: `${brackets40Count} cantoneiras 40×40mm, ${brackets30Count} cantoneiras 30×30mm e ${totalScrews} parafusos autobrocantes inox`,
+      category: 'roof',
+      categoryLabel: 'Teto & Estrutura',
+      location: 'Rack de Teto',
+      quantity: totalBrackets,
+      unitWeightKg: +(bracketsWeight / Math.max(1, totalBrackets)).toFixed(3),
+      totalWeightKg: bracketsWeight,
+      icon: '📐',
+    });
+  }
 
   // Placas Solares
   const panelUnitKg = activePanelPreset?.weightKg ?? 1.8;
@@ -186,6 +276,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
   });
 
   // Baú de Teto Motobul
+  let cargoBoxItemsWeightKg = 0;
   if (cargoBox.enabled) {
     const cargoWeight = activeCargoBoxPreset?.weightKg ?? (cargoBox.length >= 1800 ? 21.0 : cargoBox.length <= 1500 ? 15.5 : 18.0);
     items.push({
@@ -200,7 +291,31 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
       totalWeightKg: cargoWeight,
       icon: '🧰',
     });
+
+    // Carga / Itens Cadastrados no Baú de Teto
+    if (cargoBox.items && cargoBox.items.length > 0) {
+      cargoBox.items.forEach((cItem) => {
+        const itemQty = cItem.quantity && cItem.quantity > 0 ? cItem.quantity : 1;
+        const itemTotalKg = +(cItem.weightKg * itemQty).toFixed(2);
+        cargoBoxItemsWeightKg = +(cargoBoxItemsWeightKg + itemTotalKg).toFixed(2);
+        items.push({
+          id: `cargo_box_item_${cItem.id}`,
+          name: `${cItem.name} (no Baú)`,
+          specification: `${itemQty} un × ${cItem.weightKg} kg ${cItem.category ? `• ${cItem.category}` : ''} • Carga Interna do Baú`,
+          category: 'roof',
+          categoryLabel: 'Teto & Estrutura',
+          location: 'Interior do Baú de Teto',
+          quantity: itemQty,
+          unitWeightKg: cItem.weightKg,
+          totalWeightKg: itemTotalKg,
+          icon: '🎒',
+        });
+      });
+    }
   }
+  const cargoBoxMaxLoadKg = activeCargoBoxPreset?.maxLoadKg ?? 50;
+  const isCargoBoxOverloaded = cargoBoxItemsWeightKg > cargoBoxMaxLoadKg;
+  const cargoBoxPayloadUsagePct = cargoBoxMaxLoadKg > 0 ? Math.round((cargoBoxItemsWeightKg / cargoBoxMaxLoadKg) * 100) : 0;
 
   // Toldo Retrátil
   if (awning.enabled) {
@@ -223,7 +338,9 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
   let waterLiters = 0;
   let pipeWeight = 0;
   if (waterTank.enabled) {
-    const pipeRadiusMm = Math.round(waterTank.diameterMm / 2);
+    const diamMm = waterTank.diameterMm || 100;
+    const lenMm = waterTank.lengthMm || 1600;
+    const pipeRadiusMm = Math.round(diamMm / 2);
     const pipeRadiusDm = pipeRadiusMm / 100;
     const pipeRadiusM = pipeRadiusMm / 1000;
     const frameInnerX = 0.70 - 0.04;
@@ -231,15 +348,15 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     const bendR = Math.max(0.06, pipeRadiusM * 1.35);
     const frontPipeSpanM = Math.max(0.20, (pipeOffsetX - bendR) * 2);
     const frontCircuitAddonM = frontPipeSpanM + Math.PI * bendR;
-    const singlePipeLiters = Math.PI * pipeRadiusDm * pipeRadiusDm * (waterTank.lengthMm / 100);
+    const singlePipeLiters = Math.PI * pipeRadiusDm * pipeRadiusDm * (lenMm / 100);
     const frontCircuitLiters = Math.PI * pipeRadiusDm * pipeRadiusDm * (frontCircuitAddonM * 10);
     waterLiters = +(singlePipeLiters * 2 + frontCircuitLiters).toFixed(1);
-    pipeWeight = +(Math.round((waterTank.diameterMm / 100) * 8.5 * 10) / 10).toFixed(1);
+    pipeWeight = +(Math.round((diamMm / 100) * 8.5 * 10) / 10).toFixed(1);
 
     items.push({
       id: 'water_tank_tubes',
       name: 'Reservatório Tubular PVC (Estrutura Seca)',
-      specification: `2× Canos PVC Ø${waterTank.diameterMm}mm × ${waterTank.lengthMm}mm + Curva Frontal`,
+      specification: `2× Canos PVC Ø${diamMm}mm × ${lenMm}mm + Curva Frontal`,
       category: 'water',
       categoryLabel: 'Água & Hidráulica',
       location: 'Laterais do Rack',
@@ -314,6 +431,10 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
           ? 'Bandeja Deslizante'
           : 'Módulo Aberto';
 
+    const boxCenterX = -((internalGrid.widthMm || 1200) / 2000) + ((box.colStart ?? 0) + (box.colSpan || 1) / 2) * colWidthM;
+    const boxCenterZ = 0.20 - ((box.rowStart ?? 0) + (box.rowSpan || 1) / 2) * rowLengthM;
+    const boxCenterY = 0.55 + ((box.heightMm || 400) / 2000);
+
     items.push({
       id: `box_${box.id}`,
       name: `Módulo: ${box.name}`,
@@ -325,7 +446,37 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
       unitWeightKg: boxTotalKg,
       totalWeightKg: boxTotalKg,
       icon: box.type === 'drawer' ? '🗄️' : box.type === 'vertical_lift' ? '🏗️' : '📦',
+      coords: {
+        x: +boxCenterX.toFixed(2),
+        y: +boxCenterY.toFixed(2),
+        z: +boxCenterZ.toFixed(2),
+      },
     });
+
+    // Carga / Itens Guardados dentro do Baú Interno
+    if (box.chestItems && box.chestItems.length > 0) {
+      box.chestItems.forEach((cItem) => {
+        const itemQty = cItem.quantity && cItem.quantity > 0 ? cItem.quantity : 1;
+        const itemTotalKg = +(cItem.weightKg * itemQty).toFixed(2);
+        items.push({
+          id: `chest_item_${box.id}_${cItem.id}`,
+          name: `${cItem.name} (${box.name})`,
+          specification: `${itemQty} un × ${cItem.weightKg} kg ${cItem.category ? `• ${cItem.category}` : ''} • Carga no Baú Interno`,
+          category: 'furniture',
+          categoryLabel: 'Marcenaria & Móveis',
+          location: `Interior: ${box.name}`,
+          quantity: itemQty,
+          unitWeightKg: cItem.weightKg,
+          totalWeightKg: itemTotalKg,
+          icon: '📦',
+          coords: {
+            x: +boxCenterX.toFixed(2),
+            y: +boxCenterY.toFixed(2),
+            z: +boxCenterZ.toFixed(2),
+          },
+        });
+      });
+    }
   });
 
   // Forro de teto ripado (Ceiling)
@@ -565,6 +716,113 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
   const isRoofOverloaded = totalRoofWithWater > roofDynamicLimitKg;
   const isVehicleOverloaded = activeTotalKg > dobloPayloadLimitKg;
 
+  // ==========================================
+  // CÁLCULO DO CENTRO DE GRAVIDADE (CG) E EIXOS
+  // ==========================================
+  // Tara Fiat Doblò Cargo / Passageiro (veículo vazio)
+  const vehicleBaseMassKg = 1250;
+  // CG de fábrica: centrado no eixo X (0 mm), altura Y de 0.62 m do solo,
+  // e Z ligeiramente adiantado (+0.12 m do centro do entre-eixos) devido ao grupo motopropulsor dianteiro.
+  const vehicleBaseCg = { x: 0.0, y: 0.62, z: 0.12 };
+
+  let sumMassX = 0;
+  let sumMassY = 0;
+  let sumMassZ = 0;
+  let validPayloadMass = 0;
+
+  items.forEach((item) => {
+    const coords = item.coords || getItemDefaultCoords(item, awning?.side);
+    item.coords = coords;
+    const m = item.totalWeightKg;
+    sumMassX += m * coords.x;
+    sumMassY += m * coords.y;
+    sumMassZ += m * coords.z;
+    validPayloadMass += m;
+  });
+
+  const payloadX = validPayloadMass > 0 ? +(sumMassX / validPayloadMass).toFixed(3) : 0;
+  const payloadY = validPayloadMass > 0 ? +(sumMassY / validPayloadMass).toFixed(3) : 1.0;
+  const payloadZ = validPayloadMass > 0 ? +(sumMassZ / validPayloadMass).toFixed(3) : -0.4;
+
+  const totalVehicleMassKg = vehicleBaseMassKg + validPayloadMass;
+  const combinedX = +((vehicleBaseMassKg * vehicleBaseCg.x + sumMassX) / totalVehicleMassKg).toFixed(3);
+  const combinedY = +((vehicleBaseMassKg * vehicleBaseCg.y + sumMassY) / totalVehicleMassKg).toFixed(3);
+  const combinedZ = +((vehicleBaseMassKg * vehicleBaseCg.z + sumMassZ) / totalVehicleMassKg).toFixed(3);
+
+  // Parâmetros Veiculares da Doblò
+  const wheelbaseM = 2.566; // Entre-eixos Fiat Doblò (2566 mm)
+  const frontAxleZ = +(wheelbaseM / 2).toFixed(3); // +1.283 m
+  const rearAxleZ = -(wheelbaseM / 2).toFixed(3);  // -1.283 m
+  const trackWidthM = 1.514; // Bitola média Fiat Doblò (1514 mm)
+
+  // Distribuição de carga nos eixos (Longitudinal - Eixo Z)
+  const rearAxleWeightKg = Math.max(0, +(totalVehicleMassKg * ((frontAxleZ - combinedZ) / wheelbaseM)).toFixed(1));
+  const frontAxleWeightKg = Math.max(0, +(totalVehicleMassKg - rearAxleWeightKg).toFixed(1));
+  const frontAxlePct = Math.round((frontAxleWeightKg / totalVehicleMassKg) * 100);
+  const rearAxlePct = 100 - frontAxlePct;
+
+  // Distribuição lateral (Eixo X)
+  const rightSideWeightKg = Math.max(0, +(totalVehicleMassKg * (0.5 + (combinedX / trackWidthM))).toFixed(1));
+  const leftSideWeightKg = Math.max(0, +(totalVehicleMassKg - rightSideWeightKg).toFixed(1));
+  const leftSidePct = Math.round((leftSideWeightKg / totalVehicleMassKg) * 100);
+  const rightSidePct = 100 - leftSidePct;
+
+  // Fator de Estabilidade Estática (SSF) e Ângulo de Tombamento Estático (Rollover Angle)
+  const ssf = +(trackWidthM / (2 * combinedY)).toFixed(2);
+  const rolloverAngleRad = Math.atan(ssf);
+  const rolloverAngleDeg = Math.round((rolloverAngleRad * 180) / Math.PI);
+
+  // Classificação de estabilidade
+  let stabilityRating: 'excellent' | 'good' | 'warning' | 'critical' = 'excellent';
+  let stabilityScore = 95;
+  let stabilityMessage = 'Excelente distribuição de peso: centro de gravidade rebaixado com estabilidade dinâmica exemplar.';
+
+  if (combinedY > 0.85 || roofSharePct > 45 || isRoofOverloaded || isVehicleOverloaded) {
+    stabilityRating = 'critical';
+    stabilityScore = 40;
+    stabilityMessage = 'Alerta de sobrecarga e centro de gravidade excessivamente alto: risco de instabilidade em ventos laterais e curvas.';
+  } else if (combinedY > 0.78 || roofSharePct > 35) {
+    stabilityRating = 'warning';
+    stabilityScore = 65;
+    stabilityMessage = 'Atenção ao peso elevado no teto: reduza a velocidade em curvas fechadas e dias de ventania forte.';
+  } else if (combinedY > 0.72 || roofSharePct > 25) {
+    stabilityRating = 'good';
+    stabilityScore = 82;
+    stabilityMessage = 'Boa estabilidade: distribuição bem equilibrada entre assoalho técnico e teto solar.';
+  }
+
+  const cg: CenterOfGravityInfo = {
+    payloadCg: {
+      xMm: Math.round(payloadX * 1000),
+      yMm: Math.round(payloadY * 1000),
+      zMm: Math.round(payloadZ * 1000),
+      xM: payloadX,
+      yM: payloadY,
+      zM: payloadZ,
+    },
+    combinedCg: {
+      xMm: Math.round(combinedX * 1000),
+      yMm: Math.round(combinedY * 1000),
+      zMm: Math.round(combinedZ * 1000),
+      xM: combinedX,
+      yM: combinedY,
+      zM: combinedZ,
+    },
+    frontAxlePct,
+    rearAxlePct,
+    frontAxleKg: frontAxleWeightKg,
+    rearAxleKg: rearAxleWeightKg,
+    leftSidePct,
+    rightSidePct,
+    leftSideKg: leftSideWeightKg,
+    rightSideKg: rightSideWeightKg,
+    staticStabilityFactor: ssf,
+    rolloverAngleDeg,
+    stabilityRating,
+    stabilityScore,
+    stabilityMessage,
+  };
+
   return {
     items,
     totalDryKg,
@@ -581,9 +839,40 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     roofDynamicLimitKg,
     roofStaticLimitKg,
     roofDynamicUsagePct,
+    cargoBoxItemsWeightKg,
+    cargoBoxMaxLoadKg,
+    isCargoBoxOverloaded,
+    cargoBoxPayloadUsagePct,
     roofSharePct,
     floorSharePct,
+    cg,
     isRoofOverloaded,
     isVehicleOverloaded,
   };
+}
+
+function getItemDefaultCoords(item: InstalledWeightItem, awningSide?: AwningSide): { x: number; y: number; z: number } {
+  if (item.coords) return item.coords;
+  const id = item.id;
+  if (id.startsWith('rack_base')) return { x: 0, y: 1.95, z: -0.10 };
+  if (id.startsWith('solar_')) return { x: 0, y: 2.05, z: -0.05 };
+  if (id.startsWith('cargo_box')) return { x: 0, y: 2.25, z: -0.40 };
+  if (id.startsWith('water_')) return { x: awningSide === 'driver' ? 0.60 : -0.60, y: 1.98, z: -0.15 };
+  if (id.startsWith('awning')) {
+    if (awningSide === 'rear') return { x: 0, y: 1.96, z: -1.35 };
+    return { x: awningSide === 'driver' ? -0.78 : 0.78, y: 1.96, z: -0.20 };
+  }
+  if (id.startsWith('rack_hardware')) return { x: 0, y: 1.92, z: -0.10 };
+  if (id.startsWith('ceiling_')) return { x: 0, y: 1.75, z: -0.50 };
+  if (id.startsWith('lithium_battery')) return { x: -0.38, y: 0.65, z: -0.50 };
+  if (id.startsWith('mppt_')) return { x: -0.45, y: 0.80, z: -0.45 };
+  if (id.startsWith('b2b_')) return { x: -0.45, y: 0.80, z: -0.40 };
+  if (id.startsWith('inverter')) return { x: -0.45, y: 0.85, z: -0.35 };
+  if (id.startsWith('electrical_wiring')) return { x: -0.20, y: 0.70, z: -0.40 };
+  if (id.startsWith('fridge_')) return { x: 0.32, y: 0.75, z: -0.80 };
+  if (id.startsWith('porta_potti')) return { x: -0.15, y: 0.68, z: -0.60 };
+  if (id.startsWith('gas_stove')) return { x: 0.35, y: 0.85, z: -1.45 };
+  if (id.startsWith('water_pump')) return { x: 0.45, y: 0.62, z: -0.70 };
+  if (item.category === 'roof') return { x: 0, y: 2.00, z: -0.10 };
+  return { x: 0, y: 0.70, z: -0.60 };
 }

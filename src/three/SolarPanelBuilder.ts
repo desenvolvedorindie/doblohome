@@ -10,20 +10,34 @@ import { MaterialLibrary } from './Materials';
  * 2. Painéis Flexíveis: Laminado de ETFE, ilhoses metálicos vazados, presilhas mecânicas,
  *    caixa de junção e cabos solares com conectores MC4.
  */
+export interface PanelCorkSides {
+  left?: boolean;
+  right?: boolean;
+  front?: boolean;
+  rear?: boolean;
+}
+
 export class SolarPanelBuilder {
   static createFlexiblePanelMesh(
     width: number,
     length: number,
     thickness: number,
     labelText?: string,
-    panelSpecs?: any
+    panelSpecs?: any,
+    corkSides?: PanelCorkSides
   ): THREE.Group {
     // Se a placa foi solicitada na orientação transversal (width > length),
     // construímos na geometria física original (lado menor em X, lado maior em Z)
     // e rotacionamos o conjunto inteiro em 90° no eixo Y, mantendo o tamanho real das células,
     // molduras/ilhoses e caixa de junção inalterados!
     if (width > length) {
-      const innerPanel = this.createFlexiblePanelMesh(length, width, thickness, labelText, panelSpecs);
+      const rotatedCorkSides = corkSides ? {
+        left: corkSides.front !== false,
+        right: corkSides.rear !== false,
+        front: corkSides.right !== false,
+        rear: corkSides.left !== false
+      } : undefined;
+      const innerPanel = this.createFlexiblePanelMesh(length, width, thickness, labelText, panelSpecs, rotatedCorkSides);
       const wrapperGroup = new THREE.Group();
       wrapperGroup.name = labelText || "SolarPanel_Transverse";
       wrapperGroup.userData = {
@@ -57,6 +71,7 @@ export class SolarPanelBuilder {
       isElectrical: true,
       isElectricalRoot: true,
       isPanel: true,
+      isSolarPanel: true,
       hasAluminumFrame: hasFrame,
       frameProfileMm: hasFrame ? frameProfileMm : 0,
       frameColor: hasFrame ? frameColor : undefined,
@@ -191,6 +206,74 @@ export class SolarPanelBuilder {
         boltMesh.position.set(cx + (cx < 0 ? -0.004 : 0.004), -frameH / 2 + 0.008, cz);
         panelGroup.add(boltMesh);
       });
+
+      // 2. Filetes de Cortiça 1mm sob a moldura de alumínio (Assentamento sobre a Estrutura do Rack)
+      const corkMat = mats.corkGasket || mats.flexiblePanelSubstrate;
+      const corkThick = 0.001; // 1mm de espessura de cortiça
+      const corkY = -frameH / 2 - corkThick / 2;
+
+      const incL = corkSides ? corkSides.left !== false : true;
+      const incR = corkSides ? corkSides.right !== false : true;
+      const incF = corkSides ? corkSides.front !== false : true;
+      const incRear = corkSides ? corkSides.rear !== false : true;
+
+      const corkSideGeo = new THREE.BoxGeometry(frameW, corkThick, length);
+      if (incL) {
+        const corkL = new THREE.Mesh(corkSideGeo, corkMat);
+        corkL.position.set(-width / 2 + frameW / 2, corkY, 0);
+        corkL.castShadow = false;
+        corkL.userData = {
+          isCorkGasket: true,
+          barLabel: 'Filete de Cortiça 1mm (Assentamento da Moldura na Estrutura)',
+          profileSpec: 'Fita de Cortiça Emborrachada 1mm × 30mm',
+          material: 'Cortiça Emborrachada Alta Densidade 1mm',
+          purpose: 'Amortecimento de vibrações veiculares e isolamento galvânico entre a moldura de alumínio e o rack de metalon'
+        };
+        panelGroup.add(corkL);
+      }
+
+      if (incR) {
+        const corkR = new THREE.Mesh(corkSideGeo, corkMat);
+        corkR.position.set(width / 2 - frameW / 2, corkY, 0);
+        corkR.castShadow = false;
+        corkR.userData = {
+          isCorkGasket: true,
+          barLabel: 'Filete de Cortiça 1mm (Assentamento da Moldura na Estrutura)',
+          profileSpec: 'Fita de Cortiça Emborrachada 1mm × 30mm',
+          material: 'Cortiça Emborrachada Alta Densidade 1mm',
+          purpose: 'Amortecimento de vibrações veiculares e isolamento galvânico entre a moldura de alumínio e o rack de metalon'
+        };
+        panelGroup.add(corkR);
+      }
+
+      const corkCrossGeo = new THREE.BoxGeometry(crossW, corkThick, frameW);
+      if (incF) {
+        const corkF = new THREE.Mesh(corkCrossGeo, corkMat);
+        corkF.position.set(0, corkY, length / 2 - frameW / 2);
+        corkF.castShadow = false;
+        corkF.userData = {
+          isCorkGasket: true,
+          barLabel: 'Filete de Cortiça 1mm (Assentamento da Moldura na Estrutura)',
+          profileSpec: 'Fita de Cortiça Emborrachada 1mm × 30mm',
+          material: 'Cortiça Emborrachada Alta Densidade 1mm',
+          purpose: 'Amortecimento de vibrações veiculares e isolamento galvânico entre a moldura de alumínio e o rack de metalon'
+        };
+        panelGroup.add(corkF);
+      }
+
+      if (incRear) {
+        const corkRear = new THREE.Mesh(corkCrossGeo, corkMat);
+        corkRear.position.set(0, corkY, -length / 2 + frameW / 2);
+        corkRear.castShadow = false;
+        corkRear.userData = {
+          isCorkGasket: true,
+          barLabel: 'Filete de Cortiça 1mm (Assentamento da Moldura na Estrutura)',
+          profileSpec: 'Fita de Cortiça Emborrachada 1mm × 30mm',
+          material: 'Cortiça Emborrachada Alta Densidade 1mm',
+          purpose: 'Amortecimento de vibrações veiculares e isolamento galvânico entre a moldura de alumínio e o rack de metalon'
+        };
+        panelGroup.add(corkRear);
+      }
     } else {
       // 1. Substrato Laminado Polimérico Branco (Base física do painel flexível)
       const baseGeo = new THREE.BoxGeometry(width, thickness, length);
@@ -207,6 +290,44 @@ export class SolarPanelBuilder {
         spec: `${Math.round(width * 1000)} x ${Math.round(length * 1000)} mm • ${powerW}Wp • ${weight}kg`
       };
       panelGroup.add(baseMesh);
+
+      // Filetes de Cortiça 1mm sob as bordas do painel flexível (Assentamento sobre a Estrutura)
+      const corkMat = mats.corkGasket || mats.flexiblePanelSubstrate;
+      const corkThick = 0.001;
+      const corkY = -thickness / 2 - corkThick / 2;
+      const borderW = 0.030;
+
+      const incL = corkSides ? corkSides.left !== false : true;
+      const incR = corkSides ? corkSides.right !== false : true;
+
+      const corkSideGeo = new THREE.BoxGeometry(borderW, corkThick, length);
+      if (incL) {
+        const corkL = new THREE.Mesh(corkSideGeo, corkMat);
+        corkL.position.set(-width / 2 + borderW / 2, corkY, 0);
+        corkL.castShadow = false;
+        corkL.userData = {
+          isCorkGasket: true,
+          barLabel: 'Filete de Cortiça 1mm (Assentamento do Painel Flexível)',
+          profileSpec: 'Fita de Cortiça Emborrachada 1mm × 30mm',
+          material: 'Cortiça Emborrachada Alta Densidade 1mm',
+          purpose: 'Proteção contra abrasão por atrito e amortecimento acústico sobre a travessa do rack'
+        };
+        panelGroup.add(corkL);
+      }
+
+      if (incR) {
+        const corkR = new THREE.Mesh(corkSideGeo, corkMat);
+        corkR.position.set(width / 2 - borderW / 2, corkY, 0);
+        corkR.castShadow = false;
+        corkR.userData = {
+          isCorkGasket: true,
+          barLabel: 'Filete de Cortiça 1mm (Assentamento do Painel Flexível)',
+          profileSpec: 'Fita de Cortiça Emborrachada 1mm × 30mm',
+          material: 'Cortiça Emborrachada Alta Densidade 1mm',
+          purpose: 'Proteção contra abrasão por atrito e amortecimento acústico sobre a travessa do rack'
+        };
+        panelGroup.add(corkR);
+      }
 
       // Lâmina Protetora Superior ETFE Translúcida cobrindo toda a extensão até a borda
       const etfeGeo = new THREE.BoxGeometry(width, 0.0006, length);

@@ -101,6 +101,7 @@ export const FloatingChecker = {
         obj.parent?.name === 'SubchassisBase' ||
         labelLower.includes('subchassi') ||
         labelLower.includes('sapata') ||
+        labelLower.includes('presilha') ||
         labelLower.includes('ancoragem de base') ||
         labelLower.includes('ancoragem base')
       );

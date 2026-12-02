@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { StructureMaterial, AluminumColor, SlideDirection, PanelOrientation, SteelProfileUnit } from '../types';
+import { StructureMaterial, AluminumColor, SlideDirection, PanelOrientation, SteelProfileUnit, SlideRailType, RackJointType } from '../types';
 import { TrayDimensions, MotionPlan } from './tray/TrayTypes';
 import { TrayLevelBuilder } from './tray/TrayLevelBuilder';
 import { TrayMotionHandler } from './tray/TrayMotionHandler';
@@ -18,7 +18,9 @@ export class SolarTrayBuilder {
   static calculateTrayDimensions(
     panelCount: number = 2,
     orientation: PanelOrientation = 'longitudinal',
-    panelSpecs = { width: 0.60, length: 1.00 }
+    panelSpecs = { width: 0.60, length: 1.00 },
+    panelSpacing: number = 0.001,
+    panelFrameGap: number = 0.001
   ): TrayDimensions {
     const pW = (orientation === 'longitudinal') ? panelSpecs.width : panelSpecs.length;
     const pL = (orientation === 'longitudinal') ? panelSpecs.length : panelSpecs.width;
@@ -50,12 +52,13 @@ export class SolarTrayBuilder {
       rows = 2;
     }
 
-    const gapCol = (cols > 1) ? 0.030 : 0.0;
-    const gapRow = (rows > 1) ? 0.030 : 0.0;
+    const hasOwnStructure = Boolean((panelSpecs as any)?.hasAluminumFrame);
+    const gapCol = (cols > 1) ? (hasOwnStructure ? panelSpacing : (panelSpacing > 0 ? panelSpacing : 0.030)) : 0.0;
+    const gapRow = (rows > 1) ? (hasOwnStructure ? panelSpacing : (panelSpacing > 0 ? panelSpacing : 0.030)) : 0.0;
     const profileSize = 0.030; // Perfil 30x30 da estrutura em volta da bandeja
-    const marginFrame = profileSize * 2; // Exatamente 2 perfis de 30mm (60mm) para o quadro assentar justo na borda dos painéis, sem espaço vazio
-    const trayWidth = (cols * pW) + ((cols - 1) * gapCol) + marginFrame;
-    const trayLength = (rows * pL) + ((rows - 1) * gapRow) + marginFrame;
+    const marginFrame = (profileSize * 2) + (panelFrameGap * 2);
+    const trayWidth = +((cols * pW) + ((cols - 1) * gapCol) + marginFrame).toFixed(4);
+    const trayLength = +((rows * pL) + ((rows - 1) * gapRow) + marginFrame).toFixed(4);
 
     return {
       panelW: pW,
@@ -64,7 +67,9 @@ export class SolarTrayBuilder {
       rows,
       panelCount,
       trayWidth,
-      trayLength
+      trayLength,
+      panelSpacing,
+      panelFrameGap
     };
   }
 
@@ -85,7 +90,8 @@ export class SolarTrayBuilder {
     panelSpecs?: any,
     steelProfileUnit: SteelProfileUnit = 'mm',
     metalonThickness: number = 1.5,
-    skipPerimeterFrame: boolean = false
+    skipPerimeterFrame: boolean = false,
+    rackJointType: RackJointType = 'welded'
   ) {
     return TrayLevelBuilder.buildTrayLevel(
       targetGroup,
@@ -101,7 +107,8 @@ export class SolarTrayBuilder {
       panelSpecs,
       steelProfileUnit,
       metalonThickness,
-      skipPerimeterFrame
+      skipPerimeterFrame,
+      rackJointType
     );
   }
 
@@ -110,7 +117,7 @@ export class SolarTrayBuilder {
    */
   static buildLevel(
     levelNumber: number,
-    levelConfig: { panels: number; slideDirection: SlideDirection; orientation: PanelOrientation },
+    levelConfig: { panels: number; slideDirection: SlideDirection; orientation: PanelOrientation; subLevels?: boolean },
     yLower: number,
     yUpper: number,
     targetGroupA: THREE.Group,
@@ -125,7 +132,9 @@ export class SolarTrayBuilder {
     aluminumColor: AluminumColor,
     panelSpecs: { width: number; length: number; thickness: number },
     steelProfileUnit: SteelProfileUnit = 'mm',
-    metalonThickness: number = 1.5
+    metalonThickness: number = 1.5,
+    slideRailType: SlideRailType = 'window_profile',
+    rackJointType: RackJointType = 'welded'
   ): MotionPlan {
     const panels = (levelConfig && levelConfig.panels) ? levelConfig.panels : 2;
     const orient = (levelConfig && levelConfig.orientation) ? levelConfig.orientation : 'longitudinal';
@@ -155,10 +164,13 @@ export class SolarTrayBuilder {
         panelSpecs,
         steelProfileUnit,
         metalonThickness,
-        isL2 // skipPerimeterFrame para o Nível 2
+        isL2, // skipPerimeterFrame para o Nível 2
+        rackJointType
       );
       return { dir: 'fixed', travelA: 0, travelB: 0 };
     }
+
+    const hasSubLevels = Boolean(levelConfig?.subLevels);
 
     if (dir === 'longitudinal') {
       return TrayMotionHandler.buildLongitudinal(
@@ -168,6 +180,8 @@ export class SolarTrayBuilder {
         panelSpecs,
         zCenter,
         yLower,
+        yUpper,
+        hasSubLevels,
         levelNumber,
         targetGroupA,
         targetGroupB,
@@ -179,7 +193,9 @@ export class SolarTrayBuilder {
         aluminumColor,
         steelProfileUnit,
         metalonThickness,
-        refL2Dims
+        refL2Dims,
+        slideRailType,
+        rackJointType
       );
     }
 
@@ -191,6 +207,8 @@ export class SolarTrayBuilder {
         panelSpecs,
         zCenter,
         yLower,
+        yUpper,
+        hasSubLevels,
         levelNumber,
         targetGroupA,
         targetGroupB,
@@ -202,7 +220,9 @@ export class SolarTrayBuilder {
         aluminumColor,
         steelProfileUnit,
         metalonThickness,
-        refL2Dims
+        refL2Dims,
+        slideRailType,
+        rackJointType
       );
     }
 
@@ -224,7 +244,10 @@ export class SolarTrayBuilder {
         structureMaterial,
         aluminumColor,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        refL2Dims,
+        slideRailType,
+        rackJointType
       );
     }
 
@@ -246,7 +269,10 @@ export class SolarTrayBuilder {
         structureMaterial,
         aluminumColor,
         steelProfileUnit,
-        metalonThickness
+        metalonThickness,
+        refL2Dims,
+        slideRailType,
+        rackJointType
       );
     }
 

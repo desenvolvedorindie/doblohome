@@ -15,6 +15,8 @@ export const SidebarWaterTankSection: React.FC = () => {
     setWaterTankInletPipe,
     setWaterTankLateralTeePosition,
     setWaterTankLateralTeeOffset,
+    isWaterTankVisible,
+    toggleWaterTankVisibility,
   } = useSolar();
 
   const baseMaxLengthMm = 2200;
@@ -61,18 +63,30 @@ export const SidebarWaterTankSection: React.FC = () => {
 
   return (
       <div className="panel-section">
-        <div className="section-label">
+        <div className="section-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span>💧 CAIXA D'ÁGUA EM U (2× Joelhos 90° · Ø{pipeDiameterMm}mm)</span>
-          <span
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
-              fontWeight: 800,
-              color: waterTank.enabled ? '#38bdf8' : 'var(--text-muted)'
-            }}
-          >
-            {waterTank.enabled ? `${totalWaterLiters.toFixed(1)} L` : 'Desativada'}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            {waterTank.enabled && (
+              <button
+                className={`btn-compact ${isWaterTankVisible ? 'secondary' : 'warning'}`}
+                onClick={toggleWaterTankVisibility}
+                style={{ fontSize: '10px', padding: '2px 6px' }}
+                title={isWaterTankVisible ? "Ocultar tubulação de água (inspeção do rack)" : "Exibir tubulação de água"}
+              >
+                {isWaterTankVisible ? '👁️ Ocultar' : '👁️ Exibir'}
+              </button>
+            )}
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '11px',
+                fontWeight: 800,
+                color: waterTank.enabled ? '#38bdf8' : 'var(--text-muted)'
+              }}
+            >
+              {waterTank.enabled ? `${totalWaterLiters.toFixed(1)} L` : 'Desativada'}
+            </span>
+          </div>
         </div>
 
         {/* Checkbox principal para incluir/remover a caixa d'água em U */}

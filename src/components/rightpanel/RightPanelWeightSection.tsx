@@ -20,6 +20,7 @@ export const RightPanelWeightSection: React.FC = () => {
     setShowWeightDetails,
     rackWeightStats,
     rackHeightStats,
+    rackWidthStats,
   } = useRackWeightAndHeight();
 
   return (
@@ -71,7 +72,7 @@ export const RightPanelWeightSection: React.FC = () => {
                 }}
               >
                 <span>⚖️</span>
-                <span>PESO & ALTURA DO RACK (DOBLÒ)</span>
+                <span>PESO, ALTURA & LARGURA (DOBLÒ)</span>
               </div>
               <div
                 style={{
@@ -327,6 +328,58 @@ export const RightPanelWeightSection: React.FC = () => {
                 <span>25 cm</span>
                 <span style={{ color: rackHeightStats.isAboveLimit ? '#f87171' : '#fbbf24' }}>50 cm (Limite Legal)</span>
                 <span>75 cm</span>
+              </div>
+            </div>
+
+            {/* Barra 3: Largura das Placas / Bagageiro (Limite CONTRAN 172 cm - Carroceria Doblò) */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: '#94a3b8', marginBottom: '3px' }}>
+                <span>Largura no Teto (CONTRAN Res. 349/10):</span>
+                <span
+                  style={{
+                    fontWeight: 700,
+                    color: rackWidthStats.isAboveLimit
+                      ? '#f87171'
+                      : rackWidthStats.pctOfLimit > 90
+                        ? '#fbbf24'
+                        : '#34d399',
+                    fontFamily: 'var(--font-mono)'
+                  }}
+                >
+                  {rackWidthStats.effectiveWidthCm} cm / 172 cm{' '}
+                  <span style={{ fontSize: '8.5px', fontWeight: 800 }}>
+                    ({rackWidthStats.isAboveLimit ? `+${rackWidthStats.pctAbove}% acima` : `${rackWidthStats.pctOfLimit}%`})
+                  </span>
+                </span>
+              </div>
+              <div
+                style={{
+                  position: 'relative',
+                  height: '6px',
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  borderRadius: '4px',
+                  overflow: 'hidden'
+                }}
+              >
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.min(100, (rackWidthStats.effectiveWidthCm / 185) * 100)}%`,
+                    background:
+                      rackWidthStats.isAboveLimit
+                        ? 'linear-gradient(90deg, #34d399 0%, #fbbf24 65%, #ef4444 100%)'
+                        : rackWidthStats.pctOfLimit > 90
+                          ? 'linear-gradient(90deg, #34d399 0%, #fbbf24 100%)'
+                          : 'linear-gradient(90deg, #059669, #34d399)',
+                    transition: 'width 0.3s ease'
+                  }}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '8.5px', color: '#64748b', marginTop: '2px', fontFamily: 'var(--font-mono)' }}>
+                <span>0 cm</span>
+                <span>140 cm (Rack)</span>
+                <span style={{ color: rackWidthStats.isAboveLimit ? '#f87171' : '#fbbf24' }}>172 cm (Lataria Doblò)</span>
+                <span>185 cm</span>
               </div>
             </div>
 

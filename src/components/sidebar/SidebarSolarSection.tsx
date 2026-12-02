@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { SlideDirection, PanelOrientation } from '../../types';
+import { useRackWeightAndHeight } from '../rightpanel/useRackWeightAndHeight';
 
 export const SidebarSolarSection: React.FC = () => {
   const {
@@ -10,6 +11,7 @@ export const SidebarSolarSection: React.FC = () => {
     setLevel1Panels,
     setLevel1Direction,
     setLevel1Orientation,
+    setLevel1SubLevels,
     level2,
     setLevel2Panels,
     setLevel2Direction,
@@ -18,7 +20,17 @@ export const SidebarSolarSection: React.FC = () => {
     panelPresets,
     activePanelPreset,
     selectPanelPreset,
+    panelSpacingMm,
+    setPanelSpacing,
+    panelFrameGapMm,
+    setPanelFrameGap,
+    isPanelsVisible,
+    togglePanels,
+    isCorkVisible,
+    toggleCorkVisibility,
   } = useSolar();
+
+  const { rackWidthStats } = useRackWeightAndHeight();
 
   const panelW = activePanelPreset.powerWatts;
   const panelCmW = Math.round(activePanelPreset.width * 100);
@@ -39,14 +51,24 @@ export const SidebarSolarSection: React.FC = () => {
       <div className="panel-section">
         <div className="section-label">
           <span>⚡ SISTEMA SOLAR {activePanelPreset.hasAluminumFrame ? 'C/ MOLDURA' : 'FLEXÍVEL'} ({panelW}W)</span>
-          <button
-            className="btn-compact primary"
-            onClick={() => openModal('panel-presets')}
-            style={{ fontSize: '10px', padding: '3px 8px' }}
-            title="Gerenciar presets de placas solares"
-          >
-            ☀️ Presets
-          </button>
+          <div style={{ display: 'flex', gap: '4px' }}>
+            <button
+              className={`btn-compact ${isPanelsVisible ? 'secondary' : 'warning'}`}
+              onClick={togglePanels}
+              style={{ fontSize: '10px', padding: '3px 8px' }}
+              title={isPanelsVisible ? "Ocultar placas solares para inspecionar bandejas" : "Exibir placas solares"}
+            >
+              {isPanelsVisible ? '☀️ Ocultar' : '☀️ Exibir'}
+            </button>
+            <button
+              className="btn-compact primary"
+              onClick={() => openModal('panel-presets')}
+              style={{ fontSize: '10px', padding: '3px 8px' }}
+              title="Gerenciar presets de placas solares"
+            >
+              ☀️ Presets
+            </button>
+          </div>
         </div>
 
         {/* Seletor Rápido de Presets de Placas */}
@@ -78,6 +100,68 @@ export const SidebarSolarSection: React.FC = () => {
             <span>⚡ Voc: {activePanelPreset.voc}V | Vmp: {activePanelPreset.vmp}V</span>
             <span>🔩 {activePanelPreset.hasAluminumFrame ? `Estrutura Alumínio ${activePanelPreset.frameProfileMm || 30}mm (${activePanelPreset.frameColor === 'black' ? 'Preto' : 'Prata'})` : activePanelPreset.cellType}</span>
             <span>⛓️ Eficiência: {activePanelPreset.efficiencyPercent}%</span>
+          </div>
+        </div>
+
+        {/* Espaçamento e Juntas de Cortiça Ajustáveis */}
+        <div style={{ marginBottom: '12px', padding: '10px', background: 'rgba(255, 255, 255, 0.03)', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-main)' }}>
+              🪵 Juntas &amp; Espaçamentos (Filetes de Cortiça)
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button
+                type="button"
+                className={`btn-compact ${isCorkVisible ? 'secondary' : 'warning'}`}
+                onClick={toggleCorkVisibility}
+                style={{ fontSize: '9px', padding: '2px 6px' }}
+                title={isCorkVisible ? "Ocultar filetes de cortiça da cena 3D" : "Exibir filetes de cortiça na cena 3D"}
+              >
+                {isCorkVisible ? '👁️ Ocultar' : '👁️ Exibir'}
+              </button>
+              <span style={{ fontSize: '10px', color: '#fbbf24', fontWeight: 700 }}>
+                Anti-vibração 3D
+              </span>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', marginBottom: '2px', color: 'var(--text-muted)' }}>
+                <span>Entre Placas:</span>
+                <strong style={{ color: 'var(--primary)', fontFamily: 'var(--font-mono)' }}>{panelSpacingMm} mm</strong>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="10"
+                step="0.5"
+                value={panelSpacingMm}
+                onChange={(e) => setPanelSpacing(parseFloat(e.target.value))}
+                className="custom-slider"
+                title="Espaçamento entre placas adjacentes (com filete de cortiça amortecedora)"
+              />
+            </div>
+
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', marginBottom: '2px', color: 'var(--text-muted)' }}>
+                <span>Placa-Estrutura:</span>
+                <strong style={{ color: 'var(--primary)', fontFamily: 'var(--font-mono)' }}>{panelFrameGapMm} mm</strong>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="10"
+                step="0.5"
+                value={panelFrameGapMm}
+                onChange={(e) => setPanelFrameGap(parseFloat(e.target.value))}
+                className="custom-slider"
+                title="Folga perimetral entre as bordas das placas e o perfil da estrutura"
+              />
+            </div>
+          </div>
+          <div style={{ fontSize: '9.5px', color: 'var(--text-muted)', marginTop: '4px' }}>
+            Filete de cortiça de {panelSpacingMm}mm entre placas e {panelFrameGapMm}mm perimetral contra atrito e dilatação térmica.
           </div>
         </div>
 
@@ -227,6 +311,59 @@ export const SidebarSolarSection: React.FC = () => {
               <small>Na largura</small>
             </button>
           </div>
+
+          {/* Opção de 2 Sub-Níveis Escalonados para acomodar as corrediças dentro dos limites do rack */}
+          {level1.panels >= 2 && level1.direction !== 'fixed' && (
+            <div
+              style={{
+                marginTop: '10px',
+                padding: '9px 10px',
+                background: 'rgba(16, 185, 129, 0.08)',
+                borderRadius: '6px',
+                border: '1px solid rgba(16, 185, 129, 0.25)'
+              }}
+            >
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  cursor: 'pointer',
+                  fontSize: '11.5px',
+                  color: '#10b981',
+                  fontWeight: 600,
+                  userSelect: 'none'
+                }}
+              >
+                <input
+                  type="checkbox"
+                  id="chk-level1-sublevels"
+                  checked={Boolean(level1.subLevels)}
+                  onChange={(e) => setLevel1SubLevels(e.target.checked)}
+                  style={{
+                    width: '15px',
+                    height: '15px',
+                    accentColor: '#10b981',
+                    cursor: 'pointer'
+                  }}
+                />
+                <span>2 Sub-Níveis Escalonados (Sobrepostos)</span>
+              </label>
+              <div
+                style={{
+                  fontSize: '10px',
+                  color: 'var(--text-muted)',
+                  marginTop: '4px',
+                  lineHeight: '1.35',
+                  paddingLeft: '23px'
+                }}
+              >
+                {level1.subLevels
+                  ? '✅ Gavetas escalonadas em 2 alturas: corrediças e bandejas ficam 100% recolhidas dentro do perímetro das barras do rack sem estourar as laterais/pontas.'
+                  : '⚠️ No mesmo nível: as duas gavetas dividem o mesmo plano, o que pode projetar as corrediças para fora das barras do rack.'}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* SEGUNDO NO PAINEL: NÍVEL 2 (EM CIMA / SUPERIOR) */}
@@ -352,6 +489,100 @@ export const SidebarSolarSection: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* Limite de Largura do Carro (Doblò) vs Largura das Placas e Bagageiro */}
+        <div
+          id="sidebar-vehicle-width-check"
+          className="vehicle-width-check-card"
+          style={{
+            borderRadius: '8px',
+            padding: '9px 10px',
+            fontSize: '11px',
+            lineHeight: 1.4,
+            background: rackWidthStats.isAboveLimit
+              ? 'rgba(239, 68, 68, 0.12)'
+              : rackWidthStats.pctOfLimit > 90
+                ? 'rgba(245, 158, 11, 0.12)'
+                : 'rgba(56, 189, 248, 0.08)',
+            border: `1px solid ${
+              rackWidthStats.isAboveLimit
+                ? 'rgba(239, 68, 68, 0.45)'
+                : rackWidthStats.pctOfLimit > 90
+                  ? 'rgba(245, 158, 11, 0.4)'
+                  : 'rgba(56, 189, 248, 0.25)'
+            }`,
+            marginBottom: '10px'
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+            <span
+              style={{
+                fontWeight: 700,
+                color: rackWidthStats.isAboveLimit
+                  ? '#f87171'
+                  : rackWidthStats.pctOfLimit > 90
+                    ? '#fbbf24'
+                    : '#38bdf8'
+              }}
+            >
+              {rackWidthStats.isAboveLimit
+                ? `🚨 Limite Largura Excedido (+${rackWidthStats.pctAbove}%)`
+                : `📏 Limite de Largura da Doblò (${rackWidthStats.pctOfLimit}%)`}
+            </span>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 800,
+                fontSize: '11px',
+                color: rackWidthStats.isAboveLimit
+                  ? '#fca5a5'
+                  : rackWidthStats.pctOfLimit > 90
+                    ? '#fbbf24'
+                    : '#34d399'
+              }}
+            >
+              {(rackWidthStats.effectiveWidthMm / 1000).toFixed(2)}m / 1,72m ({rackWidthStats.pctOfLimit}%)
+            </span>
+          </div>
+
+          {/* Barrinha de porcentagem da largura máxima do carro */}
+          <div
+            style={{
+              height: '7px',
+              background: 'rgba(255, 255, 255, 0.1)',
+              borderRadius: '4px',
+              overflow: 'hidden',
+              margin: '6px 0 5px 0'
+            }}
+          >
+            <div
+              style={{
+                height: '100%',
+                width: `${Math.min(100, rackWidthStats.pctOfLimit)}%`,
+                background: rackWidthStats.isAboveLimit
+                  ? 'linear-gradient(90deg, #ef4444, #dc2626)'
+                  : rackWidthStats.pctOfLimit > 90
+                    ? 'linear-gradient(90deg, #f59e0b, #d97706)'
+                    : 'linear-gradient(90deg, #10b981, #06b6d4)',
+                borderRadius: '4px',
+                transition: 'width 0.3s ease'
+              }}
+            />
+          </div>
+
+          <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+            {rackWidthStats.isAboveLimit ? (
+              <span style={{ color: '#fca5a5' }}>
+                O conjunto de placas/bagageiro excede em <strong>+{rackWidthStats.diffCm} cm</strong> a largura máxima da carroceria da Fiat Doblò (1,72m - CONTRAN Res. 349/2010).
+              </span>
+            ) : (
+              <span>
+                Largura no teto: <strong>{rackWidthStats.effectiveWidthCm} cm</strong>. Margem livre lateral:{' '}
+                <strong style={{ color: '#34d399' }}>{rackWidthStats.marginSideCm} cm de cada lado</strong> até a linha da lataria (CONTRAN máx 1,72m).
+              </span>
+            )}
+          </div>
+        </div>
 
         {/* Resumo de Potência Total Instalada vs Limite do Controlador/Inversor MPPT 60A */}
         <div

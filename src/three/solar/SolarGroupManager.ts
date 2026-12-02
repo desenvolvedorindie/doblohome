@@ -39,6 +39,17 @@ export class SolarGroupManager {
     solar.solarSuperstructureGroup.add(solar.weldGussetsGroup);
     solar.solarSuperstructureGroup.add(solar.aluminumBracketsGroup);
 
+    solar.technicalTopGroup = new THREE.Group();
+    solar.technicalTopGroup.name = "TechnicalTopGroup";
+    solar.technicalFrontGroup = new THREE.Group();
+    solar.technicalFrontGroup.name = "TechnicalFrontGroup";
+    solar.technicalSideGroup = new THREE.Group();
+    solar.technicalSideGroup.name = "TechnicalSideGroup";
+
+    solar.solarSuperstructureGroup.add(solar.technicalTopGroup);
+    solar.solarSuperstructureGroup.add(solar.technicalFrontGroup);
+    solar.solarSuperstructureGroup.add(solar.technicalSideGroup);
+
     solar.group.add(solar.batteryGroup);
     solar.group.add(solar.mpptGroup);
     solar.group.add(solar.b2bGroup);

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import {
   StackLevels,
   SlideDirection,
+  SlideRailType,
+  RackJointType,
   PanelOrientation,
   StructureMaterial,
   SteelProfileUnit,
@@ -64,6 +66,21 @@ export function useStructureActions(
   });
   const [metalonThickness30, setMetalonThickness30State] = useState<number>(() => {
     return initialCfg?.metalonThickness30 !== undefined ? initialCfg.metalonThickness30 : 1.5;
+  });
+  const [panelSpacingMm, setPanelSpacingMmState] = useState<number>(() => {
+    return initialCfg?.panelSpacingMm !== undefined ? initialCfg.panelSpacingMm : 1.0;
+  });
+  const [panelFrameGapMm, setPanelFrameGapMmState] = useState<number>(() => {
+    return initialCfg?.panelFrameGapMm !== undefined ? initialCfg.panelFrameGapMm : 1.0;
+  });
+  const [slideRailType, setSlideRailTypeState] = useState<SlideRailType>(() => {
+    return initialCfg?.slideRailType || 'window_profile';
+  });
+  const [rackJointType, setRackJointTypeState] = useState<RackJointType>(() => {
+    return initialCfg?.rackJointType || 'welded';
+  });
+  const [showWeldBeads, setShowWeldBeadsState] = useState<boolean>(() => {
+    return initialCfg?.showWeldBeads !== undefined ? initialCfg.showWeldBeads : true;
   });
   const [offsetZ, setOffsetZState] = useState<number>(() => {
     if (initialCfg?.offsetZ !== undefined) {
@@ -130,6 +147,18 @@ export function useStructureActions(
     saveConfig({ level1: next });
   };
 
+  const setLevel1SubLevels = (enabled: boolean) => {
+    const next = { ...level1, subLevels: enabled };
+    setLevel1State(next);
+    if (sceneManager) {
+      sceneManager.cancelCurrentAnimation();
+      sceneManager.solarSystem.setLevel1SubLevels(enabled);
+      sceneManager.audio.playLockClick();
+      updateCalculations();
+    }
+    saveConfig({ level1: next });
+  };
+
   const setLevel2Panels = (count: number) => {
     const next = { ...level2, panels: count };
     setLevel2State(next);
@@ -175,6 +204,41 @@ export function useStructureActions(
       updateCalculations();
     }
     saveConfig({ structureMaterial: mat });
+  };
+
+  const setSlideRailType = (type: SlideRailType) => {
+    setSlideRailTypeState(type);
+    if (sceneManager) {
+      sceneManager.cancelCurrentAnimation();
+      sceneManager.solarSystem.setSlideRailType(type);
+      sceneManager.audio.playLockClick();
+      updateCalculations();
+    }
+    saveConfig({ slideRailType: type });
+  };
+
+  const setRackJointType = (type: RackJointType) => {
+    setRackJointTypeState(type);
+    if (sceneManager) {
+      if (sceneManager.solarSystem?.setRackJointType) {
+        sceneManager.solarSystem.setRackJointType(type);
+      }
+      sceneManager.audio.playLockClick();
+      updateCalculations();
+    }
+    saveConfig({ rackJointType: type });
+  };
+
+  const setShowWeldBeads = (visible: boolean) => {
+    setShowWeldBeadsState(visible);
+    if (sceneManager?.solarSystem?.setWeldBeadsVisible) {
+      sceneManager.solarSystem.setWeldBeadsVisible(visible);
+    }
+    saveConfig({ showWeldBeads: visible });
+  };
+
+  const toggleWeldBeads = () => {
+    setShowWeldBeads(!showWeldBeads);
   };
 
   const setSteelProfileUnit = (unit: SteelProfileUnit) => {
@@ -244,6 +308,28 @@ export function useStructureActions(
       updateCalculations();
     }
     saveConfig({ metalonThickness30: clamped });
+  };
+
+  const setPanelSpacing = (spacingMm: number) => {
+    const clamped = Math.max(0, Math.min(25.0, Number(spacingMm) || 0));
+    setPanelSpacingMmState(clamped);
+    if (sceneManager?.solarSystem?.setPanelSpacing) {
+      sceneManager.solarSystem.setPanelSpacing(clamped, panelFrameGapMm);
+      sceneManager.audio.playLockClick();
+      updateCalculations();
+    }
+    saveConfig({ panelSpacingMm: clamped });
+  };
+
+  const setPanelFrameGap = (gapMm: number) => {
+    const clamped = Math.max(0, Math.min(25.0, Number(gapMm) || 0));
+    setPanelFrameGapMmState(clamped);
+    if (sceneManager?.solarSystem?.setPanelSpacing) {
+      sceneManager.solarSystem.setPanelSpacing(panelSpacingMm, clamped);
+      sceneManager.audio.playLockClick();
+      updateCalculations();
+    }
+    saveConfig({ panelFrameGapMm: clamped });
   };
 
   const setOffsetZ = (z: number) => {
@@ -325,6 +411,16 @@ export function useStructureActions(
     setMetalonThickness40State,
     metalonThickness30,
     setMetalonThickness30State,
+    panelSpacingMm,
+    setPanelSpacingMmState,
+    panelFrameGapMm,
+    setPanelFrameGapMmState,
+    setPanelSpacing,
+    setPanelFrameGap,
+    slideRailType,
+    setSlideRailTypeState,
+    rackJointType,
+    setRackJointTypeState,
     offsetZ,
     setOffsetZState,
     offsetY,
@@ -335,10 +431,17 @@ export function useStructureActions(
     setLevel1Panels,
     setLevel1Direction,
     setLevel1Orientation,
+    setLevel1SubLevels,
     setLevel2Panels,
     setLevel2Direction,
     setLevel2Orientation,
     setStructureMaterial,
+    setSlideRailType,
+    setRackJointType,
+    showWeldBeads,
+    setShowWeldBeads,
+    setShowWeldBeadsState,
+    toggleWeldBeads,
     setSteelProfileUnit,
     setAluminumColor,
     setMetalonColor,

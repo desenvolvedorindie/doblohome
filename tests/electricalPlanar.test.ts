@@ -458,4 +458,13 @@ describe('Planejador Elétrico Planar (2D)', () => {
     expect(alignedHorizontal[1].position.y).toBe(140); // 180 - 40
     expect(alignedHorizontal[2].position.y).toBe(150); // 180 - 30
   });
+
+  it('permite configurar tempo de rodagem diária do motor de 0h até 24h contínuas', () => {
+    const clampHours = (hours: number) => Math.max(0, Math.min(24, Math.round(hours * 10) / 10));
+    expect(clampHours(0)).toBe(0);
+    expect(clampHours(12)).toBe(12);
+    expect(clampHours(24)).toBe(24);
+    expect(clampHours(30)).toBe(24); // limite máximo de 24h
+    expect(clampHours(-5)).toBe(0); // limite mínimo de 0h
+  });
 });

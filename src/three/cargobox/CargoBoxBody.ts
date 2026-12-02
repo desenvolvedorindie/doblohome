@@ -46,6 +46,21 @@ export class CargoBoxBody {
     const effectiveW = W;
     const effectiveTubW = W * 0.94;
 
+    const cargoBoxData = {
+      isCargoBox: true,
+      cargoBoxRoot: boxGroup,
+      barLabel: 'Baú de Teto Motobul Off Road',
+      boxLength: Math.round(L * 1000),
+      boxWidth: Math.round(effectiveW * 1000),
+      boxHeight: Math.round(H * 1000),
+      profileSpec: `${Math.round(L * 1000)} × ${Math.round(effectiveW * 1000)} × ${Math.round(H * 1000)} mm`,
+      volumeLiters: 600,
+      maxLoadKg: 50,
+      material: 'Plástico ABS com Proteção UV',
+      purpose: 'Bagageiro de teto aerodinâmico para transporte de bagagens e equipamentos com abertura assistida'
+    };
+    boxGroup.userData = cargoBoxData;
+
     // --- 1. CUBA INFERIOR ---
     const tubGroup = new THREE.Group();
 
@@ -227,5 +242,17 @@ export class CargoBoxBody {
 
     boxLidGroup.add(lidInner);
     boxGroup.add(boxLidGroup);
+
+    // Propaga metadados para todas as malhas do baú para detecção precisa no hover
+    boxGroup.traverse((child: any) => {
+      if (child.isMesh) {
+        child.userData = {
+          ...cargoBoxData,
+          ...child.userData,
+          isCargoBox: true,
+          cargoBoxRoot: boxGroup
+        };
+      }
+    });
   }
 }

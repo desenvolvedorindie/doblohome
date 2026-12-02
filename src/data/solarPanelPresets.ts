@@ -79,36 +79,39 @@ export const DEFAULT_SOLAR_PANEL_PRESETS: SolarPanelPreset[] = [
     frameColor: 'silver'
   },
   {
-    id: 'resun-150w-frame',
-    name: 'Painel Solar Rígido Resun 150W Moldura Alumínio',
-    brand: 'Resun Solar',
-    model: 'RSM-150P',
+    id: 'ztroon-150w-ztp150mi',
+    name: 'Placa Solar 150W Monocristalina ZTROON (ZTP-150MI)',
+    brand: 'Ztroon',
+    model: 'ZTP-150MI',
     powerWatts: 150,
-    vmp: 18.4,
-    imp: 8.16,
-    voc: 22.5,
-    isc: 8.75,
+    vmp: 17.40,
+    imp: 8.63,
+    voc: 20.40,
+    isc: 9.12,
     maxSystemVoltage: 1000,
-    efficiencyPercent: 19.8,
+    efficiencyPercent: 20.10,
     cellType: 'Silício Monocristalino',
-    cellCount: 36,
-    cols: 4,
-    rows: 9,
-    material: 'Vidro Temperado e Alumínio',
-    width: 0.670,     // 670 mm
-    length: 1.020,    // 1020 mm
+    cellCount: 30,
+    cols: 5,
+    rows: 6,
+    material: 'Vidro Temperado Antirreflexo e Alumínio',
+    width: 0.668,     // 668 mm
+    length: 1.115,    // 1115 mm
     thickness: 0.030, // 30 mm
-    weightKg: 8.5,
-    connector: 'MC4',
+    weightKg: 7.3,    // 7,3 kg por painel
+    connector: 'Cabos e conectores MC4 (Caixa de junção à prova d\'água)',
     features: [
-      'Potência Nominal: 150W | Moldura perimetral em alumínio anodizado 30mm',
-      'Vmp: 18,4V | Imp: 8,16A | Voc: 22,5V | Isc: 8,75A',
-      'Estrutura em alumínio anodizado de alta resistência mecânica',
-      'Vidro temperado solar antirreflexo de 3,2 mm',
-      'Caixa de junção selada IP67 com diodos de bypass e conectores MC4'
+      'Potência Máxima (Pmax): 150W (tolerância 0% a 5%, acima de 155Wp) | Eficiência: 20,10%',
+      'Tensão Voc: 20,40V | Vmp: 17,40V | Corrente Imp: 8,63A | Isc: 9,12A',
+      'Certificação INMETRO | Compatibilidade com sistemas On Grid e Off Grid',
+      'Tecnologia: 30 células de Silício Monocristalino de alta performance',
+      'Estrutura em alumínio resistente à corrosão, ventos fortes, chuva, granizo, poeira e maresia',
+      'Vidro solar temperado com revestimento antirreflexo de alta transmitância',
+      'Caixa de junção à prova d\'água com cabos e conectores MC4 inclusos',
+      'Dimensões: 1115 × 668 × 30 mm | Peso ultraleve: 7,3 kg por painel | Garantia total: 15 anos'
     ],
     description:
-      'Painel solar fotovoltaico de 150W estruturado com moldura reforçada de alumínio anodizado de 30mm. Ideal para montagens fixas e gavetas retráteis que exigem rigidez contra flexão por vento e intempéries em alta velocidade rodoviária.',
+      'O Painel Solar Fotovoltaico ZTROON ZTP-150MI de 150W reúne potência, alta eficiência (20,10%) e dimensões ideais (1115 x 668 x 30 mm com apenas 7,3 kg) que facilitam o transporte e manuseio na montagem em motorhomes, vans, campers e barcos. Equipado com 30 células de silício monocristalino, estrutura robusta de alumínio anodizado de 30mm resistente a intempéries, ventos e maresia, vidro com revestimento antirreflexo, caixa de junção à prova d\'água e certificação INMETRO.',
     isDefault: true,
     hasAluminumFrame: true,
     frameProfileMm: 30,
@@ -232,12 +235,91 @@ export const DEFAULT_SOLAR_PANEL_PRESETS: SolarPanelPreset[] = [
     description:
       'O Painel Solar Resun RSM200M de 200W é indicado para geração de energia em sistemas fotovoltaicos, oferecendo eficiência (20,1%), resistência mecânica e fácil instalação. Possui células monocristalinas, moldura reforçada de alumínio anodizado de 30mm e vidro frontal temperado resistente, proporcionando proteção ideal para uso externo em motorhomes, barcos e sistemas off-grid. Certificado pelo INMETRO com registro 007316/2026.',
     isDefault: true
+  },
+  {
+    id: 'resun-210w-rs7e210m',
+    name: 'Painel Solar 210W Monocristalino Resun (RS7E210M)',
+    brand: 'Resun Solar',
+    model: 'RS7E210M',
+    powerWatts: 210,
+    vmp: 48.97,
+    imp: 4.29,
+    voc: 58.80,
+    isc: 4.59,
+    maxSystemVoltage: 1000,
+    efficiencyPercent: 21.28,
+    cellType: 'Silício Monocristalino Half-Cell 18BB',
+    cellCount: 84,
+    cols: 3,
+    rows: 28,
+    material: 'Vidro Temperado e Alumínio',
+    width: 0.663,     // 663 mm
+    length: 1.487,    // 1487 mm
+    thickness: 0.030, // 30 mm
+    weightKg: 10.1,   // 10,1 kg
+    hasAluminumFrame: true,
+    frameProfileMm: 30,
+    frameWidthMm: 30,
+    frameColor: 'silver',
+    connector: 'MC4 ou compatível MC4 (Cabo 4mm² 1000mm | Caixa IP67/IP68)',
+    features: [
+      'Potência Máxima (Pmax): 210W (+5W tolerância) | Eficiência: 21,28% (STC)',
+      'Alta Tensão Vmp: 48,97V | Baixa Corrente Imp: 4,29A | Voc: 58,80V | Isc: 4,59A',
+      'Certificação INMETRO: 001412/2024 | Tensão máxima do sistema: 1000Vdc',
+      'Tecnologia: 84 células (3×28) Half-Cell, SMBB (18 BB) e proteção Anti-PID',
+      'Estrutura em liga de alumínio anodizado 30mm e vidro temperado de 3,2mm',
+      'Caixa de junção selada IP67/IP68 com 3 diodos e cabo 4mm² de 1000mm com conectores MC4',
+      'Dimensões: 1487 × 663 × 30 mm | Peso: 10,1 kg | Geração até 25,2 kWh/mês'
+    ],
+    description:
+      'O Painel Solar RESUN 210W (RS7E210M) Monocristalino destaca-se por sua alta tensão de operação (Vmp de 48,97V e quase 60V Voc) e baixa corrente (4,29A), ideal para controladores MPPT, inversores carregadores (sistemas 12V, 24V ou 48V) e bombeamento solar com drivers que exigem tensão elevada com menos módulos. Equipado com tecnologias Half-Cell, SMBB (18 Busbars) e Anti-PID, alcança eficiência de até 21,28% com maior tolerância a sombreamento. Possui moldura em alumínio de 30mm, vidro temperado de 3,2mm, certificação INMETRO nº 001412/2024 e 12 anos de garantia contra defeitos de fabricação.',
+    isDefault: true
+  },
+  {
+    id: 'resun-155w-rs6e155m',
+    name: 'Painel Solar 155W Monocristalino Resun (RS6E-155M)',
+    brand: 'Resun Solar',
+    model: 'RS6E-155M',
+    powerWatts: 155,
+    vmp: 18.50,
+    imp: 8.38,
+    voc: 22.80,
+    isc: 8.95,
+    maxSystemVoltage: 1000,
+    efficiencyPercent: 18.05,
+    cellType: 'Silício Monocristalino',
+    cellCount: 36,
+    cols: 4,
+    rows: 9,
+    material: 'Vidro Temperado e Alumínio',
+    width: 0.676,     // 676 mm
+    length: 1.270,    // 1270 mm
+    thickness: 0.030, // 30 mm
+    weightKg: 11.0,   // 11 kg
+    hasAluminumFrame: true,
+    frameProfileMm: 30,
+    frameWidthMm: 30,
+    frameColor: 'silver',
+    connector: 'Par de conectores MC4 (Cabo com conectores MC4 incluso | Caixa IP67)',
+    features: [
+      'Potência Nominal (Pmax): 155W (tolerância positiva até +5W, até 160W) | Eficiência: 18,05%',
+      'Tensão Voc: 22,80V | Vmp: 18,50V | Corrente Imp: 8,38A | Isc: 8,95A',
+      'Faixa de potência mais vendida do Brasil para carregar baterias em 12V ou 24V',
+      'Compatível com controladores PWM econômicos e controladores MPPT de alta eficiência',
+      'Tecnologia: 36 células monocristalinas de alta durabilidade e resistência a intempéries',
+      'Estrutura reforçada em liga de alumínio anodizado de 30mm e vidro temperado de 3,2mm',
+      'Dimensões: 1270 × 676 × 30 mm | Peso: 11 kg | 12 anos de garantia contra defeitos',
+      'Conector MC4 incluso: conexão segura com menor perda de transmissão em série ou paralelo'
+    ],
+    description:
+      'O Painel Solar 155W Monocristalino Resun RS6E-155M com conector MC4 é ideal para upgrade ou montagem de novos sistemas fotovoltaicos off-grid. Excelente alternativa para carregar bancos de baterias conectados em 12V ou 24V, funcionando perfeitamente com controladores PWM econômicos ou MPPT de alto rendimento. Apresenta tolerância positiva de até +5W (podendo gerar até 160W) com 18,05% de eficiência. Dimensões compactas de 1270 × 676 × 30 mm em 11 kg com moldura reforçada de alumínio anodizado de 30mm e 12 anos de garantia.',
+    isDefault: true
   }
 ];
 
 const PRESETS_STORAGE_KEY = 'doblo_solar_panel_presets';
 const ACTIVE_PRESET_KEY = 'doblo_solar_active_preset_id';
-const LEGACY_DEFAULT_IDS = new Set(['flex-100w-padrao', 'resun-100w-flex', 'flex-200w-inmetro']);
+const LEGACY_DEFAULT_IDS = new Set(['flex-100w-padrao', 'resun-100w-flex', 'flex-200w-inmetro', 'resun-150w-frame']);
 
 export function reconcilePanelPresets(savedPresets: SolarPanelPreset[] | null | undefined): SolarPanelPreset[] {
   if (!savedPresets || !Array.isArray(savedPresets) || savedPresets.length === 0) {
@@ -289,6 +371,7 @@ if (typeof window !== 'undefined' && window.localStorage) {
     const rawActive = window.localStorage.getItem(ACTIVE_PRESET_KEY);
     if (rawActive) {
       if (rawActive === 'flex-200w-inmetro') memoryActivePresetId = 'inohouse-200w';
+      else if (rawActive === 'resun-150w-frame') memoryActivePresetId = 'ztroon-150w-ztp150mi';
       else if (rawActive && LEGACY_DEFAULT_IDS.has(rawActive)) memoryActivePresetId = 'inohouse-100w';
       else if (rawActive) memoryActivePresetId = rawActive;
     }

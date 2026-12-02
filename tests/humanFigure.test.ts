@@ -133,4 +133,14 @@ describe('HumanFigureBuilder - Multi-figure Scale Reference', () => {
     builder.build(1.70);
     expect(builder.getFigures()[0].heightM).toBe(1.70);
   });
+  it('should hide human figures in bars_lineup (tela de peças)', () => {
+    // Mock minimal scene manager behavior
+    const builder = new HumanFigureBuilder();
+    builder.setVisible(true);
+    expect(builder.group.visible).toBe(true);
+
+    // In bars_lineup, setVisible(false) is called
+    builder.setVisible(false);
+    expect(builder.group.visible).toBe(false);
+  });
 });

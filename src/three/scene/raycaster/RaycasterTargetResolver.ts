@@ -227,7 +227,7 @@ export function resolveSceneHoverTarget(
           continue;
         }
       }
-      if (obj.name === '__roof_collider' || obj.userData?.isRoofCollider) continue;
+      if (obj.name === '__roof_collider' || obj.userData?.isRoofCollider || obj.name === 'DobloRoofRail' || obj.userData?.ignoreHover || obj.userData?.isVehiclePart) continue;
 
       if (obj.name === '__box_hitbox' || obj.userData?.isInternalBoxHitbox) {
         if (activeBoxId) continue;
@@ -278,8 +278,18 @@ export function resolveSceneHoverTarget(
         break;
       }
 
-      if (obj.userData && (obj.userData.isBar || obj.userData.isLineupPart)) {
+      if (obj.userData && (obj.userData.isCargoBox || obj.userData.isCargoBoxVolume)) {
+        target = obj.userData?.cargoBoxRoot || obj;
+        break;
+      }
+
+      if (obj.userData && obj.userData.isCorkGasket) {
         target = obj;
+        break;
+      }
+
+      if (obj.userData && (obj.userData.isWeldBead || obj.userData.isBar || obj.userData.isLineupPart)) {
+        target = obj.userData?.weldRoot || obj;
         break;
       }
 
@@ -331,8 +341,13 @@ export function resolveSceneHoverTarget(
       let p: THREE.Object3D | null = obj.parent;
       let found = false;
       for (let depth = 0; depth < 5 && p && p !== sceneManager.scene; depth++, p = p.parent) {
-        if (p.userData && (p.userData.isBar || p.userData.isLineupPart)) {
-          target = p;
+        if (p.userData && (p.userData.isCargoBox || p.userData.isCargoBoxVolume || p.name === 'MotobulBox' || p.name === 'CargoBoxSystem')) {
+          target = p.userData?.cargoBoxRoot || p;
+          found = true;
+          break;
+        }
+        if (p.userData && (p.userData.isWeldBead || p.userData.isBar || p.userData.isLineupPart)) {
+          target = p.userData?.weldRoot || p;
           found = true;
           break;
         }

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { METALON_COLOR_PRESETS, getMetalonGauge } from '../../types';
+import { calculateWeldedJoints } from '../../utils/weldedJointsUtils';
 
 export const SidebarStructureSection: React.FC = () => {
   const {
@@ -15,12 +16,23 @@ export const SidebarStructureSection: React.FC = () => {
     metalonWallThickness,
     metalonThickness40,
     metalonThickness30,
+    slideRailType,
+    setSlideRailType,
+    rackJointType,
+    setRackJointType,
+    showWeldBeads,
+    toggleWeldBeads,
+    sceneManager,
     setMetalonWallThickness,
     setMetalonThickness40,
     setMetalonThickness30,
   } = useSolar();
 
   const [showCustomThicknessSizes, setShowCustomThicknessSizes] = useState<boolean>(false);
+
+  const jointsReport = useMemo(() => {
+    return calculateWeldedJoints(sceneManager, 35.0, rackJointType);
+  }, [sceneManager, rackJointType, structureMaterial, slideRailType]);
 
   return (
       <div className="panel-section">
@@ -377,6 +389,186 @@ export const SidebarStructureSection: React.FC = () => {
                   </div>
                 </div>
               )}
+            </div>
+          )}
+        </div>
+
+        {/* Seletor de Tipo de Corrediça / Sistema Deslizante */}
+        <div style={{ marginTop: '16px' }}>
+          <div className="section-label">
+            <span>🛤️ TIPO DE CORREDIÇA / GUIA</span>
+            <span
+              id="slide-rail-weight-badge"
+              style={{
+                color: slideRailType === 'heavy_duty' ? '#38bdf8' : slideRailType === 'three_bolts' ? '#fbbf24' : '#34d399',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '11px'
+              }}
+            >
+              {slideRailType === 'heavy_duty' ? '+7.5 kg (Aço 150kg)' : slideRailType === 'three_bolts' ? '+1.2 kg (3 Parafusos Guia)' : '+0.8 kg (Janela Alumínio)'}
+            </span>
+          </div>
+
+          <div className="material-toggle-container" style={{ marginTop: '6px' }}>
+            <button
+              type="button"
+              className={`mat-toggle-btn ${slideRailType === 'window_profile' ? 'active' : ''}`}
+              id="btn-slide-window-profile"
+              onClick={() => setSlideRailType('window_profile')}
+            >
+              <span>🪟 Perfil de Janela (Alumínio + Roldana Nylon Inox)</span>
+              <small>Ultraleve (+0.8 kg), imune a poeira, lama e chuva, roletes de nylon com rolamento blindado inox sem travar com areia</small>
+            </button>
+
+            <button
+              type="button"
+              className={`mat-toggle-btn ${slideRailType === 'three_bolts' ? 'active' : ''}`}
+              id="btn-slide-three-bolts"
+              onClick={() => setSlideRailType('three_bolts')}
+            >
+              <span>🔩 3 Parafusos Guia (Tubo Retangular c/ Fenda Usinada)</span>
+              <small>Ultraleve (+1.5 kg), tubo retangular de alumínio 30×20mm cavado de ponta a ponta para 3 parafusos M8 guia (2 anti-tombamento + 1 de trava)</small>
+            </button>
+
+            <button
+              type="button"
+              className={`mat-toggle-btn ${slideRailType === 'heavy_duty' ? 'active' : ''}`}
+              id="btn-slide-heavy-duty"
+              onClick={() => setSlideRailType('heavy_duty')}
+            >
+              <span>🗄️ Corrediça Telescópica Heavy Duty (Aço Zincado)</span>
+              <small>Industrial (+7.5 kg), 3 estágios telescópicos, rolamento linear com esferas inox de precisão, trava Lock-In / Lock-Out (150kg)</small>
+            </button>
+          </div>
+        </div>
+
+        {/* Seletor de Tipo de Junção do Rack (Solda vs Cantoneira de Alumínio) */}
+        <div style={{ marginTop: '16px' }}>
+          <div className="section-label">
+            <span>🔗 TIPO DE JUNÇÃO DO RACK & BANDEJAS</span>
+            <span
+              id="rack-joint-type-badge"
+              style={{
+                color: rackJointType === 'aluminum_corner_bracket' ? '#38bdf8' : '#f59e0b',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '11px',
+                fontWeight: 700
+              }}
+            >
+              {rackJointType === 'aluminum_corner_bracket'
+                ? `${jointsReport.cornerBrackets.totalBrackets} Cantoneiras (${jointsReport.cornerBrackets.brackets40x40.total} de 40x40 · ${jointsReport.cornerBrackets.brackets30x30.total} de 30x30)`
+                : `${jointsReport.totalJoints} Quinas Soldadas`}
+            </span>
+          </div>
+
+          <div className="material-toggle-container" style={{ marginTop: '6px' }}>
+            <button
+              type="button"
+              className={`mat-toggle-btn ${rackJointType === 'welded' ? 'active' : ''}`}
+              id="btn-joint-welded"
+              onClick={() => setRackJointType('welded')}
+            >
+              <span>👨‍🏭 Solda MIG / TIG (Quinas 45° e Juntas em T)</span>
+              <small>Solda contínua nas 4 faces, esquadro magnético, penetração total e faceamento com disco flap ({jointsReport.totalJoints} quinas)</small>
+            </button>
+
+            <button
+              type="button"
+              className={`mat-toggle-btn ${rackJointType === 'aluminum_corner_bracket' ? 'active' : ''}`}
+              id="btn-joint-corner-bracket"
+              onClick={() => setRackJointType('aluminum_corner_bracket')}
+            >
+              <span>📐 Cantoneira de Alumínio (Fixação Parafusada / Rebitada)</span>
+              <small>Montagem modular sem solda: {jointsReport.cornerBrackets.brackets40x40.total} cantoneiras 40×40 + {jointsReport.cornerBrackets.brackets30x30.total} cantoneiras 30×30 ({jointsReport.cornerBrackets.totalScrews} parafusos inox)</small>
+            </button>
+          </div>
+
+          {/* Botão para Exibir / Ocultar Cordões de Solda 3D */}
+          {rackJointType === 'welded' && (
+            <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                id="btn-toggle-weld-beads"
+                onClick={toggleWeldBeads}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  border: '1px solid rgba(245, 158, 11, 0.4)',
+                  background: showWeldBeads ? 'rgba(245, 158, 11, 0.15)' : 'rgba(30, 41, 59, 0.8)',
+                  color: showWeldBeads ? '#fbbf24' : '#94a3b8',
+                  transition: 'all 0.2s ease'
+                }}
+                title={showWeldBeads ? "Ocultar cordões de solda 3D" : "Exibir cordões de solda 3D"}
+              >
+                <span>{showWeldBeads ? '👁️ Cordões de Solda: Visíveis' : '👁️‍🗨️ Cordões de Solda: Ocultos'}</span>
+              </button>
+            </div>
+          )}
+
+          {/* Card Detalhado com Quantitativo Calculado de 30x30 e 40x40 */}
+          {rackJointType === 'aluminum_corner_bracket' && (
+            <div
+              id="corner-brackets-summary-card"
+              style={{
+                marginTop: '8px',
+                padding: '10px',
+                background: 'rgba(15, 23, 42, 0.75)',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
+                borderRadius: '6px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8' }}>
+                  📦 Cálculo Automático de Cantoneiras de Alumínio:
+                </span>
+                <span style={{ fontSize: '10.5px', color: '#94a3b8', fontFamily: 'var(--font-mono)' }}>
+                  Total: <strong style={{ color: '#fff' }}>{jointsReport.cornerBrackets.totalBrackets} un</strong>
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
+                <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '6px 8px', borderRadius: '4px', borderLeft: '3px solid #38bdf8' }}>
+                  <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 600 }}>Cantoneiras 40×40 mm:</div>
+                  <strong style={{ fontSize: '14px', color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+                    {jointsReport.cornerBrackets.brackets40x40.total} unidades
+                  </strong>
+                  <div style={{ fontSize: '9px', color: '#cbd5e1', marginTop: '2px', lineHeight: 1.3 }}>
+                    • Rack Base: {jointsReport.cornerBrackets.brackets40x40.rackBaseCorners} quinas + {jointsReport.cornerBrackets.brackets40x40.rackBaseTee} em T
+                    {jointsReport.cornerBrackets.brackets40x40.cargoSubchassisCorners > 0 ? <br /> : null}
+                    {jointsReport.cornerBrackets.brackets40x40.cargoSubchassisCorners > 0 ? `• Baú: ${jointsReport.cornerBrackets.brackets40x40.cargoSubchassisCorners + jointsReport.cornerBrackets.brackets40x40.cargoSubchassisTee} un` : null}
+                  </div>
+                </div>
+
+                <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '6px 8px', borderRadius: '4px', borderLeft: '3px solid #fbbf24' }}>
+                  <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 600 }}>Cantoneiras 30×30 mm:</div>
+                  <strong style={{ fontSize: '14px', color: '#fbbf24', fontFamily: 'var(--font-mono)' }}>
+                    {jointsReport.cornerBrackets.brackets30x30.total} unidades
+                  </strong>
+                  <div style={{ fontSize: '9px', color: '#cbd5e1', marginTop: '2px', lineHeight: 1.3 }}>
+                    {jointsReport.cornerBrackets.brackets30x30.total === 0 ? (
+                      <span style={{ color: '#34d399' }}>Placa autoportante (dispensa quadro 30x30)</span>
+                    ) : (
+                      `• Bandejas: ${jointsReport.cornerBrackets.brackets30x30.solarTraysCorners} quinas + ${jointsReport.cornerBrackets.brackets30x30.solarTraysTee} em T`
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ fontSize: '9.5px', color: '#94a3b8', background: 'rgba(2, 6, 23, 0.5)', padding: '6px 8px', borderRadius: '4px', lineHeight: 1.4 }}>
+                🔩 Fixação: <strong>{jointsReport.cornerBrackets.totalScrews} parafusos</strong> autobrocantes inox M5/M6 (4 por cantoneira).
+                <div style={{ color: '#34d399', marginTop: '2px', fontWeight: 600 }}>
+                  ⚡ Vantagem: Cortes retos a 90° no metalon (dispensa cortes em esquadria 45°) e sem empenamento térmico de solda.
+                </div>
+              </div>
             </div>
           )}
         </div>

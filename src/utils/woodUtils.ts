@@ -571,7 +571,11 @@ export function extractBarStats(sceneManager: any): {
   const profileMap = new Map<string, ProfileSummary>();
   const capCounts: Record<'40x40' | '30x30', number> = { '40x40': 0, '30x30': 0 };
   let windowRollersCount = 0;
+  let threeBoltsGuidesCount = 0;
   let windowRailsCount = 0;
+  let heavyDutySlidesCount = 0;
+  let heavyDutyLocksCount = 0;
+  let heavyDutyBallBearingsCount = 0;
   let totalPieces = 0;
   let totalMeters = 0;
 
@@ -580,9 +584,17 @@ export function extractBarStats(sceneManager: any): {
     const cargoGroup = sceneManager.solarSystem.cargoBoxSystem?.group;
 
     sceneManager.solarSystem.group.traverse((obj: any) => {
-      // Coleta ferragens móveis (Roldanas de Janela com rolamento inox)
-      if (obj.userData?.isWindowRoller || obj.userData?.isBoltGuide) {
+      // Coleta ferragens móveis (Roldanas de Janela, Parafusos Guia de 3 Parafusos, ou Travas Heavy Duty)
+      if (obj.userData?.isThreeBoltsSlide && obj.userData?.isHardware) {
+        threeBoltsGuidesCount += 1;
+      } else if (obj.userData?.isWindowRoller) {
         windowRollersCount += 1;
+      }
+      if (obj.userData?.isHeavyDutyLock) {
+        heavyDutyLocksCount += 1;
+      }
+      if (obj.userData?.isHeavyDutyBallBearing) {
+        heavyDutyBallBearingsCount += 1;
       }
 
       if (!obj.isMesh || !obj.userData || !obj.userData.isBar) return;
@@ -593,6 +605,10 @@ export function extractBarStats(sceneManager: any): {
           if (p === cargoGroup) return;
           p = p.parent;
         }
+      }
+
+      if (obj.userData?.isHeavyDutySlide && obj.userData?.isRailGuide) {
+        heavyDutySlidesCount += 1;
       }
 
       if (obj.userData?.isWindowRail || (obj.userData?.isRailGuide && String(obj.userData?.barLabel).includes('Trilho de Janela'))) {
@@ -701,6 +717,22 @@ export function extractBarStats(sceneManager: any): {
   const totalCaps = capCounts['40x40'] + capCounts['30x30'];
 
   const rackHardware: RackHardwareSummary[] = [];
+  if (threeBoltsGuidesCount > 0) {
+    rackHardware.push({
+      name: 'Parafusos Guia Deslizantes M8 × 25 mm Inox c/ Arruelas Teflon (Sistema 3 Parafusos)',
+      spec: 'Parafuso M8 × 25 mm Aço Inox 304 flangeado DIN 6921/7380 + 2x Arruelas Teflon Anti-Atrito Ø18×2mm + Porca Parlock M8 DIN 985 (comprimento recalculado p/ não transpassar a estrutura)',
+      qty: threeBoltsGuidesCount,
+      purpose: 'Guia deslizante e retenção anti-tombamento (2 parafusos na cauda) e fixação frontal (1 parafuso) na fenda guia (haste de 25mm na medida exata da porca Parlock)',
+      icon: '🔩'
+    });
+    rackHardware.push({
+      name: 'Batentes de Fim de Curso em Borracha Vulcanizada (Stoppers)',
+      spec: 'Borracha vulcanizada anti-impacto 16×18mm c/ parafuso de trava',
+      qty: 4,
+      purpose: 'Amortecimento de impacto e travamento de fim de curso das gavetas no canal de barras finas',
+      icon: '🛑'
+    });
+  }
   if (windowRollersCount > 0) {
     rackHardware.push({
       name: 'Roldanas de Nylon c/ Rolamento Blindado Inox (Janela de Correr)',
@@ -710,14 +742,14 @@ export function extractBarStats(sceneManager: any): {
       icon: '🪟'
     });
     rackHardware.push({
-      name: 'Eixos Parafuso M8 Inox c/ Porca Auto-Travante Parlock',
-      spec: 'Parafuso M8 Inox A2 flangeado + Porca Parlock autotravante de nylon',
+      name: 'Eixos Parafuso M8 × 25 mm Inox c/ Porca Auto-Travante Parlock',
+      spec: 'Parafuso M8 × 25 mm Aço Inox A2 flangeado + Porca Parlock M8 autotravante DIN 985',
       qty: windowRollersCount,
       purpose: 'Fixação e articulação giratória central das roldanas nas abas da bandeja móvel',
       icon: '🔩'
     });
   }
-  if (windowRailsCount > 0) {
+  if (windowRailsCount > 0 && threeBoltsGuidesCount === 0) {
     rackHardware.push({
       name: 'Batentes de Fim de Curso em Borracha Vulcanizada (Stoppers)',
       spec: 'Borracha vulcanizada anti-impacto 16×18mm c/ parafuso de trava',
@@ -725,6 +757,34 @@ export function extractBarStats(sceneManager: any): {
       purpose: 'Amortecimento de impacto e travamento de fim de curso das gavetas nos trilhos de janela',
       icon: '🛑'
     });
+  }
+  if (heavyDutySlidesCount > 0) {
+    const pairsCount = Math.max(1, Math.round(heavyDutySlidesCount / 2));
+    rackHardware.push({
+      name: 'Corrediça Telescópica Heavy Duty Industrial (Aço Zincado)',
+      spec: 'Par de Corrediças 3 estágios 53×19mm reforçadas, curso total, esferas inox (150kg)',
+      qty: pairsCount,
+      purpose: 'Extração telescópica completa e deslizamento de alta carga das bandejas solares',
+      icon: '🗄️'
+    });
+    if (heavyDutyLocksCount > 0) {
+      rackHardware.push({
+        name: 'Gatilhos de Trava Lock-in / Lock-out (Corrediça Heavy Duty)',
+        spec: 'Trava mecânica de segurança em aço c/ acabamento vinílico emborrachado',
+        qty: heavyDutyLocksCount,
+        purpose: 'Travamento e retenção das gavetas durante tráfego em rodovia e off-road',
+        icon: '🔒'
+      });
+    }
+    if (heavyDutyBallBearingsCount > 0) {
+      rackHardware.push({
+        name: 'Gaiolas de Esferas Lineares em Aço Inox (Mancais Lineares)',
+        spec: 'Rolamentos lineares blindados de esferas de aço inox de precisão',
+        qty: heavyDutyBallBearingsCount,
+        purpose: 'Suporte de carga radial/axial e rolagem sem atrito no curso telescópico',
+        icon: '⚙️'
+      });
+    }
   }
 
   return {
@@ -1128,6 +1188,19 @@ export function extractModuleSummaries(
           qty: 1,
           icon: '🛏️',
           purpose: 'Alinhamento preciso das ripas do pente móvel durante o puxamento'
+        });
+      }
+
+      const hasBedHandle = box.bedHandle !== undefined ? box.bedHandle : (box.drawerHandle ?? true);
+      if (hasBedHandle) {
+        hardware.push({
+          key: `${box.id}_bed_pull_handle`,
+          label: 'Puxador Metálico da Longarina Móvel da Cama',
+          category: '🔩 Puxadores',
+          spec: 'Alça em perfil de alumínio/inox escovado para puxamento frontal da cama',
+          qty: 1,
+          icon: '🚪',
+          purpose: 'Pega ergonômica para puxar e recolher a longarina móvel da cama'
         });
       }
     }

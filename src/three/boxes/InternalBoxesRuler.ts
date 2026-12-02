@@ -78,7 +78,9 @@ export class InternalBoxesRuler {
       this.sceneManager.renderer.domElement.style.cursor = active ? 'crosshair' : '';
     }
 
-    if (!active) {
+    if (active) {
+      this.group.visible = true;
+    } else {
       this.startSnap = null;
       this.currentSnap = null;
       this.lastRawSnap = null;

@@ -221,59 +221,137 @@ export class AluminumExtrusionFactory {
   }
 
   /**
-   * Constrói uma Cantoneira em L 4040 de alumínio fundido com nervura triangular a 45°
+   * Constrói uma Cantoneira em L de alumínio (sem barra de reforço/nervura interna)
+   * com furos de fixação e parafusos Allen nas abas a 90°.
    */
-  static createCornerBracket(): THREE.Group {
+  static createCornerBracket(profileSize: number = 0.040): THREE.Group {
     const mats = MaterialLibrary.materials;
     const bracketMat = mats.extrusionBracket || mats.aluminumProfileBlack;
+    const boltMat = mats.telescopicRail || mats.stainlessSteel || mats.metal || bracketMat;
 
     const group = new THREE.Group();
-    group.name = "CornerBracket4040";
+    group.name = profileSize === 0.030 ? "CornerBracket3030" : "CornerBracket4040";
 
-    const bracketW = 0.036;
-    const bracketL = 0.036;
-    const bracketH = 0.036;
-    const wallT = 0.004;
+    const bracketW = profileSize === 0.030 ? 0.026 : 0.036;
+    const bracketL = profileSize === 0.030 ? 0.028 : 0.036;
+    const bracketH = profileSize === 0.030 ? 0.028 : 0.036;
+    const wallT = 0.0035;
 
-    const lShape = new THREE.Shape();
-    lShape.moveTo(0, 0);
-    lShape.lineTo(bracketL, 0);
-    lShape.lineTo(bracketL, wallT);
-    lShape.lineTo(wallT, wallT);
-    lShape.lineTo(wallT, bracketH);
-    lShape.lineTo(0, bracketH);
-    lShape.closePath();
+    const holeRadius = profileSize === 0.030 ? 0.0035 : 0.0042; // ø7mm para M6 ou ø8.4mm para M8
+    const holePosL = bracketL * 0.58;
+    const holePosH = bracketH * 0.58;
 
-    const lGeo = new THREE.ExtrudeGeometry(lShape, {
-      depth: bracketW,
+    // 1. Aba 1 (Horizontal no plano X-Y, espessura wallT ao longo do eixo Z)
+    const f1Shape = new THREE.Shape();
+    f1Shape.moveTo(0, -bracketW / 2);
+    f1Shape.lineTo(bracketL, -bracketW / 2);
+    f1Shape.lineTo(bracketL, bracketW / 2);
+    f1Shape.lineTo(0, bracketW / 2);
+    f1Shape.closePath();
+
+    const hole1 = new THREE.Path();
+    hole1.absarc(holePosL, 0, holeRadius, 0, Math.PI * 2, true);
+    f1Shape.holes.push(hole1);
+
+    const f1Geo = new THREE.ExtrudeGeometry(f1Shape, {
+      depth: wallT,
       bevelEnabled: true,
       bevelThickness: 0.0006,
       bevelSize: 0.0006,
       bevelSegments: 2
     });
-    lGeo.rotateX(-Math.PI / 2);
-    lGeo.center();
+    const f1Mesh = new THREE.Mesh(f1Geo, bracketMat);
+    f1Mesh.position.set(-bracketL / 2, 0, -bracketH / 2);
+    f1Mesh.castShadow = true;
+    group.add(f1Mesh);
 
-    const lMesh = new THREE.Mesh(lGeo, bracketMat);
-    lMesh.castShadow = true;
-    group.add(lMesh);
+    // 2. Aba 2 (Vertical no plano Z-Y, espessura wallT ao longo do eixo X)
+    // Conecta a 90° sem sobrepor o canto de f1
+    const f2Shape = new THREE.Shape();
+    f2Shape.moveTo(wallT, -bracketW / 2);
+    f2Shape.lineTo(bracketH, -bracketW / 2);
+    f2Shape.lineTo(bracketH, bracketW / 2);
+    f2Shape.lineTo(wallT, bracketW / 2);
+    f2Shape.closePath();
 
-    const gussetShape = new THREE.Shape();
-    gussetShape.moveTo(wallT, wallT);
-    gussetShape.lineTo(bracketL - 0.004, wallT);
-    gussetShape.lineTo(wallT, bracketH - 0.004);
-    gussetShape.closePath();
+    const hole2 = new THREE.Path();
+    hole2.absarc(holePosH, 0, holeRadius, 0, Math.PI * 2, true);
+    f2Shape.holes.push(hole2);
 
-    const gussetGeo = new THREE.ExtrudeGeometry(gussetShape, {
-      depth: 0.0035,
-      bevelEnabled: false
+    const f2Geo = new THREE.ExtrudeGeometry(f2Shape, {
+      depth: wallT,
+      bevelEnabled: true,
+      bevelThickness: 0.0006,
+      bevelSize: 0.0006,
+      bevelSegments: 2
     });
-    gussetGeo.rotateX(-Math.PI / 2);
-    gussetGeo.center();
+    f2Geo.rotateY(Math.PI / 2);
+    const f2Mesh = new THREE.Mesh(f2Geo, bracketMat);
+    f2Mesh.position.set(-bracketL / 2, 0, -bracketH / 2);
+    f2Mesh.castShadow = true;
+    group.add(f2Mesh);
 
-    const gussetMesh = new THREE.Mesh(gussetGeo, bracketMat);
-    gussetMesh.castShadow = true;
-    group.add(gussetMesh);
+    // 3. Parafusos Allen com arruela plana inseridos nos furos das abas
+    const boltHeadRadius = holeRadius * 1.5;
+    const boltHeadH = 0.0035;
+    const washerRadius = holeRadius * 1.85;
+    const washerH = 0.0012;
+
+    const washerGeo = new THREE.CylinderGeometry(washerRadius, washerRadius, washerH, 14);
+    const boltHeadGeo = new THREE.CylinderGeometry(boltHeadRadius, boltHeadRadius, boltHeadH, 14);
+    const socketGeo = new THREE.CylinderGeometry(boltHeadRadius * 0.55, boltHeadRadius * 0.55, 0.001, 6);
+    const socketMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+
+    // Parafuso na Aba 1 (eixo do parafuso ao longo de Z)
+    washerGeo.rotateX(Math.PI / 2);
+    boltHeadGeo.rotateX(Math.PI / 2);
+    socketGeo.rotateX(Math.PI / 2);
+
+    const posHole1X = holePosL - bracketL / 2;
+    const posHole1Z = wallT - bracketH / 2;
+
+    const washer1 = new THREE.Mesh(washerGeo, boltMat);
+    washer1.position.set(posHole1X, 0, posHole1Z + washerH / 2);
+    group.add(washer1);
+
+    const bolt1 = new THREE.Mesh(boltHeadGeo, boltMat);
+    bolt1.position.set(posHole1X, 0, posHole1Z + washerH + boltHeadH / 2);
+    group.add(bolt1);
+
+    const socket1 = new THREE.Mesh(socketGeo, socketMat);
+    socket1.position.set(posHole1X, 0, posHole1Z + washerH + boltHeadH + 0.0001);
+    group.add(socket1);
+
+    // Parafuso na Aba 2 (eixo do parafuso ao longo de X)
+    const washer2Geo = new THREE.CylinderGeometry(washerRadius, washerRadius, washerH, 14);
+    const boltHead2Geo = new THREE.CylinderGeometry(boltHeadRadius, boltHeadRadius, boltHeadH, 14);
+    const socket2Geo = new THREE.CylinderGeometry(boltHeadRadius * 0.55, boltHeadRadius * 0.55, 0.001, 6);
+    washer2Geo.rotateZ(Math.PI / 2);
+    boltHead2Geo.rotateZ(Math.PI / 2);
+    socket2Geo.rotateZ(Math.PI / 2);
+
+    const posHole2X = wallT - bracketL / 2;
+    const posHole2Z = holePosH - bracketH / 2;
+
+    const washer2 = new THREE.Mesh(washer2Geo, boltMat);
+    washer2.position.set(posHole2X + washerH / 2, 0, posHole2Z);
+    group.add(washer2);
+
+    const bolt2 = new THREE.Mesh(boltHead2Geo, boltMat);
+    bolt2.position.set(posHole2X + washerH + boltHeadH / 2, 0, posHole2Z);
+    group.add(bolt2);
+
+    const socket2 = new THREE.Mesh(socket2Geo, socketMat);
+    socket2.position.set(posHole2X + washerH + boltHeadH + 0.0001, 0, posHole2Z);
+    group.add(socket2);
+
+    group.userData = {
+      isCornerBracket: true,
+      hasHoles: true,
+      hasNoReinforcementRib: true,
+      barLabel: `Cantoneira de Alumínio em L ${Math.round(bracketL * 1000)}x${Math.round(bracketH * 1000)}mm c/ Furos`,
+      profileSpec: `Cantoneira Alumínio em L ${Math.round(bracketL * 1000)}x${Math.round(bracketH * 1000)}x${Math.round(wallT * 1000)}mm c/ Furos e Parafusos Allen M8`
+    };
 
     return group;
   }
@@ -288,24 +366,25 @@ export class AluminumExtrusionFactory {
     zCenter: number,
     baseY: number,
     profileSize = 0.040,
-    customMidZs: [number, number] | null = null
+    customMidZs: number[] | null = null
   ) {
     const halfW = width / 2;
     const innerEdgeX = halfW - profileSize;
     const offsetBracket = 0.018;
 
-    const midFrontZ = (customMidZs && customMidZs[0] !== undefined) ? customMidZs[0] : (zCenter + 0.45);
-    const midRearZ  = (customMidZs && customMidZs[1] !== undefined) ? customMidZs[1] : (zCenter - 0.45);
-
-    const crossZs = [
+    const crossZs: { z: number; type: 'front' | 'rear' | 'mid' }[] = [
       { z: zCenter + length / 2 - profileSize / 2, type: 'front' },
-      { z: midFrontZ, type: 'mid' },
-      { z: midRearZ, type: 'mid' },
       { z: zCenter - length / 2 + profileSize / 2, type: 'rear' }
     ];
 
+    if (customMidZs && customMidZs.length > 0) {
+      customMidZs.forEach((mz) => {
+        if (mz !== undefined) crossZs.splice(1, 0, { z: mz, type: 'mid' });
+      });
+    }
+
     crossZs.forEach(cross => {
-      const bLeft = this.createCornerBracket();
+      const bLeft = this.createCornerBracket(profileSize);
       if (cross.type === 'front') {
         bLeft.position.set(-innerEdgeX + offsetBracket, baseY, cross.z - profileSize / 2 - offsetBracket);
         bLeft.rotation.y = 0;
@@ -318,7 +397,7 @@ export class AluminumExtrusionFactory {
       }
       targetGroup.add(bLeft);
 
-      const bRight = this.createCornerBracket();
+      const bRight = this.createCornerBracket(profileSize);
       if (cross.type === 'front') {
         bRight.position.set(innerEdgeX - offsetBracket, baseY, cross.z - profileSize / 2 - offsetBracket);
         bRight.rotation.y = Math.PI / 2;

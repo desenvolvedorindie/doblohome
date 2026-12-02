@@ -242,4 +242,122 @@ describe('Solar Panel Number Persistence', () => {
     expect(found160?.hasAluminumFrame).toBe(true);
     expect(found160?.powerWatts).toBe(160);
   });
+
+  it('saveConfig and restoreConfig should correctly persist and restore visibility settings', async () => {
+    const configWithVisibility: SavedConfig = {
+      stackLevels: 2,
+      level1: { panels: 2, direction: 'longitudinal', orientation: 'longitudinal' },
+      level2: { panels: 2, direction: 'fixed', orientation: 'longitudinal' },
+      structureMaterial: 'aluminum',
+      aluminumColor: 'silver',
+      isVehicleVisible: true,
+      vehicleOpacity: 0.8,
+      isDimensionsVisible: false,
+      isTransparent: false,
+      isSoundEnabled: true,
+      isWireframe: false,
+      showWeldBeads: true
+    };
+
+    SolarPersistence.saveConfig(configWithVisibility);
+
+    const syncConfig = getSavedConfigSync();
+    expect(syncConfig?.isVehicleVisible).toBe(true);
+    expect(syncConfig?.vehicleOpacity).toBe(0.8);
+    expect(syncConfig?.isDimensionsVisible).toBe(false);
+    expect(syncConfig?.isTransparent).toBe(false);
+    expect(syncConfig?.isSoundEnabled).toBe(true);
+    expect(syncConfig?.isWireframe).toBe(false);
+    expect(syncConfig?.showWeldBeads).toBe(true);
+
+    const setIsVehicleVisibleState = vi.fn();
+    const setVehicleOpacityState = vi.fn();
+    const setIsDimensionsVisibleState = vi.fn();
+    const setIsTransparentState = vi.fn();
+    const setIsSoundEnabledState = vi.fn();
+    const setIsTechnicalDrawingState = vi.fn();
+    const setShowWeldBeadsState = vi.fn();
+
+    const mockSolarSystem = {
+      setLevel1Panels: vi.fn(),
+      setLevel1Direction: vi.fn(),
+      setLevel1Orientation: vi.fn(),
+      setLevel2Panels: vi.fn(),
+      setLevel2Direction: vi.fn(),
+      setLevel2Orientation: vi.fn(),
+      setStackLevels: vi.fn(),
+      setStructureMaterial: vi.fn(),
+      setDimensionsVisible: vi.fn(),
+      setUpperTransparency: vi.fn(),
+      setWeldBeadsVisible: vi.fn(),
+      setGroupOffsetZ: vi.fn(),
+      setGroupOffsetY: vi.fn()
+    };
+    const mockVehicle = {
+      setVisible: vi.fn()
+    };
+    const mockAudio = {
+      toggleSound: vi.fn()
+    };
+    const mockSceneManager = {
+      solarSystem: mockSolarSystem,
+      vehicle: mockVehicle,
+      audio: mockAudio,
+      setVehicleOpacity: vi.fn(),
+      setTechnicalDrawing: vi.fn()
+    };
+
+    await SolarPersistence.restoreConfig({
+      setStackLevelsState: vi.fn(),
+      setLevel1State: vi.fn(),
+      setLevel2State: vi.fn(),
+      setStructureMaterialState: vi.fn(),
+      setSteelProfileUnitState: vi.fn(),
+      setAluminumColorState: vi.fn(),
+      setMetalonColorState: vi.fn(),
+      setMetalonWallThicknessState: vi.fn(),
+      setMetalonThickness40State: vi.fn(),
+      setMetalonThickness30State: vi.fn(),
+      setCargoBoxState: vi.fn(),
+      setWaterTankState: vi.fn(),
+      setAwningState: vi.fn(),
+      setB2BCharger: vi.fn(),
+      setActivePanelPresetIdState: vi.fn(),
+      setActiveCargoPresetIdState: vi.fn(),
+      setOffsetZState: vi.fn(),
+      setOffsetYState: vi.fn(),
+      setExpansionProgressState: vi.fn(),
+      setPanelPresetsState: vi.fn(),
+      setCargoBoxPresetsState: vi.fn(),
+      setInternalGridState: vi.fn(),
+      setInternalBoxesState: vi.fn(),
+      setPartsFilterState: vi.fn(),
+      setIsVehicleVisibleState,
+      setVehicleOpacityState,
+      setIsDimensionsVisibleState,
+      setIsTransparentState,
+      setIsSoundEnabledState,
+      setIsTechnicalDrawingState,
+      setShowWeldBeadsState,
+      loadPanelPresets: () => [],
+      loadCargoBoxPresets: () => [],
+      sceneManager: mockSceneManager
+    });
+
+    expect(setIsVehicleVisibleState).toHaveBeenCalledWith(true);
+    expect(setVehicleOpacityState).toHaveBeenCalledWith(0.8);
+    expect(setIsDimensionsVisibleState).toHaveBeenCalledWith(false);
+    expect(setIsTransparentState).toHaveBeenCalledWith(false);
+    expect(setIsSoundEnabledState).toHaveBeenCalledWith(true);
+    expect(setIsTechnicalDrawingState).toHaveBeenCalledWith(false);
+    expect(setShowWeldBeadsState).toHaveBeenCalledWith(true);
+
+    expect(mockVehicle.setVisible).toHaveBeenCalledWith(true);
+    expect(mockSceneManager.setVehicleOpacity).toHaveBeenCalledWith(0.8);
+    expect(mockSolarSystem.setDimensionsVisible).toHaveBeenCalledWith(false);
+    expect(mockSolarSystem.setUpperTransparency).toHaveBeenCalledWith(false);
+    expect(mockAudio.toggleSound).toHaveBeenCalledWith(true);
+    expect(mockSceneManager.setTechnicalDrawing).toHaveBeenCalledWith(false);
+    expect(mockSolarSystem.setWeldBeadsVisible).toHaveBeenCalledWith(true);
+  });
 });

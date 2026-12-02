@@ -50,6 +50,7 @@ export class SceneManager {
   currentLineupFilter: PartsGroupFilter = 'all';
   showDimensions: boolean = true;
   savedVehicleVisible: boolean = true;
+  savedHumanFigureVisible: boolean = true;
   humanFigure: HumanFigureBuilder;
 
   activeExpansionAnim: number | null = null;
@@ -445,36 +446,59 @@ export class SceneManager {
     if (this.solarSystem?.dimensionsGroup) {
       this.solarSystem.dimensionsGroup.visible = showDims;
     }
+    if (this.solarSystem?.technicalTopGroup) this.solarSystem.technicalTopGroup.visible = false;
+    if (this.solarSystem?.technicalFrontGroup) this.solarSystem.technicalFrontGroup.visible = false;
+    if (this.solarSystem?.technicalSideGroup) this.solarSystem.technicalSideGroup.visible = false;
+
     this.camera.aspect = wHalf / hRest;
     this.camera.updateProjectionMatrix();
     this.renderer.setViewport(0, hHalf, wHalf, hRest);
     this.renderer.setScissor(0, hHalf, wHalf, hRest);
     this.renderer.render(this.scene, this.camera);
 
-    // Oculta labels e cotas 3D nas outras 3 visões técnicas (Top, Front, Side)
+    // 2. Top-Right: Vista Superior (Planta / Top View 3D Ortográfica)
     if (this.solarSystem?.dimensionsGroup) {
-      this.solarSystem.dimensionsGroup.visible = false;
+      this.solarSystem.dimensionsGroup.visible = showDims;
     }
+    if (this.solarSystem?.technicalTopGroup) this.solarSystem.technicalTopGroup.visible = false;
+    if (this.solarSystem?.technicalFrontGroup) this.solarSystem.technicalFrontGroup.visible = false;
+    if (this.solarSystem?.technicalSideGroup) this.solarSystem.technicalSideGroup.visible = false;
 
-    // 2. Top-Right: Vista Superior (Planta)
     this.updateOrthoCamera(this.cameraTop, wRest, hRest, 3.2);
     this.renderer.setViewport(wHalf, hHalf, wRest, hRest);
     this.renderer.setScissor(wHalf, hHalf, wRest, hRest);
     this.renderer.render(this.scene, this.cameraTop);
 
-    // 3. Bottom-Left: Vista Frontal (Elevação)
+    // 3. Bottom-Left: Vista Frontal (Elevação / Front View 3D Ortográfica)
+    if (this.solarSystem?.dimensionsGroup) {
+      this.solarSystem.dimensionsGroup.visible = showDims;
+    }
+    if (this.solarSystem?.technicalTopGroup) this.solarSystem.technicalTopGroup.visible = false;
+    if (this.solarSystem?.technicalFrontGroup) this.solarSystem.technicalFrontGroup.visible = false;
+    if (this.solarSystem?.technicalSideGroup) this.solarSystem.technicalSideGroup.visible = false;
+
     this.updateOrthoCamera(this.cameraFront, wHalf, hHalf, 2.0);
     this.renderer.setViewport(0, 0, wHalf, hHalf);
     this.renderer.setScissor(0, 0, wHalf, hHalf);
     this.renderer.render(this.scene, this.cameraFront);
 
-    // 4. Bottom-Right: Vista Lateral Esquerda (Perfil)
+    // 4. Bottom-Right: Vista Lateral Esquerda (Perfil / Side View 3D Ortográfica)
+    if (this.solarSystem?.dimensionsGroup) {
+      this.solarSystem.dimensionsGroup.visible = showDims;
+    }
+    if (this.solarSystem?.technicalTopGroup) this.solarSystem.technicalTopGroup.visible = false;
+    if (this.solarSystem?.technicalFrontGroup) this.solarSystem.technicalFrontGroup.visible = false;
+    if (this.solarSystem?.technicalSideGroup) this.solarSystem.technicalSideGroup.visible = false;
+
     this.updateOrthoCamera(this.cameraSide, wRest, hHalf, 2.4);
     this.renderer.setViewport(wHalf, 0, wRest, hHalf);
     this.renderer.setScissor(wHalf, 0, wRest, hHalf);
     this.renderer.render(this.scene, this.cameraSide);
 
     // Restaura a visibilidade original dos labels
+    if (this.solarSystem?.technicalTopGroup) this.solarSystem.technicalTopGroup.visible = false;
+    if (this.solarSystem?.technicalFrontGroup) this.solarSystem.technicalFrontGroup.visible = false;
+    if (this.solarSystem?.technicalSideGroup) this.solarSystem.technicalSideGroup.visible = false;
     if (this.solarSystem?.dimensionsGroup) {
       this.solarSystem.dimensionsGroup.visible = showDims;
     }
@@ -625,8 +649,32 @@ export class SceneManager {
     return this.isAutoAnimating;
   }
 
+  currentCameraPreset: CameraPreset = 'iso';
+
   setCameraPreset(view: CameraPreset) {
+    this.currentCameraPreset = view;
     SceneCameraManager.setCameraPreset(this.camera, this.controls, view);
+    this.updateTechnicalGroupVisibility();
+  }
+
+  updateTechnicalGroupVisibility() {
+    if (!this.solarSystem) return;
+    const showDims = this.solarSystem.showDimensions ?? true;
+
+    // Nas vistas 3D (perspectiva ou ortográficas solo), mantém os modelos e cotas normais 3D
+    // O desenho técnico 2D formal fica exclusivamente na Prancha Técnica 2D (modal ABNT) conforme solicitado pelo usuário
+    if (this.solarSystem.technicalTopGroup) {
+      this.solarSystem.technicalTopGroup.visible = false;
+    }
+    if (this.solarSystem.technicalFrontGroup) {
+      this.solarSystem.technicalFrontGroup.visible = false;
+    }
+    if (this.solarSystem.technicalSideGroup) {
+      this.solarSystem.technicalSideGroup.visible = false;
+    }
+    if (this.solarSystem.dimensionsGroup) {
+      this.solarSystem.dimensionsGroup.visible = showDims;
+    }
   }
 
   animateCameraTo(targetPos: THREE.Vector3, targetLookAt: THREE.Vector3) {
@@ -699,7 +747,7 @@ export class SceneManager {
         el.style.cursor = 'default';
       }
 
-      if (!wasDrag && this.viewMode === 'internal_boxes' && this.internalBoxesRuler.isActive) {
+      if (!wasDrag && (this.viewMode === 'internal_boxes' || this.viewMode === 'assembled') && this.internalBoxesRuler.isActive) {
         if (e.button === 0) {
           this.internalBoxesRuler.handleClick(e.clientX, e.clientY, e.shiftKey);
           this.audio.playLockClick();
@@ -717,7 +765,7 @@ export class SceneManager {
 
     el.addEventListener('dblclick', (e: MouseEvent) => {
       if (e.button === 0) {
-        if (this.viewMode === 'internal_boxes' && this.internalBoxesRuler.isActive) {
+        if ((this.viewMode === 'internal_boxes' || this.viewMode === 'assembled') && this.internalBoxesRuler.isActive) {
           return;
         }
         if (this.isQuadView) {
@@ -759,7 +807,7 @@ export class SceneManager {
         }
         return;
       }
-      if (this.viewMode === 'internal_boxes' && this.internalBoxesRuler.isActive) {
+      if ((this.viewMode === 'internal_boxes' || this.viewMode === 'assembled') && this.internalBoxesRuler.isActive) {
         this.clearBarHover();
         this.internalBoxesRuler.handleMouseMove(e.clientX, e.clientY, e.shiftKey);
         return;
@@ -889,7 +937,7 @@ export class SceneManager {
     this.clearBarHover();
     this.viewMode = mode;
 
-    if (mode !== 'internal_boxes') {
+    if (mode !== 'internal_boxes' && mode !== 'assembled') {
       this.internalBoxesRuler.setActive(false);
       this.internalBoxesRuler.group.visible = false;
     } else {
@@ -925,7 +973,7 @@ export class SceneManager {
         new THREE.Vector3(centerX + camDist * 0.15, camDist * 0.80, centerZ + camDist * 0.90),
         new THREE.Vector3(centerX, 0.05, centerZ)
       );
-    } else if (mode === 'electrical_planar' || mode === 'hydraulic_planar') {
+    } else if (mode === 'electrical_planar' || mode === 'hydraulic_planar' || mode === 'weights' || mode === 'technical_drawing') {
       this.barsLineupGroup.visible = false;
       this.solarSystem.group.visible = false;
       this.vehicle.setVisible(false);
@@ -975,6 +1023,12 @@ export class SceneManager {
       this.solarSystem.setDimensionsVisible(visible);
     }
     this.updateBarsLineupLabelsVisibility(visible);
+  }
+
+  setRailsVisible(visible: boolean): void {
+    if (this.solarSystem?.setRailsVisible) {
+      this.solarSystem.setRailsVisible(visible);
+    }
   }
 
   updateBarsLineupLabelsVisibility(visible?: boolean): void {

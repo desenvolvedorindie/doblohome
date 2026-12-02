@@ -110,17 +110,25 @@ export function initSolarMaterials(materials: Record<string, any>) {
     metalness: 0.1
   });
 
+  // Material de Cortiça Natural / Cortiça Emborrachada 1mm para isolamento e vedação acústica
+  materials.corkGasket = new THREE.MeshStandardMaterial({
+    color: 0x9b6b43, // Tom característico de cortiça natural / fita emborrachada
+    roughness: 0.94,
+    metalness: 0.04,
+    bumpScale: 0.003
+  });
+
   const extrusionBlackTex = TextureGenerator.createExtrusionMetalTexture(true);
   const extrusionSilverTex = TextureGenerator.createExtrusionMetalTexture(false);
 
   materials.aluminumProfileSilver = new THREE.MeshStandardMaterial({
-    color: 0xd6dee6,
-    metalness: 0.92,
-    roughness: 0.24,
+    color: 0xf8fafc,
+    metalness: 0.55,
+    roughness: 0.28,
     map: extrusionSilverTex,
     bumpMap: extrusionSilverTex,
-    bumpScale: 0.0006,
-    envMapIntensity: 1.5
+    bumpScale: 0.0004,
+    envMapIntensity: 1.2
   });
 
   materials.aluminumProfileBlack = new THREE.MeshStandardMaterial({
@@ -134,10 +142,10 @@ export function initSolarMaterials(materials: Record<string, any>) {
   });
 
   materials.aluminumTubeSilver = new THREE.MeshStandardMaterial({
-    color: 0xe2e8f0,
-    metalness: 0.90,
-    roughness: 0.28,
-    envMapIntensity: 1.4,
+    color: 0xf8fafc,
+    metalness: 0.55,
+    roughness: 0.30,
+    envMapIntensity: 1.2,
     side: THREE.DoubleSide
   });
 
@@ -150,28 +158,28 @@ export function initSolarMaterials(materials: Record<string, any>) {
   });
 
   materials.aluminumCutFace = new THREE.MeshStandardMaterial({
-    color: 0xe8edf2,
-    metalness: 0.95,
-    roughness: 0.18,
-    envMapIntensity: 1.6,
+    color: 0xffffff,
+    metalness: 0.60,
+    roughness: 0.20,
+    envMapIntensity: 1.3,
     side: THREE.DoubleSide
   });
 
   materials.steelCutFace = new THREE.MeshStandardMaterial({
-    color: 0xd4dbe2,
-    metalness: 0.94,
+    color: 0xf1f5f9,
+    metalness: 0.85,
     roughness: 0.22,
-    envMapIntensity: 1.6,
+    envMapIntensity: 1.4,
     side: THREE.DoubleSide
   });
   materials.metalonCutFace = materials.steelCutFace;
 
   materials.extrusionBracket = new THREE.MeshStandardMaterial({
-    color: 0xc8d0da,
-    metalness: 0.88,
-    roughness: 0.32,
+    color: 0xf1f5f9,
+    metalness: 0.55,
+    roughness: 0.30,
     bumpMap: extrusionSilverTex,
-    bumpScale: 0.0004
+    bumpScale: 0.0003
   });
 
   materials.allenScrew = new THREE.MeshStandardMaterial({

@@ -46,6 +46,15 @@ export function highlightRaycasterObject(sceneManager: any, target: THREE.Object
   } else if (d.isUpholstery || d.isHardware) {
     emissiveColor = 0x38bdf8;
     emissiveIntensity = 0.55;
+  } else if (d.isWeldBead) {
+    emissiveColor = 0xf59e0b; // Âmbar incandescente de solda / arco elétrico
+    emissiveIntensity = 0.85;
+  } else if (d.isCargoBox || d.isCargoBoxVolume) {
+    emissiveColor = 0x0284c7; // Azul oceano de baú de teto
+    emissiveIntensity = 0.50;
+  } else if (d.isCorkGasket) {
+    emissiveColor = 0xb45309; // Âmbar terroso de cortiça
+    emissiveIntensity = 0.65;
   } else if (d.isInternalBox) {
     emissiveColor = 0x38bdf8;
     emissiveIntensity = 0.55;

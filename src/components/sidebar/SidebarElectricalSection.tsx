@@ -69,11 +69,12 @@ export const SidebarElectricalSection: React.FC = () => {
             <input
               type="range"
               min="0"
-              max="8"
-              step="0.25"
+              max="24"
+              step="0.5"
               value={b2bCharger.engineHoursPerDay}
               onChange={(e) => setB2BEngineHours(parseFloat(e.target.value))}
               style={{ width: '100%', accentColor: '#38bdf8', height: '4px', cursor: 'pointer', margin: '2px 0 6px 0' }}
+              title="Tempo de motor ligado / rodagem (0h a 24h/dia)"
             />
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '9px', color: 'var(--text-muted)' }}>

@@ -5,6 +5,8 @@ import { CargoBoxConfig } from '../../types';
 export interface MetalBarsTabProps {
   barStats: ReturnType<typeof extractBarStats>;
   weldedJointsReport: {
+    rackJointType?: string;
+    cornerBrackets?: any;
     totalJoints: number;
     miterCorners45: number;
     teeJoints: number;
@@ -56,34 +58,63 @@ export const MetalBarsTab: React.FC<MetalBarsTabProps> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '15px' }}>📐</span>
+            <span style={{ fontSize: '15px' }}>{weldedJointsReport?.rackJointType === 'aluminum_corner_bracket' ? '📐' : '👨‍🏭'}</span>
             <strong style={{ fontSize: '11px', color: '#38bdf8' }}>
-              Métrica das "Quinas" (Juntas e Nós Estruturais do Rack)
+              {weldedJointsReport?.rackJointType === 'aluminum_corner_bracket'
+                ? 'Junção por Cantoneiras de Alumínio (Fixação Parafusada a Frio)'
+                : 'Métrica das "Quinas" (Juntas e Nós Estruturais Soldados)'}
             </strong>
           </div>
           <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
-            {weldedJointsReport.totalJoints} Quinas Totais
+            {weldedJointsReport?.rackJointType === 'aluminum_corner_bracket' && weldedJointsReport.cornerBrackets
+              ? `${weldedJointsReport.cornerBrackets.totalBrackets} Cantoneiras Totais`
+              : `${weldedJointsReport.totalJoints} Quinas Totais`}
           </div>
         </div>
 
-        <p style={{ margin: 0, fontSize: '10px', color: '#cbd5e1', lineHeight: 1.45, background: 'rgba(15, 23, 42, 0.5)', padding: '6px 8px', borderRadius: '5px', borderLeft: '2px solid #38bdf8' }}>
-          Cada "quina" (encontro de tubos) exige ciclo completo: <strong>corte em esquadria (45º/boca de lobo)</strong>, <strong>esquadro magnético</strong>, <strong>ponteamento 4 faces</strong>, <strong>solda definitiva</strong> e <strong>lixamento com disco flap</strong>.
-        </p>
+        {weldedJointsReport?.rackJointType === 'aluminum_corner_bracket' && weldedJointsReport.cornerBrackets ? (
+          <>
+            <p style={{ margin: 0, fontSize: '10px', color: '#cbd5e1', lineHeight: 1.45, background: 'rgba(15, 23, 42, 0.5)', padding: '6px 8px', borderRadius: '5px', borderLeft: '2px solid #38bdf8' }}>
+              Montagem a frio com <strong>cantoneiras estruturais de alumínio injetado</strong> e parafusos autobrocantes inox M5/M6. Todos os cortes de perfil são <strong>retos a 90° (topo reto)</strong>, dispensando cortes 45°, solda e disco flap.
+            </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '4px' }}>
-          <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '4px 6px', borderRadius: '4px', fontSize: '9.5px' }}>
-            <span style={{ color: '#94a3b8' }}>Quinas 45°:</span> <strong style={{ color: '#38bdf8' }}>{weldedJointsReport.miterCorners45}</strong>
-          </div>
-          <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '4px 6px', borderRadius: '4px', fontSize: '9.5px' }}>
-            <span style={{ color: '#94a3b8' }}>Juntas em T:</span> <strong style={{ color: '#38bdf8' }}>{weldedJointsReport.teeJoints}</strong>
-          </div>
-          <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '4px 6px', borderRadius: '4px', fontSize: '9.5px' }}>
-            <span style={{ color: '#94a3b8' }}>Sapatas/Torres:</span> <strong style={{ color: '#38bdf8' }}>{weldedJointsReport.mountBracketsJoints}</strong>
-          </div>
-          <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '4px 6px', borderRadius: '4px', fontSize: '9.5px' }}>
-            <span style={{ color: '#94a3b8' }}>Consumíveis:</span> <strong style={{ color: '#f59e0b' }}>~{weldedJointsReport.consumables.cuttingDiscs4Half} cortes / ~{weldedJointsReport.consumables.flapDiscsGrinding + weldedJointsReport.consumables.flapDiscsFinishing} flaps</strong>
-          </div>
-        </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '4px' }}>
+              <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '4px 6px', borderRadius: '4px', fontSize: '9.5px' }}>
+                <span style={{ color: '#94a3b8' }}>Cantoneiras 40×40:</span> <strong style={{ color: '#38bdf8' }}>{weldedJointsReport.cornerBrackets.brackets40x40.total} un</strong>
+              </div>
+              <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '4px 6px', borderRadius: '4px', fontSize: '9.5px' }}>
+                <span style={{ color: '#94a3b8' }}>Cantoneiras 30×30:</span> <strong style={{ color: '#fbbf24' }}>{weldedJointsReport.cornerBrackets.brackets30x30.total} un</strong>
+              </div>
+              <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '4px 6px', borderRadius: '4px', fontSize: '9.5px' }}>
+                <span style={{ color: '#94a3b8' }}>Parafusos Inox:</span> <strong style={{ color: '#34d399' }}>{weldedJointsReport.cornerBrackets.totalScrews} un</strong>
+              </div>
+              <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '4px 6px', borderRadius: '4px', fontSize: '9.5px' }}>
+                <span style={{ color: '#94a3b8' }}>Tipo de Corte:</span> <strong style={{ color: '#38bdf8' }}>100% Reto (90°)</strong>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <p style={{ margin: 0, fontSize: '10px', color: '#cbd5e1', lineHeight: 1.45, background: 'rgba(15, 23, 42, 0.5)', padding: '6px 8px', borderRadius: '5px', borderLeft: '2px solid #38bdf8' }}>
+              Cada "quina" (encontro de tubos) exige ciclo completo: <strong>corte em esquadria (45º/boca de lobo)</strong>, <strong>esquadro magnético</strong>, <strong>ponteamento 4 faces</strong>, <strong>solda definitiva</strong> e <strong>lixamento com disco flap</strong>.
+            </p>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '4px' }}>
+              <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '4px 6px', borderRadius: '4px', fontSize: '9.5px' }}>
+                <span style={{ color: '#94a3b8' }}>Quinas 45°:</span> <strong style={{ color: '#38bdf8' }}>{weldedJointsReport.miterCorners45}</strong>
+              </div>
+              <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '4px 6px', borderRadius: '4px', fontSize: '9.5px' }}>
+                <span style={{ color: '#94a3b8' }}>Juntas em T:</span> <strong style={{ color: '#38bdf8' }}>{weldedJointsReport.teeJoints}</strong>
+              </div>
+              <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '4px 6px', borderRadius: '4px', fontSize: '9.5px' }}>
+                <span style={{ color: '#94a3b8' }}>Sapatas/Torres:</span> <strong style={{ color: '#38bdf8' }}>{weldedJointsReport.mountBracketsJoints}</strong>
+              </div>
+              <div style={{ background: 'rgba(30, 41, 59, 0.6)', padding: '4px 6px', borderRadius: '4px', fontSize: '9.5px' }}>
+                <span style={{ color: '#94a3b8' }}>Consumíveis:</span> <strong style={{ color: '#f59e0b' }}>~{weldedJointsReport.consumables.cuttingDiscs4Half} cortes / ~{weldedJointsReport.consumables.flapDiscsGrinding + weldedJointsReport.consumables.flapDiscsFinishing} flaps</strong>
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Resumo por Tipo de Perfil Agrupado por Espessura */}
@@ -198,60 +229,68 @@ export const MetalBarsTab: React.FC<MetalBarsTabProps> = ({
       )}
 
       {/* Roldanas de Janela & Ferragens do Sistema Deslizante */}
-      {barStats.rackHardware && barStats.rackHardware.length > 0 && (
-        <div
-          style={{
-            background: 'rgba(15, 23, 42, 0.75)',
-            border: '1px solid rgba(56, 189, 248, 0.3)',
-            borderRadius: '8px',
-            padding: '10px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <strong style={{ fontSize: '11.5px', color: '#38bdf8' }}>
-              🪟 Roldanas de Janela & Ferragens do Sistema Deslizante
-            </strong>
-            <span style={{ fontSize: '10px', color: '#4ade80', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
-              {barStats.rackHardware.reduce((sum, h) => sum + h.qty, 0)} itens de esquadria
-            </span>
+      {barStats.rackHardware && barStats.rackHardware.length > 0 && (() => {
+        const hasHeavyDuty = barStats.rackHardware.some(h => h.name.includes('Heavy Duty'));
+        const hasThreeBolts = barStats.rackHardware.some(h => h.name.includes('3 Parafusos'));
+        return (
+          <div
+            style={{
+              background: 'rgba(15, 23, 42, 0.75)',
+              border: '1px solid rgba(56, 189, 248, 0.3)',
+              borderRadius: '8px',
+              padding: '10px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ fontSize: '11.5px', color: '#38bdf8' }}>
+                {hasHeavyDuty
+                  ? '🗄️ Corrediças Telescópicas Heavy Duty & Ferragens'
+                  : hasThreeBolts
+                    ? '🔩 Sistema Deslizante de 3 Parafusos & Ferragens'
+                    : '🪟 Roldanas de Janela & Ferragens do Sistema Deslizante'}
+              </strong>
+              <span style={{ fontSize: '10px', color: '#4ade80', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                {barStats.rackHardware.reduce((sum, h) => sum + h.qty, 0)} {hasHeavyDuty ? 'itens de corrediça' : hasThreeBolts ? 'itens de guia' : 'itens de esquadria'}
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '6px' }}>
+              {barStats.rackHardware.map((hw) => (
+                <div
+                  key={hw.name}
+                  style={{
+                    padding: '6px 8px',
+                    borderRadius: '5px',
+                    background: 'rgba(30, 41, 59, 0.55)',
+                    border: '1px solid rgba(148, 163, 184, 0.2)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '3px'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <span>{hw.icon || '🔩'}</span>
+                      <span>{hw.name}</span>
+                    </span>
+                    <span style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+                      {hw.qty} un
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '9.5px', color: '#94a3b8' }}>
+                    {hw.spec}
+                  </div>
+                  <div style={{ fontSize: '9px', color: '#64748b', fontStyle: 'italic' }}>
+                    {hw.purpose}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '6px' }}>
-            {barStats.rackHardware.map((hw) => (
-              <div
-                key={hw.name}
-                style={{
-                  padding: '6px 8px',
-                  borderRadius: '5px',
-                  background: 'rgba(30, 41, 59, 0.55)',
-                  border: '1px solid rgba(148, 163, 184, 0.2)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '3px'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                  <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>{hw.icon || '🔩'}</span>
-                    <span>{hw.name}</span>
-                  </span>
-                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
-                    {hw.qty} un
-                  </span>
-                </div>
-                <div style={{ fontSize: '9.5px', color: '#94a3b8' }}>
-                  {hw.spec}
-                </div>
-                <div style={{ fontSize: '9px', color: '#64748b', fontStyle: 'italic' }}>
-                  {hw.purpose}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Tabela de Ferragens, Dobradiças & Acessórios Mecânicos do Rack e Baú */}
       {cargoBox?.enabled && (

@@ -1,7 +1,41 @@
-import { getMetalonGauge } from '../types';
+import { getMetalonGauge, RackJointType } from '../types';
 import { BarCutGroup, ProfileSummary } from './woodUtils';
 
+export interface CornerBracketsReport {
+  // Cantoneiras 40×40 mm (Estrutura Primária: Rack Base e Subchassi do Baú)
+  brackets40x40: {
+    rackBaseCorners: number;
+    rackBaseTee: number;
+    cargoSubchassisCorners: number;
+    cargoSubchassisTee: number;
+    total: number;
+  };
+
+  // Cantoneiras 30×30 mm (Estrutura Secundária: Bandejas Solares e Divisórias)
+  brackets30x30: {
+    solarTraysCorners: number;
+    solarTraysTee: number;
+    total: number;
+  };
+
+  totalBrackets: number;
+  screwsPerBracket: number;
+  totalScrews: number;
+
+  // Custos e ferragens estimadas
+  unitPrice40: number;
+  unitPrice30: number;
+  unitPriceScrew: number;
+  totalHardwareCost: number;
+
+  // Vantagens de fabricação
+  advantages: string[];
+}
+
 export interface WeldedJointsReport {
+  rackJointType: RackJointType;
+  cornerBrackets: CornerBracketsReport;
+
   // Contagens por tipo de nó/quina
   miterCorners45: number;
   teeJoints: number;
@@ -94,15 +128,17 @@ export function parseProfileThickness(profileSpec: string, barLabel: string = ''
   const specLower = (profileSpec || '').toLowerCase();
   const labelLower = (barLabel || '').toLowerCase();
 
-  // 1. Detecta acessórios e ferragens mecânicas (sapatas, corrediças, trilhos, parafusos guia)
+  // 1. Detecta acessórios e ferragens mecânicas (sapatas, corrediças, trilhos, parafusos guia, presilhas)
   const isAccessory =
     specLower.includes('trilho') ||
     specLower.includes('corrediça') ||
     specLower.includes('sapata') ||
+    specLower.includes('presilha') ||
     specLower.includes('laminado') ||
     specLower.includes('parafuso guia') ||
     specLower.includes('perfil guia') ||
     labelLower.includes('sapata') ||
+    labelLower.includes('presilha') ||
     labelLower.includes('trilho') ||
     labelLower.includes('corrediça') ||
     labelLower.includes('parafuso guia') ||
@@ -113,8 +149,8 @@ export function parseProfileThickness(profileSpec: string, barLabel: string = ''
       thicknessMm: 0,
       gaugeLabel: 'Ferragem / Acessório',
       sectionCategory: 'accessories',
-      groupTitle: '⚙️ FERRAGENS & PERFIS ESPECIAIS DE MONTAGEM (SAPATAS / TRILHOS / GUIAS)',
-      groupSubtitle: 'Sapatas de fixação na calha da Doblò, perfis guia de alumínio e parafusos deslizantes em aço inox'
+      groupTitle: '⚙️ FERRAGENS & PERFIS ESPECIAIS DE MONTAGEM (PRESILHAS / SAPATAS / TRILHOS / GUIAS)',
+      groupSubtitle: 'Presilhas em U de fixação na calha da Doblò, sapatas de ancoragem, perfis guia de alumínio e parafusos deslizantes em aço inox'
     };
   }
 
@@ -262,7 +298,8 @@ export function groupProfilesByThickness(
  */
 export function calculateWeldedJoints(
   sceneManager: any,
-  unitPricePerJoint: number = 35.0
+  unitPricePerJoint: number = 35.0,
+  jointType?: RackJointType
 ): WeldedJointsReport {
   let rackMiter45 = 4; // 4 quinas em esquadria 45° do quadro base retangular (2 longarinas + 2 travessas ponta)
   let rackTee = 0;
@@ -298,7 +335,7 @@ export function calculateWeldedJoints(
     const leitoBars = barLabels.filter((l) => l.includes('Longarina Central de Apoio do Leito')).length;
     rackTee += leitoBars * 2; // Cada segmento de leito conecta soldado em 2 travessas transversais
 
-    const risers = barLabels.filter((l) => l.includes('Sapata do Rack Base')).length;
+    const risers = barLabels.filter((l) => l.includes('Sapata do Rack Base') || (l.includes('Rack Base') && l.includes('Presilha'))).length;
     rackMounts += Math.max(4, risers);
 
     // 2. Bandejas Solares
@@ -318,7 +355,7 @@ export function calculateWeldedJoints(
       const subCross = barLabels.filter((l) => l.includes('Travessa do Subchassi')).length;
       cargoTee = Math.max(2, subCross) * 2;
 
-      const subSapatas = barLabels.filter((l) => l.includes('Sapata do Subchassi')).length;
+      const subSapatas = barLabels.filter((l) => l.includes('Sapata do Subchassi') || (l.includes('Subchassi') && l.includes('Presilha'))).length;
       cargoMounts = Math.max(4, subSapatas);
     }
   } else {
@@ -352,7 +389,72 @@ export function calculateWeldedJoints(
   // - ~15 litros de gás de proteção por nó soldado
   const co2ArgonLiters = Math.round(totalJoints * 15);
 
+  // --- CÁLCULO DE CANTONEIRAS DE ALUMÍNIO 40×40 MM E 30×30 MM ---
+  // 1. Cantoneiras 40×40 mm (Estrutura Primária: Rack Base e Subchassi do Baú)
+  const rackBaseCorners40 = rackMiter45; // 4 cantoneiras internas nos cantos a 90°
+  // Juntas em T do Rack Base: duas cantoneiras por nó em T (bloqueio bilateral contra torção mecânica)
+  const rackBaseTee40 = rackTee * 2;
+  const cargoCorners40 = cargoMiter45; // 4 cantoneiras no quadro do baú
+  const cargoTee40 = cargoTee * 2;
+  const total40x40 = rackBaseCorners40 + rackBaseTee40 + cargoCorners40 + cargoTee40;
+
+  // 2. Cantoneiras 30×30 mm (Estrutura Secundária: Bandejas Solares e Divisórias)
+  // Caso a placa solar tenha moldura própria e use 3 parafusos guia, a bandeja dispensa quadro de metalon
+  const isSelfFramedThreeBolts = Boolean(
+    sceneManager?.solarSystem?.slideRailType === 'three_bolts' &&
+    sceneManager?.solarSystem?.activePanelPreset?.hasAluminumFrame
+  );
+
+  const trayCorners30 = isSelfFramedThreeBolts ? 0 : traysMiter45;
+  const trayTee30 = isSelfFramedThreeBolts ? 0 : traysTee * 2;
+  const total30x30 = trayCorners30 + trayTee30;
+
+  const totalBrackets = total40x40 + total30x30;
+  const screwsPerBracket = 4; // 2 parafusos autobrocantes inox por aba
+  const totalScrews = totalBrackets * screwsPerBracket;
+
+  const unitPrice40 = 7.50; // Cantoneira 40x40 alumínio injetado c/ reforço
+  const unitPrice30 = 5.50; // Cantoneira 30x30 alumínio injetado c/ reforço
+  const unitPriceScrew = 0.80; // Parafuso autobrocante flangeado inox M5/M6
+  const totalHardwareCost = Math.round(
+    total40x40 * unitPrice40 +
+    total30x30 * unitPrice30 +
+    totalScrews * unitPriceScrew
+  );
+
+  const cornerBrackets: CornerBracketsReport = {
+    brackets40x40: {
+      rackBaseCorners: rackBaseCorners40,
+      rackBaseTee: rackBaseTee40,
+      cargoSubchassisCorners: cargoCorners40,
+      cargoSubchassisTee: cargoTee40,
+      total: total40x40
+    },
+    brackets30x30: {
+      solarTraysCorners: trayCorners30,
+      solarTraysTee: trayTee30,
+      total: total30x30
+    },
+    totalBrackets,
+    screwsPerBracket,
+    totalScrews,
+    unitPrice40,
+    unitPrice30,
+    unitPriceScrew,
+    totalHardwareCost,
+    advantages: [
+      'Cortes 100% retos a 90° (elimina cortes angulares a 45° e boca-de-lobo)',
+      'Montagem a frio sem empenamento ou distorção térmica causada por solda',
+      'Dispensa lixamento demorado de faceamento com disco flap',
+      'Estrutura modular 100% desmontável e ajustável para manutenção'
+    ]
+  };
+
+  const effectiveJointType: RackJointType = jointType || sceneManager?.solarSystem?.rackJointType || 'welded';
+
   return {
+    rackJointType: effectiveJointType,
+    cornerBrackets,
     miterCorners45,
     teeJoints,
     mountBracketsJoints,

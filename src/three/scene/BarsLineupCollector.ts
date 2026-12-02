@@ -12,10 +12,12 @@ export class BarsLineupCollector {
     sortedMetalRows: LineupRowGroup[];
     sortedPvcRows: LineupRowGroup[];
     sortedAwningRows: LineupRowGroup[];
+    sortedCorkRows: LineupRowGroup[];
     metalItems: LineupItem[];
     woodItems: LineupItem[];
     upholsteryItems: LineupItem[];
     awningItems: LineupItem[];
+    corkItems: LineupItem[];
     totalPvc: number;
     metalonCapItems: LineupItem[];
   } {
@@ -594,6 +596,207 @@ export class BarsLineupCollector {
           items: awningItems
         });
       }
+
+      // ─── 2. PEÇAS DE CORTE DE TECIDO DA LONA (ALFAIATARIA 3D) ───
+      const fc = awningStats.fabricCut;
+      const isBatwing = fc.patternType === 'batwing_sectors' || fc.patternType === 'continuous';
+      const isContinuous = fc.patternType === 'continuous';
+      const fabricItems: LineupItem[] = [];
+
+      if (isBatwing) {
+        const armRadiusM = (fc.finishedLengthMm || fc.cutLengthMm || 1700) / 1000;
+
+        if (isContinuous) {
+          // LONA MONOBLOCO 270° EM FORMATO HEXAGONAL (PEÇA ÚNICA COM 5 BRAÇOS / 4 GOMOS ENCAIXADOS)
+          const spanWidthM = +(armRadiusM * (1 + Math.cos(Math.PI / 4))).toFixed(3);
+          const spanLengthM = +(armRadiusM * (1 + Math.sin((Math.PI * 3) / 8))).toFixed(3);
+
+          fabricItems.push({
+            sourceMesh: null,
+            type: 'awning',
+            isFabric: true,
+            isHexFan: true,
+            length: spanLengthM,
+            width: spanWidthM,
+            thickness: 0.003,
+            thicknessMm: 3,
+            area: fc.netAreaM2,
+            name: 'Lona Contínua 270° Monobloco (Hexagonal Peça Única)',
+            profileSpec: `Leque Hexagonal 270° • Raio ${Math.round(armRadiusM * 1000)}mm (5 Braços Radiais / 4 Gomos Encaixados)`,
+            material: fc.fabricType,
+            colorHex: 0x0284c7
+          });
+
+          // 5 Fitas Passadeiras dos Braços Radiais (túneis de fixação dos tubos redondos de alumínio)
+          for (let i = 0; i < 5; i++) {
+            fabricItems.push({
+              sourceMesh: null,
+              type: 'awning',
+              isFabric: true,
+              isCornerPatch: false,
+              length: armRadiusM,
+              width: 0.04,
+              thickness: 0.0015,
+              thicknessMm: 1.5,
+              area: +(armRadiusM * 0.04).toFixed(3),
+              name: `Fita Passadeira / Túnel do Braço #${i + 1}`,
+              profileSpec: `40×${Math.round(armRadiusM * 1000)}mm (Passadeira Tubular do Braço)`,
+              material: 'Fita Poliéster Náutica Reforçada',
+              colorHex: 0xf59e0b
+            });
+          }
+
+          // Reforço de Vértice no Pivô Central (Cunha em PVC Náutico)
+          fabricItems.push({
+            sourceMesh: null,
+            type: 'awning',
+            isFabric: true,
+            isCornerPatch: true,
+            length: 0.16,
+            width: 0.16,
+            thickness: 0.002,
+            thicknessMm: 2,
+            area: 0.02,
+            name: 'Reforço de Vértice do Pivô (Cunha)',
+            profileSpec: '160×160mm (Cunha do Pivô)',
+            material: 'PVC Náutico 650g/m²',
+            colorHex: 0xef4444
+          });
+        } else {
+          // 4 GOMOS RADIAIS ENCAIXADOS EM FORMATO HEXAGONAL (BATWING SECTORS)
+          for (let i = 0; i < 4; i++) {
+            fabricItems.push({
+              sourceMesh: null,
+              type: 'awning',
+              isFabric: true,
+              isWedge: true,
+              length: armRadiusM,
+              width: fc.cutWidthMm / 1000,
+              thickness: 0.003,
+              thicknessMm: 3,
+              area: +(fc.netAreaM2 / 4).toFixed(3),
+              name: `Gomo Radial #${i + 1} (Encaixe Hexagonal 270°)`,
+              profileSpec: `Setor 67.5° • R=${Math.round(armRadiusM * 1000)}mm (Bainha ${fc.hemmingMarginMm}mm)`,
+              material: fc.fabricType,
+              colorHex: 0x0284c7
+            });
+          }
+
+          // Reforço de Vértice do Pivô
+          fabricItems.push({
+            sourceMesh: null,
+            type: 'awning',
+            isFabric: true,
+            isCornerPatch: true,
+            length: 0.14,
+            width: 0.07,
+            thickness: 0.002,
+            thicknessMm: 2,
+            area: 0.01,
+            name: 'Reforço de Vértice do Pivô',
+            profileSpec: '140×70mm (Cunha do Pivô)',
+            material: 'PVC Náutico 650g/m²',
+            colorHex: 0xef4444
+          });
+        }
+      } else {
+        // Toldo Traseiro Reto (Painel Retangular)
+        const cutLenM = fc.cutLengthMm / 1000;
+        const cutWidthM = fc.cutWidthMm / 1000;
+        fabricItems.push({
+          sourceMesh: null,
+          type: 'awning',
+          isFabric: true,
+          length: cutLenM,
+          width: cutWidthM,
+          thickness: 0.003,
+          thicknessMm: 3,
+          area: +(cutLenM * cutWidthM).toFixed(3),
+          name: 'Lona Retangular Principal',
+          profileSpec: `Corte Bruto: ${fc.cutWidthMm}×${fc.cutLengthMm}mm (Bainha ${fc.hemmingMarginMm}mm)`,
+          material: fc.fabricType,
+          colorHex: 0x0284c7
+        });
+
+        for (let i = 0; i < 4; i++) {
+          fabricItems.push({
+            sourceMesh: null,
+            type: 'awning',
+            isFabric: true,
+            isCornerPatch: true,
+            length: 0.10,
+            width: 0.10,
+            thickness: 0.002,
+            thicknessMm: 2,
+            area: 0.01,
+            name: `Reforço Triangular de Canto #${i + 1}`,
+            profileSpec: '100×100mm (Reforço Ilhós)',
+            material: 'PVC Náutico 650g/m²',
+            colorHex: 0xef4444
+          });
+        }
+      }
+
+      if (fabricItems.length > 0) {
+        sortedAwningRows.push({
+          key: 'awning_fabric_row',
+          type: 'awning',
+          title: `🎪 CORTE DE TECIDO DA LONA • ${isBatwing ? (isContinuous ? 'LEQUE HEXAGONAL 270° (PEÇA ÚNICA)' : '4 GOMOS RADIAIS ENCAIXADOS (270°)') : 'PAINEL RETANGULAR'}`,
+          subtitle: `${fabricItems.length} peças de alfaiataria cortadas • Área Útil: ${fc.netAreaM2} m² (Bruta: ${fc.grossAreaM2} m²) • ${fc.fabricType}`,
+          profileSpec: 'Tecido Oxford Ripstop 600D Resinado PU 3000mm',
+          colorHex: 0x0284c7,
+          items: fabricItems
+        });
+      }
+    }
+
+    // ─── 4. COLETA DOS FILETES E FITAS DE CORTIÇA EMBORRACHADA (1 mm) ───
+    const corkItems: LineupItem[] = [];
+    solarSystem.group.traverse((obj: any) => {
+      if (!obj.isMesh || !obj.userData || !obj.userData.isCorkGasket) return;
+
+      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+      const bb = obj.geometry.boundingBox;
+      const dx = bb ? Math.abs(bb.max.x - bb.min.x) : 0.03;
+      const dy = bb ? Math.abs(bb.max.y - bb.min.y) : 0.001;
+      const dz = bb ? Math.abs(bb.max.z - bb.min.z) : 0.5;
+      const dims = [dx, dy, dz].sort((a, b) => b - a);
+
+      const length = dims[0];
+      const width = Math.max(0.005, dims[1]);
+      const thickness = Math.max(0.001, dims[2]);
+      const area = length * width;
+
+      corkItems.push({
+        sourceMesh: obj as THREE.Mesh,
+        type: 'cork',
+        length,
+        width,
+        thickness,
+        thicknessMm: Math.max(1, Math.round(thickness * 1000)),
+        area,
+        name: obj.userData.barLabel || 'Filete de Cortiça 1mm',
+        profileSpec: obj.userData.profileSpec || 'Fita de Cortiça Emborrachada 1mm',
+        material: obj.userData.material || 'Cortiça Emborrachada Alta Densidade 1mm',
+        colorHex: 0xd97706
+      });
+    });
+
+    const sortedCorkRows: LineupRowGroup[] = [];
+    if (corkItems.length > 0) {
+      corkItems.sort((a, b) => b.length - a.length);
+      const totalCorkArea = corkItems.reduce((acc, it) => acc + it.area, 0);
+      const totalCorkM = corkItems.reduce((acc, it) => acc + it.length, 0);
+
+      sortedCorkRows.push({
+        key: 'cork_gaskets_row',
+        type: 'cork',
+        title: '🪵 FILETES DE CORTIÇA EMBORRACHADA (1 mm) • VEDAÇÃO & ASSENTAMENTO',
+        subtitle: `${corkItems.length} filetes • ${totalCorkM.toFixed(2)} m lineares • ${totalCorkArea.toFixed(3)} m² • Amortecimento & Isolamento Galvânico`,
+        profileSpec: 'Fita de Cortiça Emborrachada 1mm',
+        colorHex: 0xd97706,
+        items: corkItems
+      });
     }
 
     return {
@@ -602,10 +805,12 @@ export class BarsLineupCollector {
       sortedMetalRows,
       sortedPvcRows,
       sortedAwningRows,
+      sortedCorkRows,
       metalItems,
       woodItems,
       upholsteryItems,
       awningItems,
+      corkItems,
       totalPvc,
       metalonCapItems
     };

@@ -788,8 +788,8 @@ export class SlatBedBuilder {
         { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
       );
 
-      // Puxador metálico na longarina externa (opcional, respeita box.drawerHandle)
-      const hasBedHandle = box.drawerHandle ?? true;
+      // Puxador metálico na longarina externa (opcional, respeita box.bedHandle ou box.drawerHandle)
+      const hasBedHandle = box.bedHandle !== undefined ? box.bedHandle : (box.drawerHandle ?? true);
       if (hasBedHandle) {
         const handleGeo = new THREE.BoxGeometry(0.015, 0.024, Math.min(0.24, l * 0.4));
         const handleMat = new THREE.MeshStandardMaterial({
@@ -989,8 +989,8 @@ export class SlatBedBuilder {
         { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
       );
 
-      // Puxador metálico (opcional, respeita box.drawerHandle)
-      const hasBedHandle = box.drawerHandle ?? true;
+      // Puxador metálico (opcional, respeita box.bedHandle ou box.drawerHandle)
+      const hasBedHandle = box.bedHandle !== undefined ? box.bedHandle : (box.drawerHandle ?? true);
       if (hasBedHandle) {
         const handleGeo = new THREE.BoxGeometry(Math.min(0.24, w * 0.4), 0.024, 0.015);
         const handleMat = new THREE.MeshStandardMaterial({

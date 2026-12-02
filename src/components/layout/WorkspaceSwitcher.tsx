@@ -19,18 +19,23 @@ const WORKSPACES: Array<{ id: ViewMode; label: string; title: string }> = [
     title: 'Bancada 3D de Peças e Otimizador de Plano de Corte 2D',
   },
   {
+    id: 'technical_drawing',
+    label: '4. Prancha Técnica',
+    title: 'Prancha de Desenho Técnico Mecânico 2D (Folha ABNT com Vistas CAD, Cotas e Detalhes)',
+  },
+  {
     id: 'electrical_planar',
-    label: '4. Elétrica 2D',
+    label: '5. Elétrica 2D',
     title: 'Esquemático Elétrico Planar 2D (DC/AC, Fusíveis, Cabos)',
   },
   {
     id: 'hydraulic_planar',
-    label: '5. Hidráulica 2D',
+    label: '6. Hidráulica 2D',
     title: 'Esquemático Hidráulico Planar 2D (Água Fria, Quente, Cinza)',
   },
   {
     id: 'weights',
-    label: '6. Pesos & Cargas',
+    label: '7. Pesos & Cargas',
     title: 'Balanço de Peso Total e Distribuição de Carga da Fiat Doblò',
   },
 ];

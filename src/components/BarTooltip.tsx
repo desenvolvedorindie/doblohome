@@ -18,11 +18,29 @@ export const BarTooltip: React.FC = () => {
     hoveredBar.name?.toLowerCase().includes('cover') ||
     hoveredBar.name?.includes('CAP')
   );
+  const isWeld = Boolean(
+    hoveredBar.isWeldBead ||
+    hoveredBar.category?.includes('Solda') ||
+    hoveredBar.name?.includes('Solda')
+  );
+  const isCargoBox = Boolean(
+    (hoveredBar as any).isCargoBox ||
+    hoveredBar.category?.includes('Baú') ||
+    hoveredBar.name?.toLowerCase().includes('baú')
+  );
+  const isCork = Boolean(
+    (hoveredBar as any).isCorkGasket ||
+    hoveredBar.category?.includes('Cortiça') ||
+    hoveredBar.name?.toLowerCase().includes('cortiça')
+  );
 
   // Cor temática baseada no componente
   let accentColor = '#38bdf8'; // Azul padrão
   let icon = '📐';
-  if (isElect) {
+  if (isWeld) {
+    accentColor = '#f59e0b';
+    icon = '👨‍🏭';
+  } else if (isElect) {
     if (hoveredBar.electricalType === 'battery') {
       accentColor = '#10b981';
       icon = '🔋';
@@ -53,12 +71,24 @@ export const BarTooltip: React.FC = () => {
       accentColor = '#0284c7';
       icon = '🚽';
     }
+  } else if (hoveredBar.isFabric || hoveredBar.category?.includes('🎪') || hoveredBar.category?.includes('Tecido')) {
+    accentColor = '#06b6d4';
+    icon = '🎪';
+  } else if (hoveredBar.isAwningPart || hoveredBar.category?.includes('⛺')) {
+    accentColor = '#f59e0b';
+    icon = '⛺';
   } else if (isCover) {
     accentColor = '#38bdf8';
     icon = '🛡️';
   } else if (hoveredBar.category?.includes('🪵') || hoveredBar.name?.includes('Compensado')) {
     accentColor = '#f59e0b';
     icon = '🪵';
+  } else if (isCargoBox) {
+    accentColor = '#0284c7';
+    icon = '🧰';
+  } else if (isCork) {
+    accentColor = '#b45309';
+    icon = '🧱';
   } else if (hoveredBar.category?.includes('📦') || hoveredBar.category?.includes('🧰')) {
     accentColor = '#38bdf8';
     icon = hoveredBar.category.includes('📦') ? '📦' : '🧰';
@@ -143,7 +173,7 @@ export const BarTooltip: React.FC = () => {
           )}
           {hoveredBar.purpose && (
             <div style={{ marginTop: '4px', fontSize: '10px', color: '#cbd5e1', lineHeight: 1.4, fontStyle: 'italic', background: 'rgba(255, 255, 255, 0.04)', padding: '5px 8px', borderRadius: '4px' }}>
-              💡 {hoveredBar.purpose}
+              {hoveredBar.isFabric ? '🎪' : '💡'} {hoveredBar.purpose}
             </div>
           )}
           {hoveredBar.features && hoveredBar.features.length > 0 && (
@@ -168,6 +198,34 @@ export const BarTooltip: React.FC = () => {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11px' }}>
+          {isWeld && (
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                alignSelf: 'flex-start',
+                padding: '2px 8px',
+                borderRadius: '4px',
+                background: 'rgba(245, 158, 11, 0.16)',
+                border: '1px solid rgba(245, 158, 11, 0.45)',
+                color: '#f59e0b',
+                fontSize: '10px',
+                fontWeight: 700,
+                letterSpacing: '0.04em',
+                marginBottom: '2px'
+              }}
+            >
+              <span>🔥</span>
+              <span>JUNÇÃO POR SOLDA INDUSTRIAL (MIG)</span>
+            </div>
+          )}
+          {isWeld && hoveredBar.statusText && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span style={{ color: '#94a3b8' }}>Processo:</span>
+              <span style={{ fontWeight: 700, color: '#fbbf24' }}>{hoveredBar.statusText}</span>
+            </div>
+          )}
           {isCover && (
             <div
               style={{
@@ -202,7 +260,19 @@ export const BarTooltip: React.FC = () => {
           )}
           {hoveredBar.barProfile && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
-              <span style={{ color: '#94a3b8' }}>{isCover ? 'Compatibilidade / Medida:' : isAppliance ? 'Dimensões:' : 'Perfil:'}</span>
+              <span style={{ color: '#94a3b8' }}>
+                {hoveredBar.isFabric
+                  ? 'Molde / Corte:'
+                  : isCover
+                    ? 'Compatibilidade / Medida:'
+                    : isAppliance
+                      ? 'Dimensões:'
+                      : isCargoBox
+                        ? 'Dimensões (L×W×H):'
+                        : isCork
+                          ? 'Espessura / Bitola:'
+                          : 'Perfil:'}
+              </span>
               <span style={{ fontWeight: 600, color: '#10b981' }}>{hoveredBar.barProfile}</span>
             </div>
           )}

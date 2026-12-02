@@ -8,9 +8,10 @@ const WORKSPACE_NAMES: Record<ViewMode, string> = {
   internal_boxes: '1. Módulos',
   assembled: '2. Doblò + Estrutura',
   bars_lineup: '3. Peças & Corte',
-  electrical_planar: '4. Elétrica 2D',
-  hydraulic_planar: '5. Hidráulica 2D',
-  weights: '6. Pesos & Cargas',
+  technical_drawing: '4. Prancha Técnica',
+  electrical_planar: '5. Elétrica 2D',
+  hydraulic_planar: '6. Hidráulica 2D',
+  weights: '7. Pesos & Cargas',
 };
 
 export const StatusBar: React.FC = () => {

@@ -74,7 +74,6 @@ export const RightPanelExpansionSection: React.FC = () => {
             </div>
           </div>
 
-          <div className="expansion-widget-divider"></div>
           <div className="expansion-widget-header">
             <span>📐 GAVETAS</span>
             <div className="expansion-status">
