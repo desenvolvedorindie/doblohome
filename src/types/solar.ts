@@ -21,11 +21,27 @@ export interface HumanFigureItem {
   id: string;
   type: HumanFigureGender;
   heightM: number;
+  weightKg?: number;
   label?: string;
 }
 
+/**
+ * Estima o peso corporal (kg) de um boneco/ocupante com base no tipo e altura
+ * caso um peso personalizado não tenha sido informado.
+ */
+export function estimateHumanFigureWeightKg(
+  fig: Pick<HumanFigureItem, 'type' | 'heightM' | 'weightKg'>
+): number {
+  if (typeof fig.weightKg === 'number' && Number.isFinite(fig.weightKg) && fig.weightKg > 0) {
+    return +fig.weightKg.toFixed(1);
+  }
+  const h = Math.max(0.65, Math.min(2.3, fig.heightM || 1.75));
+  const bmi = fig.type === 'child' ? 17.5 : fig.type === 'woman' ? 22.5 : 25.0;
+  return Math.max(10, Math.round(bmi * h * h));
+}
+
 export const DEFAULT_HUMAN_FIGURES: HumanFigureItem[] = [
-  { id: 'fig-1', type: 'man', heightM: 1.75, label: 'Homem' }
+  { id: 'fig-1', type: 'man', heightM: 1.75, weightKg: 77, label: 'Homem' }
 ];
 
 export interface CargoBoxItem {
@@ -35,6 +51,20 @@ export interface CargoBoxItem {
   quantity: number;    // Quantidade (padrão: 1)
   category?: string;   // Categoria (ex: "Camping", "Ferramentas", "Cozinha", "Vestuário", "Recuperação", "Outros")
   notes?: string;      // Observações adicionais
+}
+
+export type CabinCargoZone =
+  | 'center_aisle' // Corredor central entre os armários (ex: Moto Pop 100, bike)
+  | 'rear_floor'   // Traseira / porta-malas
+  | 'front_floor'  // Dianteira (logo atrás dos bancos)
+  | 'left_side'    // Lado esquerdo (motorista)
+  | 'right_side';  // Lado direito (passageiro)
+
+export interface CabinCargoItem extends CargoBoxItem {
+  zone?: CabinCargoZone; // Predefinição de zona no interior da Doblò
+  posXMm?: number; // Posição lateral no eixo X em mm (-600 Esq/Motorista a +600 Dir/Passageiro; 0 = centro)
+  posZMm?: number; // Posição longitudinal no eixo Z em mm (-1400 Traseira a +350 Atrás dos bancos)
+  posYMm?: number; // Altura do CG do item a partir do solo em mm (ex: 520 piso baixo a 1400 alto)
 }
 
 export interface CargoBoxConfig {
@@ -50,6 +80,8 @@ export interface CargoBoxConfig {
   items?: CargoBoxItem[]; // Itens cadastrados guardados dentro do baú para cálculo de peso e centro de gravidade
 }
 
+export type WaterTankFaucetSide = 'left' | 'right' | 'both' | 'none';
+
 export interface WaterTankConfig {
   enabled: boolean;    // Checkbox: inclui 2 canos de 200mm (1 de cada lado)
   lengthMm: number;    // Comprimento de cada cano em mm (limite máx = 2200mm, comprimento da base da estrutura)
@@ -60,6 +92,7 @@ export interface WaterTankConfig {
   teeOffsetMm?: number; // Ajuste fino opcional de posição lateral do Tê em mm (-X esquerda, +X direita)
   lateralTeePosition?: 'front' | 'middle' | 'rear'; // Posição ao longo da lateral: 'front' (dianteira) | 'middle' (meio) | 'rear' (traseira)
   lateralTeeOffsetMm?: number; // Ajuste fino longitudinal no cano lateral em mm
+  outletFaucetSide?: WaterTankFaucetSide; // Lado da torneira de saída de água no CAP de extremidade ('left' | 'right' | 'both' | 'none')
 }
 
 export interface CargoBoxPreset {
@@ -157,6 +190,7 @@ export interface SavedConfig {
   slideRailType?: SlideRailType;
   rackJointType?: RackJointType;
   cargoBox?: CargoBoxConfig;
+  cabinCargoItems?: CabinCargoItem[];
   waterTank?: WaterTankConfig;
   awning?: AwningConfig;
   offsetZ?: number;

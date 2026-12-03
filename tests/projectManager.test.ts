@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ProjectManager } from '../src/data/projectManager';
-import { dbSet, dbClear } from '../src/data/db';
+import { dbGet, dbSet, dbClear } from '../src/data/db';
 
 describe('ProjectManager (Sistema Multi-Projetos estilo ANN)', () => {
   beforeEach(async () => {
@@ -100,11 +100,40 @@ describe('ProjectManager (Sistema Multi-Projetos estilo ANN)', () => {
     expect(recents).not.toContain(proj1.id);
   });
 
-  it('deve exportar e importar projeto em formato JSON perfeitamente', async () => {
+  it('deve exportar e importar projeto completo em JSON (3D, elétrica 2D, hidráulica 2D, cargas e presets)', async () => {
     const proj = await ProjectManager.createProject('Projeto Exportável', 'full_camper');
-    const jsonStr = await ProjectManager.exportProjectJson(proj.id);
 
-    expect(jsonStr).toContain('Projeto Exportável');
+    // Simula diagramas 2D, cargas e preset customizado salvos no IndexedDB
+    await dbSet('doblo_electrical_planar_v1', {
+      nodes: [{ id: 'n1', data: { label: 'Bateria' } }],
+      edges: [{ id: 'e1', source: 'n1', target: 'n2' }],
+      edgeStyle: 'smoothstep',
+      iconScale: 1.2,
+    });
+    await dbSet('doblo_hydraulic_planar_v1', {
+      nodes: [{ id: 'h1', data: { label: 'Bomba 12V' } }],
+      edges: [],
+      edgeStyle: 'smoothstep',
+    });
+    await dbSet('doblo_solar_loads', [
+      { id: 'app_1', name: 'Geladeira 12V', watts: 64, hours: 10, qty: 1, enabled: true },
+    ]);
+    await dbSet('doblo_solar_panel_presets', [
+      { id: 'custom-panel-1', name: 'Painel Custom 180W', powerWatts: 180, vmp: 19.5, imp: 9.2, voc: 23.0, isc: 9.8 },
+    ]);
+
+    const jsonStr = await ProjectManager.exportProjectJson(proj.id);
+    const parsed = JSON.parse(jsonStr);
+
+    expect(parsed.exportVersion).toBe(2);
+    expect(parsed.name).toBe('Projeto Exportável');
+    expect(parsed.data.electricalDiagram.nodes).toHaveLength(1);
+    expect(parsed.data.hydraulicDiagram.nodes).toHaveLength(1);
+    expect(parsed.data.appliances).toHaveLength(1);
+    expect(parsed.data.customPresets.doblo_solar_panel_presets).toHaveLength(1);
+
+    // Limpa o banco para simular importação em outro dispositivo / backup
+    await dbClear();
 
     const imported = await ProjectManager.importProjectJson(jsonStr);
     expect(imported).toBeDefined();
@@ -113,6 +142,21 @@ describe('ProjectManager (Sistema Multi-Projetos estilo ANN)', () => {
 
     const list = await ProjectManager.getProjectsList();
     expect(list.some((p) => p.id === imported.id)).toBe(true);
+
+    // Verifica restauração integral de elétrica 2D, hidráulica 2D, cargas e presets
+    const restoredElectrical = await dbGet<any>('doblo_electrical_planar_v1');
+    const restoredHydraulic = await dbGet<any>('doblo_hydraulic_planar_v1');
+    const restoredLoads = await dbGet<any[]>('doblo_solar_loads');
+    const restoredPanels = await dbGet<any[]>('doblo_solar_panel_presets');
+
+    expect(restoredElectrical?.nodes?.[0]?.id).toBe('n1');
+    expect(restoredHydraulic?.nodes?.[0]?.id).toBe('h1');
+    expect(restoredLoads?.[0]?.name).toBe('Geladeira 12V');
+    expect(restoredPanels?.[0]?.id).toBe('custom-panel-1');
+
+    // Validação de JSON inválido ou malformado
+    await expect(ProjectManager.importProjectJson('{json invalido')).rejects.toThrow('sintaxe inválida');
+    await expect(ProjectManager.importProjectJson('{"foo": 123}')).rejects.toThrow('não reconhecido');
   });
 
   it('deve migrar transparentemente dados legados na primeira inicialização', async () => {

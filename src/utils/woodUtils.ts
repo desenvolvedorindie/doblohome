@@ -1,5 +1,10 @@
 import { groupProfilesByThickness, ProfileThicknessGroup, CutGroupThicknessSection } from './weldedJointsUtils';
-import { InternalBoxItem, getFoldingBracketForHeight, getUpperCabinetClosure } from '../types';
+import {
+  InternalBoxItem,
+  calculateVerticalLiftForce,
+  getFoldingBracketForHeight,
+  getUpperCabinetClosure
+} from '../types';
 
 export interface WoodCutGroup {
   key: string;
@@ -1156,6 +1161,39 @@ export function extractModuleSummaries(
         icon: '🔘',
         purpose: 'Abertura rápida da tampa sem saliências'
       });
+    }
+
+    // D2. Módulo Extensível para Cima (vertical_lift): 1× Pistão a Gás Central OU 1× Atuador Linear Elétrico 12V
+    if (box.type === 'vertical_lift') {
+      const topLiftPiece = woodPieces.find((p) => p.partType === 'top_lift');
+      const effWidthMm = topLiftPiece ? Math.min(topLiftPiece.widthMm, topLiftPiece.lengthMm) : boxWidthMm;
+      const effLengthMm = topLiftPiece ? Math.max(topLiftPiece.widthMm, topLiftPiece.lengthMm) : boxLengthMm;
+      const liftForce = calculateVerticalLiftForce(box, effWidthMm, effLengthMm);
+      const isLinear = box.liftActuatorType === 'linear_actuator';
+
+      if (isLinear) {
+        hardware.push({
+          key: `${box.id}_vertical_lift_actuator`,
+          label: `Atuador Linear Elétrico 12V DC (${liftForce.linearActuator.recommendedN}N · Curso ${liftForce.strokeMm}mm)`,
+          category: '⚡ Atuadores & Automação',
+          spec: `Atuador linear 12V IP65 • Força comercial ${liftForce.linearActuator.recommendedN}N (~${liftForce.linearActuator.recommendedKgf} kgf, mín. ${liftForce.linearActuator.requiredN}N p/ ${liftForce.totalMovingMassKg} kg móveis) • Curso ${liftForce.strokeMm} mm • ~${liftForce.linearActuator.estimatedAmps12V}A c/ fim de curso e 2 suportes garfo U`,
+          qty: 1,
+          icon: '⚡',
+          purpose: 'Elevação motorizada central do tampo elevatório com autotravamento em qualquer altura',
+          notes: `Dimensionado com fator de segurança +50% sobre ${liftForce.gravityForceN}N (tampo ${liftForce.lidWoodKg}kg + ferragem ${liftForce.movingHardwareKg}kg${liftForce.topAppliancesKg > 0 ? ` + equip. ${liftForce.topAppliancesKg}kg` : ''} + carga útil ${liftForce.payloadKg}kg)`
+        });
+      } else {
+        hardware.push({
+          key: `${box.id}_vertical_lift_gas_strut`,
+          label: `Pistão a Gás Central Industrial (${liftForce.gasStrut.recommendedN}N · Curso ${liftForce.strokeMm}mm)`,
+          category: '🔩 Pistões a Gás & Amortecedores',
+          spec: `Mola a gás DIN 71805 • Força comercial ${liftForce.gasStrut.recommendedN}N (~${liftForce.gasStrut.recommendedKgf} kgf, mín. ${liftForce.gasStrut.requiredN}N p/ ${liftForce.totalMovingMassKg} kg móveis) • Curso ${liftForce.strokeMm} mm • 2 sapatas centrais c/ garfo`,
+          qty: 1,
+          icon: '🚀',
+          purpose: 'Assistência vertical central única para elevação suave e sustentação do tampo móvel',
+          notes: `Dimensionado com margem +20% sobre ${liftForce.gravityForceN}N (tampo ${liftForce.lidWoodKg}kg + ferragem ${liftForce.movingHardwareKg}kg${liftForce.topAppliancesKg > 0 ? ` + equip. ${liftForce.topAppliancesKg}kg` : ''} + carga útil ${liftForce.payloadKg}kg)`
+        });
+      }
     }
 
     // E. Cama Dobradiça / Retrátil (slat_bed ou hasBed)

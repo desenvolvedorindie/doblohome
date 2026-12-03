@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import {
   CargoBoxConfig,
   CargoBoxItem,
+  CabinCargoItem,
   WaterTankConfig,
   AwningConfig,
   B2BChargerConfig,
@@ -41,6 +42,16 @@ export function useCargoAndEquipmentActions(
     };
   });
 
+  // Itens / Carga no Interior da Doblò (Corredor entre armários, cabine, porta-malas)
+  const [cabinCargoItems, setCabinCargoItemsState] = useState<CabinCargoItem[]>(() => {
+    if (Array.isArray(initialCfg?.cabinCargoItems)) {
+      return initialCfg.cabinCargoItems;
+    }
+    return [];
+  });
+  const cabinCargoItemsRef = useRef<CabinCargoItem[]>(cabinCargoItems);
+  cabinCargoItemsRef.current = cabinCargoItems;
+
   // Caixa d'Água Lateral
   const [waterTank, setWaterTankState] = useState<WaterTankConfig>(() => {
     if (initialCfg?.waterTank) {
@@ -53,7 +64,8 @@ export function useCargoAndEquipmentActions(
         connectionSide: (initialCfg.waterTank.connectionSide === 'left' || initialCfg.waterTank.connectionSide === 'right') ? initialCfg.waterTank.connectionSide : 'center',
         teeOffsetMm: typeof initialCfg.waterTank.teeOffsetMm === 'number' ? initialCfg.waterTank.teeOffsetMm : 0,
         lateralTeePosition: (initialCfg.waterTank.lateralTeePosition === 'front' || initialCfg.waterTank.lateralTeePosition === 'rear') ? initialCfg.waterTank.lateralTeePosition : 'middle',
-        lateralTeeOffsetMm: typeof initialCfg.waterTank.lateralTeeOffsetMm === 'number' ? initialCfg.waterTank.lateralTeeOffsetMm : 0
+        lateralTeeOffsetMm: typeof initialCfg.waterTank.lateralTeeOffsetMm === 'number' ? initialCfg.waterTank.lateralTeeOffsetMm : 0,
+        outletFaucetSide: initialCfg.waterTank.outletFaucetSide || 'right'
       };
     }
     return {
@@ -65,7 +77,8 @@ export function useCargoAndEquipmentActions(
       connectionSide: 'center',
       teeOffsetMm: 0,
       lateralTeePosition: 'middle',
-      lateralTeeOffsetMm: 0
+      lateralTeeOffsetMm: 0,
+      outletFaucetSide: 'right'
     };
   });
   const waterTankRef = useRef<WaterTankConfig>(waterTank);
@@ -235,6 +248,44 @@ export function useCargoAndEquipmentActions(
   const clearCargoBoxItems = () => {
     setCargoBox({ items: [] });
     flashToast('🗑️ Todos os itens do baú foram removidos');
+  };
+
+  const addCabinCargoItem = (item: Omit<CabinCargoItem, 'id'>) => {
+    const newItem: CabinCargoItem = {
+      ...item,
+      id: `cabin_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      zone: item.zone || 'center_aisle',
+    };
+    const nextItems = [...cabinCargoItemsRef.current, newItem];
+    cabinCargoItemsRef.current = nextItems;
+    setCabinCargoItemsState(nextItems);
+    saveConfig({ cabinCargoItems: nextItems });
+    flashToast(`🚐 ${item.name} adicionado ao interior (${item.weightKg} kg)`);
+  };
+
+  const updateCabinCargoItem = (id: string, updates: Partial<CabinCargoItem>) => {
+    const nextItems = cabinCargoItemsRef.current.map((it) =>
+      it.id === id ? { ...it, ...updates } : it
+    );
+    cabinCargoItemsRef.current = nextItems;
+    setCabinCargoItemsState(nextItems);
+    saveConfig({ cabinCargoItems: nextItems });
+  };
+
+  const removeCabinCargoItem = (id: string) => {
+    const removed = cabinCargoItemsRef.current.find((it) => it.id === id);
+    const nextItems = cabinCargoItemsRef.current.filter((it) => it.id !== id);
+    cabinCargoItemsRef.current = nextItems;
+    setCabinCargoItemsState(nextItems);
+    saveConfig({ cabinCargoItems: nextItems });
+    if (removed) flashToast(`🗑️ ${removed.name} removido do interior`);
+  };
+
+  const clearCabinCargoItems = () => {
+    cabinCargoItemsRef.current = [];
+    setCabinCargoItemsState([]);
+    saveConfig({ cabinCargoItems: [] });
+    flashToast('🗑️ Todos os itens do interior da Doblò foram removidos');
   };
 
   const setTiltAngle = (tiltAngle: number) => {
@@ -409,6 +460,17 @@ export function useCargoAndEquipmentActions(
     setWaterTank({ lateralTeeOffsetMm: offsetMm });
   };
 
+  const setWaterTankOutletFaucetSide = (side: 'left' | 'right' | 'both' | 'none') => {
+    setWaterTank({ outletFaucetSide: side });
+    const labels: Record<string, string> = {
+      left: 'no CAP ESQUERDO (Motorista)',
+      right: 'no CAP DIREITO (Passageiro)',
+      both: 'em AMBOS os CAPs (Esquerdo + Direito)',
+      none: 'removida dos CAPs'
+    };
+    flashToast(`🚰 Torneira de saída d'água ${labels[side] || side}`);
+  };
+
   // Toldo
   const setAwning = (updates: Partial<AwningConfig>) => {
     let next: AwningConfig = { ...awning, ...updates };
@@ -550,6 +612,12 @@ export function useCargoAndEquipmentActions(
     updateCargoBoxItem,
     removeCargoBoxItem,
     clearCargoBoxItems,
+    cabinCargoItems,
+    setCabinCargoItemsState,
+    addCabinCargoItem,
+    updateCabinCargoItem,
+    removeCabinCargoItem,
+    clearCabinCargoItems,
     setTiltAngle,
     setBoxLidAngle,
     tiltSolarRack,
@@ -570,6 +638,7 @@ export function useCargoAndEquipmentActions(
     setWaterTankTeeOffset,
     setWaterTankLateralTeePosition,
     setWaterTankLateralTeeOffset,
+    setWaterTankOutletFaucetSide,
     awning,
     setAwningState,
     setAwning,

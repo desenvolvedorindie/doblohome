@@ -64,6 +64,7 @@ export interface RestoreHandlers {
   setSlideRailTypeState?: (val: any) => void;
   setRackJointTypeState?: (val: any) => void;
   setCargoBoxState: (val: any) => void;
+  setCabinCargoItemsState?: (val: any) => void;
   setWaterTankState: (val: any) => void;
   setAwningState: (val: any) => void;
   setB2BCharger: (updater: (prev: any) => any) => void;
@@ -202,6 +203,9 @@ export class SolarPersistence {
           handlers.sceneManager.solarSystem.setCargoBox(nextCargo);
         }
       }
+      if (handlers.setCabinCargoItemsState) {
+        handlers.setCabinCargoItemsState(Array.isArray(cfg.cabinCargoItems) ? cfg.cabinCargoItems : []);
+      }
       if (cfg.waterTank) {
         const nextWater = {
           enabled: Boolean(cfg.waterTank.enabled),
@@ -212,7 +216,8 @@ export class SolarPersistence {
           connectionSide: (cfg.waterTank.connectionSide === 'left' || cfg.waterTank.connectionSide === 'right') ? cfg.waterTank.connectionSide : 'center' as const,
           teeOffsetMm: typeof cfg.waterTank.teeOffsetMm === 'number' ? cfg.waterTank.teeOffsetMm : 0,
           lateralTeePosition: (cfg.waterTank.lateralTeePosition === 'front' || cfg.waterTank.lateralTeePosition === 'rear') ? cfg.waterTank.lateralTeePosition : 'middle' as const,
-          lateralTeeOffsetMm: typeof cfg.waterTank.lateralTeeOffsetMm === 'number' ? cfg.waterTank.lateralTeeOffsetMm : 0
+          lateralTeeOffsetMm: typeof cfg.waterTank.lateralTeeOffsetMm === 'number' ? cfg.waterTank.lateralTeeOffsetMm : 0,
+          outletFaucetSide: cfg.waterTank.outletFaucetSide || ('right' as const)
         };
         handlers.setWaterTankState(nextWater);
         if (handlers.sceneManager) {
@@ -571,6 +576,9 @@ export class SolarPersistence {
             handlers.sceneManager.solarSystem.setCargoBox(nextCargo);
           }
         }
+        if (handlers.setCabinCargoItemsState) {
+          handlers.setCabinCargoItemsState(Array.isArray(cfg.cabinCargoItems) ? cfg.cabinCargoItems : []);
+        }
         if (cfg.waterTank) {
           const nextWater = {
             enabled: Boolean(cfg.waterTank.enabled),
@@ -581,7 +589,8 @@ export class SolarPersistence {
             connectionSide: (cfg.waterTank.connectionSide === 'left' || cfg.waterTank.connectionSide === 'right') ? cfg.waterTank.connectionSide : 'center' as const,
             teeOffsetMm: typeof cfg.waterTank.teeOffsetMm === 'number' ? cfg.waterTank.teeOffsetMm : 0,
             lateralTeePosition: (cfg.waterTank.lateralTeePosition === 'front' || cfg.waterTank.lateralTeePosition === 'rear') ? cfg.waterTank.lateralTeePosition : 'middle' as const,
-            lateralTeeOffsetMm: typeof cfg.waterTank.lateralTeeOffsetMm === 'number' ? cfg.waterTank.lateralTeeOffsetMm : 0
+            lateralTeeOffsetMm: typeof cfg.waterTank.lateralTeeOffsetMm === 'number' ? cfg.waterTank.lateralTeeOffsetMm : 0,
+            outletFaucetSide: cfg.waterTank.outletFaucetSide || ('right' as const)
           };
           handlers.setWaterTankState(nextWater);
           if (handlers.sceneManager) {

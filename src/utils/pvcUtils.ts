@@ -53,6 +53,7 @@ export interface PvcCuttingPlanResult {
   teeOffsetMm: number;
   lateralTeePosition: 'front' | 'middle' | 'rear';
   lateralTeeOffsetMm: number;
+  outletFaucetSide: 'left' | 'right' | 'both' | 'none';
   lateralPipeLengthMm: number;
   frontPipeLengthMm: number;
   transversePieceLengthMm: number;
@@ -158,6 +159,7 @@ export function extractPvcCutStats(
     teeOffsetMm?: number;
     lateralTeePosition?: 'front' | 'middle' | 'rear';
     lateralTeeOffsetMm?: number;
+    outletFaucetSide?: 'left' | 'right' | 'both' | 'none';
   }
 ): PvcCuttingPlanResult {
   const enabled = waterTankConfig?.enabled ?? true;
@@ -167,6 +169,7 @@ export function extractPvcCutStats(
   const teeOffsetMm = waterTankConfig?.teeOffsetMm ?? 0;
   const lateralTeePosition: 'front' | 'middle' | 'rear' = waterTankConfig?.lateralTeePosition || 'middle';
   const lateralTeeOffsetMm = waterTankConfig?.lateralTeeOffsetMm ?? 0;
+  const outletFaucetSide: 'left' | 'right' | 'both' | 'none' = waterTankConfig?.outletFaucetSide || 'right';
   const isRear = connectionPosition === 'rear';
   const isLateralInlet = inletLocation === 'lateral';
   const BASE_MAX_MM = 2200;
@@ -462,15 +465,22 @@ export function extractPvcCutStats(
       group: '🚰 Válvulas, Bocal & Registros',
       notes: 'Montada no topo do CAP superior do Tê para abastecimento rápido de água potável'
     },
-    {
-      key: 'fit_valve',
-      label: 'Registros / Torneiras de Esfera Metálicas (Latão)',
-      spec: '1/2" ou 3/4" BSP com manopla',
-      qty: 2,
-      unit: 'un',
-      group: '🚰 Válvulas, Bocal & Registros',
-      notes: 'Instalados na traseira para dreno, ducha externa e tomada de água'
-    },
+    ...(outletFaucetSide !== 'none'
+      ? [
+          {
+            key: 'fit_valve',
+            label:
+              outletFaucetSide === 'both'
+                ? 'Torneiras de Saída d\'Água no CAP (Esquerdo + Direito)'
+                : `Torneira de Saída d'Água no CAP (${outletFaucetSide === 'left' ? 'Esquerdo / Motorista' : 'Direito / Passageiro'})`,
+            spec: 'Torneira Esfera 1/2" Latão/Inox + Flange & Anel EPDM',
+            qty: outletFaucetSide === 'both' ? 2 : 1,
+            unit: 'un',
+            group: '🚰 Válvulas, Bocal & Registros',
+            notes: `Instalada diretamente na ponta do CAP ${isRear ? 'dianteiro' : 'traseiro'} para saída de água por gravidade e engate rápido de mangueira`
+          }
+        ]
+      : []),
     {
       key: 'fit_breather',
       label: 'Válvula de Respiro / Alívio de Ar (Anti-vácuo)',
@@ -518,6 +528,7 @@ export function extractPvcCutStats(
     teeOffsetMm,
     lateralTeePosition,
     lateralTeeOffsetMm,
+    outletFaucetSide,
     lateralPipeLengthMm,
     frontPipeLengthMm,
     transversePieceLengthMm,

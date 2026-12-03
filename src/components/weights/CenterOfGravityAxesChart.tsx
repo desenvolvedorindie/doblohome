@@ -1,19 +1,126 @@
-import React, { useState } from 'react';
-import { WeightBalanceSummary } from '../../utils/weightCalculator';
+import React, { useState, useMemo } from 'react';
+import { WeightBalanceSummary, InstalledWeightItem, WeightCategory } from '../../utils/weightCalculator';
+import { CabinCargoItem, InternalBoxItem, InternalGridConfig } from '../../types';
+import { resolveCabinCargoCoordsM } from '../../utils/installedItemsWeightCalculator';
+import { getInternalLayoutPlanMm, InternalBoxPlanRectMm } from '../../utils/furnitureWeightCalculator';
 import { SsfRiskDetailModal } from './SsfRiskDetailModal';
+
+const CATEGORY_STYLE: Record<WeightCategory, { label: string; color: string; icon: string }> = {
+  roof: { label: 'Teto & Rack', color: '#f59e0b', icon: '🏗️' },
+  furniture: { label: 'Móveis', color: '#38bdf8', icon: '🗄️' },
+  electrical: { label: 'Elétrica', color: '#10b981', icon: '⚡' },
+  appliances: { label: 'Eletros', color: '#a78bfa', icon: '❄️' },
+  water: { label: 'Água', color: '#06b6d4', icon: '💧' },
+  occupants: { label: 'Ocupantes', color: '#ec4899', icon: '👥' },
+  cabin_cargo: { label: 'Interior', color: '#f97316', icon: '🚐' },
+};
+
+const ALL_CATEGORIES: WeightCategory[] = [
+  'roof',
+  'furniture',
+  'electrical',
+  'appliances',
+  'water',
+  'occupants',
+  'cabin_cargo',
+];
+
+const VEHICLE_BASE_CG = { x: 0.0, y: 0.62, z: 0.12, massKg: 1250 };
+
+function getItemDotRadius(weightKg: number): number {
+  return Math.max(4.2, Math.min(12.5, 3.6 + Math.sqrt(Math.max(0.1, weightKg)) * 0.9));
+}
+
+function computeItemDeltaYMm(
+  item: InstalledWeightItem,
+  activeTotalKg: number,
+  combinedYM: number
+): number {
+  if (!item.coords || item.totalWeightKg <= 0) return 0;
+  const totalMass = VEHICLE_BASE_CG.massKg + activeTotalKg;
+  const massWithout = Math.max(1, totalMass - item.totalWeightKg);
+  const yWithout = (totalMass * combinedYM - item.totalWeightKg * item.coords.y) / massWithout;
+  return Math.round((combinedYM - yWithout) * 1000);
+}
 
 interface CenterOfGravityAxesChartProps {
   summary: WeightBalanceSummary;
   onOpenSsfDetail?: () => void;
+  cabinCargoItems?: CabinCargoItem[];
+  onUpdateCabinCargoItem?: (id: string, updates: Partial<CabinCargoItem>) => void;
+  onOpenCabinItemsModal?: () => void;
+  internalGrid?: InternalGridConfig;
+  internalBoxes?: InternalBoxItem[];
 }
 
 type ActiveView = 'side' | 'top' | 'front' | 'summary';
 
-export const CenterOfGravityAxesChart: React.FC<CenterOfGravityAxesChartProps> = ({ summary, onOpenSsfDetail }) => {
+export const CenterOfGravityAxesChart: React.FC<CenterOfGravityAxesChartProps> = ({
+  summary,
+  onOpenSsfDetail,
+  cabinCargoItems = [],
+  onUpdateCabinCargoItem,
+  onOpenCabinItemsModal,
+  internalGrid,
+  internalBoxes = [],
+}) => {
   const [activeView, setActiveView] = useState<ActiveView>('side');
   const [localSsfModalOpen, setLocalSsfModalOpen] = useState(false);
+  const [selectedCabinItemId, setSelectedCabinItemId] = useState<string | null>(null);
+  const [showAllItemsCg, setShowAllItemsCg] = useState<boolean>(true);
+  const [showVehicleBaseCg, setShowVehicleBaseCg] = useState<boolean>(true);
+  const [enabledCategories, setEnabledCategories] = useState<Record<WeightCategory, boolean>>({
+    roof: true,
+    furniture: true,
+    electrical: true,
+    appliances: true,
+    water: true,
+    occupants: true,
+    cabin_cargo: true,
+  });
+  const [inspectedItemId, setInspectedItemId] = useState<string | null>(null);
+  const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
+
   const handleOpenModal = onOpenSsfDetail || (() => setLocalSsfModalOpen(true));
   const { cg, floorSharePct, roofSharePct } = summary;
+  const effectiveSelectedId =
+    selectedCabinItemId && cabinCargoItems.some((it) => it.id === selectedCabinItemId)
+      ? selectedCabinItemId
+      : cabinCargoItems[0]?.id ?? null;
+  const activeSelectedCabinItem = cabinCargoItems.find((it) => it.id === effectiveSelectedId) || null;
+  const effectiveSsf = cg.effectiveLateralSsf ?? cg.staticStabilityFactor;
+  const effectiveRollover = cg.effectiveRolloverAngleDeg ?? cg.rolloverAngleDeg;
+
+  const furniturePlan = useMemo(
+    () => (internalGrid ? getInternalLayoutPlanMm(internalGrid, internalBoxes) : null),
+    [internalGrid, internalBoxes]
+  );
+
+  const allPlottableItems = useMemo(
+    () =>
+      summary.items
+        .filter((it) => it.totalWeightKg > 0 && Boolean(it.coords))
+        // Desenha os maiores atrás e os menores na frente para facilitar clique/hover
+        .sort((a, b) => b.totalWeightKg - a.totalWeightKg),
+    [summary.items]
+  );
+
+  const visiblePlotItems = useMemo(() => {
+    if (!showAllItemsCg) {
+      return allPlottableItems.filter((it) => it.category === 'cabin_cargo');
+    }
+    return allPlottableItems.filter((it) => enabledCategories[it.category]);
+  }, [allPlottableItems, showAllItemsCg, enabledCategories]);
+
+  const activeInspectedId = hoveredItemId || inspectedItemId;
+  const inspectedItem = useMemo(
+    () => allPlottableItems.find((it) => it.id === activeInspectedId) || null,
+    [allPlottableItems, activeInspectedId]
+  );
+
+  const toggleCategory = (cat: WeightCategory) => {
+    setEnabledCategories((prev) => ({ ...prev, [cat]: !prev[cat] }));
+  };
 
   const combined = cg.combinedCg;
   const payload = cg.payloadCg;
@@ -220,14 +327,114 @@ export const CenterOfGravityAxesChart: React.FC<CenterOfGravityAxesChartProps> =
 
         <div>
           <div style={{ fontSize: '10.5px', color: '#64748b' }}>Ângulo Tombamento (SSF)</div>
-          <div style={{ fontSize: '15px', fontWeight: 800, color: cg.rolloverAngleDeg >= 45 ? '#34d399' : '#f59e0b' }}>
-            {cg.rolloverAngleDeg}° <span style={{ fontSize: '11px', fontWeight: 500, color: '#94a3b8' }}>(SSF {cg.staticStabilityFactor})</span>
+          <div style={{ fontSize: '15px', fontWeight: 800, color: effectiveRollover >= 49 ? '#34d399' : effectiveRollover >= 45 ? '#38bdf8' : '#f59e0b' }}>
+            {effectiveRollover}° <span style={{ fontSize: '11px', fontWeight: 500, color: '#94a3b8' }}>(SSF {effectiveSsf}{effectiveSsf < cg.staticStabilityFactor ? ` / nom. ${cg.staticStabilityFactor}` : ''})</span>
           </div>
           <div style={{ fontSize: '10px', color: '#94a3b8', marginTop: '2px' }}>
-            Padrão SAE J670
+            Padrão SAE J670 / NHTSA
           </div>
         </div>
       </div>
+
+      {/* ── Barra de Camadas: Visualização do CG de Todos os Itens ── */}
+      {activeView !== 'summary' && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+            background: '#090d16',
+            padding: '8px 12px',
+            borderRadius: '8px',
+            border: '1px solid #1e293b',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => setShowAllItemsCg((v) => !v)}
+                style={{
+                  padding: '3px 9px',
+                  borderRadius: '999px',
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  border: `1px solid ${showAllItemsCg ? '#38bdf8' : '#334155'}`,
+                  background: showAllItemsCg ? 'rgba(56, 189, 248, 0.2)' : '#0f172a',
+                  color: showAllItemsCg ? '#bae6fd' : '#94a3b8',
+                }}
+                title="Exibir ou ocultar o ponto de Centro de Gravidade de todos os itens do veículo"
+              >
+                📍 CG de Todos os Itens ({visiblePlotItems.length}/{allPlottableItems.length})
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowVehicleBaseCg((v) => !v)}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: '999px',
+                  fontSize: '10px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  border: `1px solid ${showVehicleBaseCg ? '#94a3b8' : '#334155'}`,
+                  background: showVehicleBaseCg ? 'rgba(148, 163, 184, 0.16)' : '#0f172a',
+                  color: showVehicleBaseCg ? '#e2e8f0' : '#64748b',
+                }}
+                title="Mostrar ponto do CG original de fábrica da Doblò vazia (1.250 kg)"
+              >
+                🚗 Tara Doblò (1250kg)
+              </button>
+
+              {showAllItemsCg &&
+                ALL_CATEGORIES.map((cat) => {
+                  const count = allPlottableItems.filter((it) => it.category === cat).length;
+                  if (count === 0) return null;
+                  const meta = CATEGORY_STYLE[cat];
+                  const active = enabledCategories[cat];
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => toggleCategory(cat)}
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: '999px',
+                        fontSize: '10px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        border: `1px solid ${active ? `${meta.color}88` : '#1e293b'}`,
+                        background: active ? `${meta.color}22` : '#0b1120',
+                        color: active ? '#f1f5f9' : '#64748b',
+                        opacity: active ? 1 : 0.65,
+                      }}
+                      title={`Alternar visibilidade dos itens da categoria ${meta.label}`}
+                    >
+                      <span
+                        style={{
+                          width: '7px',
+                          height: '7px',
+                          borderRadius: '50%',
+                          background: meta.color,
+                          display: 'inline-block',
+                        }}
+                      />
+                      <span>{meta.label}</span>
+                      <span style={{ opacity: 0.75 }}>({count})</span>
+                    </button>
+                  );
+                })}
+            </div>
+            <span style={{ fontSize: '10px', color: '#64748b' }}>
+              Tamanho do ponto = massa • Passe o mouse ou clique para inspecionar
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* ── ÁREA PRINCIPAL DO GRÁFICO DE EIXOS (SVG) ── */}
       <div
@@ -245,21 +452,338 @@ export const CenterOfGravityAxesChart: React.FC<CenterOfGravityAxesChartProps> =
         }}
       >
         {activeView === 'side' && (
-          <SideAxesChart combined={combined} payload={payload} cg={cg} roofSharePct={roofSharePct} />
+          <SideAxesChart
+            combined={combined}
+            payload={payload}
+            cg={cg}
+            roofSharePct={roofSharePct}
+            plotItems={visiblePlotItems}
+            furnitureBoxes={furniturePlan?.boxes}
+            showVehicleBaseCg={showVehicleBaseCg}
+            selectedCabinItemId={effectiveSelectedId}
+            activeInspectedId={activeInspectedId}
+            onHoverItem={setHoveredItemId}
+            onSelectItem={(id) => {
+              setInspectedItemId((prev) => (prev === id ? null : id));
+              if (id.startsWith('cabin_item_')) {
+                setSelectedCabinItemId(id.replace('cabin_item_', ''));
+              }
+            }}
+            onClickPlace={(zMm, yMm) => {
+              if (activeSelectedCabinItem && onUpdateCabinCargoItem) {
+                onUpdateCabinCargoItem(activeSelectedCabinItem.id, {
+                  posZMm: Math.max(-1400, Math.min(350, zMm)),
+                  posYMm: Math.max(520, Math.min(1450, yMm)),
+                });
+              }
+            }}
+          />
         )}
 
         {activeView === 'top' && (
-          <TopAxesChart combined={combined} payload={payload} cg={cg} />
+          <TopAxesChart
+            combined={combined}
+            payload={payload}
+            cg={cg}
+            plotItems={visiblePlotItems}
+            furniturePlan={furniturePlan}
+            showVehicleBaseCg={showVehicleBaseCg}
+            selectedCabinItemId={effectiveSelectedId}
+            activeInspectedId={activeInspectedId}
+            onHoverItem={setHoveredItemId}
+            onSelectItem={(id) => {
+              setInspectedItemId((prev) => (prev === id ? null : id));
+              if (id.startsWith('cabin_item_')) {
+                setSelectedCabinItemId(id.replace('cabin_item_', ''));
+              }
+            }}
+            onClickPlace={(zMm, xMm) => {
+              if (activeSelectedCabinItem && onUpdateCabinCargoItem) {
+                onUpdateCabinCargoItem(activeSelectedCabinItem.id, {
+                  posZMm: Math.max(-1400, Math.min(350, zMm)),
+                  posXMm: Math.max(-600, Math.min(600, xMm)),
+                });
+              }
+            }}
+          />
         )}
 
         {activeView === 'front' && (
-          <FrontRolloverChart combined={combined} cg={cg} />
+          <FrontRolloverChart
+            combined={combined}
+            cg={cg}
+            plotItems={visiblePlotItems}
+            showVehicleBaseCg={showVehicleBaseCg}
+            selectedCabinItemId={effectiveSelectedId}
+            activeInspectedId={activeInspectedId}
+            onHoverItem={setHoveredItemId}
+            onSelectItem={(id) => {
+              setInspectedItemId((prev) => (prev === id ? null : id));
+              if (id.startsWith('cabin_item_')) {
+                setSelectedCabinItemId(id.replace('cabin_item_', ''));
+              }
+            }}
+          />
         )}
 
         {activeView === 'summary' && (
-          <ThreeAxesDetailedTable combined={combined} payload={payload} cg={cg} roofSharePct={roofSharePct} floorSharePct={floorSharePct} />
+          <ThreeAxesDetailedTable
+            combined={combined}
+            payload={payload}
+            cg={cg}
+            roofSharePct={roofSharePct}
+            floorSharePct={floorSharePct}
+            allItems={allPlottableItems}
+            activeTotalKg={summary.activeTotalKg}
+          />
         )}
       </div>
+
+      {/* ── Barra de Inspeção do Item Focado (Fixa abaixo do gráfico, sem mover a tela) ── */}
+      {activeView !== 'summary' && (
+        <div
+          style={{
+            minHeight: '38px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '8px',
+            padding: '6px 12px',
+            borderRadius: '8px',
+            background: '#090d16',
+            border: `1px solid ${
+              inspectedItem ? `${CATEGORY_STYLE[inspectedItem.category].color}66` : '#1e293b'
+            }`,
+            fontSize: '11px',
+            boxSizing: 'border-box',
+          }}
+        >
+          {inspectedItem && inspectedItem.coords ? (
+            (() => {
+              const meta = CATEGORY_STYLE[inspectedItem.category];
+              const deltaY = computeItemDeltaYMm(inspectedItem, summary.activeTotalKg, combined.yM);
+              const sharePct =
+                summary.activeTotalKg > 0
+                  ? (inspectedItem.totalWeightKg / summary.activeTotalKg) * 100
+                  : 0;
+              const xMm = Math.round(inspectedItem.coords.x * 1000);
+              const yMm = Math.round(inspectedItem.coords.y * 1000);
+              const zMm = Math.round(inspectedItem.coords.z * 1000);
+              return (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '14px' }}>{inspectedItem.icon || meta.icon}</span>
+                    <strong style={{ color: '#f8fafc' }}>{inspectedItem.name}</strong>
+                    <span
+                      style={{
+                        fontSize: '9.5px',
+                        fontWeight: 700,
+                        padding: '1px 6px',
+                        borderRadius: '4px',
+                        background: `${meta.color}25`,
+                        color: meta.color,
+                      }}
+                    >
+                      {meta.label}
+                    </span>
+                    <span style={{ color: '#94a3b8' }}>{inspectedItem.location}</span>
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '10.5px',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <strong style={{ color: '#38bdf8' }}>
+                      {inspectedItem.totalWeightKg} kg ({sharePct.toFixed(1)}%)
+                    </strong>
+                    <span style={{ color: '#cbd5e1' }}>
+                      X:{xMm >= 0 ? `+${xMm}` : xMm} • Y:{yMm} • Z:{zMm >= 0 ? `+${zMm}` : zMm} mm
+                    </span>
+                    <strong
+                      style={{
+                        color: deltaY > 0 ? '#f87171' : deltaY < 0 ? '#34d399' : '#94a3b8',
+                      }}
+                    >
+                      ΔY CG: {deltaY > 0 ? `+${deltaY} mm ▲` : deltaY < 0 ? `${deltaY} mm ▼` : '0 mm'}
+                    </strong>
+                    {inspectedItemId && (
+                      <button
+                        type="button"
+                        onClick={() => setInspectedItemId(null)}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          color: '#94a3b8',
+                          cursor: 'pointer',
+                          fontSize: '11px',
+                          padding: '0 2px',
+                        }}
+                        title="Limpar seleção"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                </>
+              );
+            })()
+          ) : (
+            <span style={{ color: '#64748b', fontSize: '11px' }}>
+              🔍 Passe o mouse ou clique em qualquer ponto no gráfico acima para inspecionar peso, coordenadas X / Y / Z e impacto ΔY no CG.
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* ── Posicionamento Interativo dos Itens no Interior da Doblò nos Eixos ── */}
+      {onUpdateCabinCargoItem && (
+        <div
+          style={{
+            background: '#090f1d',
+            border: '1px solid rgba(249, 115, 22, 0.32)',
+            borderRadius: '8px',
+            padding: '10px 12px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 700, color: '#fb923c' }}>
+              <span>🚐</span>
+              <span>Posicionamento dos Itens do Interior nos Eixos (X, Z, Y)</span>
+              {cabinCargoItems.length > 0 && (activeView === 'side' || activeView === 'top') && (
+                <span style={{ fontSize: '10px', fontWeight: 500, color: '#94a3b8' }}>
+                  • Dica: clique direto no gráfico acima ou ajuste os controles abaixo
+                </span>
+              )}
+            </div>
+            {onOpenCabinItemsModal && (
+              <button
+                type="button"
+                className="btn-compact"
+                onClick={onOpenCabinItemsModal}
+                style={{
+                  fontSize: '10.5px',
+                  padding: '3px 9px',
+                  fontWeight: 700,
+                  background: 'rgba(249, 115, 22, 0.18)',
+                  borderColor: 'rgba(249, 115, 22, 0.45)',
+                  color: '#fed7aa',
+                  cursor: 'pointer',
+                }}
+              >
+                🛵 Cadastrar / Editar Itens
+              </button>
+            )}
+          </div>
+
+          {cabinCargoItems.length === 0 ? (
+            <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+              Nenhum item cadastrado no interior ainda. Clique em <strong>Cadastrar / Editar Itens</strong> para adicionar a Honda Pop 100 ou outras cargas e posicioná-las sobre os eixos.
+            </div>
+          ) : (
+            <>
+              {cabinCargoItems.length > 1 && (
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {cabinCargoItems.map((it) => {
+                    const isSel = it.id === effectiveSelectedId;
+                    return (
+                      <button
+                        key={it.id}
+                        type="button"
+                        onClick={() => setSelectedCabinItemId(it.id)}
+                        style={{
+                          padding: '3px 9px',
+                          borderRadius: '999px',
+                          fontSize: '10.5px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          border: `1px solid ${isSel ? '#f97316' : '#334155'}`,
+                          background: isSel ? 'rgba(249, 115, 22, 0.25)' : '#0f172a',
+                          color: isSel ? '#ffedd5' : '#94a3b8',
+                        }}
+                      >
+                        {it.name} ({+(it.weightKg * Math.max(1, it.quantity || 1)).toFixed(1)} kg)
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {activeSelectedCabinItem && (() => {
+                const c = resolveCabinCargoCoordsM(activeSelectedCabinItem);
+                const xMm = Math.round(c.x * 1000);
+                const zMm = Math.round(c.z * 1000);
+                const yMm = Math.round(c.y * 1000);
+                return (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: '#cbd5e1' }}>
+                        <span>Eixo Z (Traseira ↔ Dianteira):</span>
+                        <strong style={{ color: '#fb923c', fontFamily: 'var(--font-mono)' }}>
+                          {zMm >= 0 ? `+${zMm}` : zMm} mm
+                        </strong>
+                      </div>
+                      <input
+                        type="range"
+                        min={-1400}
+                        max={350}
+                        step={25}
+                        value={zMm}
+                        onChange={(e) => onUpdateCabinCargoItem(activeSelectedCabinItem.id, { posZMm: Number(e.target.value) })}
+                        style={{ width: '100%', accentColor: '#f97316' }}
+                      />
+                    </div>
+
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: '#cbd5e1' }}>
+                        <span>Eixo X (Motorista ↔ Passageiro):</span>
+                        <strong style={{ color: '#a78bfa', fontFamily: 'var(--font-mono)' }}>
+                          {xMm === 0 ? '0 mm' : `${xMm > 0 ? `+${xMm}` : xMm} mm`}
+                        </strong>
+                      </div>
+                      <input
+                        type="range"
+                        min={-600}
+                        max={600}
+                        step={25}
+                        value={xMm}
+                        onChange={(e) => onUpdateCabinCargoItem(activeSelectedCabinItem.id, { posXMm: Number(e.target.value) })}
+                        style={{ width: '100%', accentColor: '#a78bfa' }}
+                      />
+                    </div>
+
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: '#cbd5e1' }}>
+                        <span>Eixo Y (Altura CG do solo):</span>
+                        <strong style={{ color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+                          {yMm} mm
+                        </strong>
+                      </div>
+                      <input
+                        type="range"
+                        min={520}
+                        max={1450}
+                        step={20}
+                        value={yMm}
+                        onChange={(e) => onUpdateCabinCargoItem(activeSelectedCabinItem.id, { posYMm: Number(e.target.value) })}
+                        style={{ width: '100%', accentColor: '#38bdf8' }}
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
+            </>
+          )}
+        </div>
+      )}
 
       {/* ── Nota Técnica e Recomendações ── */}
       <div
@@ -328,9 +852,31 @@ interface ViewProps {
   payload: { xMm: number; yMm: number; zMm: number; xM: number; yM: number; zM: number };
   cg: WeightBalanceSummary['cg'];
   roofSharePct?: number;
+  plotItems?: InstalledWeightItem[];
+  furnitureBoxes?: InternalBoxPlanRectMm[];
+  furniturePlan?: ReturnType<typeof getInternalLayoutPlanMm> | null;
+  showVehicleBaseCg?: boolean;
+  selectedCabinItemId?: string | null;
+  activeInspectedId?: string | null;
+  onHoverItem?: (id: string | null) => void;
+  onSelectItem?: (id: string) => void;
+  onClickPlace?: (zMm: number, secondMm: number) => void;
 }
 
-const SideAxesChart: React.FC<ViewProps> = ({ combined, payload, cg, roofSharePct = 0 }) => {
+const SideAxesChart: React.FC<ViewProps> = ({
+  combined,
+  payload,
+  cg,
+  roofSharePct = 0,
+  plotItems = [],
+  furnitureBoxes = [],
+  showVehicleBaseCg = true,
+  selectedCabinItemId,
+  activeInspectedId,
+  onHoverItem,
+  onSelectItem,
+  onClickPlace,
+}) => {
   // Coordenadas SVG:
   // ViewBox: 0 0 680 280
   // Solo (Y=0): y = 230
@@ -355,8 +901,22 @@ const SideAxesChart: React.FC<ViewProps> = ({ combined, payload, cg, roofSharePc
   const payloadSvgX = midX + payload.zM * scaleZ;
   const payloadSvgY = groundY - payload.yM * scaleY;
 
+  const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (!onClickPlace || !selectedCabinItemId) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const svgX = ((e.clientX - rect.left) / rect.width) * 680;
+    const svgY = ((e.clientY - rect.top) / rect.height) * 270;
+    const zMm = Math.round((((svgX - midX) / scaleZ) * 1000) / 25) * 25;
+    const yMm = Math.round((((groundY - svgY) / scaleY) * 1000) / 20) * 20;
+    onClickPlace(zMm, yMm);
+  };
+
   return (
-    <svg viewBox="0 0 680 270" style={{ width: '100%', height: 'auto', display: 'block' }}>
+    <svg
+      viewBox="0 0 680 270"
+      onClick={handleSvgClick}
+      style={{ width: '100%', height: 'auto', display: 'block', cursor: selectedCabinItemId && onClickPlace ? 'crosshair' : 'default' }}
+    >
       <defs>
         {/* Grade de fundo milimetrada */}
         <pattern id="gridSide" width="20" height="20" patternUnits="userSpaceOnUse">
@@ -410,6 +970,29 @@ const SideAxesChart: React.FC<ViewProps> = ({ combined, payload, cg, roofSharePc
       <line x1="100" y1={groundY - 0.55 * scaleY} x2="450" y2={groundY - 0.55 * scaleY} stroke="#0284c7" strokeWidth="1.2" strokeDasharray="4 2" />
       <text x="50" y={groundY - 0.55 * scaleY + 3} fill="#38bdf8" fontSize="9.5" fontWeight="600">Assoalho (550mm)</text>
 
+      {/* Silhueta / divisórias dos móveis internos na vista lateral (Z × Y) */}
+      {furnitureBoxes.map((b) => {
+        const bx = midX + (b.zMinMm / 1000) * scaleZ;
+        const bw = Math.max(4, ((b.zMaxMm - b.zMinMm) / 1000) * scaleZ);
+        const by = groundY - (b.yMaxMm / 1000) * scaleY;
+        const bh = Math.max(4, ((b.yMaxMm - b.yMinMm) / 1000) * scaleY);
+        return (
+          <rect
+            key={`side_box_${b.id}`}
+            x={bx}
+            y={by}
+            width={bw}
+            height={bh}
+            rx="2"
+            fill={`${b.color}1e`}
+            stroke={b.color}
+            strokeOpacity="0.65"
+            strokeWidth="1"
+            strokeDasharray="3 2"
+          />
+        );
+      })}
+
       {/* Linha do Teto Original (Y = 1.84m) */}
       <line x1="140" y1={groundY - 1.84 * scaleY} x2="440" y2={groundY - 1.84 * scaleY} stroke="#64748b" strokeWidth="1.2" strokeDasharray="3 3" />
       <text x="50" y={groundY - 1.84 * scaleY + 3} fill="#94a3b8" fontSize="9.5">Teto (1840mm)</text>
@@ -456,6 +1039,93 @@ const SideAxesChart: React.FC<ViewProps> = ({ combined, payload, cg, roofSharePc
       {/* ── COTA DO CG COMBINADO AO SOLO (EIXO Y) ── */}
       <line x1={cgSvgX} y1={cgSvgY} x2={cgSvgX} y2={groundY} stroke="#38bdf8" strokeWidth="1.5" strokeDasharray="3 2" />
       <line x1={cgSvgX - 8} y1={groundY} x2={cgSvgX + 8} y2={groundY} stroke="#38bdf8" strokeWidth="1.5" />
+
+      {/* ── PONTO DA TARA BASE DO VEÍCULO (1250 kg) ── */}
+      {showVehicleBaseCg && (
+        <g transform={`translate(${midX + VEHICLE_BASE_CG.z * scaleZ}, ${groundY - VEHICLE_BASE_CG.y * scaleY})`}>
+          <circle cx="0" cy="0" r="9" fill="rgba(148, 163, 184, 0.16)" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="2 2" />
+          <circle cx="0" cy="0" r="3" fill="#cbd5e1" />
+          <text x="11" y="3" fill="#94a3b8" fontSize="8" fontWeight="600">Tara Doblò (1250kg)</text>
+        </g>
+      )}
+
+      {/* ── CG INDIVIDUAL DE TODOS OS ITENS DO CARRO (Z × Y) ── */}
+      {plotItems.map((item) => {
+        if (!item.coords) return null;
+        const ix = midX + item.coords.z * scaleZ;
+        const iy = groundY - item.coords.y * scaleY;
+        const meta = CATEGORY_STYLE[item.category];
+        const r = getItemDotRadius(item.totalWeightKg);
+        const isCabinSel = selectedCabinItemId && item.id === `cabin_item_${selectedCabinItemId}`;
+        const isInspected = activeInspectedId === item.id;
+        const showLabel = isInspected || isCabinSel || item.totalWeightKg >= 40;
+        const shortName = item.name.length > 18 ? `${item.name.slice(0, 17)}…` : item.name;
+        return (
+          <g
+            key={item.id}
+            style={{ cursor: 'pointer' }}
+            onMouseEnter={() => onHoverItem?.(item.id)}
+            onMouseLeave={() => onHoverItem?.(null)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectItem?.(item.id);
+            }}
+          >
+            {isInspected && (
+              <line
+                x1={ix}
+                y1={iy}
+                x2={cgSvgX}
+                y2={cgSvgY}
+                stroke={meta.color}
+                strokeWidth="1.4"
+                strokeDasharray="3 2"
+                strokeOpacity="0.85"
+              />
+            )}
+            <g transform={`translate(${ix}, ${iy})`}>
+              {(isInspected || isCabinSel) && (
+                <circle
+                  cx="0"
+                  cy="0"
+                  r={r + 5}
+                  fill={`${meta.color}28`}
+                  stroke={meta.color}
+                  strokeWidth="1.2"
+                  strokeDasharray="3 2"
+                />
+              )}
+              <circle
+                cx="0"
+                cy="0"
+                r={r}
+                fill={`${meta.color}44`}
+                stroke={meta.color}
+                strokeWidth={isInspected || isCabinSel ? 2 : 1.3}
+              />
+              {r >= 7 && (
+                <text x="0" y="3" textAnchor="middle" fontSize={r >= 9.5 ? '9' : '7.5'} style={{ pointerEvents: 'none' }}>
+                  {item.icon || meta.icon}
+                </text>
+              )}
+              {showLabel && (
+                <text
+                  x="0"
+                  y={-(r + 4)}
+                  textAnchor="middle"
+                  fill={isInspected ? '#ffffff' : '#e2e8f0'}
+                  fontSize="7.8"
+                  fontWeight={isInspected ? 800 : 600}
+                  style={{ pointerEvents: 'none', textShadow: '0 1px 2px #000' }}
+                >
+                  {shortName} ({item.totalWeightKg}kg)
+                </text>
+              )}
+              <title>{`${item.name} — ${item.totalWeightKg} kg (X:${Math.round(item.coords.x * 1000)} Y:${Math.round(item.coords.y * 1000)} Z:${Math.round(item.coords.z * 1000)}mm)`}</title>
+            </g>
+          </g>
+        );
+      })}
 
       {/* ── PONTO DO CG DA CARGA ISOLADA (PAYLOAD CG) ── */}
       <g transform={`translate(${payloadSvgX}, ${payloadSvgY})`}>
@@ -505,11 +1175,23 @@ const SideAxesChart: React.FC<ViewProps> = ({ combined, payload, cg, roofSharePc
 /* ─────────────────────────────────────────────────────────────
  * 2. VISTA SUPERIOR / PLANTA (EIXO X × EIXO Z)
  * ───────────────────────────────────────────────────────────── */
-const TopAxesChart: React.FC<ViewProps> = ({ combined, payload, cg }) => {
+const TopAxesChart: React.FC<ViewProps> = ({
+  combined,
+  payload,
+  cg,
+  plotItems = [],
+  furniturePlan,
+  showVehicleBaseCg = true,
+  selectedCabinItemId,
+  activeInspectedId,
+  onHoverItem,
+  onSelectItem,
+  onClickPlace,
+}) => {
   // ViewBox: 0 0 680 270
   // Centro longitudinal (Z=0): x = 340
   // Centro transversal (X=0): y = 135
-  // Escala X (Lateral): Bitola = 1514 mm. Se largura gráfica = 110 px => ~72.6 px/m
+  // Escala X (Lateral): Bitola = 1514 mm. Largura carroceria = 130 px (~1720mm) => ~75.6 px/m
   // Escala Z (Longitudinal): Entre-eixos = 2566 mm. Distância rodas = 240 px => ~93.5 px/m
 
   const centerX = 340;
@@ -523,8 +1205,22 @@ const TopAxesChart: React.FC<ViewProps> = ({ combined, payload, cg }) => {
   const payloadSvgX = centerX + payload.zM * scaleZ;
   const payloadSvgY = centerY + (payload.xM * scaleX * 2);
 
+  const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (!onClickPlace || !selectedCabinItemId) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const svgX = ((e.clientX - rect.left) / rect.width) * 680;
+    const svgY = ((e.clientY - rect.top) / rect.height) * 270;
+    const zMm = Math.round((((svgX - centerX) / scaleZ) * 1000) / 25) * 25;
+    const xMm = Math.round((((svgY - centerY) / scaleX) * 1000) / 25) * 25;
+    onClickPlace(zMm, xMm);
+  };
+
   return (
-    <svg viewBox="0 0 680 270" style={{ width: '100%', height: 'auto', display: 'block' }}>
+    <svg
+      viewBox="0 0 680 270"
+      onClick={handleSvgClick}
+      style={{ width: '100%', height: 'auto', display: 'block', cursor: selectedCabinItemId && onClickPlace ? 'crosshair' : 'default' }}
+    >
       <defs>
         <pattern id="gridTop" width="20" height="20" patternUnits="userSpaceOnUse">
           <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#172033" strokeWidth="0.8" />
@@ -559,6 +1255,59 @@ const TopAxesChart: React.FC<ViewProps> = ({ combined, payload, cg }) => {
       {/* Tampa traseira */}
       <line x1="160" y1="75" x2="160" y2="195" stroke="#334155" strokeWidth="1.5" />
 
+      {/* ── Planta dos Móveis & Divisórias Internas (X × Z) ── */}
+      {furniturePlan && (
+        <g>
+          {/* Contorno do assoalho / grade de módulos */}
+          <rect
+            x={centerX + (furniturePlan.gridZMinMm / 1000) * scaleZ}
+            y={centerY + (furniturePlan.gridXMinMm / 1000) * scaleX}
+            width={((furniturePlan.gridZMaxMm - furniturePlan.gridZMinMm) / 1000) * scaleZ}
+            height={((furniturePlan.gridXMaxMm - furniturePlan.gridXMinMm) / 1000) * scaleX}
+            rx="3"
+            fill="rgba(56, 189, 248, 0.04)"
+            stroke="rgba(148, 163, 184, 0.25)"
+            strokeWidth="0.9"
+            strokeDasharray="3 2"
+          />
+          {furniturePlan.boxes.map((b) => {
+            const rx = centerX + (b.zMinMm / 1000) * scaleZ;
+            const ry = centerY + (b.xMinMm / 1000) * scaleX;
+            const rw = Math.max(4, ((b.zMaxMm - b.zMinMm) / 1000) * scaleZ);
+            const rh = Math.max(4, ((b.xMaxMm - b.xMinMm) / 1000) * scaleX);
+            const shortLabel = b.name.length > 12 ? `${b.name.slice(0, 11)}…` : b.name;
+            return (
+              <g key={`top_box_${b.id}`}>
+                <rect
+                  x={rx}
+                  y={ry}
+                  width={rw}
+                  height={rh}
+                  rx="2"
+                  fill={`${b.color}28`}
+                  stroke={b.color}
+                  strokeOpacity="0.8"
+                  strokeWidth="1.2"
+                />
+                {rw >= 28 && rh >= 14 && (
+                  <text
+                    x={rx + rw / 2}
+                    y={ry + rh / 2 + 2.5}
+                    textAnchor="middle"
+                    fill="#cbd5e1"
+                    fontSize="7"
+                    fontWeight="600"
+                    style={{ pointerEvents: 'none', opacity: 0.85 }}
+                  >
+                    {shortLabel}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </g>
+      )}
+
       {/* ── 4 Rodas (Pneus) ── */}
       {/* Dianteira Esquerda (DE) */}
       <rect x="440" y={centerY - 75} width="40" height="16" rx="3" fill="#0f172a" stroke="#94a3b8" strokeWidth="1.5" />
@@ -576,6 +1325,93 @@ const TopAxesChart: React.FC<ViewProps> = ({ combined, payload, cg }) => {
       {/* Rótulos Frente / Ré */}
       <text x="545" y={centerY - 10} fill="#cbd5e1" fontSize="10" fontWeight="700">Frente (+Z)</text>
       <text x="110" y={centerY - 10} fill="#cbd5e1" fontSize="10" fontWeight="700">Traseira (-Z)</text>
+
+      {/* ── Ponto da Tara Base (1250 kg) ── */}
+      {showVehicleBaseCg && (
+        <g transform={`translate(${centerX + VEHICLE_BASE_CG.z * scaleZ}, ${centerY + VEHICLE_BASE_CG.x * scaleX})`}>
+          <circle cx="0" cy="0" r="8" fill="rgba(148, 163, 184, 0.16)" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="2 2" />
+          <circle cx="0" cy="0" r="2.8" fill="#cbd5e1" />
+          <text x="10" y="-6" fill="#94a3b8" fontSize="7.8" fontWeight="600">Tara (1250kg)</text>
+        </g>
+      )}
+
+      {/* ── CG Individual de Todos os Itens na Planta (X × Z) ── */}
+      {plotItems.map((item) => {
+        if (!item.coords) return null;
+        const ix = centerX + item.coords.z * scaleZ;
+        const iy = centerY + item.coords.x * scaleX;
+        const meta = CATEGORY_STYLE[item.category];
+        const r = getItemDotRadius(item.totalWeightKg);
+        const isCabinSel = selectedCabinItemId && item.id === `cabin_item_${selectedCabinItemId}`;
+        const isInspected = activeInspectedId === item.id;
+        const showLabel = isInspected || isCabinSel || item.totalWeightKg >= 40;
+        const shortName = item.name.length > 16 ? `${item.name.slice(0, 15)}…` : item.name;
+        return (
+          <g
+            key={item.id}
+            style={{ cursor: 'pointer' }}
+            onMouseEnter={() => onHoverItem?.(item.id)}
+            onMouseLeave={() => onHoverItem?.(null)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectItem?.(item.id);
+            }}
+          >
+            {isInspected && (
+              <line
+                x1={ix}
+                y1={iy}
+                x2={cgSvgX}
+                y2={cgSvgY}
+                stroke={meta.color}
+                strokeWidth="1.4"
+                strokeDasharray="3 2"
+                strokeOpacity="0.85"
+              />
+            )}
+            <g transform={`translate(${ix}, ${iy})`}>
+              {(isInspected || isCabinSel) && (
+                <circle
+                  cx="0"
+                  cy="0"
+                  r={r + 5}
+                  fill={`${meta.color}28`}
+                  stroke={meta.color}
+                  strokeWidth="1.2"
+                  strokeDasharray="3 2"
+                />
+              )}
+              <circle
+                cx="0"
+                cy="0"
+                r={r}
+                fill={`${meta.color}44`}
+                stroke={meta.color}
+                strokeWidth={isInspected || isCabinSel ? 2 : 1.3}
+              />
+              {r >= 7 && (
+                <text x="0" y="3" textAnchor="middle" fontSize={r >= 9.5 ? '9' : '7.5'} style={{ pointerEvents: 'none' }}>
+                  {item.icon || meta.icon}
+                </text>
+              )}
+              {showLabel && (
+                <text
+                  x="0"
+                  y={-(r + 4)}
+                  textAnchor="middle"
+                  fill={isInspected ? '#ffffff' : '#e2e8f0'}
+                  fontSize="7.8"
+                  fontWeight={isInspected ? 800 : 600}
+                  style={{ pointerEvents: 'none', textShadow: '0 1px 2px #000' }}
+                >
+                  {shortName} ({item.totalWeightKg}kg)
+                </text>
+              )}
+              <title>{`${item.name} — ${item.totalWeightKg} kg (X:${Math.round(item.coords.x * 1000)} Y:${Math.round(item.coords.y * 1000)} Z:${Math.round(item.coords.z * 1000)}mm)`}</title>
+            </g>
+          </g>
+        );
+      })}
 
       {/* ── Ponto do CG da Carga Isolada ── */}
       <g transform={`translate(${payloadSvgX}, ${payloadSvgY})`}>
@@ -627,13 +1463,29 @@ const TopAxesChart: React.FC<ViewProps> = ({ combined, payload, cg }) => {
 interface FrontProps {
   combined: { xMm: number; yMm: number; zMm: number; xM: number; yM: number; zM: number };
   cg: WeightBalanceSummary['cg'];
+  plotItems?: InstalledWeightItem[];
+  showVehicleBaseCg?: boolean;
+  selectedCabinItemId?: string | null;
+  activeInspectedId?: string | null;
+  onHoverItem?: (id: string | null) => void;
+  onSelectItem?: (id: string) => void;
 }
 
-const FrontRolloverChart: React.FC<FrontProps> = ({ combined, cg }) => {
+const FrontRolloverChart: React.FC<FrontProps> = ({
+  combined,
+  cg,
+  plotItems = [],
+  showVehicleBaseCg = true,
+  selectedCabinItemId,
+  activeInspectedId,
+  onHoverItem,
+  onSelectItem,
+}) => {
   // ViewBox: 0 0 680 270
   // Solo: y = 220
   // Centro transversal: x = 340
   // Bitola Doblò: 1514 mm. No gráfico: 220 px => x_roda_esq = 340 - 110 = 230, x_roda_dir = 340 + 110 = 450
+  // Escala X real da bitola: 110 / (1.514 / 2) = 145.3 px/m
   // Altura: 1.84m ~ 140 px => Teto em y = 220 - 140 = 80
 
   const groundY = 220;
@@ -641,10 +1493,13 @@ const FrontRolloverChart: React.FC<FrontProps> = ({ combined, cg }) => {
   const halfTrackPx = 110;
   const leftWheelX = centerX - halfTrackPx;
   const rightWheelX = centerX + halfTrackPx;
+  const scaleX = halfTrackPx / (1.514 / 2);
   const scaleY = 76.0;
 
-  const cgSvgX = centerX + combined.xM * 80;
+  const cgSvgX = centerX + combined.xM * scaleX;
   const cgSvgY = groundY - combined.yM * scaleY;
+  const effectiveSsf = cg.effectiveLateralSsf ?? cg.staticStabilityFactor;
+  const effectiveRollover = cg.effectiveRolloverAngleDeg ?? cg.rolloverAngleDeg;
 
   return (
     <svg viewBox="0 0 680 270" style={{ width: '100%', height: 'auto', display: 'block' }}>
@@ -717,9 +1572,80 @@ const FrontRolloverChart: React.FC<FrontProps> = ({ combined, cg }) => {
       {/* Arco do Ângulo Estático de Tombamento (Rollover Angle) */}
       <g transform={`translate(${leftWheelX}, ${groundY})`}>
         <text x="25" y="-10" fill="#34d399" fontSize="10" fontWeight="700">
-          θ = {cg.rolloverAngleDeg}°
+          θ = {effectiveRollover}°
         </text>
       </g>
+
+      {/* Tara Base (1250 kg) */}
+      {showVehicleBaseCg && (
+        <g transform={`translate(${centerX + VEHICLE_BASE_CG.x * scaleX}, ${groundY - VEHICLE_BASE_CG.y * scaleY})`}>
+          <circle cx="0" cy="0" r="8" fill="rgba(148, 163, 184, 0.16)" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="2 2" />
+          <circle cx="0" cy="0" r="2.8" fill="#cbd5e1" />
+        </g>
+      )}
+
+      {/* CG individual de todos os itens na vista frontal (X × Y) */}
+      {plotItems.map((item) => {
+        if (!item.coords) return null;
+        const ix = centerX + item.coords.x * scaleX;
+        const iy = groundY - item.coords.y * scaleY;
+        const meta = CATEGORY_STYLE[item.category];
+        const r = getItemDotRadius(item.totalWeightKg);
+        const isCabinSel = selectedCabinItemId && item.id === `cabin_item_${selectedCabinItemId}`;
+        const isInspected = activeInspectedId === item.id;
+        return (
+          <g
+            key={item.id}
+            style={{ cursor: 'pointer' }}
+            onMouseEnter={() => onHoverItem?.(item.id)}
+            onMouseLeave={() => onHoverItem?.(null)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectItem?.(item.id);
+            }}
+          >
+            {isInspected && (
+              <line
+                x1={ix}
+                y1={iy}
+                x2={cgSvgX}
+                y2={cgSvgY}
+                stroke={meta.color}
+                strokeWidth="1.4"
+                strokeDasharray="3 2"
+                strokeOpacity="0.85"
+              />
+            )}
+            <g transform={`translate(${ix}, ${iy})`}>
+              {(isInspected || isCabinSel) && (
+                <circle
+                  cx="0"
+                  cy="0"
+                  r={r + 4.5}
+                  fill={`${meta.color}28`}
+                  stroke={meta.color}
+                  strokeWidth="1.2"
+                  strokeDasharray="3 2"
+                />
+              )}
+              <circle
+                cx="0"
+                cy="0"
+                r={r}
+                fill={`${meta.color}44`}
+                stroke={meta.color}
+                strokeWidth={isInspected || isCabinSel ? 2 : 1.3}
+              />
+              {r >= 7.5 && (
+                <text x="0" y="3" textAnchor="middle" fontSize="8" style={{ pointerEvents: 'none' }}>
+                  {item.icon || meta.icon}
+                </text>
+              )}
+              <title>{`${item.name} — ${item.totalWeightKg} kg (X:${Math.round(item.coords.x * 1000)} Y:${Math.round(item.coords.y * 1000)}mm)`}</title>
+            </g>
+          </g>
+        );
+      })}
 
       {/* ── PONTO DO CG ── */}
       <line x1={cgSvgX} y1={cgSvgY} x2={cgSvgX} y2={groundY} stroke="#38bdf8" strokeWidth="1.5" strokeDasharray="3 2" />
@@ -734,30 +1660,30 @@ const FrontRolloverChart: React.FC<FrontProps> = ({ combined, cg }) => {
 
       {/* Callout de Métricas */}
       <g transform={`translate(${cgSvgX + 18}, ${cgSvgY - 14})`}>
-        <rect x="0" y="-14" width="160" height="30" rx="4" fill="#0f172a" fillOpacity="0.9" stroke="#38bdf8" strokeWidth="1" />
+        <rect x="0" y="-14" width="175" height="30" rx="4" fill="#0f172a" fillOpacity="0.9" stroke="#38bdf8" strokeWidth="1" />
         <text x="6" y="0" fill="#f8fafc" fontSize="10" fontWeight="700">
           Altura CG: {combined.yMm} mm
         </text>
         <text x="6" y="11" fill="#34d399" fontSize="8.5" fontWeight="600">
-          SSF: {cg.staticStabilityFactor} (Ângulo: {cg.rolloverAngleDeg}°)
+          SSF: {effectiveSsf}{effectiveSsf < cg.staticStabilityFactor ? ` (nom. ${cg.staticStabilityFactor})` : ''} • θ: {effectiveRollover}°
         </text>
       </g>
 
       {/* Bloco explicativo à esquerda */}
-      <g transform="translate(50, 60)">
-        <rect x="0" y="0" width="130" height="85" rx="6" fill="#0f172a" stroke="#1e293b" strokeWidth="1" />
+      <g transform="translate(36, 56)">
+        <rect x="0" y="0" width="152" height="90" rx="6" fill="#0f172a" stroke="#1e293b" strokeWidth="1" />
         <text x="10" y="18" fill="#38bdf8" fontSize="10" fontWeight="700">Fórmula de Tombamento</text>
-        <text x="10" y="34" fill="#94a3b8" fontSize="8.5">SSF = Bitola / (2 × Altura)</text>
-        <text x="10" y="48" fill="#94a3b8" fontSize="8.5">θ = arctan(SSF)</text>
-        <text x="10" y="66" fill="#cbd5e1" fontSize="9" fontWeight="600">Limite Seguro: &gt; 42°</text>
+        <text x="10" y="33" fill="#94a3b8" fontSize="8.2">SSF = (T/2 − |X|) ÷ H</text>
+        <text x="10" y="47" fill="#94a3b8" fontSize="8.2">θ = arctan(SSF efetivo)</text>
+        <text x="10" y="65" fill="#cbd5e1" fontSize="8.8" fontWeight="600">Seguro: SSF &ge; 1.15 (&ge;49°)</text>
         <text
           x="10"
-          y="78"
+          y="79"
           fill={cg.stabilityRating === 'critical' ? '#f87171' : cg.stabilityRating === 'warning' ? '#f59e0b' : '#34d399'}
           fontSize="9"
           fontWeight="700"
         >
-          Atual: {cg.rolloverAngleDeg}° ({cg.stabilityRating === 'critical' ? 'Risco' : cg.stabilityRating === 'warning' ? 'Atenção' : 'Seguro'})
+          Atual: {effectiveRollover}° (SSF {effectiveSsf})
         </text>
       </g>
     </svg>
@@ -773,6 +1699,8 @@ interface TableProps {
   cg: WeightBalanceSummary['cg'];
   roofSharePct: number;
   floorSharePct: number;
+  allItems: InstalledWeightItem[];
+  activeTotalKg: number;
 }
 
 const ThreeAxesDetailedTable: React.FC<TableProps> = ({
@@ -781,9 +1709,34 @@ const ThreeAxesDetailedTable: React.FC<TableProps> = ({
   cg,
   roofSharePct,
   floorSharePct,
+  allItems,
+  activeTotalKg,
 }) => {
+  const [sortBy, setSortBy] = useState<'weight' | 'y' | 'deltaY'>('weight');
+  const [catFilter, setCatFilter] = useState<WeightCategory | 'all'>('all');
+
+  const rows = useMemo(() => {
+    return allItems
+      .filter((it) => catFilter === 'all' || it.category === catFilter)
+      .map((it) => {
+        const c = it.coords || { x: 0, y: 0.7, z: -0.5 };
+        return {
+          item: it,
+          xMm: Math.round(c.x * 1000),
+          yMm: Math.round(c.y * 1000),
+          zMm: Math.round(c.z * 1000),
+          deltaYMm: computeItemDeltaYMm(it, activeTotalKg, combined.yM),
+        };
+      })
+      .sort((a, b) => {
+        if (sortBy === 'y') return b.yMm - a.yMm;
+        if (sortBy === 'deltaY') return b.deltaYMm - a.deltaYMm;
+        return b.item.totalWeightKg - a.item.totalWeightKg;
+      });
+  }, [allItems, catFilter, sortBy, activeTotalKg, combined.yM]);
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '6px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', padding: '6px' }}>
       <div style={{ fontSize: '12px', fontWeight: 700, color: '#e2e8f0', display: 'flex', alignItems: 'center', gap: '6px' }}>
         <span>📐</span> Matriz de Coordenadas de Engenharia (SAE J670)
       </div>
@@ -812,7 +1765,7 @@ const ThreeAxesDetailedTable: React.FC<TableProps> = ({
               </td>
               <td style={{ padding: '8px 10px' }}>
                 <span style={{ color: combined.yMm <= 750 ? '#34d399' : '#f59e0b', fontWeight: 600 }}>
-                  {combined.yMm <= 750 ? '● Baixo / Seguro' : '▲ Moderado'}
+                  {combined.yMm <= 750 ? '● Baixo / Seguro' : '▲ Elevado'}
                 </span>
               </td>
             </tr>
@@ -850,8 +1803,132 @@ const ThreeAxesDetailedTable: React.FC<TableProps> = ({
         </table>
       </div>
 
+      {/* ── Tabela de CG Individual de Todos os Itens ── */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 700, color: '#e2e8f0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span>📍</span> Centro de Gravidade Individual de Todos os Itens ({rows.length})
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <select
+              value={catFilter}
+              onChange={(e) => setCatFilter(e.target.value as any)}
+              style={{
+                padding: '3px 8px',
+                borderRadius: '6px',
+                border: '1px solid #334155',
+                background: '#0f172a',
+                color: '#e2e8f0',
+                fontSize: '10.5px',
+              }}
+            >
+              <option value="all">Todas as categorias ({allItems.length})</option>
+              {ALL_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {CATEGORY_STYLE[cat].icon} {CATEGORY_STYLE[cat].label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              style={{
+                padding: '3px 8px',
+                borderRadius: '6px',
+                border: '1px solid #334155',
+                background: '#0f172a',
+                color: '#e2e8f0',
+                fontSize: '10.5px',
+              }}
+            >
+              <option value="weight">Ordenar: Maior Peso</option>
+              <option value="deltaY">Ordenar: Maior Impacto no CG (ΔY)</option>
+              <option value="y">Ordenar: Maior Altura (Y)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style={{ overflowX: 'auto', maxHeight: '300px', overflowY: 'auto', border: '1px solid #1e293b', borderRadius: '8px' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10.5px', textAlign: 'left' }}>
+            <thead>
+              <tr style={{ background: '#0f172a', borderBottom: '1px solid #1e293b', color: '#94a3b8', position: 'sticky', top: 0 }}>
+                <th style={{ padding: '7px 10px' }}>Item / Elemento</th>
+                <th style={{ padding: '7px 8px' }}>Categoria</th>
+                <th style={{ padding: '7px 8px', textAlign: 'right' }}>Peso</th>
+                <th style={{ padding: '7px 8px', textAlign: 'right' }}>X (Lateral)</th>
+                <th style={{ padding: '7px 8px', textAlign: 'right' }}>Y (Altura)</th>
+                <th style={{ padding: '7px 8px', textAlign: 'right' }}>Z (Eixos)</th>
+                <th style={{ padding: '7px 10px', textAlign: 'right' }}>Impacto CG (ΔY)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {/* Linha fixa de referência: Tara do Veículo */}
+              {catFilter === 'all' && (
+                <tr style={{ borderBottom: '1px solid #1e293b', background: 'rgba(148, 163, 184, 0.06)' }}>
+                  <td style={{ padding: '6px 10px', fontWeight: 700, color: '#cbd5e1' }}>🚗 Fiat Doblò Base (Tara de Fábrica)</td>
+                  <td style={{ padding: '6px 8px', color: '#94a3b8' }}>Veículo Base</td>
+                  <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#cbd5e1' }}>1250.0 kg</td>
+                  <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#94a3b8' }}>0 mm</td>
+                  <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#38bdf8' }}>620 mm</td>
+                  <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#94a3b8' }}>+120 mm</td>
+                  <td style={{ padding: '6px 10px', textAlign: 'right', color: '#64748b' }}>Referência</td>
+                </tr>
+              )}
+              {rows.map(({ item, xMm, yMm, zMm, deltaYMm }) => {
+                const meta = CATEGORY_STYLE[item.category];
+                return (
+                  <tr key={item.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                    <td style={{ padding: '6px 10px', color: '#f1f5f9', fontWeight: 600 }}>
+                      <span style={{ marginRight: '5px' }}>{item.icon || meta.icon}</span>
+                      {item.name}
+                    </td>
+                    <td style={{ padding: '6px 8px' }}>
+                      <span
+                        style={{
+                          fontSize: '9.5px',
+                          fontWeight: 700,
+                          padding: '1px 6px',
+                          borderRadius: '4px',
+                          background: `${meta.color}22`,
+                          color: meta.color,
+                        }}
+                      >
+                        {meta.label}
+                      </span>
+                    </td>
+                    <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#38bdf8' }}>
+                      {item.totalWeightKg.toFixed(1)} kg
+                    </td>
+                    <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: Math.abs(xMm) > 250 ? '#fbbf24' : '#cbd5e1' }}>
+                      {xMm > 0 ? `+${xMm}` : xMm} mm
+                    </td>
+                    <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: yMm > 1400 ? '#f59e0b' : '#cbd5e1' }}>
+                      {yMm} mm
+                    </td>
+                    <td style={{ padding: '6px 8px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#cbd5e1' }}>
+                      {zMm > 0 ? `+${zMm}` : zMm} mm
+                    </td>
+                    <td
+                      style={{
+                        padding: '6px 10px',
+                        textAlign: 'right',
+                        fontFamily: 'var(--font-mono)',
+                        fontWeight: 700,
+                        color: deltaYMm > 0 ? '#f87171' : deltaYMm < 0 ? '#34d399' : '#64748b',
+                      }}
+                    >
+                      {deltaYMm > 0 ? `+${deltaYMm} mm ▲` : deltaYMm < 0 ? `${deltaYMm} mm ▼` : '0 mm'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: '#64748b', marginTop: '4px' }}>
-        <span>* Base de cálculo: Tara Doblò 1.250 kg + Carga ativa modelada ({cg.payloadCg.yMm > 0 ? 'dinâmica' : 'estática'}).</span>
+        <span>* Base de cálculo: Tara Doblò 1.250 kg + Carga ativa modelada ({activeTotalKg} kg).</span>
         <span>Entre-eixos: 2.566 mm | Bitola: 1.514 mm</span>
       </div>
     </div>

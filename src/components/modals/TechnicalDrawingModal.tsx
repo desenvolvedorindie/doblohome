@@ -646,50 +646,40 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
           </g>
 
           {/* ════════════════════════════════════════════════════════════════
-              2. PERSPECTIVA ISOMÉTRICA (3D) & DETALHE DO TRILHO DE JANELA (Superior Direito)
+              2. PERSPECTIVA ISOMÉTRICA (3D) & DETALHE DO TRILHO / SISTEMA DESLIZANTE (Superior Direito)
              ════════════════════════════════════════════════════════════════ */}
           <g transform="translate(680, 45)">
-            <rect x="0" y="0" width="620" height="190" fill={isWhite ? '#f8fafc' : '#0f172a'} stroke={mainStroke} strokeWidth="1.5" rx="6" />
+            <rect x="0" y="0" width="620" height="222" fill={isWhite ? '#f8fafc' : '#0f172a'} stroke={mainStroke} strokeWidth="1.5" rx="6" />
 
             {/* Cabeçalho do Bloco */}
-            <text x="14" y="18" fontSize="11.5" fontWeight="900" fill={textColor}>
+            <text x="14" y="19" fontSize="11.5" fontWeight="900" fill={textColor}>
               2. PERSPECTIVA ISOMÉTRICA (3D) COTADA — RACK & BANDEJA DESLIZANTE
             </text>
 
             {/* 2.1 Perspectiva Isométrica Tridimensional de Alta Definição */}
-            <g transform="translate(10, 24)">
+            <g transform="translate(16, 26)">
               {/* Linha de Referência do Teto da Fiat Doblò (Tracejada Suave) */}
-              <path d="M 12 118 Q 80 106 142 148 Q 200 116 230 102" fill="none" stroke="#94a3b8" strokeWidth="0.8" strokeDasharray="3,3" />
-              <text x="18" y="128" fontSize="7" fontWeight="600" fill="#94a3b8">Ref. Curvatura Teto Doblò</text>
+              <path d="M 10 120 Q 78 108 140 150 Q 198 118 228 104" fill="none" stroke="#94a3b8" strokeWidth="0.8" strokeDasharray="3,3" />
+              <text x="4" y="142" fontSize="6.8" fontWeight="600" fill="#94a3b8">Ref. Curvatura Teto Doblò</text>
 
               {/* Sapatas de Apoio e Garras U-Clamp nas Calhas (1360 mm) */}
-              {/* Sapata Dianteira Esquerda */}
               <rect x="44" y="98" width="10" height="6" fill={isWhite ? '#cbd5e1' : '#334155'} stroke={mainStroke} strokeWidth="1" />
-              {/* Sapata Dianteira Direita */}
               <rect x="138" y="146" width="10" height="6" fill={isWhite ? '#cbd5e1' : '#334155'} stroke={mainStroke} strokeWidth="1" />
-              {/* Sapata Traseira Esquerda */}
               <rect x="110" y="58" width="10" height="6" fill={isWhite ? '#cbd5e1' : '#334155'} stroke={mainStroke} strokeWidth="1" />
-              {/* Sapata Traseira Direita */}
               <rect x="202" y="104" width="10" height="6" fill={isWhite ? '#cbd5e1' : '#334155'} stroke={mainStroke} strokeWidth="1" />
 
               {/* ── Estrutura Base do Rack (Perfis 40x40 em Isometria 30°) ── */}
-              {/* Face Inferior da Base */}
               <path d="M 40 96 L 140 148 L 225 104 L 125 54 Z" fill="none" stroke={mainStroke} strokeWidth="1.2" strokeDasharray="2,2" />
 
-              {/* Longarinas Longitudinais 40x40 (Esquerda e Direita) */}
-              {/* Longarina Esquerda */}
+              {/* Longarinas Longitudinais 40x40 */}
               <path d="M 38 90 L 123 48 L 127 50 L 42 92 Z" fill={isWhite ? '#e2e8f0' : '#1e293b'} stroke={mainStroke} strokeWidth="1.4" />
               <line x1="38" y1="94" x2="123" y2="52" stroke={mainStroke} strokeWidth="1" />
-              {/* Longarina Direita */}
               <path d="M 136 142 L 221 98 L 225 100 L 140 144 Z" fill={isWhite ? '#e2e8f0' : '#1e293b'} stroke={mainStroke} strokeWidth="1.4" />
               <line x1="136" y1="146" x2="221" y2="102" stroke={mainStroke} strokeWidth="1" />
 
               {/* Travessas Transversais de Fixação */}
-              {/* Travessa Dianteira */}
               <path d="M 38 90 L 136 142 L 140 144 L 42 92 Z" fill={isWhite ? '#f1f5f9' : '#0f172a'} stroke={mainStroke} strokeWidth="1.5" />
-              {/* Travessa Intermediária */}
               <path d="M 80 69 L 178 120 L 182 122 L 84 71 Z" fill={isWhite ? '#f1f5f9' : '#0f172a'} stroke={mainStroke} strokeWidth="1.2" />
-              {/* Travessa Traseira */}
               <path d="M 123 48 L 221 98 L 225 100 L 127 50 Z" fill={isWhite ? '#f1f5f9' : '#0f172a'} stroke={mainStroke} strokeWidth="1.4" />
 
               {/* ── 4 Pilares Verticais de Elevação (Conexão Base ao Nível 2) ── */}
@@ -700,228 +690,241 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
 
               {/* ── Deck Superior / Nível 2 (Bandeja Solar Fixa com Painéis) ── */}
               <g id="isoLevel2Deck">
-                {/* Perímetro Estrutural da Bandeja Superior */}
                 <path d="M 40 60 L 138 112 L 223 68 L 125 18 Z" fill={isWhite ? '#f8fafc' : '#1e293b'} stroke={mainStroke} strokeWidth="2" />
                 <path d="M 40 64 L 138 116 L 223 72 L 223 68 L 138 112 L 40 60 Z" fill={isWhite ? '#cbd5e1' : '#334155'} stroke={mainStroke} strokeWidth="1" />
-                
+
                 {/* Linha Divisória dos Painéis Solares Nível 2 */}
                 <line x1="82" y1="39" x2="180" y2="90" stroke={dimColor} strokeWidth="1.5" />
-                
-                {/* Grade de Células Fotovoltaicas L2 (Silício Monocristalino) */}
+
+                {/* Grade de Células Fotovoltaicas L2 */}
                 <line x1="60" y1="49" x2="158" y2="101" stroke={dimColor} strokeWidth="0.7" strokeDasharray="3,3" />
                 <line x1="104" y1="28" x2="202" y2="79" stroke={dimColor} strokeWidth="0.7" strokeDasharray="3,3" />
                 <line x1="75" y1="65" x2="98" y2="35" stroke={dimColor} strokeWidth="0.6" strokeDasharray="2,2" />
                 <line x1="165" y1="102" x2="188" y2="72" stroke={dimColor} strokeWidth="0.6" strokeDasharray="2,2" />
 
-                <text x="145" y="48" fontSize="7.5" fontWeight="800" fill={dimColor}>DECK SOLAR N2 ({panelWatts}W)</text>
+                {/* Etiqueta Deck N2 com fundo limpo (sem cortar linhas) */}
+                <rect x="136" y="14" width="112" height="13" fill={isWhite ? '#f8fafc' : '#0f172a'} fillOpacity="0.92" rx="2" />
+                <text x="192" y="23" fontSize="7.4" fontWeight="800" fill={dimColor} textAnchor="middle">
+                  DECK SOLAR N2 ({panelWatts}W)
+                </text>
               </g>
 
-              {/* ── Mecanismo da Bandeja Nível 1 & Trilhos de Janela de Correr ── */}
+              {/* ── Mecanismo da Bandeja Nível 1 & Sistema Deslizante ── */}
               {drawerOpen ? (
-                /* GAVETA ISOMÉTRICA DESLIZADA / EXPANDIDA (Uso Solar no Camping) */
+                /* GAVETA ISOMÉTRICA DESLIZADA / EXPANDIDA */
                 <g id="isoDrawerOpen">
-                  {/* Trilhos de Janela Estendidos c/ Roldanas de Nylon (Laranja Mecânico) */}
-                  {/* Trilho de Janela Esquerdo Estendido */}
                   <line x1="42" y1="88" x2="12" y2="72" stroke={slideAccentColor} strokeWidth="2.5" strokeDasharray="4,2" />
                   <circle cx="27" cy="80" r="1.5" fill="#ffffff" stroke={slideAccentColor} />
-                  {/* Trilho de Janela Direito Estendido */}
                   <line x1="138" y1="138" x2="108" y2="122" stroke={slideAccentColor} strokeWidth="2.5" strokeDasharray="4,2" />
                   <circle cx="123" cy="130" r="1.5" fill="#ffffff" stroke={slideAccentColor} />
 
-                  {/* Bandeja da Gaveta N1 Projetada para Fora no Espaço 3D */}
+                  {/* Bandeja da Gaveta N1 Projetada */}
                   <path d="M 10 72 L 108 122 L 178 88 L 80 38 Z" fill={isWhite ? '#fff7ed' : '#2a1808'} stroke={slideAccentColor} strokeWidth="1.8" />
                   <path d="M 10 76 L 108 126 L 178 92 L 178 88 L 108 122 L 10 72 Z" fill={slideFillColor} stroke={slideAccentColor} strokeWidth="1" />
 
-                  {/* Painel Solar Deslizado e Células Fotovoltaicas */}
+                  {/* Painel Solar Deslizado */}
                   <path d="M 16 74 L 104 119 L 172 87 L 84 42 Z" fill={slideFillColor} stroke={slideAccentColor} strokeWidth="1" />
                   <line x1="55" y1="58" x2="143" y2="103" stroke={slideAccentColor} strokeWidth="0.8" strokeDasharray="3,2" />
-                  
-                  {/* Posição de Origem Recolhida sob o Nível 2 (Linha Fantasma Tracejada) */}
-                  <path d="M 44 86 L 134 133 L 204 98 L 114 51 Z" fill="none" stroke="#94a3b8" strokeWidth="1" strokeDasharray="3,3" />
-                  <text x="115" y="90" fontSize="7" fontWeight="600" fill="#94a3b8" textAnchor="middle">[Origem Recolhida]</text>
 
-                  {/* Cota Isométrica do Curso do Trilho de Janela */}
-                  <line x1="108" y1="132" x2="138" y2="148" stroke={slideAccentColor} strokeWidth="1.2" markerStart="url(#arrowOrange)" markerEnd="url(#arrowOrange)" />
-                  <rect x="110" y="137" width="46" height="11" fill={paperBg} rx="2" />
-                  <text x="133" y="145" fontSize="7.5" fontWeight="900" fill={slideAccentColor} textAnchor="middle">
-                    Curso {slideStrokeMm}mm
+                  {/* Posição de Origem Recolhida sob o Nível 2 */}
+                  <path d="M 44 86 L 134 133 L 204 98 L 114 51 Z" fill="none" stroke="#94a3b8" strokeWidth="1" strokeDasharray="3,3" />
+                  <rect x="64" y="79" width="76" height="11" fill={isWhite ? '#fff7ed' : '#2a1808'} fillOpacity="0.85" rx="2" />
+                  <text x="102" y="87" fontSize="6.8" fontWeight="700" fill="#64748b" textAnchor="middle">[Origem Recolhida]</text>
+
+                  {/* Chamada limpa do Curso no canto superior esquerdo (área livre, sem sobrepor cotas) */}
+                  <line x1="26" y1="74" x2="26" y2="33" stroke={slideAccentColor} strokeWidth="1" strokeDasharray="2,2" markerStart="url(#arrowOrange)" />
+                  <rect x="0" y="18" width="78" height="14" fill={isWhite ? '#fff7ed' : '#2a1808'} stroke={slideAccentColor} strokeWidth="0.8" rx="2" />
+                  <text x="39" y="28" fontSize="7.4" fontWeight="900" fill={slideAccentColor} textAnchor="middle">
+                    Curso: {slideStrokeMm}mm
                   </text>
                 </g>
               ) : (
-                /* GAVETA ISOMÉTRICA RECOLHIDA (Alojada Sob o Nível 2 em Trânsito) */
+                /* GAVETA ISOMÉTRICA RECOLHIDA */
                 <g id="isoDrawerClosed">
-                  {/* Bandeja Alojada no Interior do Rack */}
                   <path d="M 44 86 L 134 133 L 204 98 L 114 51 Z" fill={slideFillColor} stroke={slideAccentColor} strokeWidth="1.5" />
-                  
-                  {/* Trilhos de Janela Destacados nas Laterais */}
                   <line x1="42" y1="88" x2="114" y2="51" stroke={slideAccentColor} strokeWidth="2.8" />
                   <line x1="134" y1="133" x2="204" y2="98" stroke={slideAccentColor} strokeWidth="2.8" />
-                  <text x="115" y="93" fontSize="7.5" fontWeight="800" fill={slideAccentColor} textAnchor="middle">
+                  <rect x="75" y="83" width="84" height="11" fill={isWhite ? '#fff7ed' : '#2a1808'} fillOpacity="0.88" rx="2" />
+                  <text x="117" y="91" fontSize="7" fontWeight="800" fill={slideAccentColor} textAnchor="middle">
                     GAVETA L1 RECOLHIDA
                   </text>
 
-                  {/* Linhas Fantasma e Setas Indicativas da Extração Frontal */}
                   <path d="M 10 72 L 108 122 L 178 88 L 80 38 Z" fill="none" stroke={slideAccentColor} strokeWidth="1.2" strokeDasharray="4,3" />
                   <line x1="134" y1="133" x2="108" y2="122" stroke={slideAccentColor} strokeWidth="1.4" markerEnd="url(#arrowOrange)" />
                   <line x1="44" y1="86" x2="18" y2="75" stroke={slideAccentColor} strokeWidth="1.4" markerEnd="url(#arrowOrange)" />
-                  <text x="52" y="112" fontSize="7.5" fontWeight="800" fill={slideAccentColor}>
-                    Deslizamento Frontal ({slideStrokeMm}mm)
+
+                  <rect x="0" y="18" width="114" height="14" fill={isWhite ? '#fff7ed' : '#2a1808'} stroke={slideAccentColor} strokeWidth="0.8" rx="2" />
+                  <text x="57" y="28" fontSize="7.2" fontWeight="800" fill={slideAccentColor} textAnchor="middle">
+                    Deslizamento ({slideStrokeMm}mm)
                   </text>
                 </g>
               )}
 
               {/* ── Cotas Técnicas Isométricas 3D (Comprimento, Largura, Altura) ── */}
-              {/* Cota Isométrica 1: Comprimento Total do Rack (Eixo Longitudinal 30°) */}
+              {/* Cota Isométrica 1: Comprimento Total do Rack */}
               <line x1="140" y1="152" x2="148" y2="156" stroke={dimColor} strokeWidth="0.7" />
               <line x1="225" y1="108" x2="233" y2="112" stroke={dimColor} strokeWidth="0.7" />
               <line x1="146" y1="154" x2="231" y2="110" stroke={dimColor} strokeWidth="1.2" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
-              <rect x="172" y="126" width="46" height="12" fill={paperBg} rx="2" />
-              <text x="195" y="135" fontSize="8" fontWeight="800" fill={dimColor} textAnchor="middle">
+              <rect x="172" y="133" width="56" height="13" fill={isWhite ? '#f8fafc' : '#0f172a'} rx="2" />
+              <text x="200" y="142" fontSize="7.8" fontWeight="800" fill={dimColor} textAnchor="middle">
                 C: {rackLengthMm}mm
               </text>
 
-              {/* Cota Isométrica 2: Largura Total do Rack (Eixo Transversal 30°) */}
+              {/* Cota Isométrica 2: Largura Total do Rack */}
               <line x1="38" y1="98" x2="32" y2="101" stroke={dimColor} strokeWidth="0.7" />
               <line x1="138" y1="150" x2="132" y2="153" stroke={dimColor} strokeWidth="0.7" />
               <line x1="34" y1="100" x2="134" y2="152" stroke={dimColor} strokeWidth="1.2" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
-              <rect x="68" y="120" width="46" height="12" fill={paperBg} rx="2" />
-              <text x="91" y="129" fontSize="8" fontWeight="800" fill={dimColor} textAnchor="middle">
+              <rect x="52" y="116" width="54" height="13" fill={isWhite ? '#f8fafc' : '#0f172a'} rx="2" />
+              <text x="79" y="125" fontSize="7.8" fontWeight="800" fill={dimColor} textAnchor="middle">
                 L: {rackWidthMm}mm
               </text>
 
               {/* Cota Isométrica 3: Altura Total */}
-              <line x1="225" y1="72" x2="237" y2="72" stroke={dimColor} strokeWidth="0.7" />
+              <line x1="225" y1="70" x2="237" y2="70" stroke={dimColor} strokeWidth="0.7" />
               <line x1="225" y1="104" x2="237" y2="104" stroke={dimColor} strokeWidth="0.7" />
-              <line x1="234" y1="72" x2="234" y2="104" stroke={dimColor} strokeWidth="1.1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
-              <text x="238" y="90" fontSize="7.5" fontWeight="800" fill={dimColor}>
+              <line x1="234" y1="70" x2="234" y2="104" stroke={dimColor} strokeWidth="1.1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+              <text x="239" y="90" fontSize="7.6" fontWeight="800" fill={dimColor}>
                 {totalHeightMm}mm
               </text>
 
-              {/* ── SETA DA VISTA FRONTAL (F ◄) — Idêntica ao Desenho Técnico Clássico (Ref. Usuário) ── */}
+              {/* ── SETA DA VISTA FRONTAL (F ◄) — Totalmente dentro da moldura ── */}
               <g id="frontViewArrow">
-                <line x1="100" y1="168" x2="72" y2="148" stroke={textColor} strokeWidth="1.8" markerEnd="url(#arrow)" />
-                <rect x="96" y="160" width="36" height="14" fill={paperBg} stroke={textColor} strokeWidth="1" rx="2" />
-                <text x="114" y="171" fontSize="9.5" fontWeight="900" fill={textColor} textAnchor="middle">
+                <line x1="86" y1="176" x2="64" y2="158" stroke={textColor} strokeWidth="1.6" markerEnd="url(#arrow)" />
+                <rect x="90" y="168" width="22" height="15" fill={paperBg} stroke={textColor} strokeWidth="1" rx="2" />
+                <text x="101" y="179" fontSize="9" fontWeight="900" fill={textColor} textAnchor="middle">
                   F
                 </text>
-                <text x="70" y="166" fontSize="7" fontWeight="700" fill={textColor}>Vista Frontal</text>
+                <text x="118" y="179" fontSize="7.6" fontWeight="700" fill={textColor}>Vista Frontal</text>
               </g>
             </g>
 
-            {/* 2.2 Especificação Técnica & Detalhe do Trilho / Corrediça */}
-            <g transform="translate(305, 24)">
-              {/* Moldura da Mini-Ficha Técnica */}
-              <rect x="0" y="0" width="185" height="156" fill={isWhite ? '#fff7ed' : '#1c1917'} stroke={slideAccentColor} strokeWidth="1.2" rx="4" />
-              
-              <text x="8" y="16" fontSize="9" fontWeight="900" fill={slideAccentColor}>
+            {/* 2.2 Especificação Técnica & Detalhe do Trilho / Corrediça (Layout 2 colunas sem sobreposição) */}
+            <g transform="translate(306, 28)">
+              {/* Moldura da Mini-Ficha Técnica ampliada aproveitando toda a largura da caixa */}
+              <rect x="0" y="0" width="302" height="184" fill={isWhite ? '#fff7ed' : '#1c1917'} stroke={slideAccentColor} strokeWidth="1.2" rx="4" />
+
+              <text x="10" y="16" fontSize="9.2" fontWeight="900" fill={slideAccentColor}>
                 {slideRailType === 'heavy_duty'
                   ? 'DETALHE: CORREDIÇA HEAVY DUTY'
                   : slideRailType === 'three_bolts'
                     ? 'DETALHE: 3 PARAFUSOS GUIA'
                     : 'DETALHE: TRILHO DE JANELA'}
               </text>
-              <line x1="8" y1="21" x2="177" y2="21" stroke={slideAccentColor} strokeWidth="0.75" />
+              <line x1="10" y1="22" x2="292" y2="22" stroke={slideAccentColor} strokeWidth="0.75" />
 
-              {/* Corte Técnico do Sistema Deslizante */}
+              {/* Divisor vertical sutil entre o corte técnico (esq.) e especificações (dir.) */}
+              <line x1="124" y1="28" x2="124" y2="150" stroke={slideAccentColor} strokeWidth="0.7" strokeOpacity="0.3" strokeDasharray="3,2" />
+
+              {/* Coluna Esquerda (x = 0..122): Corte Técnico do Sistema Deslizante */}
               {slideRailType === 'heavy_duty' ? (
-                <g transform="translate(10, 28)">
-                  <rect x="0" y="0" width="5" height="46" fill={isWhite ? '#94a3b8' : '#475569'} stroke={mainStroke} strokeWidth="1" />
-                  <rect x="6" y="5" width="4" height="36" fill={slideAccentColor} stroke={mainStroke} strokeWidth="0.8" />
-                  <rect x="11" y="9" width="4" height="28" fill={isWhite ? '#cbd5e1' : '#334155'} stroke={mainStroke} strokeWidth="0.8" />
-                  <circle cx="5.5" cy="16" r="1.5" fill="#f8fafc" />
-                  <circle cx="5.5" cy="30" r="1.5" fill="#f8fafc" />
-                  <circle cx="10.5" cy="18" r="1.5" fill="#f8fafc" />
-                  <circle cx="10.5" cy="27" r="1.5" fill="#f8fafc" />
-                  <text x="18" y="20" fontSize="7.5" fontWeight="800" fill={dimColor}>53 mm</text>
-                  <text x="18" y="32" fontSize="7.5" fontWeight="800" fill={slideAccentColor}>19 mm</text>
-                  <text x="0" y="55" fontSize="6.8" fontWeight="700" fill={textColor}>Aço 150kg</text>
+                <g transform="translate(20, 38)">
+                  <rect x="14" y="0" width="6" height="54" fill={isWhite ? '#94a3b8' : '#475569'} stroke={mainStroke} strokeWidth="1" />
+                  <rect x="21" y="6" width="5" height="42" fill={slideAccentColor} stroke={mainStroke} strokeWidth="0.8" />
+                  <rect x="27" y="11" width="5" height="32" fill={isWhite ? '#cbd5e1' : '#334155'} stroke={mainStroke} strokeWidth="0.8" />
+                  <circle cx="20.5" cy="18" r="1.6" fill="#f8fafc" />
+                  <circle cx="20.5" cy="36" r="1.6" fill="#f8fafc" />
+                  <circle cx="26.5" cy="21" r="1.6" fill="#f8fafc" />
+                  <circle cx="26.5" cy="33" r="1.6" fill="#f8fafc" />
+                  <text x="38" y="22" fontSize="8" fontWeight="800" fill={dimColor}>53 mm</text>
+                  <text x="38" y="36" fontSize="8" fontWeight="800" fill={slideAccentColor}>19 mm</text>
+                  <text x="42" y="72" fontSize="7.4" fontWeight="800" fill={textColor} textAnchor="middle">Aço Zincado 150 kg</text>
                 </g>
               ) : slideRailType === 'three_bolts' ? (
-                <g transform="translate(10, 28)">
-                  {/* Duas barras chatas horizontais fixas no rack formando o canal horizontal */}
-                  {/* Barra Superior Horizontal (Anti-Tombamento) */}
-                  <rect x="0" y="8" width="48" height="6" fill={isWhite ? '#cbd5e1' : '#334155'} stroke={mainStroke} strokeWidth="1" />
-                  {/* Barra Inferior Horizontal (Apoio de Carga) */}
-                  <rect x="0" y="32" width="48" height="6" fill={isWhite ? '#cbd5e1' : '#334155'} stroke={mainStroke} strokeWidth="1" />
-                  
-                  {/* Parafuso M8 Horizontal correndo na fenda horizontal de 10mm */}
-                  {/* Haste horizontal M8 Inox */}
-                  <rect x="6" y="21" width="36" height="4" fill="#94a3b8" stroke={mainStroke} strokeWidth="0.5" />
-                  {/* Luva / Rolo deslizante central em Teflon (corre entre barra superior e inferior) */}
-                  <rect x="18" y="15" width="8" height="16" fill="#f8fafc" stroke={slideAccentColor} strokeWidth="0.8" />
-                  {/* Arruela Teflon externa esquerda */}
-                  <rect x="8" y="13" width="2.5" height="20" fill="#f8fafc" stroke={slideAccentColor} strokeWidth="0.8" />
-                  {/* Cabeça sextavada M8 externa esquerda */}
-                  <polygon points="2,19 6,18 8,18 8,28 6,28 2,27" fill="#64748b" stroke={mainStroke} strokeWidth="0.8" />
-                  {/* Porca Parlock autotravante direita (junto à moldura da placa) */}
-                  <polygon points="34,18 36,18 40,19 40,27 36,28 34,28" fill="#64748b" stroke={mainStroke} strokeWidth="0.8" />
+                <g transform="translate(10, 32)">
+                  {/* Título superior centralizado na coluna esquerda */}
+                  <text x="52" y="8" fontSize="7.2" fontWeight="800" fill={dimColor} textAnchor="middle">
+                    Barra Superior
+                  </text>
+                  <text x="52" y="17" fontSize="6.8" fontWeight="700" fill={dimColor} textAnchor="middle">
+                    (Anti-Tombamento)
+                  </text>
 
-                  {/* Cotas do canal horizontal */}
-                  <text x="0" y="4" fontSize="7" fontWeight="800" fill={dimColor}>Barra Superior (Anti-Tombo)</text>
-                  <text x="0" y="45" fontSize="7" fontWeight="800" fill={dimColor}>Barra Inferior (Carga)</text>
-                  <text x="0" y="55" fontSize="6.8" fontWeight="700" fill={textColor}>Parafuso M8 Horizontal</text>
+                  {/* Desenho do corte centralizado em x = 22..82 */}
+                  <g transform="translate(26, 24)">
+                    {/* Barra Superior Horizontal */}
+                    <rect x="0" y="0" width="52" height="7" fill={isWhite ? '#cbd5e1' : '#334155'} stroke={mainStroke} strokeWidth="1" />
+                    {/* Barra Inferior Horizontal */}
+                    <rect x="0" y="29" width="52" height="7" fill={isWhite ? '#cbd5e1' : '#334155'} stroke={mainStroke} strokeWidth="1" />
+
+                    {/* Haste horizontal M8 Inox */}
+                    <rect x="6" y="16" width="40" height="4" fill="#94a3b8" stroke={mainStroke} strokeWidth="0.6" />
+                    {/* Luva / Rolo deslizante central em Teflon */}
+                    <rect x="20" y="9" width="10" height="18" fill="#f8fafc" stroke={slideAccentColor} strokeWidth="0.9" />
+                    {/* Arruela Teflon externa esquerda */}
+                    <rect x="9" y="8" width="3" height="20" fill="#f8fafc" stroke={slideAccentColor} strokeWidth="0.8" />
+                    {/* Cabeça sextavada M8 */}
+                    <polygon points="2,14 6,13 9,13 9,23 6,23 2,22" fill="#64748b" stroke={mainStroke} strokeWidth="0.8" />
+                    {/* Porca Parlock autotravante */}
+                    <polygon points="38,13 41,13 45,14 45,22 41,23 38,23" fill="#64748b" stroke={mainStroke} strokeWidth="0.8" />
+                  </g>
+
+                  {/* Rótulos inferiores centralizados sem sair da coluna */}
+                  <text x="52" y="75" fontSize="7.2" fontWeight="800" fill={dimColor} textAnchor="middle">
+                    Barra Inferior (Carga)
+                  </text>
+                  <text x="52" y="87" fontSize="7" fontWeight="700" fill={textColor} textAnchor="middle">
+                    Parafuso M8 Horizontal
+                  </text>
+                  <text x="52" y="98" fontSize="6.6" fontWeight="600" fill={slideAccentColor} textAnchor="middle">
+                    Luva &amp; Arruela Teflon
+                  </text>
                 </g>
               ) : (
-                <g transform="translate(10, 28)">
+                <g transform="translate(18, 38)">
                   {/* Perfil Guia U Extrudado de Esquadria de Janela */}
-                  <path d="M 0 0 L 14 0 L 14 5 L 4 5 L 4 41 L 14 41 L 14 46 L 0 46 Z" fill={isWhite ? '#cbd5e1' : '#334155'} stroke={mainStroke} strokeWidth="1" />
-                  {/* Pista Central / Crista de Rolagem */}
-                  <rect x="4" y="21" width="3" height="4" fill={slideAccentColor} stroke={mainStroke} strokeWidth="0.5" />
-                  
-                  {/* Roldana de Nylon com Rolamento Inox */}
-                  <circle cx="11" cy="23" r="8" fill="#f8fafc" stroke={slideAccentColor} strokeWidth="1.2" />
-                  <circle cx="11" cy="23" r="3" fill="#0284c7" stroke="#0f172a" strokeWidth="0.8" />
-                  {/* Eixo de Fixação na Bandeja */}
-                  <circle cx="11" cy="23" r="1.2" fill="#ffffff" />
+                  <path d="M 10 0 L 26 0 L 26 6 L 15 6 L 15 48 L 26 48 L 26 54 L 10 54 Z" fill={isWhite ? '#cbd5e1' : '#334155'} stroke={mainStroke} strokeWidth="1" />
+                  <rect x="15" y="25" width="3" height="4" fill={slideAccentColor} stroke={mainStroke} strokeWidth="0.5" />
+                  <circle cx="23" cy="27" r="9" fill="#f8fafc" stroke={slideAccentColor} strokeWidth="1.2" />
+                  <circle cx="23" cy="27" r="3.2" fill="#0284c7" stroke="#0f172a" strokeWidth="0.8" />
+                  <circle cx="23" cy="27" r="1.3" fill="#ffffff" />
 
-                  {/* Cotas da Seção do Perfil de Janela: 24x20mm */}
-                  <text x="21" y="18" fontSize="7.5" fontWeight="800" fill={dimColor}>24 mm</text>
-                  <text x="21" y="32" fontSize="7.5" fontWeight="800" fill={slideAccentColor}>20 mm</text>
-                  <text x="6" y="55" fontSize="6.8" fontWeight="700" fill={textColor}>Linha 25/20</text>
+                  <text x="38" y="22" fontSize="8" fontWeight="800" fill={dimColor}>24 mm</text>
+                  <text x="38" y="37" fontSize="8" fontWeight="800" fill={slideAccentColor}>20 mm</text>
+                  <text x="44" y="72" fontSize="7.4" fontWeight="800" fill={textColor} textAnchor="middle">Linha 25/20 Nylon</text>
                 </g>
               )}
 
-              {/* Dados Técnicos do Sistema Deslizante */}
-              <g transform="translate(68, 28)">
+              {/* Coluna Direita (x = 132..294): Especificações Técnicas sem sobreposição */}
+              <g transform="translate(132, 34)">
                 {slideRailType === 'heavy_duty' ? (
                   <>
-                    <text x="0" y="10" fontSize="8" fontWeight="800" fill={textColor}>• Corrediça Heavy Duty</text>
-                    <text x="0" y="21" fontSize="7.8" fontWeight="700" fill={textColor}>• Aço Laminado Zincado</text>
-                    <text x="0" y="32" fontSize="7.8" fontWeight="700" fill={textColor}>• Esferas Inox Blindadas</text>
-                    <text x="0" y="43" fontSize="7.8" fontWeight="700" fill={textColor}>• Curso: {slideStrokeMm} mm</text>
-                    <text x="0" y="54" fontSize="7.8" fontWeight="700" fill={slideAccentColor}>• Capacidade: 150 kg</text>
-                    <text x="0" y="65" fontSize="7.8" fontWeight="700" fill={slideAccentColor}>• Trava Lock-in/Lock-out</text>
-                    <text x="0" y="76" fontSize="7.5" fontWeight="700" fill={textColor}>• 3 Estágios Telescópicos</text>
-                    <text x="0" y="87" fontSize="7.5" fontWeight="600" fill="#64748b">• Amortecedor Emborrachado</text>
+                    <text x="0" y="10" fontSize="8.2" fontWeight="800" fill={textColor}>• Corrediça Heavy Duty</text>
+                    <text x="0" y="24" fontSize="8" fontWeight="700" fill={textColor}>• Aço Laminado Zincado</text>
+                    <text x="0" y="38" fontSize="8" fontWeight="700" fill={textColor}>• Esferas Inox Blindadas</text>
+                    <text x="0" y="52" fontSize="8" fontWeight="700" fill={textColor}>• Curso: {slideStrokeMm} mm</text>
+                    <text x="0" y="66" fontSize="8" fontWeight="700" fill={slideAccentColor}>• Capacidade: 150 kg</text>
+                    <text x="0" y="80" fontSize="8" fontWeight="700" fill={slideAccentColor}>• Trava Lock-in / Lock-out</text>
+                    <text x="0" y="94" fontSize="7.8" fontWeight="700" fill={textColor}>• 3 Estágios Telescópicos</text>
+                    <text x="0" y="108" fontSize="7.6" fontWeight="600" fill="#64748b">• Amortecedor Emborrachado</text>
                   </>
                 ) : slideRailType === 'three_bolts' ? (
                   <>
-                    <text x="0" y="10" fontSize="8" fontWeight="800" fill={textColor}>• 3 Parafusos Horizontais M8</text>
-                    <text x="0" y="21" fontSize="7.8" fontWeight="700" fill={textColor}>• Canal Horizontal Fixo</text>
-                    <text x="0" y="32" fontSize="7.8" fontWeight="700" fill={textColor}>• Barra Sup. Anti-Tombamento</text>
-                    <text x="0" y="43" fontSize="7.8" fontWeight="700" fill={textColor}>• Barra Inf. Apoio de Carga</text>
-                    <text x="0" y="54" fontSize="7.8" fontWeight="700" fill={slideAccentColor}>• Fixação Direta na Placa</text>
-                    <text x="0" y="65" fontSize="7.8" fontWeight="700" fill={slideAccentColor}>• S/ Estrutura Móvel Pesada</text>
-                    <text x="0" y="76" fontSize="7.5" fontWeight="700" fill={textColor}>• Curso: {slideStrokeMm} mm</text>
-                    <text x="0" y="87" fontSize="7.5" fontWeight="600" fill="#64748b">• Luva/Arruela Teflon Inox</text>
+                    <text x="0" y="10" fontSize="8.2" fontWeight="800" fill={textColor}>• 3 Parafusos Horizontais M8</text>
+                    <text x="0" y="24" fontSize="8" fontWeight="700" fill={textColor}>• Canal Horizontal Fixo</text>
+                    <text x="0" y="38" fontSize="8" fontWeight="700" fill={textColor}>• Barra Sup. Anti-Tombamento</text>
+                    <text x="0" y="52" fontSize="8" fontWeight="700" fill={textColor}>• Barra Inf. Apoio de Carga</text>
+                    <text x="0" y="66" fontSize="8" fontWeight="700" fill={slideAccentColor}>• Fixação Direta na Placa</text>
+                    <text x="0" y="80" fontSize="8" fontWeight="700" fill={slideAccentColor}>• S/ Estrutura Móvel Pesada</text>
+                    <text x="0" y="94" fontSize="7.8" fontWeight="700" fill={textColor}>• Curso: {slideStrokeMm} mm</text>
+                    <text x="0" y="108" fontSize="7.6" fontWeight="600" fill="#64748b">• Luva/Arruela Teflon Inox</text>
                   </>
                 ) : (
                   <>
-                    <text x="0" y="10" fontSize="8" fontWeight="800" fill={textColor}>• Perfil Guia de Janela</text>
-                    <text x="0" y="21" fontSize="7.8" fontWeight="700" fill={textColor}>• Alumínio Esquadria</text>
-                    <text x="0" y="32" fontSize="7.8" fontWeight="700" fill={textColor}>• Roldana Nylon Inox</text>
-                    <text x="0" y="43" fontSize="7.8" fontWeight="700" fill={textColor}>• Curso: {slideStrokeMm} mm</text>
-                    <text x="0" y="54" fontSize="7.8" fontWeight="700" fill={slideAccentColor}>• Imune a Chuva e Barro</text>
-                    <text x="0" y="65" fontSize="7.8" fontWeight="700" fill={slideAccentColor}>• Não Trava c/ Poeira</text>
-                    <text x="0" y="76" fontSize="7.5" fontWeight="700" fill={textColor}>• Pinos Trava-Trilho</text>
-                    <text x="0" y="87" fontSize="7.5" fontWeight="600" fill="#64748b">• Fim de curso borracha</text>
+                    <text x="0" y="10" fontSize="8.2" fontWeight="800" fill={textColor}>• Perfil Guia de Janela</text>
+                    <text x="0" y="24" fontSize="8" fontWeight="700" fill={textColor}>• Alumínio Esquadria</text>
+                    <text x="0" y="38" fontSize="8" fontWeight="700" fill={textColor}>• Roldana Nylon Inox</text>
+                    <text x="0" y="52" fontSize="8" fontWeight="700" fill={textColor}>• Curso: {slideStrokeMm} mm</text>
+                    <text x="0" y="66" fontSize="8" fontWeight="700" fill={slideAccentColor}>• Imune a Chuva e Barro</text>
+                    <text x="0" y="80" fontSize="8" fontWeight="700" fill={slideAccentColor}>• Não Trava c/ Poeira</text>
+                    <text x="0" y="94" fontSize="7.8" fontWeight="700" fill={textColor}>• Pinos Trava-Trilho</text>
+                    <text x="0" y="108" fontSize="7.6" fontWeight="600" fill="#64748b">• Fim de curso borracha</text>
                   </>
                 )}
               </g>
 
               {/* Aviso de Aplicação */}
-              <rect x="6" y="130" width="173" height="20" fill={isWhite ? '#fed7aa' : '#431407'} rx="3" />
-              <text x="92" y="143" fontSize="7.5" fontWeight="800" fill={slideAccentColor} textAnchor="middle">
+              <rect x="10" y="156" width="282" height="20" fill={isWhite ? '#fed7aa' : '#431407'} rx="3" />
+              <text x="151" y="169" fontSize="8" fontWeight="800" fill={slideAccentColor} textAnchor="middle">
                 Fixação direta nas longarinas
               </text>
             </g>
@@ -929,98 +932,96 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
 
           {/* ════════════════════════════════════════════════════════════════
               3. VISTA SUPERIOR / PLANTA DO RACK & BANDEJA DESLIZANTE (Top View - Inferior Esquerda)
+                 Posicionada mais abaixo com folga total para a bandeja deslizada não cobrir o título nem a Vista 1
              ════════════════════════════════════════════════════════════════ */}
-          <g transform="translate(50, 275)">
+          <g transform="translate(50, 315)">
             <text x="0" y="0" fontSize="12.5" fontWeight="800" fill={textColor}>
               3. VISTA SUPERIOR / PLANTA COM PERCURSO DOS TRILHOS (Top View)
             </text>
 
-            {/* Eixos de Centro Traço-Ponto */}
-            <line x1="225" y1="15" x2="225" y2="280" stroke={centerLineColor} strokeWidth="1" strokeDasharray="14,3,3,3" />
-            <line x1="15" y1="140" x2="435" y2="140" stroke={centerLineColor} strokeWidth="1" strokeDasharray="14,3,3,3" />
+            {/* Corpo da Planta deslocado +105px para baixo, deixando a bandeja aberta (y=-75 -> +30) livre abaixo do título */}
+            <g transform="translate(0, 105)">
+              {/* Eixos de Centro Traço-Ponto */}
+              <line x1="225" y1="-82" x2="225" y2="280" stroke={centerLineColor} strokeWidth="1" strokeDasharray="14,3,3,3" />
+              <line x1="15" y1="140" x2="435" y2="140" stroke={centerLineColor} strokeWidth="1" strokeDasharray="14,3,3,3" />
 
-            {/* 3.1 Longarinas e Travessas do Rack Base Fixo */}
-            <rect x="35" y="25" width="16" height="230" fill={isWhite ? '#f1f5f9' : '#1e293b'} stroke={mainStroke} strokeWidth="2" />
-            <rect x="399" y="25" width="16" height="230" fill={isWhite ? '#f1f5f9' : '#1e293b'} stroke={mainStroke} strokeWidth="2" />
-            <rect x="51" y="25" width="348" height="14" fill={isWhite ? '#f1f5f9' : '#1e293b'} stroke={mainStroke} strokeWidth="1.5" />
-            <rect x="51" y="133" width="348" height="14" fill={isWhite ? '#f1f5f9' : '#1e293b'} stroke={mainStroke} strokeWidth="1.5" />
-            <rect x="51" y="241" width="348" height="14" fill={isWhite ? '#f1f5f9' : '#1e293b'} stroke={mainStroke} strokeWidth="1.5" />
+              {/* 3.1 Longarinas e Travessas do Rack Base Fixo */}
+              <rect x="35" y="25" width="16" height="230" fill={isWhite ? '#f1f5f9' : '#1e293b'} stroke={mainStroke} strokeWidth="2" />
+              <rect x="399" y="25" width="16" height="230" fill={isWhite ? '#f1f5f9' : '#1e293b'} stroke={mainStroke} strokeWidth="2" />
+              <rect x="51" y="25" width="348" height="14" fill={isWhite ? '#f1f5f9' : '#1e293b'} stroke={mainStroke} strokeWidth="1.5" />
+              <rect x="51" y="133" width="348" height="14" fill={isWhite ? '#f1f5f9' : '#1e293b'} stroke={mainStroke} strokeWidth="1.5" />
+              <rect x="51" y="241" width="348" height="14" fill={isWhite ? '#f1f5f9' : '#1e293b'} stroke={mainStroke} strokeWidth="1.5" />
 
-            {/* 3.2 Trilhos de Alumínio de Janela Montados nas Longarinas */}
-            <rect x="51" y="30" width="8" height="220" fill={slideFillColor} stroke={slideAccentColor} strokeWidth="1.2" />
-            <rect x="391" y="30" width="8" height="220" fill={slideFillColor} stroke={slideAccentColor} strokeWidth="1.2" />
+              {/* 3.2 Trilhos Montados nas Longarinas */}
+              <rect x="51" y="30" width="8" height="220" fill={slideFillColor} stroke={slideAccentColor} strokeWidth="1.2" />
+              <rect x="391" y="30" width="8" height="220" fill={slideFillColor} stroke={slideAccentColor} strokeWidth="1.2" />
 
-            {/* 3.3 Gaveta Nível 1 — Representação Conforme Estado (Recolhida vs Deslizada) */}
-            {drawerOpen ? (
-              /* ESTADO ABERTO: Gaveta deslizada para frente, com trilhos de janela estendidos */
-              <g>
-                {/* Extensão dos Trilhos de Janela */}
-                <line x1="55" y1="25" x2="55" y2="-65" stroke={slideAccentColor} strokeWidth="3" strokeDasharray="6,3" />
-                <line x1="395" y1="25" x2="395" y2="-65" stroke={slideAccentColor} strokeWidth="3" strokeDasharray="6,3" />
+              {/* 3.3 Gaveta Nível 1 — Representação Conforme Estado (Recolhida vs Deslizada) */}
+              {drawerOpen ? (
+                /* ESTADO ABERTO: Gaveta deslizada para frente, com trilhos estendidos */
+                <g>
+                  <line x1="55" y1="25" x2="55" y2="-65" stroke={slideAccentColor} strokeWidth="3" strokeDasharray="6,3" />
+                  <line x1="395" y1="25" x2="395" y2="-65" stroke={slideAccentColor} strokeWidth="3" strokeDasharray="6,3" />
 
-                {/* Bandeja Gaveta Nível 1 Projetada para Fora */}
-                <rect x="62" y="-75" width="326" height="120" fill={isWhite ? '#fff7ed' : '#291809'} stroke={slideAccentColor} strokeWidth="2" />
-                {/* Placa Solar Deslizada */}
-                <rect x="70" y="-70" width="310" height="110" fill={isWhite ? '#fed7aa' : '#431407'} stroke={slideAccentColor} strokeWidth="1.2" />
-                <text x="225" y="-15" fontSize="10" fontWeight="800" fill={slideAccentColor} textAnchor="middle">
-                  BANDEJA N1 DESLIZADA ({panelWatts}W EXPANDIDO)
-                </text>
+                  <rect x="62" y="-75" width="326" height="120" fill={isWhite ? '#fff7ed' : '#291809'} stroke={slideAccentColor} strokeWidth="2" />
+                  <rect x="70" y="-70" width="310" height="110" fill={isWhite ? '#fed7aa' : '#431407'} stroke={slideAccentColor} strokeWidth="1.2" />
+                  <text x="225" y="-15" fontSize="10" fontWeight="800" fill={slideAccentColor} textAnchor="middle">
+                    BANDEJA N1 DESLIZADA ({panelWatts}W EXPANDIDO)
+                  </text>
 
-                {/* Posição de Origem Recolhida em Linha Fantasma Tracejada */}
-                <rect x="62" y="55" width="326" height="170" fill="none" stroke="#94a3b8" strokeWidth="1" strokeDasharray="4,4" />
-                <text x="225" y="100" fontSize="9" fontWeight="600" fill="#94a3b8" textAnchor="middle">
-                  [Posição Recolhida em Trânsito]
-                </text>
+                  <rect x="62" y="55" width="326" height="170" fill="none" stroke="#94a3b8" strokeWidth="1" strokeDasharray="4,4" />
+                  <text x="225" y="100" fontSize="9" fontWeight="600" fill="#94a3b8" textAnchor="middle">
+                    [Posição Recolhida em Trânsito]
+                  </text>
 
-                {/* Cota do Curso de Abertura */}
-                <line x1="418" y1="55" x2="455" y2="55" stroke={slideAccentColor} strokeWidth="0.75" />
-                <line x1="418" y1="-75" x2="455" y2="-75" stroke={slideAccentColor} strokeWidth="0.75" />
-                <line x1="448" y1="55" x2="448" y2="-75" stroke={slideAccentColor} strokeWidth="1.3" markerStart="url(#arrowOrange)" markerEnd="url(#arrowOrange)" />
-                <rect x="420" y="-18" width="90" height="16" fill={paperBg} />
-                <text x="465" y="-6" fontSize="9.5" fontWeight="800" fill={slideAccentColor} textAnchor="middle">
-                  Curso: {slideStrokeMm} mm
-                </text>
-              </g>
-            ) : (
-              /* ESTADO RECOLHIDO: Gaveta alojada dentro do rack, com linhas indicativas do percurso */
-              <g>
-                <rect x="62" y="55" width="326" height="170" fill={isWhite ? '#fff7ed' : '#291809'} stroke={slideAccentColor} strokeWidth="2" />
-                <rect x="70" y="62" width="310" height="156" fill={isWhite ? '#fed7aa' : '#431407'} stroke={slideAccentColor} strokeWidth="1.2" />
-                <text x="225" y="145" fontSize="10.5" fontWeight="800" fill={slideAccentColor} textAnchor="middle">
-                  BANDEJA L1 (RECOLHIDA SOB NÍVEL 2)
-                </text>
+                  {/* Cota do Curso de Abertura */}
+                  <line x1="418" y1="55" x2="455" y2="55" stroke={slideAccentColor} strokeWidth="0.75" />
+                  <line x1="418" y1="-75" x2="455" y2="-75" stroke={slideAccentColor} strokeWidth="0.75" />
+                  <line x1="448" y1="55" x2="448" y2="-75" stroke={slideAccentColor} strokeWidth="1.3" markerStart="url(#arrowOrange)" markerEnd="url(#arrowOrange)" />
+                  <rect x="422" y="-18" width="90" height="16" fill={paperBg} />
+                  <text x="467" y="-6" fontSize="9.5" fontWeight="800" fill={slideAccentColor} textAnchor="middle">
+                    Curso: {slideStrokeMm} mm
+                  </text>
+                </g>
+              ) : (
+                /* ESTADO RECOLHIDO: Gaveta alojada dentro do rack, com linhas indicativas do percurso */
+                <g>
+                  <rect x="62" y="55" width="326" height="170" fill={isWhite ? '#fff7ed' : '#291809'} stroke={slideAccentColor} strokeWidth="2" />
+                  <rect x="70" y="62" width="310" height="156" fill={isWhite ? '#fed7aa' : '#431407'} stroke={slideAccentColor} strokeWidth="1.2" />
+                  <text x="225" y="145" fontSize="10.5" fontWeight="800" fill={slideAccentColor} textAnchor="middle">
+                    BANDEJA L1 (RECOLHIDA SOB NÍVEL 2)
+                  </text>
 
-                {/* Linha fantasma projetando a abertura da bandeja nos trilhos de janela */}
-                <rect x="62" y="-75" width="326" height="120" fill="none" stroke={slideAccentColor} strokeWidth="1.2" strokeDasharray="6,4" />
-                <text x="225" y="-20" fontSize="9" fontWeight="700" fill={slideAccentColor} textAnchor="middle">
-                  ▲ Projeção do Deslizamento Frontal (Extração Total) ▲
-                </text>
+                  <rect x="62" y="-75" width="326" height="120" fill="none" stroke={slideAccentColor} strokeWidth="1.2" strokeDasharray="6,4" />
+                  <text x="225" y="-20" fontSize="9" fontWeight="700" fill={slideAccentColor} textAnchor="middle">
+                    ▲ Projeção do Deslizamento Frontal (Extração Total) ▲
+                  </text>
 
-                {/* Setas de Deslizamento */}
-                <line x1="120" y1="50" x2="120" y2="-10" stroke={slideAccentColor} strokeWidth="1.5" markerEnd="url(#arrowOrange)" />
-                <line x1="330" y1="50" x2="330" y2="-10" stroke={slideAccentColor} strokeWidth="1.5" markerEnd="url(#arrowOrange)" />
-              </g>
-            )}
+                  <line x1="120" y1="50" x2="120" y2="-10" stroke={slideAccentColor} strokeWidth="1.5" markerEnd="url(#arrowOrange)" />
+                  <line x1="330" y1="50" x2="330" y2="-10" stroke={slideAccentColor} strokeWidth="1.5" markerEnd="url(#arrowOrange)" />
+                </g>
+              )}
 
-            {/* 3.4 Cotas Principais da Planta */}
-            <line x1="35" y1="265" x2="35" y2="295" stroke={dimColor} strokeWidth="0.75" />
-            <line x1="415" y1="265" x2="415" y2="295" stroke={dimColor} strokeWidth="0.75" />
-            <line x1="35" y1="288" x2="415" y2="288" stroke={dimColor} strokeWidth="1.2" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
-            <rect x="185" y="278" width="80" height="18" fill={paperBg} />
-            <text x="225" y="291" fontSize="10.5" fontWeight="800" fill={dimColor} textAnchor="middle">{rackWidthMm} mm</text>
+              {/* 3.4 Cotas Principais da Planta */}
+              <line x1="35" y1="265" x2="35" y2="295" stroke={dimColor} strokeWidth="0.75" />
+              <line x1="415" y1="265" x2="415" y2="295" stroke={dimColor} strokeWidth="0.75" />
+              <line x1="35" y1="288" x2="415" y2="288" stroke={dimColor} strokeWidth="1.2" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+              <rect x="185" y="278" width="80" height="18" fill={paperBg} />
+              <text x="225" y="291" fontSize="10.5" fontWeight="800" fill={dimColor} textAnchor="middle">{rackWidthMm} mm</text>
 
-            <line x1="418" y1="25" x2="445" y2="25" stroke={dimColor} strokeWidth="0.75" />
-            <line x1="418" y1="255" x2="445" y2="255" stroke={dimColor} strokeWidth="0.75" />
-            <line x1="440" y1="25" x2="440" y2="255" stroke={dimColor} strokeWidth="1.2" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
-            <rect x="420" y="132" width="75" height="18" fill={paperBg} />
-            <text x="455" y="145" fontSize="10.5" fontWeight="800" fill={dimColor} textAnchor="middle">{rackLengthMm} mm</text>
+              <line x1="418" y1="25" x2="445" y2="25" stroke={dimColor} strokeWidth="0.75" />
+              <line x1="418" y1="255" x2="445" y2="255" stroke={dimColor} strokeWidth="0.75" />
+              <line x1="440" y1="25" x2="440" y2="255" stroke={dimColor} strokeWidth="1.2" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+              <rect x="420" y="132" width="75" height="18" fill={paperBg} />
+              <text x="455" y="145" fontSize="10.5" fontWeight="800" fill={dimColor} textAnchor="middle">{rackLengthMm} mm</text>
+            </g>
           </g>
 
           {/* ════════════════════════════════════════════════════════════════
               4. VISTA LATERAL ESQUERDA (Left Side View - Direita Meio)
-                 COM O TRILHO DE JANELA E CURSO DE EXTRAÇÃO COTADOS
+                 COM O TRILHO E CURSO DE EXTRAÇÃO COTADOS
              ════════════════════════════════════════════════════════════════ */}
-          <g transform="translate(680, 260)">
+          <g transform="translate(700, 298)">
             <text x="0" y="0" fontSize="12.5" fontWeight="800" fill={textColor}>
               4. VISTA LATERAL COM CURSO DA BANDEJA SOLAR (Side View)
             </text>

@@ -6,8 +6,14 @@ import {
   POLARITY_META,
   suggestBladeFuseAmps
 } from '../../types/electricalPlanar';
-import { calculateWireSpecs } from './wireSizing';
 import {
+  calculateWireSpecs,
+  suggestBreakerRating,
+  suggestSwitchRating,
+  suggestTransferSwitchRating
+} from './wireSizing';
+import {
+  computeSwitchOrBreakerCurrent,
   detectEdgeVoltageMismatch,
   getEdgePolarity,
   getEdgeVoltage,
@@ -15,8 +21,12 @@ import {
   getPolarityGroup,
   getPortOnNode,
   isAcPolarity,
+  isBatteryDisconnectNode,
+  isBreakerNode,
   isConverterNode,
   isPassThroughNode,
+  isSwitchNode,
+  isTransferSwitchNode,
   suggestConnectorForPort
 } from './graphHelpers';
 
@@ -113,6 +123,73 @@ export function recalculateDiagramEdges(
         : undefined);
     if (usinaV) {
       acEdgeVoltageMap.set(edge.id, usinaV);
+    }
+  }
+
+  // Passo 0B: Propagação de tensão DC / PV (ex.: Placas Solares -> Conector MC4 -> Disjuntor DC -> MPPT PV IN, ou 19V/24V)
+  const dcEdgeVoltageMap = new Map<string, number>();
+  const getSeedDcVoltageForEndpoint = (
+    node: Node<ElectricalNodeData> | undefined,
+    port: ElectricalPort | undefined
+  ): number | undefined => {
+    if (!node) return undefined;
+    if (port?.voltage && port.voltage > 0) return port.voltage;
+    if (node.data.systemKey === 'solar_panels' || node.data.catalogId === 'sys_solar_panels') {
+      return node.data.voltage > 0 ? node.data.voltage : undefined;
+    }
+    if (node.data.catalogId === 'dcdc_step_12_19') {
+      if (port?.id.startsWith('out_')) return node.data.voltage || 19;
+      if (port?.id.startsWith('in_')) return 12.8;
+    }
+    if (node.data.catalogId === 'inverter_2500' && port?.id.startsWith('dc_')) {
+      return 12.8;
+    }
+    if (node.data.systemKey === 'mppt') {
+      // Lado PV do MPPT recebe a tensão das placas solares; lado BAT é 12.8V
+      return port?.id.startsWith('pv_') ? undefined : 12.8;
+    }
+    if (!isPassThroughNode(node) && node.data.voltage > 0) {
+      return node.data.voltage;
+    }
+    return undefined;
+  };
+
+  for (const edge of edges) {
+    const sNode = nodeMap.get(edge.source);
+    const tNode = nodeMap.get(edge.target);
+    const sPort = getPortOnNode(sNode, edge.sourceHandle);
+    const tPort = getPortOnNode(tNode, edge.targetHandle);
+    const polarity = getEdgePolarity(edge, sNode, tNode);
+    if (isAcPolarity(polarity) || polarity === 'signal') continue;
+
+    if (edge.data?.isManualVoltage && edge.data.voltage > 0) {
+      dcEdgeVoltageMap.set(edge.id, edge.data.voltage);
+      continue;
+    }
+    const sV = getSeedDcVoltageForEndpoint(sNode, sPort);
+    const tV = getSeedDcVoltageForEndpoint(tNode, tPort);
+    const seededV = sV ?? tV;
+    if (seededV && seededV > 0) {
+      dcEdgeVoltageMap.set(edge.id, seededV);
+    }
+  }
+
+  for (let pass = 0; pass < 5; pass++) {
+    for (const node of nodes) {
+      if (!isPassThroughNode(node)) continue;
+      const dcEdges = edges.filter((e) => {
+        if (e.source !== node.id && e.target !== node.id) return false;
+        const pol = getEdgePolarity(e, nodeMap.get(e.source), nodeMap.get(e.target));
+        return !isAcPolarity(pol) && pol !== 'signal';
+      });
+      const knownEdge = dcEdges.find((e) => dcEdgeVoltageMap.has(e.id));
+      if (!knownEdge) continue;
+      const knownV = dcEdgeVoltageMap.get(knownEdge.id)!;
+      dcEdges.forEach((e) => {
+        if (!dcEdgeVoltageMap.has(e.id)) {
+          dcEdgeVoltageMap.set(e.id, knownV);
+        }
+      });
     }
   }
 
@@ -214,11 +291,11 @@ export function recalculateDiagramEdges(
           outWatts += (edgeCurrentMap.get(e.id) || 0) * outVoltage;
         });
 
-        // Se não há carga ligada na saída ainda, usa a potência/corrente nominal cadastrada no conversor
-        const targetDcAmps =
-          outWatts > 0
-            ? +(outWatts / (12.8 * 0.9)).toFixed(1)
-            : getNodeNominalCurrent(node);
+        // Garante que a entrada DC (cabos, chaves e proteções) seja dimensionada
+        // pelo maior valor entre a demanda real das cargas na saída e a corrente nominal do conversor
+        const loadDcAmps = outWatts > 0 ? +(outWatts / (12.8 * 0.9)).toFixed(1) : 0;
+        const nominalDcAmps = getNodeNominalCurrent(node);
+        const targetDcAmps = Math.max(loadDcAmps, nominalDcAmps);
 
         inputEdges.forEach((e) => {
           if (!e.data?.isManualAmps) {
@@ -261,16 +338,21 @@ export function recalculateDiagramEdges(
         continue;
       }
 
-      // C) Disjuntores, Interruptores, Shunt, Chave Comutadora, Conectores (agrupado por polaridade)
+      // C) Disjuntores, Interruptores, Chave Geral, Shunt, Chave Comutadora, Conectores (agrupado por polaridade)
       if (
-        node.data.kind === 'breaker' ||
-        node.data.kind === 'transfer_switch' ||
+        isBreakerNode(node.data) ||
+        isSwitchNode(node.data) ||
+        isTransferSwitchNode(node.data) ||
         node.data.kind === 'connector' ||
-        node.data.catalogId === 'switch_12v' ||
         node.data.catalogId === 'shunt_monitor'
       ) {
+        const isTransfer = isTransferSwitchNode(node.data);
+        const isSwitch = isSwitchNode(node.data);
         const groups = new Map<string, Edge<ElectricalEdgeData>[]>();
         connectedEdges.forEach((e) => {
+          const handleId = e.source === node.id ? e.sourceHandle : e.targetHandle;
+          const port = getPortOnNode(node, handleId);
+          if (isSwitch && port?.id === 'led_neg') return;
           const pol = getEdgePolarity(e, nodeMap.get(e.source), nodeMap.get(e.target));
           const grp = getPolarityGroup(pol);
           if (!groups.has(grp)) groups.set(grp, []);
@@ -290,20 +372,39 @@ export function recalculateDiagramEdges(
           });
 
           if (inEdges.length > 0 && outEdges.length > 0) {
-            const sumIn = inEdges.reduce((s, e) => s + (edgeCurrentMap.get(e.id) || 0), 0);
             const sumOut = outEdges.reduce((s, e) => s + (edgeCurrentMap.get(e.id) || 0), 0);
-            const flow = Math.max(sumIn, sumOut);
-            if (flow > 0) {
-              inEdges.forEach((e) => {
-                if (!e.data?.isManualAmps && (edgeCurrentMap.get(e.id) || 0) < flow) {
-                  edgeCurrentMap.set(e.id, +flow.toFixed(1));
+
+            if (isTransfer) {
+              // Chave Comutadora seleciona UMA fonte por vez (Rede Externa OU Inversor)
+              const maxIn = Math.max(0, ...inEdges.map((e) => edgeCurrentMap.get(e.id) || 0));
+              if (sumOut > 0) {
+                inEdges.forEach((e) => {
+                  if (!e.data?.isManualAmps && (edgeCurrentMap.get(e.id) || 0) < sumOut) {
+                    edgeCurrentMap.set(e.id, +sumOut.toFixed(1));
+                  }
+                });
+              }
+              if (pass >= 4 && outEdges.length === 1 && sumOut === 0 && maxIn > 0) {
+                const outEdge = outEdges[0];
+                if (!outEdge.data?.isManualAmps) {
+                  edgeCurrentMap.set(outEdge.id, +maxIn.toFixed(1));
                 }
-              });
-              outEdges.forEach((e) => {
-                if (!e.data?.isManualAmps && (edgeCurrentMap.get(e.id) || 0) < flow) {
-                  edgeCurrentMap.set(e.id, +flow.toFixed(1));
+              }
+            } else {
+              const sumIn = inEdges.reduce((s, e) => s + (edgeCurrentMap.get(e.id) || 0), 0);
+              // Evita amplificação exponencial quando há múltiplos ramais em paralelo em um dos lados
+              if (inEdges.length === 1 && sumOut > 0) {
+                const inEdge = inEdges[0];
+                if (!inEdge.data?.isManualAmps && (edgeCurrentMap.get(inEdge.id) || 0) < sumOut) {
+                  edgeCurrentMap.set(inEdge.id, +sumOut.toFixed(1));
                 }
-              });
+              }
+              if (outEdges.length === 1 && sumIn > 0) {
+                const outEdge = outEdges[0];
+                if (!outEdge.data?.isManualAmps && (edgeCurrentMap.get(outEdge.id) || 0) < sumIn) {
+                  edgeCurrentMap.set(outEdge.id, +sumIn.toFixed(1));
+                }
+              }
             }
           } else {
             const maxVal = Math.max(...grpEdges.map((e) => edgeCurrentMap.get(e.id) || 0));
@@ -317,20 +418,26 @@ export function recalculateDiagramEdges(
         continue;
       }
 
-      // D) Divisor MC4 Ramo Y: soma todas as entradas e coloca na saída
+      // D) Divisor MC4 Ramo Y: soma todas as entradas (inclusive pinos adicionados manualmente) e coloca na saída
       if (
         node.data.catalogId === 'mc4_splitter' ||
         node.data.catalogId === 'mc4_splitter_8' ||
         node.data.catalogId?.startsWith('mc4_splitter')
       ) {
-        const inEdges = connectedEdges.filter((e) => {
-          const p = getPortOnNode(node, e.source === node.id ? e.sourceHandle : e.targetHandle);
-          return p?.direction === 'in';
-        });
+        const isSplitterOutputPort = (p: ElectricalPort | undefined) =>
+          Boolean(
+            p &&
+              (p.direction === 'out' ||
+                p.id === 'out_main' ||
+                p.side === 'top' ||
+                /sa[ií]da/i.test(p.label || ''))
+          );
         const outEdges = connectedEdges.filter((e) => {
           const p = getPortOnNode(node, e.source === node.id ? e.sourceHandle : e.targetHandle);
-          return p?.direction === 'out';
+          return isSplitterOutputPort(p);
         });
+        const outEdgeIds = new Set(outEdges.map((e) => e.id));
+        const inEdges = connectedEdges.filter((e) => !outEdgeIds.has(e.id));
         const totalIn = inEdges.reduce((s, e) => s + (edgeCurrentMap.get(e.id) || 0), 0);
         if (totalIn > 0) {
           outEdges.forEach((e) => {
@@ -411,6 +518,56 @@ export function recalculateDiagramEdges(
       const autoFuse = suggestBladeFuseAmps(wayAmps);
       return { fuseAmps: autoFuse, maxAmps: autoFuse };
     }
+    if (isSwitchNode(node.data)) {
+      if (port.id === 'led_neg' || port.polarity === 'signal') return {};
+      if (node.data.isManualSwitchAmps && node.data.switchAmps && node.data.switchAmps > 0) {
+        return { maxAmps: node.data.switchAmps };
+      }
+      const circuitAmps = computeSwitchOrBreakerCurrent(
+        node,
+        edges,
+        (e) => edgeCurrentMap.get(e.id) ?? 0,
+        nodeMap
+      );
+      if (circuitAmps > 0) {
+        return { maxAmps: suggestSwitchRating(circuitAmps, isBatteryDisconnectNode(node.data)) };
+      }
+      return {};
+    }
+    if (isTransferSwitchNode(node.data)) {
+      if (port.polarity === 'signal' || port.polarity === 'ac_ground') return {};
+      if (node.data.isManualSwitchAmps && node.data.switchAmps && node.data.switchAmps > 0) {
+        return { maxAmps: node.data.switchAmps };
+      }
+      const circuitAmps = computeSwitchOrBreakerCurrent(
+        node,
+        edges,
+        (e) => edgeCurrentMap.get(e.id) ?? 0,
+        nodeMap
+      );
+      if (circuitAmps > 0) {
+        return { maxAmps: suggestTransferSwitchRating(circuitAmps) };
+      }
+      return {};
+    }
+    if (isBreakerNode(node.data)) {
+      if (node.data.isManualBreaker && node.data.breakerAmps && node.data.breakerAmps > 0) {
+        return { maxAmps: node.data.breakerAmps };
+      }
+      const circuitAmps = computeSwitchOrBreakerCurrent(
+        node,
+        edges,
+        (e) => edgeCurrentMap.get(e.id) ?? 0,
+        nodeMap
+      );
+      if (circuitAmps > 0) {
+        const isAc =
+          node.data.catalogId === 'breaker_ac' ||
+          node.data.ports.some((p) => isAcPolarity(p.polarity));
+        return { maxAmps: suggestBreakerRating(circuitAmps, isAc) };
+      }
+      return {};
+    }
     return { fuseAmps: port.fuseAmps, maxAmps: port.maxAmps };
   };
 
@@ -429,7 +586,7 @@ export function recalculateDiagramEdges(
     const voltage =
       isManualVoltage && edge.data?.voltage && edge.data.voltage > 0
         ? edge.data.voltage
-        : acEdgeVoltageMap.get(edge.id) ??
+        : (isAcPolarity(polarity) ? acEdgeVoltageMap.get(edge.id) : dcEdgeVoltageMap.get(edge.id)) ??
           getEdgeVoltage(polarity, sNode, tNode, sPort, tPort);
 
     const sLimits = resolvePortLimits(sNode, sPort);

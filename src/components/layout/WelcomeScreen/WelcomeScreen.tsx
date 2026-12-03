@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useProject } from '../../../context/ProjectContext';
 import { CreateProjectModal } from '../../modals/CreateProjectModal';
 import { ProjectListModal } from '../../modals/ProjectListModal';
@@ -10,6 +10,8 @@ import {
   CopyIcon,
   Trash2Icon,
   XIcon,
+  DownloadIcon,
+  UploadIcon,
 } from '../IdeIcons';
 
 export const WelcomeScreen: React.FC = () => {
@@ -19,6 +21,8 @@ export const WelcomeScreen: React.FC = () => {
     openProject,
     deleteProject,
     duplicateProject,
+    exportProject,
+    importProject,
     isProjectLoading,
   } = useProject();
 
@@ -26,6 +30,39 @@ export const WelcomeScreen: React.FC = () => {
   const [isListOpen, setIsListOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [transferMsg, setTransferMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setTransferMsg(null);
+    try {
+      await importProject(file);
+    } catch (err: any) {
+      setTransferMsg({
+        type: 'err',
+        text: err?.message || 'Arquivo JSON inválido.'
+      });
+    }
+  };
+
+  const handleExport = async (id: string, name: string) => {
+    setTransferMsg(null);
+    try {
+      await exportProject(id);
+      setTransferMsg({
+        type: 'ok',
+        text: `Projeto "${name}" exportado em JSON.`
+      });
+    } catch (err: any) {
+      setTransferMsg({
+        type: 'err',
+        text: err?.message || 'Erro ao exportar projeto.'
+      });
+    }
+  };
 
   const displayProjects = (recentProjects.length > 0 ? recentProjects : projectList).filter(
     (p) =>
@@ -87,7 +124,46 @@ export const WelcomeScreen: React.FC = () => {
             >
               <FolderOpenIcon size={18} /> Abrir Projeto...
             </button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,.doblo.json,application/json"
+              style={{ display: 'none' }}
+              onChange={handleImportFile}
+            />
+            <button
+              type="button"
+              className="welcome-btn welcome-btn-secondary"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isProjectLoading}
+              title="Importar projeto completo a partir de arquivo JSON"
+            >
+              <UploadIcon size={18} /> Importar JSON
+            </button>
           </div>
+          {transferMsg && (
+            <div
+              style={{
+                marginTop: 8,
+                padding: '7px 12px',
+                borderRadius: 6,
+                fontSize: 12,
+                fontWeight: 600,
+                background:
+                  transferMsg.type === 'err'
+                    ? 'rgba(239, 68, 68, 0.16)'
+                    : 'rgba(16, 185, 129, 0.16)',
+                border:
+                  transferMsg.type === 'err'
+                    ? '1px solid rgba(239, 68, 68, 0.45)'
+                    : '1px solid rgba(16, 185, 129, 0.45)',
+                color: transferMsg.type === 'err' ? '#fca5a5' : '#6ee7b7'
+              }}
+            >
+              {transferMsg.text}
+            </div>
+          )}
         </div>
 
         {/* Seção de Projetos Recentes */}
@@ -150,6 +226,15 @@ export const WelcomeScreen: React.FC = () => {
                   </div>
 
                   <div className="welcome-project-actions" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      className="welcome-action-icon-btn"
+                      title="Exportar projeto em JSON"
+                      onClick={() => handleExport(proj.id, proj.name)}
+                    >
+                      <DownloadIcon size={14} />
+                    </button>
+
                     <button
                       type="button"
                       className="welcome-action-icon-btn"

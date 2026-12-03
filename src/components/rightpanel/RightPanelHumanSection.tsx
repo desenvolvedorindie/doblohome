@@ -8,7 +8,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
 } from '../layout/IdeIcons';
-import { HumanFigureGender, HumanFigureItem } from '../../types';
+import { HumanFigureGender, HumanFigureItem, estimateHumanFigureWeightKg } from '../../types';
 
 interface GenderOption {
   type: HumanFigureGender;
@@ -238,6 +238,8 @@ export const RightPanelHumanSection: React.FC = () => {
           const genderOpt = GENDER_OPTIONS.find((g) => g.type === type) || GENDER_OPTIONS[0];
           const limits = LIMITS_BY_TYPE[type];
           const presets = PRESETS_BY_TYPE[type];
+          const effectiveWeightKg = estimateHumanFigureWeightKg(fig);
+          const weightLimits = type === 'child' ? { min: 10, max: 65 } : { min: 35, max: 150 };
           const diffRoof = +(fig.heightM - dobloRoofH).toFixed(2);
           const isExpanded = Boolean(expandedFigureIds[fig.id]);
 
@@ -261,101 +263,126 @@ export const RightPanelHumanSection: React.FC = () => {
                 onClick={() => toggleExpand(fig.id)}
                 style={{
                   display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
+                  flexDirection: 'column',
+                  gap: '6px',
                   cursor: 'pointer',
                   userSelect: 'none',
                   padding: '2px 0',
                 }}
                 title={isExpanded ? 'Clique para recolher propriedades' : 'Clique para expandir propriedades'}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span style={{ color: genderOpt.color, display: 'flex', alignItems: 'center' }}>
-                    {isExpanded ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
-                  </span>
-                  <span style={{ fontSize: '15px' }}>{genderOpt.icon}</span>
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      color: genderOpt.color,
-                      letterSpacing: '0.3px',
-                    }}
-                  >
-                    #{idx + 1} {genderOpt.label}
-                  </span>
-                  <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-                    ({idx === 0 ? 'Frente' : idx === 1 ? 'Meio' : 'Atrás'})
-                  </span>
+                {/* Linha 1: Identificação + Ações */}
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                    <span style={{ color: genderOpt.color, display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                      {isExpanded ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
+                    </span>
+                    <span style={{ fontSize: '15px', flexShrink: 0 }}>{genderOpt.icon}</span>
+                    <span
+                      style={{
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        color: genderOpt.color,
+                        letterSpacing: '0.2px',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      #{idx + 1} {genderOpt.label}
+                    </span>
+                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                      ({idx === 0 ? 'Frente' : idx === 1 ? 'Meio' : 'Atrás'})
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                    {/* Botão de Expandir / Recolher */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleExpand(fig.id);
+                      }}
+                      style={{
+                        background: isExpanded ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+                        border: `1px solid ${isExpanded ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.1)'}`,
+                        borderRadius: '4px',
+                        color: isExpanded ? '#38bdf8' : 'var(--text-muted)',
+                        cursor: 'pointer',
+                        padding: '3px 7px',
+                        fontSize: '10px',
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {isExpanded ? 'Recolher' : 'Editar'}
+                    </button>
+
+                    {/* Botão de Exclusão (ativo apenas se tiver mais de 1) */}
+                    {humanFigures.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeHumanFigure(fig.id);
+                        }}
+                        title={`Remover boneco #${idx + 1}`}
+                        style={{
+                          background: 'rgba(239, 68, 68, 0.15)',
+                          border: '1px solid rgba(239, 68, 68, 0.3)',
+                          borderRadius: '4px',
+                          color: '#f87171',
+                          cursor: 'pointer',
+                          padding: '3px 6px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Trash2Icon size={12} />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  {/* Pílula com Altura Configurada */}
+                {/* Linha 2: Pílulas limpas de Altura e Peso (sem quebrar linha) */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingLeft: '20px' }}>
                   <span
                     style={{
                       fontSize: '11px',
                       fontFamily: 'var(--font-mono)',
                       fontWeight: 700,
                       color: '#f8fafc',
-                      background: 'rgba(30, 41, 59, 0.8)',
+                      background: 'rgba(30, 41, 59, 0.85)',
                       border: `1px solid ${genderOpt.color}40`,
                       borderRadius: '4px',
-                      padding: '1px 6px',
+                      padding: '2px 7px',
+                      whiteSpace: 'nowrap',
                     }}
                   >
-                    {fig.heightM.toFixed(2)} m
+                    📏 {fig.heightM.toFixed(2)} m
                   </span>
-
-                  {/* Botão de Expandir / Recolher */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleExpand(fig.id);
-                    }}
+                  <span
                     style={{
-                      background: isExpanded ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255, 255, 255, 0.05)',
-                      border: `1px solid ${isExpanded ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.1)'}`,
+                      fontSize: '11px',
+                      fontFamily: 'var(--font-mono)',
+                      fontWeight: 700,
+                      color: '#e2e8f0',
+                      background: 'rgba(30, 41, 59, 0.85)',
+                      border: '1px solid rgba(148, 163, 184, 0.28)',
                       borderRadius: '4px',
-                      color: isExpanded ? '#38bdf8' : 'var(--text-muted)',
-                      cursor: 'pointer',
-                      padding: '2px 6px',
-                      fontSize: '9.5px',
-                      fontWeight: 600,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '3px',
+                      padding: '2px 7px',
+                      whiteSpace: 'nowrap',
                     }}
                   >
-                    <span>{isExpanded ? 'Recolher' : 'Propriedades'}</span>
-                  </button>
-
-                  {/* Botão de Exclusão (ativo apenas se tiver mais de 1) */}
-                  {humanFigures.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeHumanFigure(fig.id);
-                      }}
-                      title={`Remover boneco #${idx + 1}`}
-                      style={{
-                        background: 'rgba(239, 68, 68, 0.15)',
-                        border: '1px solid rgba(239, 68, 68, 0.3)',
-                        borderRadius: '4px',
-                        color: '#f87171',
-                        cursor: 'pointer',
-                        padding: '3px 6px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        fontSize: '10px',
-                      }}
-                    >
-                      <Trash2Icon size={12} />
-                      <span>Remover</span>
-                    </button>
-                  )}
+                    ⚖️ {effectiveWeightKg} kg
+                  </span>
                 </div>
               </div>
 
@@ -476,6 +503,63 @@ export const RightPanelHumanSection: React.FC = () => {
                         </button>
                       );
                     })}
+                  </div>
+
+                  {/* Ajuste de Peso Corporal (entra no cálculo de Pesos & Cargas) */}
+                  <div
+                    style={{
+                      borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+                      paddingTop: '6px',
+                      marginTop: '2px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                        ⚖️ Peso (Pesos &amp; Cargas):
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <input
+                          type="number"
+                          min={10}
+                          max={200}
+                          step={1}
+                          value={effectiveWeightKg}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            if (Number.isFinite(val) && val > 0) {
+                              updateHumanFigure(fig.id, { weightKg: Math.min(200, Math.max(10, Math.round(val))) });
+                            }
+                          }}
+                          style={{
+                            width: '54px',
+                            padding: '2px 5px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            fontFamily: 'var(--font-mono)',
+                            color: '#f8fafc',
+                            background: 'rgba(15, 23, 42, 0.9)',
+                            border: `1px solid ${genderOpt.color}50`,
+                            borderRadius: '4px',
+                            textAlign: 'right',
+                          }}
+                          title="Peso do ocupante em quilogramas (kg)"
+                        />
+                        <span style={{ fontSize: '11px', color: '#94a3b8' }}>kg</span>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      className="custom-slider"
+                      min={weightLimits.min}
+                      max={weightLimits.max}
+                      step={1}
+                      value={Math.min(weightLimits.max, Math.max(weightLimits.min, effectiveWeightKg))}
+                      onChange={(e) => updateHumanFigure(fig.id, { weightKg: parseInt(e.target.value, 10) })}
+                      title={`Ajuste de peso (${weightLimits.min}kg a ${weightLimits.max}kg)`}
+                    />
                   </div>
 
                   {/* Comparativo de Referência com a Doblò */}

@@ -15,6 +15,7 @@ export const SidebarWaterTankSection: React.FC = () => {
     setWaterTankInletPipe,
     setWaterTankLateralTeePosition,
     setWaterTankLateralTeeOffset,
+    setWaterTankOutletFaucetSide,
     isWaterTankVisible,
     toggleWaterTankVisibility,
   } = useSolar();
@@ -49,6 +50,8 @@ export const SidebarWaterTankSection: React.FC = () => {
     : 'transverse';
   const lateralTeePos = waterTank.lateralTeePosition || 'middle';
   const lateralTeeOffsetMm = typeof waterTank.lateralTeeOffsetMm === 'number' ? waterTank.lateralTeeOffsetMm : 0;
+  const outletFaucetSide = waterTank.outletFaucetSide || 'right';
+  const capPositionLabel = waterTank.connectionPosition === 'rear' ? 'CAP Dianteiro' : 'CAP Traseiro';
 
   const pvcStats = useMemo(() => {
     return extractPvcCutStats(waterTank);
@@ -498,6 +501,54 @@ export const SidebarWaterTankSection: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* 6. Torneira de Saída de Água no CAP de Extremidade */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', marginBottom: '4px' }}>
+                <span style={{ color: 'var(--text-muted)', fontWeight: 700 }}>🚰 Saída de Água (Torneira no CAP):</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', fontWeight: 800, color: '#38bdf8' }}>
+                  {outletFaucetSide === 'left'
+                    ? `${capPositionLabel} Esq.`
+                    : outletFaucetSide === 'right'
+                      ? `${capPositionLabel} Dir.`
+                      : outletFaucetSide === 'both'
+                        ? 'Ambos os CAPs (2×)'
+                        : 'Sem torneira'}
+                </span>
+              </div>
+              <div style={{ fontSize: '9.5px', color: '#64748b', marginBottom: '6px' }}>
+                Escolha em qual lado instalar a torneira de esfera 1/2&quot; na ponta ({capPositionLabel.toLowerCase()}):
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px' }}>
+                {[
+                  { id: 'left' as const, icon: '🚙', label: 'Esquerda', sub: 'Motorista' },
+                  { id: 'right' as const, icon: '🚶', label: 'Direita', sub: 'Passageiro' },
+                  { id: 'both' as const, icon: '↔️', label: 'Ambos', sub: '2× CAPs' },
+                  { id: 'none' as const, icon: '🚫', label: 'Sem', sub: 'Fechado' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`btn-compact ${outletFaucetSide === opt.id ? 'active' : ''}`}
+                    onClick={() => setWaterTankOutletFaucetSide?.(opt.id)}
+                    style={{
+                      fontSize: '9.5px',
+                      padding: '6px 2px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '2px'
+                    }}
+                    title={`Torneira de saída d'água: ${opt.label} (${opt.sub})`}
+                  >
+                    <span style={{ fontSize: '12px' }}>{opt.icon}</span>
+                    <strong>{opt.label}</strong>
+                    <span style={{ fontSize: '7.5px', opacity: 0.8 }}>{opt.sub}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {/* Especificação do conjunto Tê + CAP + Tampinha */}
             <div

@@ -21,12 +21,13 @@ import {
 import {
   buildApplianceTemplate,
   buildSolarPanelDataFromPreset,
+  buildSolarPanelPorts,
   buildSystemFixedTemplates,
   templateToNodeData
 } from '../../../utils/electricalCatalog';
 import {
   recalculateDiagramEdges,
-  syncFuseBoxNodePorts,
+  syncElectricalProtectionNodes,
   validateElectricalConnection
 } from '../../../utils/electricalCalculations';
 import {
@@ -34,6 +35,7 @@ import {
   STORAGE_KEY_DIAGRAM,
   SavedDiagramState,
   normalizeBusbarNode,
+  normalizeSwitchNode,
   normalizeUsinaNode
 } from './planarNodeNormalizers';
 import { useDiagramHistoryAndClipboard } from '../../../hooks/useDiagramHistoryAndClipboard';
@@ -45,6 +47,10 @@ export function useElectricalPlanarState() {
     usinaCharger,
     appliances,
     panelPresets,
+    activePanelPreset,
+    activeBatteryPreset,
+    activeMpptPreset,
+    activeB2bPreset,
     flashToast
   } = useSolar();
 
@@ -62,10 +68,10 @@ export function useElectricalPlanarState() {
   const [isSpaceDown, setIsSpaceDown] = useState(false);
   const [isGridSnapEnabled, setIsGridSnapEnabled] = useState(true);
 
-  // Carrega diagrama e modelos customizados salvos no IndexedDB
+  // Carrega diagrama e modelos customizados salvos no IndexedDB (e recarrega ao importar JSON)
   useEffect(() => {
     let mounted = true;
-    (async () => {
+    const loadFromDb = async () => {
       try {
         const saved = await dbGet<SavedDiagramState>(STORAGE_KEY_DIAGRAM);
         if (mounted && saved && Array.isArray(saved.nodes) && Array.isArray(saved.edges)) {
@@ -80,10 +86,10 @@ export function useElectricalPlanarState() {
             data: { ...(e.data as ElectricalEdgeData), edgeStyle: style }
           }));
           const normalizedNodes = saved.nodes.map((n) =>
-            normalizeUsinaNode(normalizeBusbarNode(n, styledEdges))
+            normalizeSwitchNode(normalizeUsinaNode(normalizeBusbarNode(n, styledEdges)))
           );
           const recalc = recalculateDiagramEdges(normalizedNodes, styledEdges);
-          const syncedNodes = syncFuseBoxNodePorts(normalizedNodes, recalc);
+          const syncedNodes = syncElectricalProtectionNodes(normalizedNodes, recalc);
           setNodes(syncedNodes);
           setEdges(recalc);
         }
@@ -97,9 +103,16 @@ export function useElectricalPlanarState() {
       } finally {
         if (mounted) setIsLoaded(true);
       }
-    })();
+    };
+
+    loadFromDb();
+    const handleImported = () => {
+      loadFromDb();
+    };
+    window.addEventListener('doblo-project-imported', handleImported);
     return () => {
       mounted = false;
+      window.removeEventListener('doblo-project-imported', handleImported);
     };
   }, []);
 
@@ -114,10 +127,10 @@ export function useElectricalPlanarState() {
     dbSet(STORAGE_KEY_CUSTOM_TPL, customTemplates);
   }, [customTemplates, isLoaded]);
 
-  // Calcula automaticamente os fusíveis das Caixas de Fusíveis conforme conexões e cargas no canvas
+  // Calcula automaticamente os fusíveis, chaves, interruptores e disjuntores conforme conexões e cargas no canvas
   useEffect(() => {
     if (!isLoaded) return;
-    setNodes((prevNodes) => syncFuseBoxNodePorts(prevNodes, edges));
+    setNodes((prevNodes) => syncElectricalProtectionNodes(prevNodes, edges));
   }, [edges, isLoaded]);
 
   // Sincronização reativa de placas solares, B2B, Usina e cargas do Consumo nos nós já presentes no canvas
@@ -125,10 +138,39 @@ export function useElectricalPlanarState() {
     if (!isLoaded) return;
     setNodes((prevNodes) => {
       if (prevNodes.length === 0) return prevNodes;
-      const sysTemplates = buildSystemFixedTemplates(energyStats, b2bCharger, usinaCharger);
+      const sysTemplates = buildSystemFixedTemplates(
+        energyStats,
+        b2bCharger,
+        usinaCharger,
+        activeBatteryPreset,
+        activeMpptPreset,
+        activeB2bPreset,
+        activePanelPreset
+      );
       const sysMap = new Map(sysTemplates.map((t) => [t.catalogId, t]));
       const appMap = new Map(appliances.map((a) => [`load_${a.id}`, a]));
       const panelPresetMap = new Map(panelPresets.map((p) => [p.id, p]));
+
+      const solarPortsDiffer = (
+        curr: ElectricalNodeData['ports'],
+        next: ElectricalNodeData['ports']
+      ): boolean => {
+        if (curr.length !== next.length) return true;
+        for (let i = 0; i < curr.length; i++) {
+          const a = curr[i];
+          const b = next[i];
+          if (
+            a.id !== b.id ||
+            a.voltage !== b.voltage ||
+            a.watts !== b.watts ||
+            a.amps !== b.amps ||
+            a.maxAmps !== b.maxAmps
+          ) {
+            return true;
+          }
+        }
+        return false;
+      };
 
       let changed = false;
       const nextNodes = prevNodes.map((node) => {
@@ -136,12 +178,23 @@ export function useElectricalPlanarState() {
         if (d.category === 'system_fixed' && d.catalogId === 'sys_solar_panels' && d.solarPanelPresetId) {
           const preset = panelPresetMap.get(d.solarPanelPresetId);
           if (preset) {
-            const presetData = buildSolarPanelDataFromPreset(
-              preset,
-              d.solarPanelQty ?? 1,
-              d.solarPanelWiring ?? 'parallel'
+            const qty = d.solarPanelQty ?? 1;
+            const wiring = d.solarPanelWiring ?? 'parallel';
+            const currentMode = d.solarOutputMode || (d.ports.length > 2 ? 'individual' : 'combined');
+            const presetData = buildSolarPanelDataFromPreset(preset, qty, wiring);
+            const unitVmp = +(preset.vmp > 0 ? preset.vmp : preset.voc).toFixed(1);
+            const unitMax = Math.max(15, Math.ceil((preset.isc || preset.imp) * 1.35));
+            const expectedPorts = buildSolarPanelPorts(
+              qty,
+              currentMode,
+              presetData.watts,
+              currentMode === 'individual' ? unitVmp : presetData.voltage,
+              currentMode === 'individual' ? +(preset.imp * qty).toFixed(1) : presetData.amps,
+              currentMode === 'individual' ? unitMax : presetData.suggestedMaxAmps
             );
+            const portsChanged = solarPortsDiffer(d.ports, expectedPorts);
             if (
+              portsChanged ||
               d.label !== presetData.label ||
               d.subtitle !== presetData.subtitle ||
               d.voltage !== presetData.voltage ||
@@ -158,10 +211,8 @@ export function useElectricalPlanarState() {
                   voltage: presetData.voltage,
                   watts: presetData.watts,
                   amps: presetData.amps,
-                  ports: d.ports.map((p) => ({
-                    ...p,
-                    maxAmps: presetData.suggestedMaxAmps
-                  }))
+                  solarOutputMode: currentMode,
+                  ports: portsChanged ? expectedPorts : d.ports
                 }
               };
             }
@@ -172,7 +223,21 @@ export function useElectricalPlanarState() {
           const tpl = sysMap.get(d.catalogId)!;
           if (d.catalogId === 'sys_solar_panels') {
             const currentMode = d.solarOutputMode || (d.ports.length > 2 ? 'individual' : 'combined');
+            const panelCount = Math.max(1, energyStats.panelCount || 1);
+            const perPanelMax = activePanelPreset
+              ? Math.max(15, Math.ceil((activePanelPreset.isc || activePanelPreset.imp) * 1.35))
+              : undefined;
+            const expectedPorts = buildSolarPanelPorts(
+              panelCount,
+              currentMode,
+              tpl.watts,
+              tpl.voltage,
+              tpl.amps,
+              perPanelMax
+            );
+            const portsChanged = solarPortsDiffer(d.ports, expectedPorts);
             if (
+              portsChanged ||
               d.label !== tpl.label ||
               d.subtitle !== tpl.subtitle ||
               d.watts !== tpl.watts ||
@@ -189,7 +254,8 @@ export function useElectricalPlanarState() {
                   voltage: tpl.voltage,
                   watts: tpl.watts,
                   amps: tpl.amps,
-                  solarOutputMode: currentMode
+                  solarOutputMode: currentMode,
+                  ports: portsChanged ? expectedPorts : d.ports
                 }
               };
             }
@@ -265,7 +331,18 @@ export function useElectricalPlanarState() {
       setEdges((prevEdges) => recalculateDiagramEdges(nextNodes, prevEdges));
       return nextNodes;
     });
-  }, [energyStats, b2bCharger, usinaCharger, appliances, panelPresets, isLoaded]);
+  }, [
+    energyStats,
+    b2bCharger,
+    usinaCharger,
+    appliances,
+    panelPresets,
+    activePanelPreset,
+    activeBatteryPreset,
+    activeMpptPreset,
+    activeB2bPreset,
+    isLoaded
+  ]);
 
   const {
     canUndo,

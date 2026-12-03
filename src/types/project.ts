@@ -19,9 +19,18 @@ export interface ProjectData {
   internalBoxes: InternalBoxItem[];
   internalGrid: InternalGridConfig;
   partsFilter?: PartsGroupFilter;
+  electricalDiagram?: unknown;
+  electricalCustomTemplates?: unknown[];
+  hydraulicDiagram?: unknown;
+  hydraulicCustomTemplates?: unknown[];
+  appliances?: unknown[];
+  customPresets?: Record<string, unknown>;
 }
 
 export interface Project extends ProjectMetadata {
+  exportVersion?: number;
+  exportedAt?: string;
+  app?: string;
   data: ProjectData;
 }
 

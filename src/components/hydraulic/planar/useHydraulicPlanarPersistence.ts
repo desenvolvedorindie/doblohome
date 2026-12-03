@@ -49,10 +49,10 @@ export function useHydraulicPlanarPersistence({
 
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Carrega diagrama hidráulico salvo no IndexedDB
+  // Carrega diagrama hidráulico salvo no IndexedDB (e recarrega ao importar JSON)
   useEffect(() => {
     let mounted = true;
-    (async () => {
+    const loadFromDb = async () => {
       try {
         const saved = await dbGet<SavedHydraulicDiagramState>(STORAGE_KEY_HYDRAULIC_DIAGRAM);
         if (mounted && saved && Array.isArray(saved.nodes) && Array.isArray(saved.edges)) {
@@ -77,9 +77,16 @@ export function useHydraulicPlanarPersistence({
       } finally {
         if (mounted) setIsLoaded(true);
       }
-    })();
+    };
+
+    loadFromDb();
+    const handleImported = () => {
+      loadFromDb();
+    };
+    window.addEventListener('doblo-project-imported', handleImported);
     return () => {
       mounted = false;
+      window.removeEventListener('doblo-project-imported', handleImported);
     };
   }, [setNodes, setEdges, setEdgeStyle, setCustomTemplates]);
 

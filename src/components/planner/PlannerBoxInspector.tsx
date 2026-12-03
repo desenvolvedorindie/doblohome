@@ -5,11 +5,13 @@ import {
   InternalBoxItem,
   InternalBoxMaterial,
   InternalBoxType,
+  LiftActuatorType,
   ChestHingeDirection,
   BoxSlideDirection,
   getAvailableSlideDirections,
   BoxPanelsConfig,
   calculateMaxVerticalLift,
+  calculateVerticalLiftForce,
   CargoBoxItem
 } from '../../types';
 import { PlannerSlatBedSection } from './PlannerSlatBedSection';
@@ -671,9 +673,231 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
               </div>
             </div>
 
+            {/* Tipo de Acionamento Central Único (1× Pistão a Gás vs 1× Atuador Linear Elétrico 12V) */}
+            {(() => {
+              const currentActuator: LiftActuatorType =
+                selectedBox.liftActuatorType === 'linear_actuator'
+                  ? 'linear_actuator'
+                  : 'gas_strut';
+              const payloadKg = selectedBox.liftPayloadKg ?? 5;
+              const forceSpec = calculateVerticalLiftForce(selectedBox, boxWMm, boxLMm);
+
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div>
+                    <label style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
+                      🚀 Acionamento Vertical Central (1 unidade):
+                    </label>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                      {[
+                        {
+                          id: 'gas_strut' as const,
+                          icon: '🚀',
+                          label: '1× Pistão a Gás',
+                          desc: `${forceSpec.gasStrut.recommendedN}N (~${forceSpec.gasStrut.recommendedKgf} kgf)`
+                        },
+                        {
+                          id: 'linear_actuator' as const,
+                          icon: '⚡',
+                          label: '1× Atuador Linear',
+                          desc: `12V · ${forceSpec.linearActuator.recommendedN}N (~${forceSpec.linearActuator.recommendedKgf} kgf)`
+                        }
+                      ].map((opt) => {
+                        const isActive = currentActuator === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            className={`btn-compact ${isActive ? 'active' : ''}`}
+                            onClick={() => updateInternalBox(selectedBox.id, { liftActuatorType: opt.id })}
+                            style={{
+                              padding: '7px 6px',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              gap: '2px',
+                              fontSize: '11px',
+                              fontWeight: 700
+                            }}
+                          >
+                            <span>{opt.icon} {opt.label}</span>
+                            <span style={{ fontSize: '9.5px', opacity: 0.85, fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                              {opt.desc}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Carga útil estimada sobre o tampo elevatório */}
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+                      <span style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700 }}>
+                        ⚖️ Carga Útil sobre a Bancada (panelas, notebook, utensílios):
+                      </span>
+                      <span style={{ fontSize: '11px', fontWeight: 800, color: '#fbbf24', fontFamily: 'var(--font-mono)' }}>
+                        {payloadKg} kg
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <input
+                        type="range"
+                        min={0}
+                        max={60}
+                        step={1}
+                        value={payloadKg}
+                        onChange={(e) =>
+                          updateInternalBox(selectedBox.id, {
+                            liftPayloadKg: Math.max(0, Number(e.target.value) || 0)
+                          })
+                        }
+                        style={{ flex: 1, accentColor: '#fbbf24' }}
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        max={120}
+                        step={1}
+                        value={payloadKg}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (!isNaN(v) && v >= 0) {
+                            updateInternalBox(selectedBox.id, { liftPayloadKg: Math.min(120, v) });
+                          }
+                        }}
+                        style={{
+                          width: '54px',
+                          background: 'rgba(15, 23, 42, 0.9)',
+                          border: '1px solid rgba(251, 191, 36, 0.4)',
+                          borderRadius: '4px',
+                          padding: '2px 4px',
+                          color: '#fff',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          textAlign: 'center'
+                        }}
+                      />
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px', marginTop: '4px' }}>
+                      {[0, 5, 10, 20].map((kg) => (
+                        <button
+                          key={kg}
+                          type="button"
+                          onClick={() => updateInternalBox(selectedBox.id, { liftPayloadKg: kg })}
+                          className="btn-compact"
+                          style={{
+                            fontSize: '9px',
+                            padding: '2px 0',
+                            textAlign: 'center',
+                            background: payloadKg === kg ? 'rgba(251, 191, 36, 0.25)' : 'rgba(30, 41, 59, 0.6)',
+                            borderColor: payloadKg === kg ? '#fbbf24' : 'rgba(148, 163, 184, 0.25)',
+                            color: payloadKg === kg ? '#fde68a' : '#94a3b8'
+                          }}
+                        >
+                          {kg === 0 ? 'Sem carga' : `+${kg} kg`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Painel comparativo do cálculo em Newtons para AMBOS os acionamentos */}
+                  <div
+                    style={{
+                      background: 'rgba(2, 6, 23, 0.58)',
+                      border: '1px solid rgba(56, 189, 248, 0.28)',
+                      borderRadius: '7px',
+                      padding: '8px 9px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '10px', fontWeight: 800, color: '#38bdf8' }}>
+                        📐 Cálculo de Força Necessária (Newtons)
+                      </span>
+                      <span style={{ fontSize: '9.5px', fontFamily: 'var(--font-mono)', color: '#cbd5e1', fontWeight: 700 }}>
+                        {forceSpec.totalMovingMassKg} kg · {forceSpec.gravityForceN} N
+                      </span>
+                    </div>
+
+                    <div style={{ fontSize: '9px', color: '#94a3b8', lineHeight: 1.35 }}>
+                      Tampo: <strong style={{ color: '#e2e8f0' }}>{forceSpec.lidWoodKg} kg</strong>
+                      {' • '}Ferragem móvel: <strong style={{ color: '#e2e8f0' }}>{forceSpec.movingHardwareKg} kg</strong>
+                      {forceSpec.topAppliancesKg > 0 && (
+                        <>
+                          {' • '}Equip. tampo: <strong style={{ color: '#e2e8f0' }}>{forceSpec.topAppliancesKg} kg</strong>
+                        </>
+                      )}
+                      {' • '}Carga útil: <strong style={{ color: '#fbbf24' }}>{forceSpec.payloadKg} kg</strong>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                      <div
+                        style={{
+                          padding: '6px 7px',
+                          borderRadius: '6px',
+                          background:
+                            currentActuator === 'gas_strut'
+                              ? 'rgba(16, 185, 129, 0.14)'
+                              : 'rgba(15, 23, 42, 0.7)',
+                          border:
+                            currentActuator === 'gas_strut'
+                              ? '1.5px solid rgba(52, 211, 153, 0.65)'
+                              : '1px solid rgba(148, 163, 184, 0.2)'
+                        }}
+                      >
+                        <div style={{ fontSize: '9.5px', fontWeight: 800, color: currentActuator === 'gas_strut' ? '#6ee7b7' : '#cbd5e1' }}>
+                          🚀 1× Pistão a Gás
+                        </div>
+                        <div style={{ fontSize: '13px', fontWeight: 900, fontFamily: 'var(--font-mono)', color: '#f8fafc', marginTop: '2px' }}>
+                          {forceSpec.gasStrut.recommendedN} N
+                          <span style={{ fontSize: '9.5px', fontWeight: 600, color: '#94a3b8', marginLeft: '4px' }}>
+                            (~{forceSpec.gasStrut.recommendedKgf} kgf)
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '8.5px', color: '#94a3b8', marginTop: '2px' }}>
+                          Mín. c/ +20%: {forceSpec.gasStrut.requiredN}N · Curso {forceSpec.strokeMm}mm
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          padding: '6px 7px',
+                          borderRadius: '6px',
+                          background:
+                            currentActuator === 'linear_actuator'
+                              ? 'rgba(56, 189, 248, 0.16)'
+                              : 'rgba(15, 23, 42, 0.7)',
+                          border:
+                            currentActuator === 'linear_actuator'
+                              ? '1.5px solid rgba(56, 189, 248, 0.65)'
+                              : '1px solid rgba(148, 163, 184, 0.2)'
+                        }}
+                      >
+                        <div style={{ fontSize: '9.5px', fontWeight: 800, color: currentActuator === 'linear_actuator' ? '#7dd3fc' : '#cbd5e1' }}>
+                          ⚡ 1× Atuador Linear 12V
+                        </div>
+                        <div style={{ fontSize: '13px', fontWeight: 900, fontFamily: 'var(--font-mono)', color: '#f8fafc', marginTop: '2px' }}>
+                          {forceSpec.linearActuator.recommendedN} N
+                          <span style={{ fontSize: '9.5px', fontWeight: 600, color: '#94a3b8', marginLeft: '4px' }}>
+                            (~{forceSpec.linearActuator.recommendedKgf} kgf)
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '8.5px', color: '#94a3b8', marginTop: '2px' }}>
+                          Mín. c/ +50%: {forceSpec.linearActuator.requiredN}N · ~{forceSpec.linearActuator.estimatedAmps12V}A 12V
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Dica explicativa */}
             <div style={{ fontSize: '9px', color: '#64748b', lineHeight: 1.3 }}>
-              💡 Barras de ferro de precisão instaladas no interior da caixa sustentam o tampo móvel elevado para servir de bancada alta de cozinha, mesa de trabalho ou refeição.
+              💡 Barras de ferro de precisão instaladas no interior da caixa guiam o tampo móvel elevado sem folga lateral, enquanto 1 único {selectedBox.liftActuatorType === 'linear_actuator' ? 'atuador linear elétrico 12V central eleva e trava automaticamente na altura desejada' : 'pistão a gás central auxilia a elevação suave para servir de bancada alta, mesa de trabalho ou refeição'}.
             </div>
           </div>
         )}

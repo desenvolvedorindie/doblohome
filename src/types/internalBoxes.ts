@@ -4,6 +4,7 @@ import type { CargoBoxItem } from './solar';
 
 export type InternalBoxType = 'chest' | 'drawer' | 'slide_tray' | 'open' | 'slat_bed' | 'vertical_lift';
 export type LiftMechanismType = 'pantograph' | 'telescopic';
+export type LiftActuatorType = 'gas_strut' | 'linear_actuator';
 export type BedMode = 'slat' | 'hinged'; // Modo da cama: 'slat' (retrátil com ripas) ou 'hinged' (articulada com dobradiça)
 export type DrawerMode = 'drawer' | 'slide_tray'; // Gaveteiro fechado alto vs Bandeja corrediça rasa
 export type InternalBoxMaterial = 'plywood' | 'dark_wood' | 'white_mdf' | 'aluminum_box';
@@ -218,6 +219,182 @@ export function calculateMaxVerticalLift(heightMm: number): number {
   return Math.min(safeH, maxStrokeMm);
 }
 
+/** Forças comerciais padronizadas de pistões a gás industriais (DIN 71805) em Newtons */
+export const COMMERCIAL_GAS_STRUT_NEWTONS = [
+  60, 80, 100, 120, 150, 200, 250, 300, 350, 400, 500, 600, 750, 800, 1000
+];
+
+/** Forças comerciais padronizadas de atuadores lineares elétricos 12V DC em Newtons */
+export const COMMERCIAL_LINEAR_ACTUATOR_NEWTONS = [
+  100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 6000
+];
+
+export interface VerticalLiftForceSpec {
+  lidWoodKg: number;
+  movingHardwareKg: number;
+  topAppliancesKg: number;
+  payloadKg: number;
+  totalMovingMassKg: number;
+  gravityForceN: number;
+  strokeMm: number;
+  gasStrut: {
+    qty: 1;
+    safetyFactor: number;
+    requiredN: number;
+    recommendedN: number;
+    recommendedKgf: number;
+  };
+  linearActuator: {
+    qty: 1;
+    safetyFactor: number;
+    requiredN: number;
+    recommendedN: number;
+    recommendedKgf: number;
+    estimatedAmps12V: number;
+  };
+}
+
+function pickCommercialNewtons(requiredN: number, ratings: number[]): number {
+  for (const r of ratings) {
+    if (r >= requiredN) return r;
+  }
+  return ratings[ratings.length - 1];
+}
+
+/**
+ * Calcula a força necessária em Newtons (N) para elevar o módulo extensível vertical
+ * com 1× Pistão a Gás Central (+20% atrito/folga) e com 1× Atuador Linear Elétrico 12V (+50% segurança),
+ * considerando tampo de madeira, ferragens móveis, fogareiro/pia instalados no tampo e carga útil.
+ */
+export function calculateVerticalLiftForce(
+  box: Pick<
+    InternalBoxItem,
+    | 'heightMm'
+    | 'material'
+    | 'panels'
+    | 'thicknessMm'
+    | 'panelThickness'
+    | 'liftHeightMm'
+    | 'liftMechanism'
+    | 'liftPayloadKg'
+    | 'hasStove'
+    | 'stovePlacement'
+    | 'hasSink'
+    | 'sinkPlacement'
+    | 'hasCuttingBoard'
+  >,
+  widthMm: number,
+  lengthMm: number
+): VerticalLiftForceSpec {
+  const safeW = Math.max(50, widthMm || 400);
+  const safeL = Math.max(50, lengthMm || 425);
+  const safeH = Math.max(100, box.heightMm || 400);
+  const hasTop = box.panels?.top ?? true;
+  const topThickMm = box.panelThickness?.top ?? box.thicknessMm ?? 15;
+
+  const lidAreaM2 = (safeW / 1000) * (safeL / 1000);
+  const densityKgM3 =
+    box.material === 'white_mdf'
+      ? 750
+      : box.material === 'dark_wood'
+        ? 700
+        : 650; // Compensado naval
+  const lidUnitKgM2 =
+    box.material === 'aluminum_box' ? 5.0 : densityKgM3 * (topThickMm / 1000);
+  const apronVolM3 = 2 * 0.015 * 0.025 * (safeL / 1000);
+  const apronWoodKg = apronVolM3 * densityKgM3;
+  const lidWoodKg = +((hasTop ? lidAreaM2 * lidUnitKgM2 + apronWoodKg : 0)).toFixed(2);
+
+  // Peso efetivo da parte móvel do mecanismo metálico (colunas superiores ou metade da tesoura X)
+  const mechanism: LiftMechanismType =
+    box.liftMechanism === 'telescopic' ? 'telescopic' : 'pantograph';
+  const sleeveH = Math.max(0.05, (safeH - topThickMm - 12) / 1000);
+  const movingHardwareKg =
+    mechanism === 'telescopic'
+      ? +(4 * sleeveH * 1.12 + 0.4).toFixed(2) // 4 tubos 25x25x1.5mm + flanges
+      : +(2 * Math.max(0.25, safeL / 1000) * 1.18 + 0.6).toFixed(2); // 2 pares pantográficos 25x6mm (CG em 0.5x curso)
+
+  // Equipamentos instalados diretamente sobre o tampo móvel
+  let topAppliancesKg = 0;
+  if (box.hasStove && (box.stovePlacement === 'top' || !box.stovePlacement)) {
+    topAppliancesKg += 2.5; // Fogareiro portátil (ex.: NTK Duo Ceramik ~2.5 kg)
+  }
+  if (box.hasSink && box.sinkPlacement !== 'inside') {
+    topAppliancesKg += 3.5; // Cuba inox + torneira dobrável + válvula + água residual
+    if (box.hasCuttingBoard) {
+      topAppliancesKg += 1.2; // Tábua de corte em teca maciça
+    }
+  }
+  topAppliancesKg = +topAppliancesKg.toFixed(2);
+
+  const payloadKg = +(
+    box.liftPayloadKg !== undefined && Number.isFinite(box.liftPayloadKg)
+      ? Math.max(0, box.liftPayloadKg)
+      : 5
+  ).toFixed(2);
+
+  const totalMovingMassKg = +(
+    lidWoodKg +
+    movingHardwareKg +
+    topAppliancesKg +
+    payloadKg
+  ).toFixed(2);
+  const gravityForceN = +(totalMovingMassKg * 9.81).toFixed(1);
+
+  const maxLiftMm = calculateMaxVerticalLift(safeH);
+  const strokeMm = Math.max(
+    30,
+    Math.min(maxLiftMm, Math.round(box.liftHeightMm ?? Math.min(250, maxLiftMm)))
+  );
+
+  // 1× Pistão a Gás Central: fator 1.20 (+20% para vencer atrito das guias e manter erguido sem ficar pesado p/ baixar)
+  const gasSafety = 1.2;
+  const gasRequiredN = Math.max(40, Math.ceil(gravityForceN * gasSafety));
+  const gasRecommendedN = pickCommercialNewtons(gasRequiredN, COMMERCIAL_GAS_STRUT_NEWTONS);
+
+  // 1× Atuador Linear Elétrico 12V Central: fator 1.50 (+50% para torque de partida, atrito e carga excêntrica)
+  const actuatorSafety = 1.5;
+  const actuatorRequiredN = Math.max(60, Math.ceil(gravityForceN * actuatorSafety));
+  const actuatorRecommendedN = pickCommercialNewtons(
+    actuatorRequiredN,
+    COMMERCIAL_LINEAR_ACTUATOR_NEWTONS
+  );
+  // Corrente estimada de pico em 12V DC para atuadores lineares comerciais típicos
+  const estimatedAmps12V =
+    actuatorRecommendedN <= 300
+      ? 2.5
+      : actuatorRecommendedN <= 750
+        ? 3.5
+        : actuatorRecommendedN <= 1500
+          ? 4.5
+          : 6.0;
+
+  return {
+    lidWoodKg,
+    movingHardwareKg,
+    topAppliancesKg,
+    payloadKg,
+    totalMovingMassKg,
+    gravityForceN,
+    strokeMm,
+    gasStrut: {
+      qty: 1,
+      safetyFactor: gasSafety,
+      requiredN: gasRequiredN,
+      recommendedN: gasRecommendedN,
+      recommendedKgf: +(gasRecommendedN / 9.81).toFixed(1)
+    },
+    linearActuator: {
+      qty: 1,
+      safetyFactor: actuatorSafety,
+      requiredN: actuatorRequiredN,
+      recommendedN: actuatorRecommendedN,
+      recommendedKgf: +(actuatorRecommendedN / 9.81).toFixed(1),
+      estimatedAmps12V
+    }
+  };
+}
+
 /**
  * Calcula quais direções estão desobstruídas (vazias) para o deslizamento de uma gaveta ou bandeja corrediça.
  * Se houver outro módulo adjacente na direção correspondente, a direção é marcada como bloqueada.
@@ -366,6 +543,8 @@ export interface InternalBoxItem {
   openShelves?: number;          // Quantidade de prateleiras internas para nicho aberto inferior (0 a 3, padrão 0)
   liftHeightMm?: number;         // Altura de elevação vertical do módulo extensível em mm (limitada à altura heightMm do móvel)
   liftMechanism?: LiftMechanismType; // Tipo estrutural do mecanismo de ferro: 'pantograph' (Tesoura em X) ou 'telescopic' (4 Colunas Guia de Canto)
+  liftActuatorType?: LiftActuatorType; // Acionamento central único: 'gas_strut' (1× Pistão a Gás) ou 'linear_actuator' (1× Atuador Linear Elétrico 12V)
+  liftPayloadKg?: number;        // Carga útil extra sobre a bancada elevatória (kg) para cálculo de força em Newtons (padrão: 5 kg)
   drawerMode?: DrawerMode;       // Alternância entre 'drawer' (gaveteiro alto fechado) ou 'slide_tray' (bandeja corrediça rasa)
   drawerHandle?: boolean;     // Puxador/maçaneta metálica na gaveta ou bandeja corrediça (padrão true, pode ser desativado para abertura por toque/cava)
   bedHandle?: boolean;           // Puxador metálico na longarina móvel da cama para puxar (padrão true, pode ser desativado via checkbox na cama)

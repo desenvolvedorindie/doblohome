@@ -112,3 +112,56 @@ export function normalizeUsinaNode(
     }
   };
 }
+
+/**
+ * Normaliza nós legados de Interruptor 12V e Chave Comutadora AC salvos antes do cálculo automático de amperagem.
+ */
+export function normalizeSwitchNode(
+  node: Node<ElectricalNodeData>
+): Node<ElectricalNodeData> {
+  const d = node.data;
+
+  if (d.catalogId === 'switch_12v') {
+    const needsKind = d.kind !== 'switch';
+    const needsSubtitle = d.subtitle === 'Chave Gangorra c/ LED 20A';
+    if (!needsKind && !needsSubtitle) return node;
+    return {
+      ...node,
+      data: {
+        ...d,
+        kind: 'switch',
+        subtitle: needsSubtitle ? 'Chave Gangorra c/ LED · Auto' : d.subtitle
+      }
+    };
+  }
+
+  if (d.catalogId === 'transfer_switch_ac' || d.kind === 'transfer_switch') {
+    if (d.amps === 40 && d.watts === 0 && d.switchAmps === undefined && !d.isManualSwitchAmps) {
+      return {
+        ...node,
+        data: {
+          ...d,
+          amps: 0
+        }
+      };
+    }
+  }
+
+  if (
+    d.catalogId === 'mc4_splitter' ||
+    d.catalogId === 'mc4_splitter_8' ||
+    d.catalogId?.startsWith('mc4_splitter')
+  ) {
+    if (d.voltage === 44.5) {
+      return {
+        ...node,
+        data: {
+          ...d,
+          voltage: 0
+        }
+      };
+    }
+  }
+
+  return node;
+}

@@ -40,7 +40,8 @@ export const DEFAULT_WATER_TANK_CONFIG: WaterTankConfig = {
   connectionSide: 'center',
   teeOffsetMm: 0,
   lateralTeePosition: 'middle',
-  lateralTeeOffsetMm: 0
+  lateralTeeOffsetMm: 0,
+  outletFaucetSide: 'right'
 };
 
 export const DEFAULT_AWNING_CONFIG: AwningConfig = {

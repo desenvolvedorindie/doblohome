@@ -9,6 +9,18 @@ import {
   getFuseColorSpec,
   suggestBladeFuseAmps
 } from '../../types/electricalPlanar';
+import {
+  computeSwitchOrBreakerCurrent,
+  isBatteryDisconnectNode,
+  isBreakerNode,
+  isSwitchNode,
+  isTransferSwitchNode
+} from './graphHelpers';
+import {
+  suggestBreakerRating,
+  suggestSwitchRating,
+  suggestTransferSwitchRating
+} from './wireSizing';
 
 /**
  * Sincroniza os fusíveis automáticos das Caixas de Fusíveis de acordo com os itens conectados em cada via.
@@ -101,6 +113,179 @@ export function syncFuseBoxNodePorts(
   return anyNodeChanged ? nextNodes : nodes;
 }
 
+/**
+ * Sincroniza automaticamente a amperagem nominal e a corrente medida de
+ * Interruptores 12V, Chaves Gerais DC, Chaves Comutadoras AC e Disjuntores DC/AC
+ * conforme as cargas/fontes conectadas no diagrama.
+ */
+export function syncSwitchAndBreakerNodes(
+  nodes: Node<ElectricalNodeData>[],
+  edges: Edge<ElectricalEdgeData>[]
+): Node<ElectricalNodeData>[] {
+  const nodeMap = new Map<string, Node<ElectricalNodeData>>();
+  nodes.forEach((n) => nodeMap.set(n.id, n));
+
+  let anyNodeChanged = false;
+
+  const nextNodes = nodes.map((node) => {
+    const d = node.data;
+    const isMc4Splitter =
+      d.catalogId === 'mc4_splitter' ||
+      d.catalogId === 'mc4_splitter_8' ||
+      d.catalogId?.startsWith('mc4_splitter');
+    if (isMc4Splitter) {
+      const connected = edges.filter((e) => e.source === node.id || e.target === node.id);
+      const connectedVoltages = connected
+        .map((e) => e.data?.voltage)
+        .filter((v): v is number => typeof v === 'number' && v > 0);
+      const nextVoltage = connectedVoltages.length > 0 ? +connectedVoltages[0].toFixed(1) : 0;
+      if (d.voltage === nextVoltage) return node;
+      anyNodeChanged = true;
+      return {
+        ...node,
+        data: {
+          ...d,
+          voltage: nextVoltage
+        }
+      };
+    }
+
+    const isSwitch = isSwitchNode(d);
+    const isTransfer = isTransferSwitchNode(d);
+    const isBreaker = isBreakerNode(d);
+    if (!isSwitch && !isTransfer && !isBreaker) return node;
+
+    const measuredAmps = computeSwitchOrBreakerCurrent(
+      node,
+      edges,
+      (e) => e.data?.currentAmps || 0,
+      nodeMap
+    );
+
+    // Sincroniza tensão propagada no circuito DC para disjuntores/chaves (ex.: string solar 20.1V ou 19V)
+    const connectedPowerEdges = edges.filter((e) => {
+      if (e.source !== node.id && e.target !== node.id) return false;
+      const pol = e.data?.polarity;
+      return pol !== 'signal' && pol !== 'ac_ground';
+    });
+    const circuitVoltage =
+      connectedPowerEdges.find((e) => typeof e.data?.voltage === 'number' && e.data.voltage > 0)
+        ?.data?.voltage;
+
+    if (isSwitch || isTransfer) {
+      const isManual = Boolean(d.isManualSwitchAmps && d.switchAmps && d.switchAmps > 0);
+      const targetAmps = isManual
+        ? d.switchAmps
+        : measuredAmps > 0
+          ? isTransfer
+            ? suggestTransferSwitchRating(measuredAmps)
+            : suggestSwitchRating(measuredAmps, isBatteryDisconnectNode(d))
+          : undefined;
+
+      let portsChanged = false;
+      const nextPorts = d.ports.map((p) => {
+        if ((isSwitch && p.id === 'led_neg') || p.polarity === 'signal' || p.polarity === 'ac_ground') {
+          return p;
+        }
+        if (p.maxAmps === targetAmps) return p;
+        portsChanged = true;
+        return { ...p, maxAmps: targetAmps };
+      });
+
+      const expectedKind = isSwitch ? 'switch' : d.kind;
+      const expectedSubtitle =
+        isSwitch && d.catalogId === 'switch_12v' && d.subtitle === 'Chave Gangorra c/ LED 20A'
+          ? 'Chave Gangorra c/ LED · Auto'
+          : d.subtitle;
+      if (
+        !portsChanged &&
+        d.measuredAmps === measuredAmps &&
+        d.switchAmps === targetAmps &&
+        Boolean(d.isManualSwitchAmps) === isManual &&
+        d.kind === expectedKind &&
+        d.subtitle === expectedSubtitle
+      ) {
+        return node;
+      }
+
+      anyNodeChanged = true;
+      return {
+        ...node,
+        data: {
+          ...d,
+          kind: expectedKind,
+          subtitle: expectedSubtitle,
+          measuredAmps,
+          switchAmps: targetAmps,
+          isManualSwitchAmps: isManual,
+          ports: portsChanged ? nextPorts : d.ports
+        }
+      };
+    }
+
+    // Disjuntor (DC ou AC)
+    const isAc =
+      d.catalogId === 'breaker_ac' ||
+      d.ports.some((p) => p.polarity === 'ac_phase' || p.polarity === 'ac_neutral');
+    const isManual = Boolean(d.isManualBreaker && d.breakerAmps && d.breakerAmps > 0);
+    const targetAmps = isManual
+      ? d.breakerAmps
+      : measuredAmps > 0
+        ? suggestBreakerRating(measuredAmps, isAc)
+        : undefined;
+    const targetVoltage =
+      !isAc && circuitVoltage && circuitVoltage > 0
+        ? +circuitVoltage.toFixed(1)
+        : isAc && circuitVoltage && circuitVoltage >= 100
+          ? +circuitVoltage.toFixed(1)
+          : d.voltage;
+
+    let portsChanged = false;
+    const nextPorts = d.ports.map((p) => {
+      if (p.maxAmps === targetAmps) return p;
+      portsChanged = true;
+      return { ...p, maxAmps: targetAmps };
+    });
+
+    if (
+      !portsChanged &&
+      d.measuredAmps === measuredAmps &&
+      d.breakerAmps === targetAmps &&
+      Boolean(d.isManualBreaker) === isManual &&
+      d.voltage === targetVoltage
+    ) {
+      return node;
+    }
+
+    anyNodeChanged = true;
+    return {
+      ...node,
+      data: {
+        ...d,
+        voltage: targetVoltage,
+        measuredAmps,
+        breakerAmps: targetAmps,
+        isManualBreaker: isManual,
+        ports: portsChanged ? nextPorts : d.ports
+      }
+    };
+  });
+
+  return anyNodeChanged ? nextNodes : nodes;
+}
+
+/**
+ * Sincroniza todos os nós de proteção e manobra do diagrama
+ * (Caixas de Fusíveis, Chaves/Interruptores, Comutadoras AC e Disjuntores).
+ */
+export function syncElectricalProtectionNodes(
+  nodes: Node<ElectricalNodeData>[],
+  edges: Edge<ElectricalEdgeData>[]
+): Node<ElectricalNodeData>[] {
+  const afterFuses = syncFuseBoxNodePorts(nodes, edges);
+  return syncSwitchAndBreakerNodes(afterFuses, edges);
+}
+
 export interface CableBomItem {
   polarity: ElectricalPortPolarity;
   polarityLabel: string;
@@ -134,6 +319,20 @@ export interface ConnectorBomItem {
   qty: number;
 }
 
+export interface SwitchBreakerBomItem {
+  key: string;
+  kind: 'switch' | 'transfer_switch' | 'breaker';
+  label: string;
+  icon: string;
+  ratedAmps?: number;
+  measuredAmps: number;
+  isManual: boolean;
+  poles?: 1 | 2;
+  voltage: number;
+  isOverloaded: boolean;
+  qty: number;
+}
+
 export interface ElectricalBomSummary {
   cables: CableBomItem[];
   totalCableMeters: number;
@@ -141,6 +340,8 @@ export interface ElectricalBomSummary {
   totalConnectors: number;
   fuses: FuseBomItem[];
   totalFuses: number;
+  switchesAndBreakers: SwitchBreakerBomItem[];
+  totalSwitchesAndBreakers: number;
   equipment: EquipmentBomItem[];
   overloadedEdgesCount: number;
 }
@@ -213,6 +414,12 @@ export function calculateElectricalBom(
   const fuseMap = new Map<number, FuseBomItem>();
   let totalFuses = 0;
 
+  // Chaves, interruptores, comutadoras e disjuntores
+  const switchBreakerMap = new Map<string, SwitchBreakerBomItem>();
+  let totalSwitchesAndBreakers = 0;
+  const nodeMap = new Map<string, Node<ElectricalNodeData>>();
+  nodes.forEach((n) => nodeMap.set(n.id, n));
+
   // Equipamentos instanciados (especialmente proteção e distribuição)
   const equipMap = new Map<string, EquipmentBomItem>();
 
@@ -253,18 +460,92 @@ export function calculateElectricalBom(
       }
     }
 
+    const isSwitch = isSwitchNode(d);
+    const isTransfer = isTransferSwitchNode(d);
+    const isBreaker = isBreakerNode(d);
+
+    let resolvedRatedAmps: number | undefined;
+    if (isSwitch || isTransfer || isBreaker) {
+      const measuredAmps = computeSwitchOrBreakerCurrent(
+        node,
+        edges,
+        (e) => e.data?.currentAmps || 0,
+        nodeMap
+      );
+      let isManual = false;
+      let poles: 1 | 2 | undefined;
+      if (isBreaker) {
+        const isAc =
+          d.catalogId === 'breaker_ac' ||
+          d.ports.some((p) => p.polarity === 'ac_phase' || p.polarity === 'ac_neutral');
+        isManual = Boolean(d.isManualBreaker && d.breakerAmps && d.breakerAmps > 0);
+        resolvedRatedAmps = isManual
+          ? d.breakerAmps
+          : measuredAmps > 0
+            ? suggestBreakerRating(measuredAmps, isAc)
+            : undefined;
+        poles = d.breakerPoles || 2;
+      } else {
+        isManual = Boolean(d.isManualSwitchAmps && d.switchAmps && d.switchAmps > 0);
+        resolvedRatedAmps = isManual
+          ? d.switchAmps
+          : measuredAmps > 0
+            ? isTransfer
+              ? suggestTransferSwitchRating(measuredAmps)
+              : suggestSwitchRating(measuredAmps, isBatteryDisconnectNode(d))
+            : undefined;
+      }
+
+      const isOverloaded = Boolean(
+        resolvedRatedAmps && resolvedRatedAmps > 0 && measuredAmps > resolvedRatedAmps
+      );
+      const sbKind: SwitchBreakerBomItem['kind'] = isBreaker
+        ? 'breaker'
+        : isTransfer
+          ? 'transfer_switch'
+          : 'switch';
+      const sbKey = `${d.catalogId}_${d.label}_${resolvedRatedAmps ?? 'auto'}_${poles ?? ''}_${isManual ? 'm' : 'a'}`;
+      totalSwitchesAndBreakers++;
+      const existingSb = switchBreakerMap.get(sbKey);
+      if (existingSb) {
+        existingSb.qty += 1;
+        existingSb.measuredAmps = Math.max(existingSb.measuredAmps, measuredAmps);
+        existingSb.isOverloaded = existingSb.isOverloaded || isOverloaded;
+      } else {
+        switchBreakerMap.set(sbKey, {
+          key: sbKey,
+          kind: sbKind,
+          label: d.label,
+          icon: d.icon,
+          ratedAmps: resolvedRatedAmps,
+          measuredAmps,
+          isManual,
+          poles,
+          voltage: d.voltage,
+          isOverloaded,
+          qty: 1
+        });
+      }
+    }
+
     const detail =
       d.kind === 'fuse_box'
         ? `${d.fuseWayCount || 12} Vias`
         : d.kind === 'busbar'
           ? `${d.busbarTermCount || 8} Terminais`
-          : d.kind === 'breaker'
-            ? `${d.breakerAmps || 60}A (${d.breakerPoles || 2}P)`
-            : d.kind === 'connector'
-              ? CONNECTOR_META[d.connectorType || 'anderson']?.shortLabel || 'Conector'
-              : d.watts > 0
-                ? `${d.watts}W @ ${d.voltage}V`
-                : `${d.voltage}V`;
+          : isBreaker
+            ? resolvedRatedAmps
+              ? `${resolvedRatedAmps}A (${d.breakerPoles || 2}P)`
+              : `Auto (${d.breakerPoles || 2}P)`
+            : isSwitch || isTransfer
+              ? resolvedRatedAmps
+                ? `${resolvedRatedAmps}A @ ${d.voltage}V`
+                : `${d.voltage}V · Auto`
+              : d.kind === 'connector'
+                ? CONNECTOR_META[d.connectorType || 'anderson']?.shortLabel || 'Conector'
+                : d.watts > 0
+                  ? `${d.watts}W @ ${d.voltage}V`
+                  : `${d.voltage}V`;
 
     const eqKey = `${d.catalogId}_${detail}`;
     const existingEq = equipMap.get(eqKey);
@@ -290,6 +571,10 @@ export function calculateElectricalBom(
     totalConnectors,
     fuses: Array.from(fuseMap.values()).sort((a, b) => a.amps - b.amps),
     totalFuses,
+    switchesAndBreakers: Array.from(switchBreakerMap.values()).sort(
+      (a, b) => (b.ratedAmps || 0) - (a.ratedAmps || 0) || a.label.localeCompare(b.label)
+    ),
+    totalSwitchesAndBreakers,
     equipment: Array.from(equipMap.values()),
     overloadedEdgesCount
   };

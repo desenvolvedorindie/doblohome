@@ -25,6 +25,26 @@ export const STANDARD_PROTECTION_RATINGS = [
   5, 10, 15, 20, 25, 30, 35, 40, 50, 60, 70, 80, 100, 125, 150, 200, 250, 300
 ];
 
+/** Amperagens comerciais de interruptores / chaves gangorra / chaves DC (A) */
+export const STANDARD_DC_SWITCH_RATINGS = [
+  5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 125, 150, 200, 250, 300
+];
+
+/** Amperagens comerciais de chaves gerais / seccionadoras de bateria DC (A) */
+export const STANDARD_BATTERY_SWITCH_RATINGS = [
+  50, 100, 150, 200, 250, 300
+];
+
+/** Amperagens comerciais de chaves comutadoras / seletoras AC (IEC/DIN) */
+export const STANDARD_TRANSFER_SWITCH_RATINGS = [
+  16, 20, 25, 32, 40, 63, 80, 100, 125
+];
+
+/** Amperagens comerciais de disjuntores DIN AC (A) */
+export const STANDARD_AC_BREAKER_RATINGS = [
+  6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125
+];
+
 const COPPER_RESISTIVITY = 0.0172; // Ohm * mm² / m
 
 export function getWireMaxAmps(gaugeMm2: number): number {
@@ -36,13 +56,45 @@ export function getWireMaxAmps(gaugeMm2: number): number {
   return closest.maxAmps;
 }
 
-export function suggestProtectionRating(currentAmps: number): number {
-  if (currentAmps <= 0) return 5;
-  const target = currentAmps * 1.25;
-  for (const rating of STANDARD_PROTECTION_RATINGS) {
+function pickCommercialRating(currentAmps: number, ratings: number[], safetyFactor = 1.25): number {
+  if (currentAmps <= 0) return ratings[0];
+  const target = currentAmps * safetyFactor;
+  for (const rating of ratings) {
     if (rating >= target) return rating;
   }
-  return STANDARD_PROTECTION_RATINGS[STANDARD_PROTECTION_RATINGS.length - 1];
+  return ratings[ratings.length - 1];
+}
+
+export function suggestProtectionRating(currentAmps: number): number {
+  return pickCommercialRating(currentAmps, STANDARD_PROTECTION_RATINGS, 1.25);
+}
+
+/**
+ * Sugere a amperagem comercial de interruptor / chave DC com margem de segurança de 25%.
+ */
+export function suggestSwitchRating(
+  currentAmps: number,
+  isBatteryDisconnect = false
+): number {
+  const table = isBatteryDisconnect
+    ? STANDARD_BATTERY_SWITCH_RATINGS
+    : STANDARD_DC_SWITCH_RATINGS;
+  return pickCommercialRating(currentAmps, table, 1.25);
+}
+
+/**
+ * Sugere a amperagem comercial de chave comutadora / seletora AC (16A–125A) com folga de 25%.
+ */
+export function suggestTransferSwitchRating(currentAmps: number): number {
+  return pickCommercialRating(currentAmps, STANDARD_TRANSFER_SWITCH_RATINGS, 1.25);
+}
+
+/**
+ * Sugere a amperagem comercial de disjuntor (AC DIN ou DC) com folga de segurança de 25%.
+ */
+export function suggestBreakerRating(currentAmps: number, isAc: boolean): number {
+  const table = isAc ? STANDARD_AC_BREAKER_RATINGS : STANDARD_PROTECTION_RATINGS;
+  return pickCommercialRating(currentAmps, table, 1.25);
 }
 
 export interface WireCalculationInput {
@@ -127,7 +179,7 @@ export function calculateWireSpecs(input: WireCalculationInput): WireCalculation
     warnings.push(`Carga (${amps.toFixed(1)}A) excede fusível de ${input.connectedFuseAmps}A`);
   }
   if (input.connectedMaxAmps !== undefined && amps > input.connectedMaxAmps) {
-    warnings.push(`Corrente (${amps.toFixed(1)}A) excede capacidade da porta/disjuntor (${input.connectedMaxAmps}A)`);
+    warnings.push(`Corrente (${amps.toFixed(1)}A) excede capacidade da porta/chave/disjuntor (${input.connectedMaxAmps}A)`);
   }
 
   return {

@@ -8,6 +8,7 @@ import {
   HumanFigureGender,
   HumanFigureItem,
   DEFAULT_HUMAN_FIGURES,
+  estimateHumanFigureWeightKg,
   SavedConfig
 } from '../../types';
 import { CollisionSummary } from '../../three/CollisionChecker';
@@ -132,10 +133,12 @@ export function useViewAndInspectionActions(
       else if (!existingTypes.includes('child')) nextType = 'child';
       else nextType = 'man';
     }
+    const nextHeight = DEFAULT_HEIGHTS_BY_TYPE[nextType];
     const newFig: HumanFigureItem = {
       id: `fig-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       type: nextType,
-      heightM: DEFAULT_HEIGHTS_BY_TYPE[nextType],
+      heightM: nextHeight,
+      weightKg: estimateHumanFigureWeightKg({ type: nextType, heightM: nextHeight }),
       label: DEFAULT_LABELS_BY_TYPE[nextType]
     };
     const nextList = [...humanFigures, newFig];
@@ -160,6 +163,9 @@ export function useViewAndInspectionActions(
       if (updates.type && !updates.heightM && updates.type !== f.type) {
         updated.heightM = DEFAULT_HEIGHTS_BY_TYPE[updates.type];
         updated.label = DEFAULT_LABELS_BY_TYPE[updates.type];
+        if (updates.weightKg === undefined) {
+          updated.weightKg = estimateHumanFigureWeightKg({ type: updates.type, heightM: updated.heightM });
+        }
       }
       return updated;
     });

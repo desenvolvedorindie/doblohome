@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useProject } from '../../context/ProjectContext';
 import { ProjectMetadata } from '../../types/project';
 import {
@@ -9,6 +9,8 @@ import {
   Trash2Icon,
   ClockIcon,
   PlusIcon,
+  DownloadIcon,
+  UploadIcon,
 } from '../layout/IdeIcons';
 
 interface ProjectListModalProps {
@@ -28,11 +30,47 @@ export const ProjectListModal: React.FC<ProjectListModalProps> = ({
     openProject,
     deleteProject,
     duplicateProject,
+    exportProject,
+    importProject,
   } = useProject();
   const [search, setSearch] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [transferFeedback, setTransferFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setTransferFeedback(null);
+    try {
+      await importProject(file);
+      onClose();
+    } catch (err: any) {
+      setTransferFeedback({
+        type: 'err',
+        text: err?.message || 'Não foi possível importar o arquivo JSON.'
+      });
+    }
+  };
+
+  const handleExport = async (proj: ProjectMetadata) => {
+    setTransferFeedback(null);
+    try {
+      await exportProject(proj.id);
+      setTransferFeedback({
+        type: 'ok',
+        text: `Projeto "${proj.name}" exportado em JSON com sucesso.`
+      });
+    } catch (err: any) {
+      setTransferFeedback({
+        type: 'err',
+        text: err?.message || 'Erro ao exportar projeto.'
+      });
+    }
+  };
 
   const filtered = projectList.filter((p) =>
     p.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -91,6 +129,22 @@ export const ProjectListModal: React.FC<ProjectListModalProps> = ({
               <SearchIcon size={15} />
             </div>
           </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,.doblo.json,application/json"
+            style={{ display: 'none' }}
+            onChange={handleImportFile}
+          />
+          <button
+            type="button"
+            className="welcome-btn welcome-btn-secondary"
+            style={{ height: 36, padding: '0 12px', fontSize: 13 }}
+            title="Importar projeto de arquivo JSON (.doblo.json)"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <UploadIcon size={14} /> Importar
+          </button>
           <button
             type="button"
             className="welcome-btn welcome-btn-primary"
@@ -103,6 +157,29 @@ export const ProjectListModal: React.FC<ProjectListModalProps> = ({
             <PlusIcon size={14} /> Novo
           </button>
         </div>
+
+        {transferFeedback && (
+          <div
+            style={{
+              margin: '10px 16px 0',
+              padding: '8px 12px',
+              borderRadius: 6,
+              fontSize: 12,
+              fontWeight: 600,
+              background:
+                transferFeedback.type === 'err'
+                  ? 'rgba(239, 68, 68, 0.16)'
+                  : 'rgba(16, 185, 129, 0.16)',
+              border:
+                transferFeedback.type === 'err'
+                  ? '1px solid rgba(239, 68, 68, 0.45)'
+                  : '1px solid rgba(16, 185, 129, 0.45)',
+              color: transferFeedback.type === 'err' ? '#fca5a5' : '#6ee7b7'
+            }}
+          >
+            {transferFeedback.text}
+          </div>
+        )}
 
         <div style={{ padding: 16, overflowY: 'auto', flex: 1 }}>
           {filtered.length === 0 ? (
@@ -159,6 +236,15 @@ export const ProjectListModal: React.FC<ProjectListModalProps> = ({
                     </div>
 
                     <div className="welcome-project-actions" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="welcome-action-icon-btn"
+                        title="Exportar projeto em JSON"
+                        onClick={() => handleExport(proj)}
+                      >
+                        <DownloadIcon size={14} />
+                      </button>
+
                       <button
                         type="button"
                         className="welcome-action-icon-btn"

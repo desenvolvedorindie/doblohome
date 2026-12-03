@@ -62,7 +62,8 @@ export class PowerStorageBuilder {
     lateralTeeOffsetMm: number = 0,
     subchassisWidthInput?: number,
     subchassisLengthInput?: number,
-    cargoBoxWidthM?: number
+    cargoBoxWidthM?: number,
+    outletFaucetSide: 'left' | 'right' | 'both' | 'none' = 'right'
   ) {
     return WaterTankPipesBuilder.buildWaterTankPipes(
       targetGroup,
@@ -82,7 +83,8 @@ export class PowerStorageBuilder {
       lateralTeeOffsetMm,
       subchassisWidthInput,
       subchassisLengthInput,
-      cargoBoxWidthM
+      cargoBoxWidthM,
+      outletFaucetSide
     );
   }
 }

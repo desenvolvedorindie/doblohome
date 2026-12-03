@@ -20,6 +20,7 @@ import {
   CargoBoxConfig,
   CargoBoxPreset,
   CargoBoxItem,
+  CabinCargoItem,
   WaterTankConfig,
   AwningConfig,
   SolarPanelPreset,
@@ -55,6 +56,7 @@ export type ActiveModalId =
   | 'panel-presets'
   | 'cargo-presets'
   | 'cargo-items'
+  | 'cabin-items'
   | 'fridge-presets'
   | 'portapotti-presets'
   | 'stove-presets'
@@ -86,6 +88,8 @@ export interface SolarContextType {
 
   // Baú de Teto Motobul Off Road & Basculamento
   cargoBox: CargoBoxConfig;
+  // Itens e Carga no Interior da Doblò (Corredor Central / Cabine — ex: Moto Pop 100)
+  cabinCargoItems: CabinCargoItem[];
 
   // Caixa d'Água Lateral (2× Canos PVC 200mm — 1 de cada lado)
   waterTank: WaterTankConfig;
@@ -238,6 +242,10 @@ export interface SolarContextType {
   updateCargoBoxItem: (id: string, updates: Partial<CargoBoxItem>) => void;
   removeCargoBoxItem: (id: string) => void;
   clearCargoBoxItems: () => void;
+  addCabinCargoItem: (item: Omit<CabinCargoItem, 'id'>) => void;
+  updateCabinCargoItem: (id: string, updates: Partial<CabinCargoItem>) => void;
+  removeCabinCargoItem: (id: string) => void;
+  clearCabinCargoItems: () => void;
   setTiltAngle: (angle: number) => void;
   setBoxLidAngle: (angle: number) => void;
   tiltSolarRack: () => void;
@@ -258,6 +266,7 @@ export interface SolarContextType {
   setWaterTankTeeOffset: (offsetMm: number) => void;
   setWaterTankLateralTeePosition: (position: 'front' | 'middle' | 'rear') => void;
   setWaterTankLateralTeeOffset: (offsetMm: number) => void;
+  setWaterTankOutletFaucetSide: (side: 'left' | 'right' | 'both' | 'none') => void;
 
   // Ações do Carregador Inteligente DC-DC B2B1230
   setB2BEnabled: (enabled: boolean) => void;

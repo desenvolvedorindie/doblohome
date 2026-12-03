@@ -147,6 +147,76 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
         )}
       </div>
 
+      {/* Lista de Chaves, Interruptores & Disjuntores */}
+      {bom.switchesAndBreakers.length > 0 && (
+        <div
+          style={{
+            background: 'rgba(15, 23, 42, 0.7)',
+            border: '1px solid rgba(56, 189, 248, 0.25)',
+            borderRadius: '8px',
+            padding: '9px'
+          }}
+        >
+          <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', marginBottom: '6px' }}>
+            🔘 Chaves, Interruptores &amp; Disjuntores ({bom.totalSwitchesAndBreakers} un)
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            {bom.switchesAndBreakers.map((sb) => (
+              <div
+                key={sb.key}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '5px 7px',
+                  borderRadius: '6px',
+                  background: sb.isOverloaded
+                    ? 'rgba(127, 29, 29, 0.35)'
+                    : 'rgba(2, 6, 23, 0.45)',
+                  border: sb.isOverloaded
+                    ? '1px solid rgba(239, 68, 68, 0.55)'
+                    : '1px solid rgba(148, 163, 184, 0.14)',
+                  fontSize: '10.5px',
+                  gap: '6px'
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: `${Math.round(12 * iconScale)}px` }}>{sb.icon}</span>
+                    <span style={{ fontWeight: 700, color: '#f1f5f9' }}>{sb.label}</span>
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '9.5px',
+                      color: sb.isOverloaded ? '#fca5a5' : '#94a3b8',
+                      fontFamily: 'var(--font-mono)',
+                      marginTop: '1px'
+                    }}
+                  >
+                    {sb.ratedAmps ? `${sb.ratedAmps}A` : 'Auto'}
+                    {sb.poles ? ` · ${sb.poles}P` : ''}
+                    {' · '}
+                    {sb.isManual ? 'Manual' : '⚡ Auto'}
+                    {sb.measuredAmps > 0 ? ` · carga ${sb.measuredAmps}A` : ' · sem carga'}
+                    {sb.isOverloaded ? ' · ⚠️ Sobrecarga' : ''}
+                  </div>
+                </div>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontWeight: 800,
+                    color: sb.isOverloaded ? '#f87171' : '#38bdf8',
+                    flexShrink: 0
+                  }}
+                >
+                  ×{sb.qty}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Lista de Fusíveis */}
       <div
         style={{

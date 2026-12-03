@@ -8,6 +8,26 @@ export const DOBLO_PROJECT_DATA_PREFIX = 'doblo_project_data_';
 export const DOBLO_ACTIVE_PROJECT_ID_KEY = 'doblo_active_project_id';
 export const DOBLO_RECENT_PROJECTS_KEY = 'doblo_recent_projects';
 
+const EXTRA_WORKSPACE_KEYS = {
+  electricalDiagram: 'doblo_electrical_planar_v1',
+  electricalCustomTemplates: 'doblo_electrical_custom_templates_v1',
+  hydraulicDiagram: 'doblo_hydraulic_planar_v1',
+  hydraulicCustomTemplates: 'doblo_hydraulic_custom_templates_v1',
+  appliances: 'doblo_solar_loads',
+} as const;
+
+const PRESET_STORAGE_KEYS = [
+  'doblo_solar_panel_presets',
+  'doblo_cargo_box_presets',
+  'doblo_fridge_presets',
+  'doblo_porta_potti_presets',
+  'doblo_stove_presets',
+  'doblo_sink_presets',
+  'doblo_battery_presets',
+  'doblo_mppt_presets',
+  'doblo_b2b_presets',
+] as const;
+
 export class ProjectManager {
   /**
    * Retorna a lista de todos os projetos cadastrados
@@ -263,7 +283,7 @@ export class ProjectManager {
   }
 
   /**
-   * Exporta um projeto para string JSON
+   * Exporta um projeto completo para string JSON (3D, módulos, grid, elétrica 2D, hidráulica 2D, cargas e presets)
    */
   static async exportProjectJson(id: string): Promise<string> {
     const list = await this.getProjectsList();
@@ -274,45 +294,168 @@ export class ProjectManager {
       throw new Error('Projeto não encontrado para exportação.');
     }
 
-    const payload: Project = { ...meta, data };
+    const activeId = await this.getActiveProjectId();
+    const isActive = activeId === id;
+
+    // Se for o projeto ativo, incorpora os estados mais recentes de elétrica 2D, hidráulica 2D, cargas e presets
+    const enrichedData: ProjectData = { ...data };
+
+    const readIfMissingOrActive = async <T>(key: string, currentVal: T | undefined): Promise<T | undefined> => {
+      if (isActive || currentVal === undefined) {
+        const fromDb = await dbGet<T>(key);
+        if (fromDb !== null && fromDb !== undefined) return fromDb;
+      }
+      return currentVal;
+    };
+
+    const electricalDiagram = await readIfMissingOrActive(
+      EXTRA_WORKSPACE_KEYS.electricalDiagram,
+      data.electricalDiagram
+    );
+    if (electricalDiagram !== undefined) enrichedData.electricalDiagram = electricalDiagram;
+
+    const electricalCustomTemplates = await readIfMissingOrActive<unknown[]>(
+      EXTRA_WORKSPACE_KEYS.electricalCustomTemplates,
+      data.electricalCustomTemplates
+    );
+    if (Array.isArray(electricalCustomTemplates) && electricalCustomTemplates.length > 0) {
+      enrichedData.electricalCustomTemplates = electricalCustomTemplates;
+    }
+
+    const hydraulicDiagram = await readIfMissingOrActive(
+      EXTRA_WORKSPACE_KEYS.hydraulicDiagram,
+      data.hydraulicDiagram
+    );
+    if (hydraulicDiagram !== undefined) enrichedData.hydraulicDiagram = hydraulicDiagram;
+
+    const hydraulicCustomTemplates = await readIfMissingOrActive<unknown[]>(
+      EXTRA_WORKSPACE_KEYS.hydraulicCustomTemplates,
+      data.hydraulicCustomTemplates
+    );
+    if (Array.isArray(hydraulicCustomTemplates) && hydraulicCustomTemplates.length > 0) {
+      enrichedData.hydraulicCustomTemplates = hydraulicCustomTemplates;
+    }
+
+    const appliances = await readIfMissingOrActive<unknown[]>(
+      EXTRA_WORKSPACE_KEYS.appliances,
+      data.appliances
+    );
+    if (Array.isArray(appliances)) {
+      enrichedData.appliances = appliances;
+    }
+
+    const customPresets: Record<string, unknown> = { ...(data.customPresets || {}) };
+    for (const presetKey of PRESET_STORAGE_KEYS) {
+      const val = await dbGet<unknown>(presetKey);
+      if (val !== null && val !== undefined) {
+        customPresets[presetKey] = val;
+      }
+    }
+    if (Object.keys(customPresets).length > 0) {
+      enrichedData.customPresets = customPresets;
+    }
+
+    const payload: Project = {
+      exportVersion: 2,
+      exportedAt: new Date().toISOString(),
+      app: 'DoblóHome Studio',
+      ...meta,
+      modulesCount: Array.isArray(enrichedData.internalBoxes) ? enrichedData.internalBoxes.length : meta.modulesCount,
+      panelsCount:
+        (enrichedData.config?.level1?.panels || 0) +
+        (enrichedData.config?.level2?.panels || 0),
+      data: enrichedData,
+    };
     return JSON.stringify(payload, null, 2);
   }
 
   /**
-   * Importa um projeto a partir de JSON
+   * Importa um projeto completo a partir de JSON (restaurando 3D, módulos, elétrica 2D, hidráulica 2D, cargas e presets)
    */
   static async importProjectJson(jsonStr: string): Promise<Project> {
-    const parsed = JSON.parse(jsonStr);
-    if (!parsed || !parsed.name || !parsed.data) {
-      throw new Error('Arquivo JSON inválido. Formato de projeto não reconhecido.');
+    let parsed: any;
+    try {
+      parsed = JSON.parse(jsonStr);
+    } catch {
+      throw new Error('Arquivo JSON corrompido ou com sintaxe inválida.');
     }
+
+    if (!parsed || typeof parsed !== 'object' || !parsed.name || !parsed.data || typeof parsed.data !== 'object') {
+      throw new Error('Arquivo JSON inválido. Formato de projeto DoblóHome não reconhecido.');
+    }
+
+    const importedData: ProjectData = {
+      config: parsed.data.config || getDefaultProjectConfig(),
+      internalBoxes: Array.isArray(parsed.data.internalBoxes) ? parsed.data.internalBoxes : [],
+      internalGrid: parsed.data.internalGrid || JSON.parse(JSON.stringify(DEFAULT_INTERNAL_GRID)),
+      partsFilter: parsed.data.partsFilter || 'all',
+      ...(parsed.data.electricalDiagram !== undefined ? { electricalDiagram: parsed.data.electricalDiagram } : {}),
+      ...(Array.isArray(parsed.data.electricalCustomTemplates) ? { electricalCustomTemplates: parsed.data.electricalCustomTemplates } : {}),
+      ...(parsed.data.hydraulicDiagram !== undefined ? { hydraulicDiagram: parsed.data.hydraulicDiagram } : {}),
+      ...(Array.isArray(parsed.data.hydraulicCustomTemplates) ? { hydraulicCustomTemplates: parsed.data.hydraulicCustomTemplates } : {}),
+      ...(Array.isArray(parsed.data.appliances) ? { appliances: parsed.data.appliances } : {}),
+      ...(parsed.data.customPresets && typeof parsed.data.customPresets === 'object' ? { customPresets: parsed.data.customPresets } : {}),
+    };
 
     const newId = `proj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const now = new Date().toISOString();
 
     const metadata: ProjectMetadata = {
       id: newId,
-      name: parsed.name,
-      description: parsed.description || 'Projeto importado',
+      name: String(parsed.name).trim() || 'Projeto Importado',
+      description: parsed.description || 'Projeto importado de arquivo JSON',
       createdAt: now,
       updatedAt: now,
       templateId: parsed.templateId || 'imported',
-      modulesCount: Array.isArray(parsed.data?.internalBoxes)
-        ? parsed.data.internalBoxes.length
-        : 0,
+      modulesCount: importedData.internalBoxes.length,
       panelsCount:
-        (parsed.data?.config?.level1?.panels || 0) +
-        (parsed.data?.config?.level2?.panels || 0),
+        (importedData.config?.level1?.panels || 0) +
+        (importedData.config?.level2?.panels || 0),
     };
 
     const list = await this.getProjectsList();
     list.unshift(metadata);
     await this.saveProjectsList(list);
-    await dbSet(`${DOBLO_PROJECT_DATA_PREFIX}${newId}`, parsed.data);
+    await dbSet(`${DOBLO_PROJECT_DATA_PREFIX}${newId}`, importedData);
+
+    // Restaura diagramas 2D (Elétrica / Hidráulica), lista de cargas e presets customizados se presentes no JSON
+    if (importedData.electricalDiagram !== undefined) {
+      await dbSet(EXTRA_WORKSPACE_KEYS.electricalDiagram, importedData.electricalDiagram);
+    }
+    if (Array.isArray(importedData.electricalCustomTemplates)) {
+      await dbSet(EXTRA_WORKSPACE_KEYS.electricalCustomTemplates, importedData.electricalCustomTemplates);
+    }
+    if (importedData.hydraulicDiagram !== undefined) {
+      await dbSet(EXTRA_WORKSPACE_KEYS.hydraulicDiagram, importedData.hydraulicDiagram);
+    }
+    if (Array.isArray(importedData.hydraulicCustomTemplates)) {
+      await dbSet(EXTRA_WORKSPACE_KEYS.hydraulicCustomTemplates, importedData.hydraulicCustomTemplates);
+    }
+    if (Array.isArray(importedData.appliances)) {
+      await dbSet(EXTRA_WORKSPACE_KEYS.appliances, importedData.appliances);
+    }
+    if (importedData.customPresets && typeof importedData.customPresets === 'object') {
+      for (const presetKey of PRESET_STORAGE_KEYS) {
+        const val = importedData.customPresets[presetKey];
+        if (val !== undefined && val !== null) {
+          await dbSet(presetKey, val);
+          if (typeof window !== 'undefined' && window.localStorage) {
+            try {
+              window.localStorage.setItem(presetKey, JSON.stringify(val));
+            } catch {}
+          }
+        }
+      }
+    }
+
     await this.addRecentProjectId(newId);
     await this.setActiveProjectId(newId);
 
-    return { ...metadata, data: parsed.data };
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('doblo-project-imported', { detail: { projectId: newId } }));
+    }
+
+    return { ...metadata, data: importedData };
   }
 
   /**

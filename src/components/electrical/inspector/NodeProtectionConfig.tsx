@@ -12,7 +12,21 @@ import {
   getFuseColorSpec,
   suggestBladeFuseAmps
 } from '../../../types/electricalPlanar';
-import { STANDARD_PROTECTION_RATINGS } from '../../../utils/electricalCalculations';
+import {
+  STANDARD_AC_BREAKER_RATINGS,
+  STANDARD_BATTERY_SWITCH_RATINGS,
+  STANDARD_DC_SWITCH_RATINGS,
+  STANDARD_PROTECTION_RATINGS,
+  STANDARD_TRANSFER_SWITCH_RATINGS,
+  computeSwitchOrBreakerCurrent,
+  isBatteryDisconnectNode,
+  isBreakerNode,
+  isSwitchNode,
+  isTransferSwitchNode,
+  suggestBreakerRating,
+  suggestSwitchRating,
+  suggestTransferSwitchRating
+} from '../../../utils/electricalCalculations';
 import { ConnectorIllustration } from '../schematic/ConnectorIllustration';
 
 interface NodeProtectionConfigProps {
@@ -29,6 +43,58 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
   edges,
   onUpdateNodeData
 }) => {
+  const isSwitch = isSwitchNode(selectedNode.data);
+  const isTransfer = isTransferSwitchNode(selectedNode.data);
+  const isBreaker = isBreakerNode(selectedNode.data);
+  const isBatteryDisconnect = isBatteryDisconnectNode(selectedNode.data);
+  const isAcBreaker =
+    isBreaker &&
+    (selectedNode.data.catalogId === 'breaker_ac' ||
+      selectedNode.data.ports.some(
+        (p) => p.polarity === 'ac_phase' || p.polarity === 'ac_neutral'
+      ));
+
+  const circuitAmps =
+    isSwitch || isTransfer || isBreaker
+      ? computeSwitchOrBreakerCurrent(
+          selectedNode,
+          edges,
+          (e) => e.data?.currentAmps || 0
+        )
+      : 0;
+
+  const suggestedSwitchAmps = isTransfer
+    ? suggestTransferSwitchRating(circuitAmps)
+    : suggestSwitchRating(circuitAmps, isBatteryDisconnect);
+  const switchRatingOptions = isTransfer
+    ? STANDARD_TRANSFER_SWITCH_RATINGS
+    : isBatteryDisconnect
+      ? STANDARD_BATTERY_SWITCH_RATINGS
+      : STANDARD_DC_SWITCH_RATINGS;
+  const activeSwitchAmps =
+    selectedNode.data.isManualSwitchAmps && selectedNode.data.switchAmps
+      ? selectedNode.data.switchAmps
+      : circuitAmps > 0
+        ? suggestedSwitchAmps
+        : undefined;
+  const isSwitchOverloaded = Boolean(
+    activeSwitchAmps && activeSwitchAmps > 0 && circuitAmps > activeSwitchAmps
+  );
+
+  const suggestedBreakerAmps = suggestBreakerRating(circuitAmps, isAcBreaker);
+  const breakerRatingOptions = isAcBreaker
+    ? STANDARD_AC_BREAKER_RATINGS
+    : STANDARD_PROTECTION_RATINGS;
+  const activeBreakerAmps =
+    selectedNode.data.isManualBreaker && selectedNode.data.breakerAmps
+      ? selectedNode.data.breakerAmps
+      : circuitAmps > 0
+        ? suggestedBreakerAmps
+        : undefined;
+  const isBreakerOverloaded = Boolean(
+    activeBreakerAmps && activeBreakerAmps > 0 && circuitAmps > activeBreakerAmps
+  );
+
   return (
     <>
       {/* Config específica: Tomada Externa AC (127V / 220V) */}
@@ -216,13 +282,178 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
         </div>
       )}
 
+      {/* Config específica: Interruptor 12V, Chave Geral DC e Chave Comutadora AC */}
+      {(isSwitch || isTransfer) && (
+        <div
+          style={{
+            padding: '8px',
+            borderRadius: '6px',
+            background: 'rgba(2, 6, 23, 0.5)',
+            border: isSwitchOverloaded
+              ? '1px solid rgba(239, 68, 68, 0.65)'
+              : '1px solid rgba(56, 189, 248, 0.35)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px'
+          }}
+        >
+          <div style={{ fontSize: '10px', fontWeight: 800, color: isSwitchOverloaded ? '#f87171' : '#38bdf8' }}>
+            {isTransfer
+              ? '🎛️ Dimensionamento da Chave Comutadora AC'
+              : isBatteryDisconnect
+                ? '🔑 Dimensionamento da Chave Geral DC'
+                : '🔘 Dimensionamento do Interruptor / Chave'}
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '5px',
+              background: 'rgba(15, 23, 42, 0.7)',
+              padding: '6px',
+              borderRadius: '5px',
+              fontSize: '9.5px'
+            }}
+          >
+            <div>
+              <div style={{ color: '#94a3b8' }}>Corrente no Circuito</div>
+              <div
+                style={{
+                  fontWeight: 800,
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '11.5px',
+                  color: circuitAmps > 0 ? '#f8fafc' : '#64748b'
+                }}
+              >
+                {circuitAmps > 0 ? `${circuitAmps} A` : 'Sem carga'}
+              </div>
+            </div>
+            <div>
+              <div style={{ color: '#94a3b8' }}>Sugerido (+25%)</div>
+              <div
+                style={{
+                  fontWeight: 800,
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '11.5px',
+                  color: circuitAmps > 0 ? '#34d399' : '#64748b'
+                }}
+              >
+                {circuitAmps > 0 ? `${suggestedSwitchAmps} A` : '—'}
+              </div>
+            </div>
+          </div>
+
+          <label style={{ fontSize: '9.5px', color: '#94a3b8' }}>
+            Amperagem da Chave (A)
+            <select
+              value={
+                selectedNode.data.isManualSwitchAmps && selectedNode.data.switchAmps
+                  ? String(selectedNode.data.switchAmps)
+                  : 'auto'
+              }
+              onChange={(e) => {
+                const raw = e.target.value;
+                if (raw === 'auto') {
+                  const autoAmps = circuitAmps > 0 ? suggestedSwitchAmps : undefined;
+                  onUpdateNodeData(selectedNode.id, (prev) => ({
+                    ...prev,
+                    switchAmps: autoAmps,
+                    isManualSwitchAmps: false,
+                    measuredAmps: circuitAmps,
+                    ports: prev.ports.map((p) =>
+                      (isSwitch && p.id === 'led_neg') || p.polarity === 'signal' || p.polarity === 'ac_ground'
+                        ? p
+                        : { ...p, maxAmps: autoAmps }
+                    )
+                  }));
+                  return;
+                }
+                const amps = parseInt(raw, 10) || 20;
+                onUpdateNodeData(selectedNode.id, (prev) => ({
+                  ...prev,
+                  switchAmps: amps,
+                  isManualSwitchAmps: true,
+                  measuredAmps: circuitAmps,
+                  ports: prev.ports.map((p) =>
+                    (isSwitch && p.id === 'led_neg') || p.polarity === 'signal' || p.polarity === 'ac_ground'
+                      ? p
+                      : { ...p, maxAmps: amps }
+                  )
+                }));
+              }}
+              style={{
+                width: '100%',
+                marginTop: '3px',
+                padding: '5px 6px',
+                borderRadius: '5px',
+                background: 'rgba(15, 23, 42, 0.9)',
+                border: '1px solid rgba(148, 163, 184, 0.25)',
+                color: '#fff',
+                fontSize: '11px'
+              }}
+            >
+              <option value="auto">
+                ⚡ Auto ({circuitAmps > 0 ? `${suggestedSwitchAmps}A` : 'Pela Carga'})
+              </option>
+              {switchRatingOptions.map((r) => (
+                <option key={r} value={String(r)}>
+                  {r}A (Manual)
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {isSwitchOverloaded && (
+            <div
+              style={{
+                padding: '5px 6px',
+                borderRadius: '4px',
+                background: 'rgba(239, 68, 68, 0.2)',
+                border: '1px solid rgba(239, 68, 68, 0.55)',
+                color: '#fecaca',
+                fontSize: '9.5px',
+                fontWeight: 700
+              }}
+            >
+              ⚠️ Sobrecarga! O circuito exige {circuitAmps}A, acima da chave manual de {activeSwitchAmps}A (use {suggestedSwitchAmps}A+).
+            </div>
+          )}
+
+          {isSwitch && !isBatteryDisconnect && circuitAmps > 24 && (
+            <div
+              style={{
+                padding: '5px 6px',
+                borderRadius: '4px',
+                background: 'rgba(245, 158, 11, 0.14)',
+                border: '1px solid rgba(245, 158, 11, 0.45)',
+                color: '#fde68a',
+                fontSize: '9px',
+                lineHeight: 1.35
+              }}
+            >
+              💡 Corrente acima de 24A ({suggestedSwitchAmps}A sugerido): prefira relé automotivo ou Chave Geral / Seccionadora DC em vez de botão gangorra comum.
+            </div>
+          )}
+
+          <div style={{ fontSize: '8.5px', color: '#94a3b8', lineHeight: 1.35 }}>
+            {isTransfer
+              ? 'Calculada pela maior corrente entre as fontes (Rede Externa ou Inversor) e as cargas na saída, com margem de segurança de 25%.'
+              : 'Calculada automaticamente pela soma das cargas ligadas na chave com folga de segurança de 25%.'}
+          </div>
+        </div>
+      )}
+
       {/* Config específica: Caixa de Disjuntor */}
-      {selectedNode.data.kind === 'breaker' && (
+      {isBreaker && (
         <div
           style={{
             padding: '7px',
             borderRadius: '6px',
             background: 'rgba(2, 6, 23, 0.5)',
+            border: isBreakerOverloaded
+              ? '1px solid rgba(239, 68, 68, 0.65)'
+              : '1px solid rgba(248, 113, 113, 0.3)',
             display: 'flex',
             flexDirection: 'column',
             gap: '6px'
@@ -231,19 +462,76 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
           <div style={{ fontSize: '10px', fontWeight: 800, color: '#f87171' }}>
             🛡️ Configuração do Disjuntor
           </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '5px',
+              background: 'rgba(15, 23, 42, 0.7)',
+              padding: '5px 6px',
+              borderRadius: '5px',
+              fontSize: '9.5px'
+            }}
+          >
+            <div>
+              <div style={{ color: '#94a3b8' }}>Corrente no Circuito</div>
+              <div
+                style={{
+                  fontWeight: 800,
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '11px',
+                  color: circuitAmps > 0 ? '#f8fafc' : '#64748b'
+                }}
+              >
+                {circuitAmps > 0 ? `${circuitAmps} A` : 'Sem carga'}
+              </div>
+            </div>
+            <div>
+              <div style={{ color: '#94a3b8' }}>Sugerido (+25%)</div>
+              <div
+                style={{
+                  fontWeight: 800,
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '11px',
+                  color: circuitAmps > 0 ? '#34d399' : '#64748b'
+                }}
+              >
+                {circuitAmps > 0 ? `${suggestedBreakerAmps} A` : '—'}
+              </div>
+            </div>
+          </div>
+
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
             <label style={{ fontSize: '9.5px', color: '#94a3b8' }}>
               Amperagem (A)
               <select
-                value={selectedNode.data.breakerAmps || 60}
+                value={
+                  selectedNode.data.isManualBreaker && selectedNode.data.breakerAmps
+                    ? String(selectedNode.data.breakerAmps)
+                    : 'auto'
+                }
                 onChange={(e) => {
-                  const amps = parseInt(e.target.value) || 60;
-                  const isAc = selectedNode.data.catalogId === 'breaker_ac';
+                  const raw = e.target.value;
                   const poles = selectedNode.data.breakerPoles || 2;
+                  if (raw === 'auto') {
+                    const autoAmps = circuitAmps > 0 ? suggestedBreakerAmps : undefined;
+                    onUpdateNodeData(selectedNode.id, (prev) => ({
+                      ...prev,
+                      breakerAmps: autoAmps,
+                      isManualBreaker: false,
+                      measuredAmps: circuitAmps,
+                      ports: buildBreakerPorts(autoAmps, poles, isAcBreaker)
+                    }));
+                    return;
+                  }
+                  const amps = parseInt(raw, 10) || (isAcBreaker ? 20 : 60);
                   onUpdateNodeData(selectedNode.id, (prev) => ({
                     ...prev,
                     breakerAmps: amps,
-                    ports: buildBreakerPorts(amps, poles, isAc)
+                    isManualBreaker: true,
+                    measuredAmps: circuitAmps,
+                    ports: buildBreakerPorts(amps, poles, isAcBreaker)
                   }));
                 }}
                 style={{
@@ -257,8 +545,11 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
                   fontSize: '11px'
                 }}
               >
-                {STANDARD_PROTECTION_RATINGS.map((r) => (
-                  <option key={r} value={r}>
+                <option value="auto">
+                  ⚡ Auto ({circuitAmps > 0 ? `${suggestedBreakerAmps}A` : 'Pela Carga'})
+                </option>
+                {breakerRatingOptions.map((r) => (
+                  <option key={r} value={String(r)}>
                     {r}A
                   </option>
                 ))}
@@ -270,12 +561,10 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
                 value={selectedNode.data.breakerPoles || 2}
                 onChange={(e) => {
                   const poles = (parseInt(e.target.value) === 1 ? 1 : 2) as 1 | 2;
-                  const isAc = selectedNode.data.catalogId === 'breaker_ac';
-                  const amps = selectedNode.data.breakerAmps || 60;
                   onUpdateNodeData(selectedNode.id, (prev) => ({
                     ...prev,
                     breakerPoles: poles,
-                    ports: buildBreakerPorts(amps, poles, isAc)
+                    ports: buildBreakerPorts(activeBreakerAmps, poles, isAcBreaker)
                   }));
                 }}
                 style={{
@@ -294,6 +583,22 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
               </select>
             </label>
           </div>
+
+          {isBreakerOverloaded && (
+            <div
+              style={{
+                padding: '5px 6px',
+                borderRadius: '4px',
+                background: 'rgba(239, 68, 68, 0.2)',
+                border: '1px solid rgba(239, 68, 68, 0.55)',
+                color: '#fecaca',
+                fontSize: '9.5px',
+                fontWeight: 700
+              }}
+            >
+              ⚠️ Sobrecarga! O circuito exige {circuitAmps}A, acima do disjuntor manual de {activeBreakerAmps}A (use {suggestedBreakerAmps}A+).
+            </div>
+          )}
         </div>
       )}
 

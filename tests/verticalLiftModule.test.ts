@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { InternalBoxesBuilder } from '../src/three/InternalBoxesBuilder';
 import { VerticalLiftBuilder } from '../src/three/boxes/VerticalLiftBuilder';
-import { extractWoodCutGroups } from '../src/utils/woodUtils';
+import { extractWoodCutGroups, extractModuleSummaries } from '../src/utils/woodUtils';
 import { DEFAULT_INTERNAL_GRID } from '../src/data/internalBoxesPresets';
-import { InternalBoxItem } from '../src/types';
+import { InternalBoxItem, calculateVerticalLiftForce } from '../src/types';
 
 describe('Vertical Lift Module (Extensível para Cima c/ Barras de Ferro)', () => {
   const baseBox: InternalBoxItem = {
@@ -231,7 +231,7 @@ describe('Vertical Lift Module (Extensível para Cima c/ Barras de Ferro)', () =
       expect(rod.position.y).toBeLessThan(0); // Ancoradas na base inferior
     });
 
-    // 2. O pistão a gás deve conter conjunto técnico (GasStrutAssembly)
+    // 2. O pistão a gás deve ser 1 único conjunto central técnico (GasStrutAssembly) em X=0, Z=0
     const struts: THREE.Group[] = [];
     ironMech!.traverse((obj: any) => {
       if (obj.isGroup && obj.name === 'GasStrutAssembly') {
@@ -239,8 +239,11 @@ describe('Vertical Lift Module (Extensível para Cima c/ Barras de Ferro)', () =
       }
     });
 
-    expect(struts.length).toBe(2);
-    // Cada montagem deve ter cilindro, haste, rótulas e sapatas
+    expect(struts.length).toBe(1);
+    expect(struts[0].position.x).toBeCloseTo(0, 4);
+    expect(struts[0].position.z).toBeCloseTo(0, 4);
+    expect(struts[0].userData.forceN).toBeGreaterThanOrEqual(60);
+    // Montagem central deve ter cilindro, haste, terminais, garfos e chapas superior/inferior
     struts.forEach((s) => {
       expect(s.children.length).toBeGreaterThanOrEqual(8);
     });
@@ -277,7 +280,7 @@ describe('Vertical Lift Module (Extensível para Cima c/ Barras de Ferro)', () =
       }
     });
 
-    expect(struts.length).toBe(2);
+    expect(struts.length).toBe(1);
     struts.forEach((s) => {
       // Cylinders in the strut group
       const cylinders: THREE.Mesh[] = [];
@@ -332,5 +335,70 @@ describe('Vertical Lift Module (Extensível para Cima c/ Barras de Ferro)', () =
     const lidElevated = liftContainerClosedBed.getObjectByName('VerticalLiftLidGroup');
     expect(lidElevated).toBeDefined();
     expect(lidElevated!.position.y).toBeGreaterThan(0.4 / 2 + 0.15);
+  });
+
+  it('suporta 1× Atuador Linear Elétrico 12V central e calcula Newtons necessários para ambos os casos + BOM', () => {
+    const linearBox: InternalBoxItem = {
+      ...baseBox,
+      id: 'lift_linear_1',
+      name: 'Bancada Motorizada',
+      liftActuatorType: 'linear_actuator',
+      liftPayloadKg: 10,
+      hasStove: true,
+      stovePlacement: 'top',
+      isOpen: true
+    };
+
+    const forceSpec = calculateVerticalLiftForce(linearBox, 400, 425);
+    // Peso móvel inclui tampo + ferragem + fogareiro (2.5kg) + carga útil (10kg)
+    expect(forceSpec.topAppliancesKg).toBe(2.5);
+    expect(forceSpec.payloadKg).toBe(10);
+    expect(forceSpec.totalMovingMassKg).toBeGreaterThan(15);
+    expect(forceSpec.gasStrut.qty).toBe(1);
+    expect(forceSpec.linearActuator.qty).toBe(1);
+    // Atuador linear usa margem +50% e pistão a gás usa margem +20%
+    expect(forceSpec.linearActuator.requiredN).toBeGreaterThan(forceSpec.gasStrut.requiredN);
+    expect(forceSpec.gasStrut.recommendedN).toBeGreaterThanOrEqual(forceSpec.gasStrut.requiredN);
+    expect(forceSpec.linearActuator.recommendedN).toBeGreaterThanOrEqual(forceSpec.linearActuator.requiredN);
+
+    // 3D: deve renderizar 1× LinearActuatorAssembly central (e 0× GasStrutAssembly)
+    const builder = new InternalBoxesBuilder();
+    builder.update(DEFAULT_INTERNAL_GRID, [linearBox]);
+    const boxGroup = builder.boxesGroup.children[0] as THREE.Group;
+    const ironMech = boxGroup.getObjectByName('VerticalLiftIronBarsMechanism')!;
+
+    const actuators: THREE.Group[] = [];
+    const gasStruts: THREE.Group[] = [];
+    ironMech.traverse((obj: any) => {
+      if (obj.isGroup && obj.name === 'LinearActuatorAssembly') actuators.push(obj);
+      if (obj.isGroup && obj.name === 'GasStrutAssembly') gasStruts.push(obj);
+    });
+
+    expect(actuators.length).toBe(1);
+    expect(gasStruts.length).toBe(0);
+    expect(actuators[0].position.x).toBeCloseTo(0, 4);
+    expect(actuators[0].position.z).toBeCloseTo(0, 4);
+    expect(actuators[0].userData.hardwareType).toBe('linear_actuator');
+    expect(actuators[0].userData.forceN).toBe(forceSpec.linearActuator.recommendedN);
+
+    // BOM de ferragens lista 1× Atuador Linear com Newtons e curso exatos
+    const woodStats = extractWoodCutGroups({ internalBoxesBuilder: builder });
+    const bom = extractModuleSummaries(woodStats.cutGroups, [linearBox]);
+    const mod = bom.modules.find((m) => m.moduleId === linearBox.id)!;
+    const actHw = mod.hardware.find((h) => h.key.includes('vertical_lift_actuator'));
+    expect(actHw).toBeDefined();
+    expect(actHw!.qty).toBe(1);
+    expect(actHw!.label).toContain(`${forceSpec.linearActuator.recommendedN}N`);
+
+    // E no modo pistão a gás lista 1× Pistão a Gás Central com Newtons exatos
+    const gasBox: InternalBoxItem = { ...linearBox, id: 'lift_gas_1', liftActuatorType: 'gas_strut' };
+    builder.update(DEFAULT_INTERNAL_GRID, [gasBox]);
+    const woodStatsGas = extractWoodCutGroups({ internalBoxesBuilder: builder });
+    const bomGas = extractModuleSummaries(woodStatsGas.cutGroups, [gasBox]);
+    const modGas = bomGas.modules.find((m) => m.moduleId === gasBox.id)!;
+    const gasHw = modGas.hardware.find((h) => h.key.includes('vertical_lift_gas_strut'));
+    expect(gasHw).toBeDefined();
+    expect(gasHw!.qty).toBe(1);
+    expect(gasHw!.label).toContain(`${forceSpec.gasStrut.recommendedN}N`);
   });
 });

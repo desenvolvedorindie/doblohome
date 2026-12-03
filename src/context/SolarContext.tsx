@@ -131,6 +131,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setSlideRailTypeState: structureMgr.setSlideRailTypeState,
     setRackJointTypeState: structureMgr.setRackJointTypeState,
     setCargoBoxState: cargoAndEquipMgr.setCargoBoxState,
+    setCabinCargoItemsState: cargoAndEquipMgr.setCabinCargoItemsState,
     setWaterTankState: cargoAndEquipMgr.setWaterTankState,
     setAwningState: cargoAndEquipMgr.setAwningState,
     setB2BCharger: cargoAndEquipMgr.setB2BCharger,
@@ -173,7 +174,11 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const loadProjectData = useCallback((data: ProjectData) => {
     SolarPersistence.applyProjectData(data, getRestoreHandlers());
-  }, [getRestoreHandlers]);
+    if (Array.isArray(data.appliances) && sceneManager?.solarSim) {
+      sceneManager.solarSim.APPLIANCES = JSON.parse(JSON.stringify(data.appliances));
+      appliancesMgr.updateCalculations();
+    }
+  }, [getRestoreHandlers, sceneManager, appliancesMgr]);
 
   // Carrega configurações do Banco de Dados ao montar
   useEffect(() => {
@@ -446,6 +451,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       rackJointType: overrides?.rackJointType ?? structureMgr.rackJointType,
       showWeldBeads: overrides?.showWeldBeads ?? structureMgr.showWeldBeads,
       cargoBox: overrides?.cargoBox ?? cargoAndEquipMgr.cargoBox,
+      cabinCargoItems: overrides?.cabinCargoItems ?? cargoAndEquipMgr.cabinCargoItems,
       waterTank: overrides?.waterTank ?? cargoAndEquipMgr.waterTank,
       awning: overrides?.awning ?? cargoAndEquipMgr.awning,
       offsetZ: overrides?.offsetZ ?? structureMgr.offsetZ,
@@ -682,6 +688,11 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         updateCargoBoxItem: cargoAndEquipMgr.updateCargoBoxItem,
         removeCargoBoxItem: cargoAndEquipMgr.removeCargoBoxItem,
         clearCargoBoxItems: cargoAndEquipMgr.clearCargoBoxItems,
+        cabinCargoItems: cargoAndEquipMgr.cabinCargoItems,
+        addCabinCargoItem: cargoAndEquipMgr.addCabinCargoItem,
+        updateCabinCargoItem: cargoAndEquipMgr.updateCabinCargoItem,
+        removeCabinCargoItem: cargoAndEquipMgr.removeCabinCargoItem,
+        clearCabinCargoItems: cargoAndEquipMgr.clearCabinCargoItems,
         setTiltAngle: cargoAndEquipMgr.setTiltAngle,
         setBoxLidAngle: cargoAndEquipMgr.setBoxLidAngle,
         tiltSolarRack: cargoAndEquipMgr.tiltSolarRack,
@@ -700,6 +711,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         setWaterTankTeeOffset: cargoAndEquipMgr.setWaterTankTeeOffset,
         setWaterTankLateralTeePosition: cargoAndEquipMgr.setWaterTankLateralTeePosition,
         setWaterTankLateralTeeOffset: cargoAndEquipMgr.setWaterTankLateralTeeOffset,
+        setWaterTankOutletFaucetSide: cargoAndEquipMgr.setWaterTankOutletFaucetSide,
         setAwning: cargoAndEquipMgr.setAwning,
         toggleAwningOpen: cargoAndEquipMgr.toggleAwningOpen,
         setB2BEnabled: cargoAndEquipMgr.setB2BEnabled,

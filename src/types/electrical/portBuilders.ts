@@ -93,7 +93,7 @@ export function buildBusbarPorts(
 }
 
 export function buildBreakerPorts(
-  breakerAmps: number,
+  breakerAmps: number | undefined,
   poles: 1 | 2,
   isAC: boolean
 ): ElectricalPort[] {

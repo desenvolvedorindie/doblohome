@@ -11,9 +11,13 @@ export const WeightsView: React.FC = () => {
     metalonThickness40,
     metalonThickness30,
     stackLevels,
+    level1,
+    level2,
     energyStats,
     activePanelPreset,
     cargoBox,
+    cabinCargoItems,
+    updateCabinCargoItem,
     activeCargoBoxPreset,
     waterTank,
     awning,
@@ -25,6 +29,17 @@ export const WeightsView: React.FC = () => {
     activeFridgePreset,
     activePortaPottiPreset,
     activeStovePreset,
+    activeSinkPreset,
+    batteryPresets,
+    mpptPresets,
+    b2bPresets,
+    fridgePresets,
+    portaPottiPresets,
+    stovePresets,
+    sinkPresets,
+    b2bCharger,
+    usinaCharger,
+    humanFigures,
     slideRailType,
     rackJointType,
     openModal,
@@ -34,6 +49,7 @@ export const WeightsView: React.FC = () => {
   const [showSsfModal, setShowSsfModal] = useState<boolean>(false);
   const [isWaterFull, setIsWaterFull] = useState<boolean>(true);
   const [isPortaPottiFull, setIsPortaPottiFull] = useState<boolean>(false);
+  const [includeOccupants, setIncludeOccupants] = useState<boolean>(true);
   const [selectedCategory, setSelectedCategory] = useState<WeightCategory | 'all'>('all');
   const [search, setSearch] = useState<string>('');
 
@@ -44,6 +60,8 @@ export const WeightsView: React.FC = () => {
       metalonThickness30,
       stackLevels,
       panelCount: energyStats.panelCount || 4,
+      level1,
+      level2,
       activePanelPreset,
       cargoBox,
       activeCargoBoxPreset,
@@ -57,8 +75,21 @@ export const WeightsView: React.FC = () => {
       activeFridgePreset,
       activePortaPottiPreset,
       activeStovePreset,
-    slideRailType,
-    rackJointType,
+      activeSinkPreset,
+      batteryPresets,
+      mpptPresets,
+      b2bPresets,
+      fridgePresets,
+      portaPottiPresets,
+      stovePresets,
+      sinkPresets,
+      b2bCharger,
+      usinaCharger,
+      humanFigures,
+      includeOccupants,
+      cabinCargoItems,
+      slideRailType,
+      rackJointType,
       isWaterFull,
       isPortaPottiFull,
     });
@@ -67,6 +98,8 @@ export const WeightsView: React.FC = () => {
     metalonThickness40,
     metalonThickness30,
     stackLevels,
+    level1,
+    level2,
     energyStats.panelCount,
     activePanelPreset,
     cargoBox,
@@ -81,6 +114,19 @@ export const WeightsView: React.FC = () => {
     activeFridgePreset,
     activePortaPottiPreset,
     activeStovePreset,
+    activeSinkPreset,
+    batteryPresets,
+    mpptPresets,
+    b2bPresets,
+    fridgePresets,
+    portaPottiPresets,
+    stovePresets,
+    sinkPresets,
+    b2bCharger,
+    usinaCharger,
+    humanFigures,
+    includeOccupants,
+    cabinCargoItems,
     slideRailType,
     rackJointType,
     isWaterFull,
@@ -107,6 +153,8 @@ export const WeightsView: React.FC = () => {
       electrical: summary.electricalTotalKg,
       appliances: summary.appliancesTotalKg,
       water: summary.waterTotalKg,
+      occupants: summary.occupantsTotalKg,
+      cabin_cargo: summary.cabinCargoTotalKg,
     };
     return map;
   }, [summary]);
@@ -198,6 +246,26 @@ export const WeightsView: React.FC = () => {
               height: '34px',
               padding: '0 12px',
               fontSize: '12.5px',
+              background: includeOccupants ? 'rgba(99, 102, 241, 0.18)' : '#1e293b',
+              borderColor: includeOccupants ? '#818cf8' : '#334155',
+              color: includeOccupants ? '#a5b4fc' : '#cbd5e1',
+            }}
+            onClick={() => setIncludeOccupants(!includeOccupants)}
+            title="Incluir ou excluir o peso dos ocupantes/bonecos no balanço de carga e CG"
+          >
+            <span>👥</span>
+            <span>
+              Ocupantes ({humanFigures.length}): {includeOccupants ? `${summary.occupantsTotalKg} kg` : 'Fora'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="welcome-btn welcome-btn-secondary"
+            style={{
+              height: '34px',
+              padding: '0 12px',
+              fontSize: '12.5px',
               background: isPortaPottiFull ? 'rgba(245, 158, 11, 0.15)' : '#1e293b',
               borderColor: isPortaPottiFull ? '#f59e0b' : '#334155',
               color: isPortaPottiFull ? '#fbbf24' : '#cbd5e1',
@@ -207,6 +275,40 @@ export const WeightsView: React.FC = () => {
           >
             <span>🚽</span>
             <span>Porta Potti: {isPortaPottiFull ? 'Cheio' : 'Vazio'}</span>
+          </button>
+
+          {/* Botão de Atalho Rápido para Itens no Interior da Doblò */}
+          <button
+            type="button"
+            className="welcome-btn welcome-btn-secondary"
+            style={{
+              height: '34px',
+              padding: '0 12px',
+              fontSize: '12.5px',
+              background: 'rgba(249, 115, 22, 0.14)',
+              borderColor: 'rgba(249, 115, 22, 0.45)',
+              color: '#fb923c',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+            onClick={() => openModal('cabin-items')}
+            title="Cadastrar moto (ex: Pop 100), bike, malas e cargas transportadas dentro da Doblò"
+          >
+            <span>🚐</span>
+            <span>Interior Doblò: {summary.cabinCargoTotalKg} kg</span>
+            <span
+              style={{
+                fontSize: '10px',
+                padding: '1px 6px',
+                borderRadius: '999px',
+                background: 'rgba(249, 115, 22, 0.28)',
+                color: '#ffedd5',
+                fontWeight: 800,
+              }}
+            >
+              {cabinCargoItems.length}
+            </span>
           </button>
 
           {/* Botão de Atalho Rápido para Itens do Baú */}
@@ -343,7 +445,7 @@ export const WeightsView: React.FC = () => {
                   : summary.cg.stabilityRating === 'warning'
                   ? '▲ Atenção Vento'
                   : '⚠️ Risco'}
-                {' '}(SSF {summary.cg.staticStabilityFactor})
+                {' '}(SSF {summary.cg.effectiveLateralSsf ?? summary.cg.staticStabilityFactor})
               </div>
             </div>
           </div>
@@ -527,12 +629,22 @@ export const WeightsView: React.FC = () => {
 
       {/* ── ABA 1: VISUALIZAÇÃO DOS EIXOS & CENTRO DE GRAVIDADE ── */}
       {activeMainTab === 'axes' && (
-        <CenterOfGravityAxesChart summary={summary} />
+        <CenterOfGravityAxesChart
+          summary={summary}
+          onOpenSsfDetail={() => setShowSsfModal(true)}
+          cabinCargoItems={cabinCargoItems}
+          onUpdateCabinCargoItem={updateCabinCargoItem}
+          onOpenCabinItemsModal={() => openModal('cabin-items')}
+          internalGrid={internalGrid}
+          internalBoxes={internalBoxes}
+        />
       )}
 
       {/* ── ABA 2: LISTAGEM DE ELEMENTOS & EQUIPAMENTOS ── */}
       {activeMainTab === 'list' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Cards de Carga Cadastrada: Baú de Teto + Interior da Doblò */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '12px' }}>
           {/* Card de Carga Cadastrada no Baú (Conforme solicitação visual) */}
           <div
             style={{
@@ -626,6 +738,84 @@ export const WeightsView: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {/* Card de Carga Cadastrada no Interior da Doblò (Corredor / Assoalho) */}
+          <div
+            style={{
+              padding: '12px 16px',
+              background: 'rgba(15, 23, 42, 0.75)',
+              border: '1px solid rgba(249, 115, 22, 0.35)',
+              borderRadius: '10px',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: '8px',
+              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.25)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  color: '#fb923c',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  letterSpacing: '0.3px',
+                }}
+              >
+                <span>🚐</span>
+                <span>Carga no Interior da Doblò (Corredor / Piso):</span>
+              </span>
+              <span
+                style={{
+                  fontSize: '13px',
+                  fontWeight: 900,
+                  color: '#f8fafc',
+                  fontFamily: 'var(--font-mono)',
+                }}
+              >
+                {summary.cabinCargoTotalKg} kg
+              </span>
+            </div>
+
+            <div style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1.4 }}>
+              {cabinCargoItems.length === 0
+                ? 'Ideal para cadastrar Moto (ex: Pop 100 entre os armários), bicicleta, malas e cargas no assoalho.'
+                : cabinCargoItems
+                    .slice(0, 3)
+                    .map((it) => `${it.name} (${+(it.weightKg * Math.max(1, it.quantity || 1)).toFixed(1)}kg)`)
+                    .join(' • ') + (cabinCargoItems.length > 3 ? ` +${cabinCargoItems.length - 3}` : '')}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+                {cabinCargoItems.length} {cabinCargoItems.length === 1 ? 'item cadastrado' : 'itens cadastrados'} no interior
+              </span>
+              <button
+                type="button"
+                className="btn-compact primary"
+                onClick={() => openModal('cabin-items')}
+                style={{
+                  fontSize: '11px',
+                  padding: '4px 12px',
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  cursor: 'pointer',
+                  background: 'rgba(249, 115, 22, 0.22)',
+                  borderColor: 'rgba(249, 115, 22, 0.55)',
+                  color: '#fed7aa',
+                }}
+              >
+                <span>🛵</span>
+                <span>Gerenciar Interior &rarr;</span>
+              </button>
+            </div>
+          </div>
+          </div>
           {/* Filtros por Categoria & Busca */}
           <div
             style={{
@@ -644,6 +834,8 @@ export const WeightsView: React.FC = () => {
                 { id: 'electrical', label: 'Sistema Elétrico', count: summary.items.filter((i) => i.category === 'electrical').length },
                 { id: 'appliances', label: 'Eletrodomésticos', count: summary.items.filter((i) => i.category === 'appliances').length },
                 { id: 'water', label: 'Água & Hidráulica', count: summary.items.filter((i) => i.category === 'water').length },
+                { id: 'occupants', label: 'Pessoas & Ocupantes', count: summary.items.filter((i) => i.category === 'occupants').length },
+                { id: 'cabin_cargo', label: 'Carga no Interior', count: summary.items.filter((i) => i.category === 'cabin_cargo').length },
               ].map((cat) => {
                 const isActive = selectedCategory === cat.id;
                 return (
@@ -1074,6 +1266,8 @@ export const WeightsView: React.FC = () => {
                 { label: 'Sistema Elétrico', kg: summary.electricalTotalKg, color: '#10b981', icon: '⚡' },
                 { label: 'Eletrodomésticos', kg: summary.appliancesTotalKg, color: '#a78bfa', icon: '❄️' },
                 { label: 'Água & Hidráulica', kg: summary.waterTotalKg, color: '#06b6d4', icon: '💧' },
+                { label: 'Pessoas & Ocupantes', kg: summary.occupantsTotalKg, color: '#ec4899', icon: '👥' },
+                { label: 'Carga no Interior', kg: summary.cabinCargoTotalKg, color: '#f97316', icon: '🚐' },
               ].map((sector) => {
                 const pct = summary.activeTotalKg > 0 ? (sector.kg / summary.activeTotalKg) * 100 : 0;
                 return (

@@ -175,7 +175,8 @@ export class SolarAssemblyBuilder {
       sys.waterTankConfig.lateralTeeOffsetMm || 0,
       sys.cargoBoxSystem?.subchassisWidth,
       sys.cargoBoxSystem?.subchassisLength,
-      (sys.cargoBoxConfig.width || 1000) / 1000
+      (sys.cargoBoxConfig.width || 1000) / 1000,
+      sys.waterTankConfig.outletFaucetSide || 'right'
     );
 
     // 5. Cotas Técnicas Tridimensionais Gerais

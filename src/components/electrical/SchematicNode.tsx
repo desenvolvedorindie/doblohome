@@ -2,6 +2,11 @@ import React, { useMemo } from 'react';
 import { type NodeProps, type Node } from '@xyflow/react';
 import { CONNECTOR_META, ElectricalNodeData } from '../../types/electricalPlanar';
 import {
+  isBreakerNode,
+  isSwitchNode,
+  isTransferSwitchNode
+} from '../../utils/electricalCalculations';
+import {
   CATEGORY_THEME,
   getSchematicComputedAmps,
   getSchematicNodeMinWidth
@@ -54,6 +59,13 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
   const rightPorts = isBusbar ? [] : ports.filter((p) => p.side === 'right');
 
   const computedAmps = getSchematicComputedAmps(data);
+  const isSwitch = isSwitchNode(data);
+  const isTransfer = isTransferSwitchNode(data);
+  const isBreaker = isBreakerNode(data);
+  const measuredAmps = data.measuredAmps ?? 0;
+  const ratedAmps = isBreaker ? data.breakerAmps : isSwitch || isTransfer ? data.switchAmps : undefined;
+  const isManualRating = isBreaker ? Boolean(data.isManualBreaker) : Boolean(data.isManualSwitchAmps);
+  const isRatingOverloaded = Boolean(ratedAmps && ratedAmps > 0 && measuredAmps > ratedAmps);
   const isDisabled = data.isEnabled === false;
   const minWidth = getSchematicNodeMinWidth(data, topPorts.length, bottomPorts.length);
 
@@ -138,21 +150,82 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
             )}
           </div>
         </div>
-        {data.kind === 'breaker' && data.breakerAmps && (
+        {isBreaker && (
           <span
             style={{
               fontSize: '10px',
               fontWeight: 800,
               fontFamily: 'var(--font-mono)',
-              background: 'rgba(239, 68, 68, 0.22)',
-              border: '1px solid rgba(239, 68, 68, 0.5)',
-              color: '#fca5a5',
+              background: isRatingOverloaded
+                ? 'rgba(239, 68, 68, 0.35)'
+                : isManualRating
+                  ? 'rgba(239, 68, 68, 0.22)'
+                  : 'rgba(16, 185, 129, 0.22)',
+              border: isRatingOverloaded
+                ? '1.5px solid #ef4444'
+                : isManualRating
+                  ? '1px solid rgba(239, 68, 68, 0.5)'
+                  : '1px solid rgba(52, 211, 153, 0.55)',
+              color: isRatingOverloaded
+                ? '#fecaca'
+                : isManualRating
+                  ? '#fca5a5'
+                  : '#6ee7b7',
               padding: '2px 6px',
               borderRadius: '5px',
               whiteSpace: 'nowrap'
             }}
+            title={
+              isRatingOverloaded
+                ? `Sobrecarga: circuito de ${measuredAmps}A excede disjuntor de ${ratedAmps}A`
+                : isManualRating
+                  ? `Disjuntor manual: ${ratedAmps}A`
+                  : ratedAmps
+                    ? `Disjuntor calculado automaticamente (+25% sobre ${measuredAmps}A)`
+                    : 'Amperagem calculada automaticamente ao conectar cargas'
+            }
           >
-            {data.breakerAmps}A · {data.breakerPoles || 2}P
+            {isRatingOverloaded ? '⚠️ ' : !isManualRating ? '⚡ ' : ''}
+            {ratedAmps ? `${ratedAmps}A` : 'Auto'} · {data.breakerPoles || 2}P
+          </span>
+        )}
+        {(isSwitch || isTransfer) && (
+          <span
+            style={{
+              fontSize: '10px',
+              fontWeight: 800,
+              fontFamily: 'var(--font-mono)',
+              background: isRatingOverloaded
+                ? 'rgba(239, 68, 68, 0.35)'
+                : isManualRating
+                  ? 'rgba(245, 158, 11, 0.22)'
+                  : 'rgba(56, 189, 248, 0.2)',
+              border: isRatingOverloaded
+                ? '1.5px solid #ef4444'
+                : isManualRating
+                  ? '1px solid rgba(245, 158, 11, 0.55)'
+                  : '1px solid rgba(56, 189, 248, 0.5)',
+              color: isRatingOverloaded
+                ? '#fecaca'
+                : isManualRating
+                  ? '#fde68a'
+                  : '#7dd3fc',
+              padding: '2px 6px',
+              borderRadius: '5px',
+              whiteSpace: 'nowrap'
+            }}
+            title={
+              isRatingOverloaded
+                ? `Sobrecarga: circuito de ${measuredAmps}A excede capacidade da chave (${ratedAmps}A)`
+                : isManualRating
+                  ? `Chave configurada manualmente: ${ratedAmps}A`
+                  : ratedAmps
+                    ? `Amperagem sugerida automaticamente (+25% sobre ${measuredAmps}A)`
+                    : 'Conecte uma carga para calcular a amperagem da chave'
+            }
+          >
+            {isRatingOverloaded ? '⚠️ ' : !isManualRating ? '⚡ ' : ''}
+            {ratedAmps ? `${ratedAmps}A` : 'Auto'}
           </span>
         )}
         {data.kind === 'connector' && data.connectorType && (
@@ -175,7 +248,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
       </div>
 
       {/* Chips de Especificação Elétrica */}
-      {(data.voltage > 0 || data.watts > 0 || computedAmps > 0) && (
+      {(data.voltage > 0 || data.watts > 0 || computedAmps > 0 || measuredAmps > 0) && (
         <div
           style={{
             display: 'flex',
@@ -235,7 +308,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
               {data.watts}W
             </span>
           )}
-          {computedAmps > 0 && (
+          {computedAmps > 0 && !isSwitch && !isTransfer && !isBreaker && (
             <span
               style={{
                 fontSize: '9.5px',
@@ -248,6 +321,26 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
               }}
             >
               {computedAmps}A
+            </span>
+          )}
+          {(isSwitch || isTransfer || isBreaker) && measuredAmps > 0 && (
+            <span
+              style={{
+                fontSize: '9.5px',
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 700,
+                color: isRatingOverloaded ? '#fecaca' : '#38bdf8',
+                background: isRatingOverloaded
+                  ? 'rgba(239, 68, 68, 0.28)'
+                  : 'rgba(56, 189, 248, 0.16)',
+                border: isRatingOverloaded
+                  ? '1px solid rgba(239, 68, 68, 0.55)'
+                  : undefined,
+                padding: '1px 5px',
+                borderRadius: '4px'
+              }}
+            >
+              Carga: {measuredAmps}A
             </span>
           )}
           {isDisabled && (

@@ -49,9 +49,10 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
     voltage: 12.8,
     watts: 0,
     amps: 0,
-    breakerAmps: 60,
+    breakerAmps: undefined,
     breakerPoles: 2,
-    ports: buildBreakerPorts(60, 2, false)
+    isManualBreaker: false,
+    ports: buildBreakerPorts(undefined, 2, false)
   },
   {
     catalogId: 'breaker_ac',
@@ -63,9 +64,10 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
     voltage: 220,
     watts: 0,
     amps: 0,
-    breakerAmps: 20,
+    breakerAmps: undefined,
     breakerPoles: 2,
-    ports: buildBreakerPorts(20, 2, true)
+    isManualBreaker: false,
+    ports: buildBreakerPorts(undefined, 2, true)
   },
   {
     catalogId: 'fuse_box_12',
@@ -172,7 +174,9 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
     icon: '🎛️',
     voltage: 220,
     watts: 0,
-    amps: 40,
+    amps: 0,
+    switchAmps: undefined,
+    isManualSwitchAmps: false,
     ports: [
       { id: 'ext_f', label: 'Rede Ext F', polarity: 'ac_phase', side: 'left', direction: 'in' },
       { id: 'ext_n', label: 'Rede Ext N', polarity: 'ac_neutral', side: 'left', direction: 'in' },
@@ -203,17 +207,36 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
   {
     catalogId: 'switch_12v',
     label: 'Interruptor / Botão 12V',
-    subtitle: 'Chave Gangorra c/ LED 20A',
+    subtitle: 'Chave Gangorra c/ LED · Auto',
     category: 'distribution_protection',
-    kind: 'generic',
+    kind: 'switch',
     icon: '🔘',
     voltage: 12.8,
     watts: 0,
     amps: 0,
+    switchAmps: undefined,
+    isManualSwitchAmps: false,
     ports: [
-      { id: 'in_pos', label: '+ IN', polarity: 'pos', side: 'left', direction: 'in', maxAmps: 20 },
-      { id: 'out_pos', label: '+ OUT', polarity: 'pos', side: 'right', direction: 'out', maxAmps: 20 },
+      { id: 'in_pos', label: '+ IN', polarity: 'pos', side: 'left', direction: 'in' },
+      { id: 'out_pos', label: '+ OUT', polarity: 'pos', side: 'right', direction: 'out' },
       { id: 'led_neg', label: '- LED (opc)', polarity: 'neg', side: 'bottom', direction: 'in' }
+    ]
+  },
+  {
+    catalogId: 'battery_switch_dc',
+    label: 'Chave Geral / Seccionadora DC',
+    subtitle: 'Corte Geral Bateria / Alta Corrente',
+    category: 'distribution_protection',
+    kind: 'switch',
+    icon: '🔑',
+    voltage: 12.8,
+    watts: 0,
+    amps: 0,
+    switchAmps: undefined,
+    isManualSwitchAmps: false,
+    ports: [
+      { id: 'in_pos', label: '+ IN (Bateria)', polarity: 'pos', side: 'left', direction: 'in' },
+      { id: 'out_pos', label: '+ OUT (Sistema)', polarity: 'pos', side: 'right', direction: 'out' }
     ]
   },
   {
@@ -223,7 +246,7 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
     category: 'distribution_protection',
     kind: 'generic',
     icon: '🔀',
-    voltage: 44.5,
+    voltage: 0,
     watts: 0,
     amps: 35,
     ports: buildMc4SplitterPorts(4, 'pos')
@@ -235,7 +258,7 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
     category: 'distribution_protection',
     kind: 'generic',
     icon: '🔀',
-    voltage: 44.5,
+    voltage: 0,
     watts: 0,
     amps: 60,
     ports: buildMc4SplitterPorts(8, 'pos')

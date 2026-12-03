@@ -19,14 +19,18 @@ export function buildSolarPanelPorts(
   panelCount: number,
   mode: 'combined' | 'individual' = 'individual',
   totalWatts: number = 800,
-  totalVoc: number = 36,
-  totalAmps: number = 27.1
+  panelVoltage: number = 20.1,
+  totalAmps: number = 37.4,
+  perPanelMaxAmps?: number
 ): ElectricalPort[] {
-  if (mode === 'individual' && panelCount > 1) {
-    const perPanelWatts = Math.round(totalWatts / panelCount);
-    const perPanelAmps = +(totalAmps / panelCount).toFixed(1);
+  const safeCount = Math.max(1, Math.round(panelCount || 1));
+  const safeVoltage = +Math.max(1, panelVoltage || 18).toFixed(1);
+  if (mode === 'individual' && safeCount > 1) {
+    const perPanelWatts = Math.round(totalWatts / safeCount);
+    const perPanelAmps = +(totalAmps / safeCount).toFixed(1);
+    const portMax = perPanelMaxAmps ?? Math.max(15, Math.ceil(perPanelAmps * 1.35));
     const ports: ElectricalPort[] = [];
-    for (let i = 1; i <= panelCount; i++) {
+    for (let i = 1; i <= safeCount; i++) {
       ports.push({
         id: `pv_pos_${i}`,
         label: `+ Placa ${i}`,
@@ -34,14 +38,14 @@ export function buildSolarPanelPorts(
         side: 'top',
         direction: 'out',
         connectorType: 'mc4',
-        voltage: +totalVoc.toFixed(1),
+        voltage: safeVoltage,
         watts: perPanelWatts,
         amps: perPanelAmps,
-        maxAmps: Math.max(15, Math.ceil(perPanelAmps * 1.5)),
+        maxAmps: portMax,
         wayIndex: i
       });
     }
-    for (let i = 1; i <= panelCount; i++) {
+    for (let i = 1; i <= safeCount; i++) {
       ports.push({
         id: `pv_neg_${i}`,
         label: `- Placa ${i}`,
@@ -49,18 +53,41 @@ export function buildSolarPanelPorts(
         side: 'top',
         direction: 'out',
         connectorType: 'mc4',
-        voltage: +totalVoc.toFixed(1),
+        voltage: safeVoltage,
         watts: perPanelWatts,
         amps: perPanelAmps,
-        maxAmps: Math.max(15, Math.ceil(perPanelAmps * 1.5)),
+        maxAmps: portMax,
         wayIndex: i
       });
     }
     return ports;
   }
+  const combinedMax = Math.max(20, Math.ceil(totalAmps * 1.35));
   return [
-    { id: 'pv_pos', label: '+ FV Solar', polarity: 'pos', side: 'top', direction: 'out', connectorType: 'mc4', maxAmps: Math.max(20, Math.ceil(totalAmps * 1.5)) },
-    { id: 'pv_neg', label: '- FV Solar', polarity: 'neg', side: 'top', direction: 'out', connectorType: 'mc4', maxAmps: Math.max(20, Math.ceil(totalAmps * 1.5)) }
+    {
+      id: 'pv_pos',
+      label: '+ FV Solar',
+      polarity: 'pos',
+      side: 'top',
+      direction: 'out',
+      connectorType: 'mc4',
+      voltage: safeVoltage,
+      watts: Math.round(totalWatts),
+      amps: +totalAmps.toFixed(1),
+      maxAmps: combinedMax
+    },
+    {
+      id: 'pv_neg',
+      label: '- FV Solar',
+      polarity: 'neg',
+      side: 'top',
+      direction: 'out',
+      connectorType: 'mc4',
+      voltage: safeVoltage,
+      watts: Math.round(totalWatts),
+      amps: +totalAmps.toFixed(1),
+      maxAmps: combinedMax
+    }
   ];
 }
 
@@ -70,11 +97,48 @@ export function buildSystemFixedTemplates(
   usinaCharger: UsinaChargerConfig,
   batteryPreset?: BatteryPreset,
   mpptPreset?: MpptPreset,
-  b2bPreset?: B2bPreset
+  b2bPreset?: B2bPreset,
+  panelPreset?: SolarPanelPreset
 ): ElectricalCatalogTemplate[] {
-  const solarWatts = energyStats.nominalPowerW || 400;
-  const solarVoc = parseFloat(energyStats.voc || '44.56') || 44.56;
-  const solarAmps = +(solarWatts / Math.max(12, solarVoc * 0.82)).toFixed(1);
+  const panelCount = Math.max(1, energyStats.panelCount || 1);
+
+  let solarWatts: number;
+  let solarVoltage: number;
+  let solarVocDisplay: number;
+  let solarAmps: number;
+  let solarPerPanelMaxAmps: number | undefined;
+  let solarSubtitle: string;
+
+  if (panelPreset) {
+    const unitVmp = panelPreset.vmp > 0 ? panelPreset.vmp : panelPreset.voc;
+    const unitVoc = panelPreset.voc > 0 ? panelPreset.voc : unitVmp;
+    const unitImp = panelPreset.imp > 0
+      ? panelPreset.imp
+      : +(panelPreset.powerWatts / Math.max(1, unitVmp)).toFixed(2);
+    const unitIsc = panelPreset.isc > 0 ? panelPreset.isc : unitImp * 1.1;
+
+    solarWatts = Math.round(panelPreset.powerWatts * panelCount);
+    solarVoltage = +unitVmp.toFixed(1);
+    solarVocDisplay = +unitVoc.toFixed(1);
+    solarAmps = +(unitImp * panelCount).toFixed(1);
+    solarPerPanelMaxAmps = Math.max(15, Math.ceil(unitIsc * 1.35));
+    const modelTag = panelPreset.model || panelPreset.brand || panelPreset.name;
+    solarSubtitle = `${modelTag} · ${solarWatts}W · Vmp ${solarVoltage}V · Voc ${solarVocDisplay}V`;
+  } else {
+    solarWatts = energyStats.nominalPowerW || 400;
+    const parsedVmp = parseFloat(energyStats.vmp || '');
+    const parsedVoc = parseFloat(energyStats.voc || '');
+    // Fallback quando não há panelPreset explícito: evita dobrar a tensão se energyStats veio em par série
+    const rawV = Number.isFinite(parsedVmp) && parsedVmp > 0
+      ? parsedVmp
+      : Number.isFinite(parsedVoc) && parsedVoc > 0
+        ? parsedVoc
+        : 18;
+    solarVoltage = +rawV.toFixed(1);
+    solarVocDisplay = Number.isFinite(parsedVoc) && parsedVoc > 0 ? +parsedVoc.toFixed(1) : solarVoltage;
+    solarAmps = +(solarWatts / Math.max(12, solarVoltage)).toFixed(1);
+    solarSubtitle = `Arranjo Teto ${solarWatts}W · Vmp ${solarVoltage}V · Voc ${solarVocDisplay}V`;
+  }
 
   const mpptAmps = mpptPreset?.maxAmps || 60;
   const usinaAmps = usinaCharger.modelRating || 120;
@@ -97,22 +161,23 @@ export function buildSystemFixedTemplates(
   return [
     {
       catalogId: 'sys_solar_panels',
-      label: `Placas Solares (${energyStats.panelCount}x)`,
-      subtitle: `Arranjo Teto ${solarWatts}W · Voc ${solarVoc.toFixed(1)}V`,
+      label: `Placas Solares (${panelCount}x)`,
+      subtitle: solarSubtitle,
       category: 'system_fixed',
       kind: 'generic',
       icon: '☀️',
-      voltage: +solarVoc.toFixed(1),
+      voltage: solarVoltage,
       watts: solarWatts,
       amps: solarAmps,
-      solarOutputMode: energyStats.panelCount > 1 ? 'individual' : 'combined',
+      solarOutputMode: panelCount > 1 ? 'individual' : 'combined',
       isSource: true,
       ports: buildSolarPanelPorts(
-        energyStats.panelCount,
-        energyStats.panelCount > 1 ? 'individual' : 'combined',
+        panelCount,
+        panelCount > 1 ? 'individual' : 'combined',
         solarWatts,
-        solarVoc,
-        solarAmps
+        solarVoltage,
+        solarAmps,
+        solarPerPanelMaxAmps
       )
     },
     {
@@ -285,6 +350,9 @@ export function templateToNodeData(
     busbarTermCount: tpl.busbarTermCount,
     breakerAmps: tpl.breakerAmps,
     breakerPoles: tpl.breakerPoles,
+    isManualBreaker: tpl.isManualBreaker,
+    switchAmps: tpl.switchAmps,
+    isManualSwitchAmps: tpl.isManualSwitchAmps,
     connectorType: tpl.connectorType,
     ports: tpl.ports.map((p) => ({ ...p })),
     ...extra

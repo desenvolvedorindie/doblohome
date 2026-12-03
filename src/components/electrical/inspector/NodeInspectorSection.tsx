@@ -46,7 +46,7 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
   onDeleteEdge,
   onSelectEdge
 }) => {
-  const { panelPresets, energyStats, openModal } = useSolar();
+  const { panelPresets, activePanelPreset, energyStats, openModal } = useSolar();
 
   const [newPortLabel, setNewPortLabel] = useState('');
   const [newPortVoltage, setNewPortVoltage] = useState<string>('');
@@ -70,15 +70,27 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
     (selectedNode.data.ports && selectedNode.data.ports.length > 2);
 
   const handleToggleSolarOutputMode = (mode: 'combined' | 'individual') => {
-    const totalWatts = selectedNode.data.watts || energyStats.nominalPowerW || 800;
-    const totalVoc = selectedNode.data.voltage || parseFloat(energyStats.voc || '44.56') || 36;
-    const totalAmps = selectedNode.data.amps || +(totalWatts / Math.max(12, totalVoc * 0.82)).toFixed(1);
+    const refPreset = selectedSolarPreset || activePanelPreset;
+    const unitVmp = refPreset ? +(refPreset.vmp > 0 ? refPreset.vmp : refPreset.voc).toFixed(1) : undefined;
+    const totalWatts = selectedNode.data.watts || (refPreset ? Math.round(refPreset.powerWatts * effectivePanelCount) : energyStats.nominalPowerW || 800);
+    const portVoltage =
+      mode === 'individual' && unitVmp
+        ? unitVmp
+        : selectedNode.data.voltage || unitVmp || parseFloat(energyStats.vmp || energyStats.voc || '18') || 18;
+    const totalAmps =
+      mode === 'individual' && refPreset
+        ? +(refPreset.imp * effectivePanelCount).toFixed(1)
+        : selectedNode.data.amps || +(totalWatts / Math.max(12, portVoltage)).toFixed(1);
+    const perPanelMax = refPreset
+      ? Math.max(15, Math.ceil((refPreset.isc || refPreset.imp) * 1.35))
+      : undefined;
     const newPorts = buildSolarPanelPorts(
       effectivePanelCount,
       mode,
       totalWatts,
-      totalVoc,
-      totalAmps
+      portVoltage,
+      totalAmps,
+      perPanelMax
     );
     onUpdateNodeData(selectedNode.id, (prev) => ({
       ...prev,
@@ -125,24 +137,38 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
     qty: number,
     wiring: 'parallel' | 'series'
   ) => {
+    const mode: 'combined' | 'individual' = isIndividualSolar ? 'individual' : 'combined';
     if (!presetId) {
-      const solarWatts = energyStats.nominalPowerW || 400;
-      const solarVoc = parseFloat(energyStats.voc || '44.56') || 44.56;
-      const solarAmps = +(solarWatts / Math.max(12, solarVoc * 0.82)).toFixed(1);
+      const panelCount = Math.max(1, energyStats.panelCount || 1);
+      const unitVmp = activePanelPreset
+        ? +(activePanelPreset.vmp > 0 ? activePanelPreset.vmp : activePanelPreset.voc).toFixed(1)
+        : +(parseFloat(energyStats.vmp || energyStats.voc || '18') || 18).toFixed(1);
+      const unitVoc = activePanelPreset
+        ? +activePanelPreset.voc.toFixed(1)
+        : +(parseFloat(energyStats.voc || String(unitVmp)) || unitVmp).toFixed(1);
+      const solarWatts = activePanelPreset
+        ? Math.round(activePanelPreset.powerWatts * panelCount)
+        : energyStats.nominalPowerW || 400;
+      const solarAmps = activePanelPreset
+        ? +(activePanelPreset.imp * panelCount).toFixed(1)
+        : +(solarWatts / Math.max(12, unitVmp)).toFixed(1);
+      const perPanelMax = activePanelPreset
+        ? Math.max(15, Math.ceil((activePanelPreset.isc || activePanelPreset.imp) * 1.35))
+        : undefined;
+      const modelTag = activePanelPreset
+        ? activePanelPreset.model || activePanelPreset.brand || activePanelPreset.name
+        : 'Arranjo Teto';
       onUpdateNodeData(selectedNode.id, (prev) => ({
         ...prev,
         solarPanelPresetId: undefined,
         solarPanelQty: undefined,
         solarPanelWiring: undefined,
-        label: `Placas Solares (${energyStats.panelCount}x)`,
-        subtitle: `Arranjo Teto ${solarWatts}W · Voc ${solarVoc.toFixed(1)}V`,
-        voltage: +solarVoc.toFixed(1),
+        label: `Placas Solares (${panelCount}x)`,
+        subtitle: `${modelTag} · ${solarWatts}W · Vmp ${unitVmp}V · Voc ${unitVoc}V`,
+        voltage: unitVmp,
         watts: solarWatts,
         amps: solarAmps,
-        ports: prev.ports.map((p) => ({
-          ...p,
-          maxAmps: Math.max(20, Math.ceil(solarAmps * 1.5))
-        }))
+        ports: buildSolarPanelPorts(panelCount, mode, solarWatts, unitVmp, solarAmps, perPanelMax)
       }));
       return;
     }
@@ -150,6 +176,8 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
     const preset = panelPresets.find((p) => p.id === presetId);
     if (!preset) return;
     const next = buildSolarPanelDataFromPreset(preset, qty, wiring);
+    const unitVmp = +(preset.vmp > 0 ? preset.vmp : preset.voc).toFixed(1);
+    const unitMax = Math.max(15, Math.ceil((preset.isc || preset.imp) * 1.35));
     onUpdateNodeData(selectedNode.id, (prev) => ({
       ...prev,
       label: next.label,
@@ -160,10 +188,14 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
       solarPanelPresetId: next.solarPanelPresetId,
       solarPanelQty: next.solarPanelQty,
       solarPanelWiring: next.solarPanelWiring,
-      ports: prev.ports.map((p) => ({
-        ...p,
-        maxAmps: next.suggestedMaxAmps
-      }))
+      ports: buildSolarPanelPorts(
+        qty,
+        mode,
+        next.watts,
+        mode === 'individual' ? unitVmp : next.voltage,
+        mode === 'individual' ? +(preset.imp * qty).toFixed(1) : next.amps,
+        mode === 'individual' ? unitMax : next.suggestedMaxAmps
+      )
     }));
   };
 
@@ -302,7 +334,11 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
               }}
             >
               <option value="">
-                🏠 Arranjo do Teto ({energyStats.panelCount}x · {energyStats.nominalPowerW}W)
+                🏠 Arranjo do Teto ({energyStats.panelCount}x ·{' '}
+                {activePanelPreset
+                  ? `${activePanelPreset.powerWatts * energyStats.panelCount}W · ${activePanelPreset.vmp}V · ${activePanelPreset.imp}A`
+                  : `${energyStats.nominalPowerW}W`}
+                )
               </option>
               {panelPresets.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -484,8 +520,8 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
               <span style={{ fontSize: '9px', color: '#cbd5e1' }}>
                 Entradas (Vias em Paralelo):
               </span>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px' }}>
-                {[2, 4, 6, 8].map((ways) => (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px' }}>
+                {[2, 3, 4, 5, 6, 8].map((ways) => (
                   <button
                     key={ways}
                     type="button"

@@ -55,6 +55,8 @@ export class InternalBoxesBuilder {
   static readonly createPerforatedGeometry = createPerforatedGeometry;
   static readonly getCeilingArchOffset = getCeilingArchOffset;
 
+  private static activeInstances = new Set<InternalBoxesBuilder>();
+
   private floorAndGridBuilder!: FloorAndGridBuilder;
   private drawerBuilder = new DrawerBuilder();
   private chestBuilder = new ChestBuilder();
@@ -66,6 +68,7 @@ export class InternalBoxesBuilder {
   private ceilingBuilder!: CeilingBuilder;
 
   constructor() {
+    InternalBoxesBuilder.activeInstances.add(this);
     this.group = new THREE.Group();
     this.group.name = 'InternalBoxesSystem';
 
@@ -180,10 +183,18 @@ export class InternalBoxesBuilder {
     visit(group);
   }
 
-  /** Raiz de um componente instalado (bateria, geladeira, etc.) */
+  /** Raiz de um componente instalado (bateria, geladeira, pistão/atuador elevatório, etc.) */
   private static isInstalledComponent(o: THREE.Object3D): boolean {
-    return ['Installed_', 'FridgeAppliance_', 'PortaPottiAppliance_', 'StoveAppliance_', 'StoveRearShelfUpright_']
-      .some((p) => o.name.startsWith(p));
+    return [
+      'Installed_',
+      'FridgeAppliance_',
+      'PortaPottiAppliance_',
+      'StoveAppliance_',
+      'StoveRearShelfUpright_',
+      'GasStrutAssembly',
+      'LinearActuatorAssembly',
+      'VerticalLiftIronBarsMechanism'
+    ].some((p) => o.name.startsWith(p));
   }
 
   /** Quando ativo, paredes/painéis dos módulos ficam translúcidos e só os componentes aparecem sólidos. */
@@ -611,5 +622,23 @@ export class InternalBoxesBuilder {
       });
     }
   }
+
+  /** Atualiza o construtor elevatório em tempo real (usado no HMR do Vite sem precisar recarregar a página). */
+  public static hotReloadVerticalLiftBuilder(NewBuilder: typeof VerticalLiftBuilder) {
+    InternalBoxesBuilder.activeInstances.forEach((inst) => {
+      inst.verticalLiftBuilder = new NewBuilder();
+      if (inst.lastUpdateArgs) {
+        inst.update(...inst.lastUpdateArgs);
+      }
+    });
+  }
+}
+
+if (import.meta.hot) {
+  import.meta.hot.accept('./boxes/VerticalLiftBuilder', (newMod) => {
+    if (newMod?.VerticalLiftBuilder) {
+      InternalBoxesBuilder.hotReloadVerticalLiftBuilder(newMod.VerticalLiftBuilder);
+    }
+  });
 }
 

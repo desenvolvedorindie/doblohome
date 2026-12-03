@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
+import * as THREE from 'three';
 import { extractPvcCutStats } from '../src/utils/pvcUtils';
+import { WaterTankPipesBuilder } from '../src/three/power/WaterTankPipesBuilder';
 
 describe('extractPvcCutStats - PVC Pipe Cutting Plan for Water Tank', () => {
   it('calculates the 5 pipe cuts and 1D nesting for standard 2.20m structure with Ø200mm pipe and central Tee', () => {
@@ -203,5 +205,63 @@ describe('extractPvcCutStats - PVC Pipe Cutting Plan for Water Tank', () => {
     const segFrontF = statsLateralFront.cutItems.find((c) => c.key === 'pvc_lateral_seg_front')!;
     const segRearF = statsLateralFront.cutItems.find((c) => c.key === 'pvc_lateral_seg_rear')!;
     expect(segFrontF.lengthMm).toBeLessThan(segRearF.lengthMm);
+  });
+
+  it('mounts the 3D water outlet faucet on the selected end CAP side (left, right, both, none) and syncs PVC BOM', () => {
+    const buildFaucets = (side: 'left' | 'right' | 'both' | 'none', connPos: 'front' | 'rear' = 'front') => {
+      const g = new THREE.Group();
+      WaterTankPipesBuilder.buildWaterTankPipes(
+        g,
+        true,
+        2000,
+        2.06,
+        0.4,
+        undefined,
+        150,
+        true,
+        1.6,
+        connPos,
+        'center',
+        0,
+        'transverse',
+        'middle',
+        0,
+        undefined,
+        undefined,
+        1.0,
+        side
+      );
+      const faucets: THREE.Object3D[] = [];
+      g.traverse((obj) => {
+        if (obj.name.startsWith('WaterTankCapFaucet_')) faucets.push(obj);
+      });
+      return faucets;
+    };
+
+    const rightOnly = buildFaucets('right');
+    expect(rightOnly.map((f) => f.name)).toEqual(['WaterTankCapFaucet_Right']);
+    expect(rightOnly[0].position.x).toBeGreaterThan(0);
+
+    const leftOnly = buildFaucets('left');
+    expect(leftOnly.map((f) => f.name)).toEqual(['WaterTankCapFaucet_Left']);
+    expect(leftOnly[0].position.x).toBeLessThan(0);
+
+    const both = buildFaucets('both');
+    expect(both.map((f) => f.name).sort()).toEqual(['WaterTankCapFaucet_Left', 'WaterTankCapFaucet_Right']);
+
+    const none = buildFaucets('none');
+    expect(none.length).toBe(0);
+
+    // Sincronização na lista de conexões (BOM PVC)
+    const bomLeft = extractPvcCutStats({ enabled: true, lengthMm: 2000, diameterMm: 150, outletFaucetSide: 'left' });
+    const valveLeft = bomLeft.fittings.find((f) => f.key === 'fit_valve')!;
+    expect(valveLeft.qty).toBe(1);
+    expect(valveLeft.label).toContain('Esquerdo');
+
+    const bomBoth = extractPvcCutStats({ enabled: true, lengthMm: 2000, diameterMm: 150, outletFaucetSide: 'both' });
+    expect(bomBoth.fittings.find((f) => f.key === 'fit_valve')!.qty).toBe(2);
+
+    const bomNone = extractPvcCutStats({ enabled: true, lengthMm: 2000, diameterMm: 150, outletFaucetSide: 'none' });
+    expect(bomNone.fittings.find((f) => f.key === 'fit_valve')).toBeUndefined();
   });
 });

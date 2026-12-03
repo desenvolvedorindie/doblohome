@@ -14,6 +14,8 @@ import {
   FolderOpenIcon,
   FolderPlusIcon,
   FolderClosedIcon,
+  DownloadIcon,
+  UploadIcon,
 } from './layout/IdeIcons';
 import {
   Undo2,
@@ -82,6 +84,7 @@ export const Header: React.FC<HeaderProps> = ({
     setRackLayerMask,
     isWireframe,
     toggleWireframe,
+    flashToast,
   } = useSolar();
 
   const {
@@ -90,6 +93,8 @@ export const Header: React.FC<HeaderProps> = ({
     openProject,
     closeProject,
     duplicateProject,
+    exportProject,
+    importProject,
   } = useProject();
 
   const [openMenu, setOpenMenu] = useState<MenuKey>(null);
@@ -97,6 +102,29 @@ export const Header: React.FC<HeaderProps> = ({
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
   const [isProjectListOpen, setIsProjectListOpen] = useState(false);
   const menuBarRef = useRef<HTMLDivElement>(null);
+  const importFileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleExportCurrentProject = async () => {
+    if (!currentProject) return;
+    try {
+      await exportProject(currentProject.id);
+      flashToast(`📤 Projeto "${currentProject.name}" exportado em JSON`);
+    } catch (err: any) {
+      flashToast(`❌ Erro ao exportar: ${err?.message || 'falha inesperada'}`);
+    }
+  };
+
+  const handleImportFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      await importProject(file);
+      flashToast(`📥 Projeto importado com sucesso (${file.name})`);
+    } catch (err: any) {
+      flashToast(`❌ Erro ao importar JSON: ${err?.message || 'arquivo inválido'}`);
+    }
+  };
 
   useEffect(() => {
     if (currentProject) {
@@ -169,6 +197,13 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <>
       <header ref={menuBarRef} className="ide-menubar">
+        <input
+          ref={importFileInputRef}
+          type="file"
+          accept=".json,.doblo.json,application/json"
+          style={{ display: 'none' }}
+          onChange={handleImportFileChange}
+        />
         {/* ── Esquerda: Logo SVG + Menus estilo IDE ── */}
         <div className="ide-menubar-left">
           <div
@@ -236,8 +271,38 @@ export const Header: React.FC<HeaderProps> = ({
                   <span className="ide-menu-shortcut">Ctrl+O</span>
                 </button>
 
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    importFileInputRef.current?.click();
+                    closeMenu();
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <UploadIcon size={15} />
+                    <span>Importar Projeto (JSON)...</span>
+                  </div>
+                  <span className="ide-menu-shortcut">JSON</span>
+                </button>
+
                 {currentProject && (
                   <>
+                    <button
+                      type="button"
+                      className="ide-menu-item"
+                      onClick={() => {
+                        handleExportCurrentProject();
+                        closeMenu();
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <DownloadIcon size={15} />
+                        <span>Exportar Projeto (JSON)</span>
+                      </div>
+                      <span className="ide-menu-shortcut">JSON</span>
+                    </button>
+
                     <button
                       type="button"
                       className="ide-menu-item"

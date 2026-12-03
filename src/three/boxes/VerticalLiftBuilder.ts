@@ -1,5 +1,10 @@
 import * as THREE from 'three';
-import { InternalBoxItem, LiftMechanismType } from '../../types';
+import {
+  InternalBoxItem,
+  LiftActuatorType,
+  LiftMechanismType,
+  calculateVerticalLiftForce
+} from '../../types';
 import {
   getBoxThickness,
   getWoodMaterialName,
@@ -303,200 +308,379 @@ export class VerticalLiftBuilder {
       });
     }
 
-    // 5. Pistões a Gás Verticais conforme Desenho Técnico Industrial (DIN 71805 / Stabilus LIFT-O-MAT)
-    const gasStrutTubeMat = new THREE.MeshStandardMaterial({
-      color: 0x090d16, // Pintura epóxi automotiva preta acetinada
-      metalness: 0.55,
-      roughness: 0.35
-    });
-    const gasStrutSealMat = new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0, // Colar retentor e bucha usinada em alumínio/inox
-      metalness: 0.92,
-      roughness: 0.15
-    });
-    const gasStrutLabelMat = new THREE.MeshStandardMaterial({
-      color: 0xcbd5e1, // Faixa técnica serigrafada prateada
-      metalness: 0.75,
-      roughness: 0.25
-    });
-    const gasStrutRodMat = new THREE.MeshStandardMaterial({
-      color: 0xf8fafc, // Haste de precisão cromo-duro retificada espelhada
-      metalness: 0.98,
-      roughness: 0.05
-    });
-    const ballJointMat = new THREE.MeshStandardMaterial({
-      color: 0x64748b, // Terminal de rótula esférica fundida DIN 71805
-      metalness: 0.85,
-      roughness: 0.28
-    });
+    // 5. Acionamento Central Único: 1× Pistão a Gás Industrial (DIN 71805) OU 1× Atuador Linear Elétrico 12V
+    const actuatorType: LiftActuatorType =
+      box.liftActuatorType === 'linear_actuator' ? 'linear_actuator' : 'gas_strut';
+    const forceSpec = calculateVerticalLiftForce(box, Math.round(w * 1000), Math.round(l * 1000));
+
+    const yBottom = innerBottomY + 0.004;
+    const yTopClosed = baseTopY - 0.004;
+    const closedDist = Math.max(0.08, yTopClosed - yBottom);
+    const cylLen = Math.max(0.06, closedDist - 0.052);
+
+    // Regra técnica de extensão: o curso da haste não pode exceder o comprimento que cabe dentro do cilindro
+    const maxStroke = Math.max(0.03, cylLen - 0.020);
+    const safeLiftDist = Math.min(liftDist, maxStroke);
+    const totalH = closedDist + safeLiftDist;
+    const strokeLabelMm = forceSpec.strokeMm;
+
     const bracketMat = new THREE.MeshStandardMaterial({
-      color: 0x475569, // Sapata angular estampada 90° em aço zincado
+      color: 0x475569, // Base/sapata estampada em aço zincado
       metalness: 0.82,
       roughness: 0.32
     });
 
-    const strutSides = [-innerW / 2 + 0.020, innerW / 2 - 0.020];
-    const strutZ = 0; // 100% vertical no centro longitudinal (sem inclinação/rotação torta)
+    if (actuatorType === 'linear_actuator') {
+      // ── 1× Atuador Linear Elétrico 12V DC Central (IP65) ──
+      const actuatorBodyMat = new THREE.MeshStandardMaterial({
+        color: 0xcbd5e1, // Tubo guia externo em alumínio anodizado prata
+        metalness: 0.86,
+        roughness: 0.24
+      });
+      const gearboxMat = new THREE.MeshStandardMaterial({
+        color: 0x334155, // Carcaça de redução em alumínio fundido grafite
+        metalness: 0.72,
+        roughness: 0.36
+      });
+      const motorMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a, // Corpo cilíndrico do motor elétrico 12V DC preto
+        metalness: 0.55,
+        roughness: 0.38
+      });
+      const motorAccentMat = new THREE.MeshStandardMaterial({
+        color: 0x0284c7, // Anel/tampa técnica azul 12V IP65
+        metalness: 0.5,
+        roughness: 0.35
+      });
+      const shaftMat = new THREE.MeshStandardMaterial({
+        color: 0xf8fafc, // Haste telescópica interna em aço inox polido
+        metalness: 0.96,
+        roughness: 0.08
+      });
 
-    strutSides.forEach((sx, sIdx) => {
-      const isRightSide = sIdx === 0;
-      const wallX = isRightSide ? -innerW / 2 : innerW / 2;
-      const normalX = isRightSide ? 1 : -1; // Aponta da parede para o centro da caixa
+      const actuatorGroup = new THREE.Group();
+      actuatorGroup.name = 'LinearActuatorAssembly';
+      actuatorGroup.position.set(0, yBottom, 0);
 
-      const yBottom = innerBottomY + 0.035;
-      const yTopClosed = baseTopY - 0.015;
-      const closedDist = Math.max(0.08, yTopClosed - yBottom);
-      const cylLen = Math.max(0.06, closedDist - 0.052);
+      // (A) Base inferior de ancoragem com garfo U-clevis e pino transversal
+      const basePlate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.052, 0.004, 0.052),
+        bracketMat
+      );
+      basePlate.position.set(0, 0.002, 0);
+      actuatorGroup.add(basePlate);
 
-      // Regra técnica de extensão: o curso da haste não pode exceder o comprimento que cabe dentro do cilindro
-      const maxStroke = Math.max(0.03, cylLen - 0.020);
-      const safeLiftDist = Math.min(liftDist, maxStroke);
+      [-0.011, 0.011].forEach((earX) => {
+        const ear = new THREE.Mesh(
+          new THREE.BoxGeometry(0.004, 0.022, 0.024),
+          bracketMat
+        );
+        ear.position.set(earX, 0.015, 0);
+        actuatorGroup.add(ear);
+      });
 
-      const rodVisLen = 0.015 + safeLiftDist; // Haste cromo-duro exposta fora da camisa
-      const rodInsideLen = Math.max(0.020, cylLen - safeLiftDist); // Guia que permanece apoiada dentro da camisa
+      const bottomPin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.004, 0.004, 0.032, 16),
+        boltMat
+      );
+      bottomPin.rotateZ(Math.PI / 2);
+      bottomPin.position.set(0, 0.018, 0);
+      actuatorGroup.add(bottomPin);
+
+      // (B) Caixa de engrenagens / redução inferior (alumínio fundido)
+      const gearH = Math.min(0.044, closedDist * 0.24);
+      const gearCenterY = 0.022 + gearH / 2;
+      const gearbox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.044, gearH, 0.040),
+        gearboxMat
+      );
+      gearbox.position.set(0, gearCenterY, 0);
+      gearbox.castShadow = true;
+      actuatorGroup.add(gearbox);
+
+      // (C) Motor elétrico 12V DC montado em paralelo ao lado da caixa de redução
+      const motorRadius = 0.018;
+      const motorLen = Math.min(0.115, Math.max(0.055, cylLen * 0.62));
+      const motorOffsetX = Math.min(0.036, Math.max(0.028, innerW / 2 - 0.030));
+      const motorBaseY = 0.024;
+      const motorMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(motorRadius, motorRadius, motorLen, 24),
+        motorMat
+      );
+      motorMesh.position.set(motorOffsetX, motorBaseY + motorLen / 2, 0);
+      motorMesh.castShadow = true;
+      actuatorGroup.add(motorMesh);
+
+      // Tampa superior e anel de identificação 12V do motor
+      const motorCap = new THREE.Mesh(
+        new THREE.CylinderGeometry(motorRadius * 0.94, motorRadius, 0.008, 24),
+        motorAccentMat
+      );
+      motorCap.position.set(motorOffsetX, motorBaseY + motorLen + 0.004, 0);
+      actuatorGroup.add(motorCap);
+
+      // Ponte de acoplamento entre caixa de engrenagens e motor 12V
+      const motorBridge = new THREE.Mesh(
+        new THREE.BoxGeometry(motorOffsetX, gearH * 0.72, 0.028),
+        gearboxMat
+      );
+      motorBridge.position.set(motorOffsetX / 2, gearCenterY, 0);
+      actuatorGroup.add(motorBridge);
+
+      // (D) Tubo guia externo em alumínio anodizado (Ø30mm)
+      const outerTubeStartY = 0.022 + gearH;
+      const outerTubeLen = Math.max(0.05, closedDist - outerTubeStartY - 0.028);
+      const outerTube = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.015, 0.015, outerTubeLen, 24),
+        actuatorBodyMat
+      );
+      outerTube.position.set(0, outerTubeStartY + outerTubeLen / 2, 0);
+      outerTube.castShadow = true;
+      actuatorGroup.add(outerTube);
+
+      // Anel raspador / vedação IP65 no topo da camisa externa
+      const wiperCollar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0162, 0.0162, 0.009, 24),
+        motorMat
+      );
+      wiperCollar.position.set(0, outerTubeStartY + outerTubeLen + 0.0045, 0);
+      actuatorGroup.add(wiperCollar);
+
+      // (E) Haste telescópica interna em aço inox (Ø20mm) + anel técnico azul 12V junto ao terminal superior
+      const shaftTopY = totalH - 0.020;
+      const shaftVisLen = Math.max(0.012, shaftTopY - (outerTubeStartY + outerTubeLen + 0.009));
+      const shaftInsideLen = Math.max(0.025, outerTubeLen - safeLiftDist);
+      const shaftTotalLen = shaftVisLen + shaftInsideLen;
+      const shaftMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.010, 0.010, shaftTotalLen, 20),
+        shaftMat
+      );
+      shaftMesh.position.set(0, shaftTopY - shaftTotalLen / 2, 0);
+      shaftMesh.castShadow = true;
+      actuatorGroup.add(shaftMesh);
+
+      // Anel técnico azul 12V sob a cabeça do fuso (destaca visualmente o atuador motorizado mesmo com paredes fechadas)
+      const topAccentCollar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.013, 0.013, 0.012, 20),
+        motorAccentMat
+      );
+      topAccentCollar.position.set(0, shaftTopY - 0.006, 0);
+      actuatorGroup.add(topAccentCollar);
+
+      // (F) Cabeça de acoplamento superior + garfo U-clevis + chapa aparafusada sob o tampo móvel
+      const topClevisHead = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.010, 0.010, 0.014, 16),
+        gearboxMat
+      );
+      topClevisHead.position.set(0, totalH - 0.018, 0);
+      actuatorGroup.add(topClevisHead);
+
+      const topPin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.004, 0.004, 0.032, 16),
+        boltMat
+      );
+      topPin.rotateZ(Math.PI / 2);
+      topPin.position.set(0, totalH - 0.016, 0);
+      actuatorGroup.add(topPin);
+
+      [-0.011, 0.011].forEach((earX) => {
+        const ear = new THREE.Mesh(
+          new THREE.BoxGeometry(0.004, 0.020, 0.024),
+          bracketMat
+        );
+        ear.position.set(earX, totalH - 0.012, 0);
+        actuatorGroup.add(ear);
+      });
+
+      const topPlate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.052, 0.004, 0.052),
+        bracketMat
+      );
+      topPlate.position.set(0, totalH - 0.002, 0);
+      actuatorGroup.add(topPlate);
+
+      actuatorGroup.userData = {
+        isHardware: true,
+        isBar: false,
+        hardwareType: 'linear_actuator',
+        forceN: forceSpec.linearActuator.recommendedN,
+        barLabel: `${box.name} • Atuador Linear Elétrico 12V Central (${forceSpec.linearActuator.recommendedN}N · curso ${strokeLabelMm}mm)`,
+        material: 'Atuador Linear Elétrico 12V DC Alumínio / Inox IP65 c/ Fim de Curso',
+        moduleName: box.name
+      };
+      metalMechanismGroup.add(actuatorGroup);
+    } else {
+      // ── 1× Pistão a Gás Vertical Central (DIN 71805 / Stabilus LIFT-O-MAT) ──
+      const gasStrutTubeMat = new THREE.MeshStandardMaterial({
+        color: 0x090d16, // Pintura epóxi automotiva preta acetinada
+        metalness: 0.55,
+        roughness: 0.35
+      });
+      const gasStrutSealMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0, // Colar retentor e bucha usinada em alumínio/inox
+        metalness: 0.92,
+        roughness: 0.15
+      });
+      const gasStrutLabelMat = new THREE.MeshStandardMaterial({
+        color: 0xcbd5e1, // Faixa técnica serigrafada prateada
+        metalness: 0.75,
+        roughness: 0.25
+      });
+      const gasStrutRodMat = new THREE.MeshStandardMaterial({
+        color: 0xf8fafc, // Haste de precisão cromo-duro retificada espelhada
+        metalness: 0.98,
+        roughness: 0.05
+      });
+      const ballJointMat = new THREE.MeshStandardMaterial({
+        color: 0x64748b, // Terminal de rótula esférica fundida DIN 71805
+        metalness: 0.85,
+        roughness: 0.28
+      });
+
+      const rodVisLen = Math.max(0.012, totalH - (0.022 + cylLen + 0.007) - 0.020);
+      const rodInsideLen = Math.max(0.020, cylLen - safeLiftDist);
       const rodTotalLen = rodVisLen + rodInsideLen;
-
-      // Distância exata entre eixos dos pinos esféricos
-      const totalH = 0.052 + cylLen + safeLiftDist;
 
       const strutGroup = new THREE.Group();
       strutGroup.name = 'GasStrutAssembly';
-      strutGroup.position.set(sx, yBottom, strutZ);
+      strutGroup.position.set(0, yBottom, 0); // 1 único pistão central vertical (X=0, Z=0)
 
-      // (A) Sapata de Ancoragem Inferior (Chapa estampada 90° em aço zincado contra a parede lateral)
-      const bracketThick = 0.0025;
-      const baseBracketPlate = new THREE.Mesh(
-        new THREE.BoxGeometry(bracketThick, 0.038, 0.032),
+      // (A) Base inferior central de ancoragem aparafusada no piso/base + garfo clevis
+      const basePlate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.044, 0.003, 0.044),
         bracketMat
       );
-      // Encostada rente à face interna da parede de madeira
-      baseBracketPlate.position.set(wallX - sx + normalX * bracketThick / 2, 0, 0);
-      strutGroup.add(baseBracketPlate);
+      basePlate.position.set(0, 0.0015, 0);
+      strutGroup.add(basePlate);
 
-      // Parafusos philips de fixação da sapata inferior
-      [-0.010, 0.010].forEach((pz) => {
+      // Parafusos da sapata inferior
+      [
+        [-0.014, -0.014],
+        [0.014, -0.014],
+        [-0.014, 0.014],
+        [0.014, 0.014]
+      ].forEach(([px, pz]) => {
         const screwHead = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.0022, 0.0022, 0.0015, 12),
+          new THREE.CylinderGeometry(0.0024, 0.0024, 0.002, 12),
           boltMat
         );
-        screwHead.rotateZ(Math.PI / 2);
-        screwHead.position.set(wallX - sx + normalX * (bracketThick + 0.0008), 0.008, pz);
+        screwHead.position.set(px, 0.0038, pz);
         strutGroup.add(screwHead);
       });
 
-      // Pino esférico inferior horizontal (Ball stud DIN 71803) que sai da chapa em direção ao centro da caixa
-      const studPinLen = Math.abs(sx - wallX) - bracketThick;
-      const studPin = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.004, 0.004, studPinLen, 16),
-        ballJointMat
-      );
-      studPin.rotateZ(Math.PI / 2);
-      studPin.position.set((wallX - sx + normalX * bracketThick) + normalX * studPinLen / 2, 0, 0);
-      strutGroup.add(studPin);
+      // Suporte garfo inferior + pino/esfera de articulação
+      [-0.009, 0.009].forEach((earX) => {
+        const ear = new THREE.Mesh(
+          new THREE.BoxGeometry(0.003, 0.018, 0.018),
+          bracketMat
+        );
+        ear.position.set(earX, 0.011, 0);
+        strutGroup.add(ear);
+      });
 
-      // Esfera inferior de articulação D10mm
-      const ballSphere = new THREE.Mesh(
-        new THREE.SphereGeometry(0.005, 16, 16),
-        ballJointMat
+      const bottomPin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0035, 0.0035, 0.024, 14),
+        boltMat
       );
-      ballSphere.position.set(0, 0, 0);
-      strutGroup.add(ballSphere);
+      bottomPin.rotateZ(Math.PI / 2);
+      bottomPin.position.set(0, 0.013, 0);
+      strutGroup.add(bottomPin);
 
-      // Cabeça da rótula esférica inferior (Ball socket DIN 71805)
+      // Terminal inferior do cilindro (olhal/rótula DIN 71805)
       const socketBody = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0065, 0.0065, 0.015, 16),
+        new THREE.CylinderGeometry(0.0075, 0.0075, 0.014, 16),
         ballJointMat
       );
-      socketBody.position.set(0, 0.0075, 0);
+      socketBody.position.set(0, 0.018, 0);
       strutGroup.add(socketBody);
 
-      // (B) Cilindro de Pressão / Camisa de Aço (D18mm) - 100% Vertical
+      // (B) Cilindro de Pressão / Camisa de Aço (Ø22mm) - 100% Vertical Central
       const cylMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.009, 0.009, cylLen, 24),
+        new THREE.CylinderGeometry(0.011, 0.011, cylLen, 24),
         gasStrutTubeMat
       );
-      const cylCenterY = 0.015 + cylLen / 2;
+      const cylCenterY = 0.022 + cylLen / 2;
       cylMesh.position.set(0, cylCenterY, 0);
       cylMesh.castShadow = true;
       strutGroup.add(cylMesh);
 
       // Tampa inferior selada da camisa
       const capMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0093, 0.0093, 0.005, 24),
+        new THREE.CylinderGeometry(0.0114, 0.0114, 0.005, 24),
         gasStrutTubeMat
       );
-      capMesh.position.set(0, 0.015 + 0.0025, 0);
+      capMesh.position.set(0, 0.022 + 0.0025, 0);
       strutGroup.add(capMesh);
 
-      // Faixa técnica serigrafada prateada (especificação de pressão e carga 150N/200N)
+      // Faixa técnica serigrafada prateada (especificação da força em Newtons)
       const labelMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.00915, 0.00915, 0.026, 24),
+        new THREE.CylinderGeometry(0.0112, 0.0112, 0.026, 24),
         gasStrutLabelMat
       );
-      labelMesh.position.set(0, 0.015 + cylLen * 0.42, 0);
+      labelMesh.position.set(0, 0.022 + cylLen * 0.44, 0);
       strutGroup.add(labelMesh);
 
       // Colar usinado de vedação / Guia raspadora da haste (Gland Seal Ring)
       const glandMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0096, 0.0096, 0.007, 24),
+        new THREE.CylinderGeometry(0.0118, 0.0118, 0.007, 24),
         gasStrutSealMat
       );
-      glandMesh.position.set(0, 0.015 + cylLen + 0.0035, 0);
+      glandMesh.position.set(0, 0.022 + cylLen + 0.0035, 0);
       strutGroup.add(glandMesh);
 
-      // (C) Haste do Pistão Retificada Cromo-Duro (D8mm) - 100% Vertical
-      // Desliza a partir do interior da camisa até a rótula superior, sem nunca exceder o cilindro
+      // (C) Haste do Pistão Retificada Cromo-Duro (Ø10mm) - 100% Vertical Central
       const rodMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.004, 0.004, rodTotalLen, 20),
+        new THREE.CylinderGeometry(0.005, 0.005, rodTotalLen, 20),
         gasStrutRodMat
       );
-      const rodCenterY = (0.015 + cylLen + 0.007 + rodVisLen) - rodTotalLen / 2;
-      rodMesh.position.set(0, rodCenterY, 0);
+      const rodTopY = totalH - 0.018;
+      rodMesh.position.set(0, rodTopY - rodTotalLen / 2, 0);
       rodMesh.castShadow = true;
       strutGroup.add(rodMesh);
 
-      // (D) Rótula Esférica Superior (Ball socket DIN 71805)
+      // (D) Terminal Superior + garfo + chapa superior aparafusada sob o tampo elevatório
       const topSocket = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0065, 0.0065, 0.015, 16),
+        new THREE.CylinderGeometry(0.0075, 0.0075, 0.014, 16),
         ballJointMat
       );
-      topSocket.position.set(0, totalH - 0.0075, 0);
+      topSocket.position.set(0, totalH - 0.016, 0);
       strutGroup.add(topSocket);
 
-      // Esfera superior de articulação D10mm
-      const topBall = new THREE.Mesh(
-        new THREE.SphereGeometry(0.005, 16, 16),
-        ballJointMat
+      const topPin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0035, 0.0035, 0.024, 14),
+        boltMat
       );
-      topBall.position.set(0, totalH, 0);
-      strutGroup.add(topBall);
+      topPin.rotateZ(Math.PI / 2);
+      topPin.position.set(0, totalH - 0.013, 0);
+      strutGroup.add(topPin);
 
-      // Pino horizontal superior ligando à sapata
-      const topStudPin = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.004, 0.004, studPinLen, 16),
-        ballJointMat
-      );
-      topStudPin.rotateZ(Math.PI / 2);
-      topStudPin.position.set((wallX - sx + normalX * bracketThick) + normalX * studPinLen / 2, totalH, 0);
-      strutGroup.add(topStudPin);
+      [-0.009, 0.009].forEach((earX) => {
+        const ear = new THREE.Mesh(
+          new THREE.BoxGeometry(0.003, 0.018, 0.018),
+          bracketMat
+        );
+        ear.position.set(earX, totalH - 0.011, 0);
+        strutGroup.add(ear);
+      });
 
-      // Sapata superior angular em chapa de aço estampada aparafusada sob o tampo elevatório
-      const topBracketPlate = new THREE.Mesh(
-        new THREE.BoxGeometry(bracketThick, 0.032, 0.032),
+      const topPlate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.044, 0.003, 0.044),
         bracketMat
       );
-      topBracketPlate.position.set(wallX - sx + normalX * bracketThick / 2, totalH + 0.006, 0);
-      strutGroup.add(topBracketPlate);
+      topPlate.position.set(0, totalH - 0.0015, 0);
+      strutGroup.add(topPlate);
 
       strutGroup.userData = {
         isHardware: true,
         isBar: false,
-        barLabel: `${box.name} • Pistão a Gás Auxiliar de Elevação (150N)`,
+        hardwareType: 'gas_strut',
+        forceN: forceSpec.gasStrut.recommendedN,
+        barLabel: `${box.name} • Pistão a Gás Central de Elevação (${forceSpec.gasStrut.recommendedN}N · curso ${strokeLabelMm}mm)`,
         material: 'Mola a Gás Industrial DIN 71805 Aço Cromo-Duro / Epóxi',
         moduleName: box.name
       };
       metalMechanismGroup.add(strutGroup);
-    });
+    }
 
     // 6. Grupo Superior Elevatório (painel e reforços sob o tampo)
     if (hasTop) {

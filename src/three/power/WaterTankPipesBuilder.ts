@@ -49,7 +49,8 @@ export class WaterTankPipesBuilder {
     lateralTeeOffsetMmInput: number = 0,
     subchassisWidthInput?: number,
     subchassisLengthInput?: number,
-    cargoBoxWidthM: number = 1.00
+    cargoBoxWidthM: number = 1.00,
+    outletFaucetSide: 'left' | 'right' | 'both' | 'none' = 'right'
   ) {
     if (!enabled) return;
 
@@ -418,16 +419,111 @@ export class WaterTankPipesBuilder {
       capDome.castShadow = true;
       lateralPipeGroup.add(capDome);
 
-      // Registros / torneiras de esfera de latão instalados na traseira da van
-      const valveZ = isRear ? (zTransversePipe - 0.024) : (zEndCaps - 0.024);
-      const valveBody = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.038, 12), brassMat);
-      valveBody.rotation.x = Math.PI / 2;
-      valveBody.position.set(sign * pipeOffsetX, pipeCenterY - radiusM * 0.42, valveZ);
-      lateralPipeGroup.add(valveBody);
+      // Torneira de saída de água 1/2" instalada diretamente na face externa do CAP de extremidade
+      const sideKey: 'left' | 'right' = sign < 0 ? 'left' : 'right';
+      const hasFaucetOnThisCap =
+        outletFaucetSide === 'both' || outletFaucetSide === sideKey;
 
-      const valveHandle = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.038, 0.010), waterAccentMat);
-      valveHandle.position.set(sign * pipeOffsetX, pipeCenterY - radiusM * 0.42 + 0.016, valveZ - 0.008);
-      lateralPipeGroup.add(valveHandle);
+      if (hasFaucetOnThisCap) {
+        const zOutSign: 1 | -1 = isRear ? 1 : -1;
+        const faucetX = sign * pipeOffsetX;
+        // Posicionada na metade inferior do CAP para drenar a água por gravidade
+        const faucetY = pipeCenterY - radiusM * 0.34;
+        // Face externa do domo do CAP na altura faucetY (perfil elipsoidal suave do domo)
+        const yNorm = Math.min(0.85, Math.abs(faucetY - pipeCenterY) / capRadius);
+        const domeProtrusionAtY = domeH * Math.sqrt(Math.max(0.1, 1 - yNorm * yNorm));
+        const zCapFace = zDomeCenter + zOutSign * domeProtrusionAtY;
+
+        const faucetGroup = new THREE.Group();
+        faucetGroup.name = `WaterTankCapFaucet_${sideKey === 'left' ? 'Left' : 'Right'}`;
+        faucetGroup.position.set(faucetX, faucetY, zCapFace);
+
+        const rubberSealMat = new THREE.MeshStandardMaterial({
+          color: 0x111827,
+          roughness: 0.9,
+          metalness: 0.05
+        });
+        const faucetMeta = {
+          isHardware: true,
+          isWaterTankFaucet: true,
+          faucetSide: sideKey,
+          partLabel: `Torneira de Saída d'Água 1/2" no CAP ${isRear ? 'Dianteiro' : 'Traseiro'} (${sideKey === 'left' ? 'Esquerdo / Motorista' : 'Direito / Passageiro'})`,
+          category: '🚰 Hidráulica & Saída d\'Água'
+        };
+
+        // 1. Anel de vedação EPDM + Flange/Contra-porca sextavada colada ao CAP
+        const gasketGeo = new THREE.CylinderGeometry(0.022, 0.023, 0.006, 20);
+        gasketGeo.rotateX(Math.PI / 2);
+        const gasketMesh = new THREE.Mesh(gasketGeo, rubberSealMat);
+        gasketMesh.position.set(0, 0, zOutSign * 0.002);
+        faucetGroup.add(gasketMesh);
+
+        const hexNutGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.012, 6);
+        hexNutGeo.rotateX(Math.PI / 2);
+        const hexNutMesh = new THREE.Mesh(hexNutGeo, brassMat);
+        hexNutMesh.position.set(0, 0, zOutSign * 0.010);
+        hexNutMesh.castShadow = true;
+        faucetGroup.add(hexNutMesh);
+
+        // 2. Corpo horizontal da torneira (niple 1/2" + câmara de esfera)
+        const bodyLen = 0.056;
+        const bodyGeo = new THREE.CylinderGeometry(0.0105, 0.0105, bodyLen, 16);
+        bodyGeo.rotateX(Math.PI / 2);
+        const bodyMesh = new THREE.Mesh(bodyGeo, clampMat);
+        bodyMesh.position.set(0, 0, zOutSign * (0.014 + bodyLen / 2));
+        bodyMesh.castShadow = true;
+        faucetGroup.add(bodyMesh);
+
+        // Câmara esférica do registro 1/4 de volta (latão)
+        const ballHousingZ = zOutSign * 0.044;
+        const ballHousing = new THREE.Mesh(new THREE.SphereGeometry(0.0155, 16, 14), brassMat);
+        ballHousing.position.set(0, 0, ballHousingZ);
+        ballHousing.castShadow = true;
+        faucetGroup.add(ballHousing);
+
+        // Haste superior + porca + alavanca azul de 1/4 de volta
+        const stemMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0065, 0.020, 12), brassMat);
+        stemMesh.position.set(0, 0.019, ballHousingZ);
+        faucetGroup.add(stemMesh);
+
+        const leverPivot = new THREE.Group();
+        leverPivot.position.set(0, 0.028, ballHousingZ);
+        const leverArm = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.007, 0.052), waterAccentMat);
+        leverArm.position.set(0, 0.003, zOutSign * 0.018);
+        leverArm.castShadow = true;
+        leverPivot.add(leverArm);
+
+        const leverCap = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.006, 12), clampMat);
+        leverCap.position.set(0, 0.005, 0);
+        leverPivot.add(leverCap);
+        faucetGroup.add(leverPivot);
+
+        // 3. Curva 90° + Bico voltado para baixo (-Y) com engate rápido de mangueira
+        const spoutElbowZ = zOutSign * 0.070;
+        const spoutElbow = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 14, 12), clampMat);
+        spoutElbow.position.set(0, -0.002, spoutElbowZ);
+        faucetGroup.add(spoutElbow);
+
+        const spoutDropLen = 0.038;
+        const spoutDrop = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.008, spoutDropLen, 16), clampMat);
+        spoutDrop.position.set(0, -0.004 - spoutDropLen / 2, spoutElbowZ + zOutSign * 0.004);
+        spoutDrop.rotation.x = zOutSign * 0.16; // leve inclinação para fora
+        spoutDrop.castShadow = true;
+        faucetGroup.add(spoutDrop);
+
+        // Bico serrilhado / engate rápido de mangueira em latão na ponta inferior
+        const nozzleTip = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0072, 0.016, 14), brassMat);
+        nozzleTip.position.set(0, -0.004 - spoutDropLen - 0.007, spoutElbowZ + zOutSign * 0.007);
+        nozzleTip.rotation.x = zOutSign * 0.16;
+        faucetGroup.add(nozzleTip);
+
+        faucetGroup.userData = faucetMeta;
+        faucetGroup.traverse((child) => {
+          child.userData = { ...(child.userData || {}), ...faucetMeta };
+        });
+
+        lateralPipeGroup.add(faucetGroup);
+      }
 
       waterTankMasterGroup.add(lateralPipeGroup);
     });

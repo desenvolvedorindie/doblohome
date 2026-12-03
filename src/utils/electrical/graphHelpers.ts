@@ -102,12 +102,35 @@ export function getNodeNominalCurrent(node: Node<ElectricalNodeData>): number {
   return 0;
 }
 
+export function isSwitchNode(data?: ElectricalNodeData): boolean {
+  if (!data) return false;
+  return (
+    data.kind === 'switch' ||
+    data.catalogId === 'switch_12v' ||
+    data.catalogId === 'battery_switch_dc'
+  );
+}
+
+export function isBatteryDisconnectNode(data?: ElectricalNodeData): boolean {
+  return data?.catalogId === 'battery_switch_dc';
+}
+
+export function isTransferSwitchNode(data?: ElectricalNodeData): boolean {
+  if (!data) return false;
+  return data.kind === 'transfer_switch' || data.catalogId === 'transfer_switch_ac';
+}
+
+export function isBreakerNode(data?: ElectricalNodeData): boolean {
+  return data?.kind === 'breaker';
+}
+
 export function isPassThroughNode(node: Node<ElectricalNodeData>): boolean {
   const { kind, catalogId } = node.data;
   if (
     kind === 'busbar' ||
     kind === 'fuse_box' ||
     kind === 'breaker' ||
+    kind === 'switch' ||
     kind === 'transfer_switch' ||
     kind === 'connector'
   ) {
@@ -115,11 +138,76 @@ export function isPassThroughNode(node: Node<ElectricalNodeData>): boolean {
   }
   return (
     catalogId === 'switch_12v' ||
+    catalogId === 'battery_switch_dc' ||
     catalogId === 'mc4_splitter' ||
     catalogId === 'mc4_splitter_8' ||
     catalogId?.startsWith('mc4_splitter') ||
     catalogId === 'shunt_monitor'
   );
+}
+
+/**
+ * Calcula a corrente máxima por polo (A) que atravessa uma chave, interruptor,
+ * chave comutadora ou disjuntor a partir das arestas conectadas.
+ */
+export function computeSwitchOrBreakerCurrent(
+  node: Node<ElectricalNodeData>,
+  edges: Edge<ElectricalEdgeData>[],
+  getEdgeAmps: (edge: Edge<ElectricalEdgeData>) => number,
+  nodeMap?: Map<string, Node<ElectricalNodeData>>
+): number {
+  const connected = edges.filter((e) => e.source === node.id || e.target === node.id);
+  if (connected.length === 0) return 0;
+
+  const isTransfer = isTransferSwitchNode(node.data);
+  const isSwitch = isSwitchNode(node.data);
+
+  const groups = new Map<string, Edge<ElectricalEdgeData>[]>();
+  for (const e of connected) {
+    const handleId = e.source === node.id ? e.sourceHandle : e.targetHandle;
+    const port = getPortOnNode(node, handleId);
+    // Ignora negativo auxiliar do LED indicador no interruptor 12V
+    if (isSwitch && port?.id === 'led_neg') continue;
+    const sNode = nodeMap?.get(e.source);
+    const tNode = nodeMap?.get(e.target);
+    const pol = getEdgePolarity(e, sNode, tNode);
+    if (pol === 'signal' || pol === 'ac_ground') continue;
+    const grp = getPolarityGroup(pol);
+    if (!groups.has(grp)) groups.set(grp, []);
+    groups.get(grp)!.push(e);
+  }
+
+  let maxPoleAmps = 0;
+  groups.forEach((grpEdges) => {
+    const inEdges: Edge<ElectricalEdgeData>[] = [];
+    const outEdges: Edge<ElectricalEdgeData>[] = [];
+    const otherEdges: Edge<ElectricalEdgeData>[] = [];
+
+    for (const e of grpEdges) {
+      const handleId = e.source === node.id ? e.sourceHandle : e.targetHandle;
+      const port = getPortOnNode(node, handleId);
+      if (port?.direction === 'in' || port?.id.startsWith('bat_')) {
+        inEdges.push(e);
+      } else if (port?.direction === 'out' || port?.id.startsWith('load_')) {
+        outEdges.push(e);
+      } else {
+        otherEdges.push(e);
+      }
+    }
+
+    const inAmps = isTransfer
+      ? Math.max(0, ...inEdges.map((e) => getEdgeAmps(e)))
+      : inEdges.reduce((sum, e) => sum + getEdgeAmps(e), 0);
+    const outAmps = outEdges.reduce((sum, e) => sum + getEdgeAmps(e), 0);
+    const otherAmps = otherEdges.reduce((sum, e) => sum + getEdgeAmps(e), 0);
+
+    const poleAmps = Math.max(inAmps, outAmps, otherAmps);
+    if (poleAmps > maxPoleAmps) {
+      maxPoleAmps = poleAmps;
+    }
+  });
+
+  return +maxPoleAmps.toFixed(1);
 }
 
 /**
@@ -143,7 +231,7 @@ export function suggestConnectorForPort(
   ) {
     return 'mc4';
   }
-  if (catalogId === 'sys_battery' || catalogId === 'shunt_monitor') {
+  if (catalogId === 'sys_battery' || catalogId === 'shunt_monitor' || catalogId === 'battery_switch_dc') {
     return port?.polarity === 'signal' ? 'ring_m5' : 'ring_m8';
   }
   if (catalogId === 'inverter_2500') {
@@ -287,9 +375,11 @@ export function resolvePortVoltage(
     node?.data.catalogId === 'mc4_splitter' ||
     node?.data.catalogId === 'mc4_splitter_8' ||
     node?.data.catalogId?.startsWith('mc4_splitter') ||
-    node?.data.kind === 'connector'
+    node?.data.kind === 'connector' ||
+    isSwitchNode(node?.data) ||
+    (isBreakerNode(node?.data) && !isAcPolarity(port?.polarity))
   ) {
-    // Conectores passivos (MC4 Y, Wago, Anderson, XT60) apenas conduzem a tensão conectada
+    // Conectores, chaves e disjuntores DC passivos conduzem a tensão do circuito conectado (12V/19V/24V/PV)
     return undefined;
   }
   if (node?.data.voltage && node.data.voltage > 0) {

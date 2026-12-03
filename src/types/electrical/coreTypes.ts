@@ -157,6 +157,7 @@ export type ElectricalNodeTypeKind =
   | 'fuse_box'
   | 'busbar'
   | 'breaker'
+  | 'switch'
   | 'transfer_switch'
   | 'connector';
 
@@ -185,6 +186,10 @@ export interface ElectricalNodeData {
   busbarTermCount?: number;
   breakerAmps?: number;
   breakerPoles?: 1 | 2;
+  isManualBreaker?: boolean;
+  switchAmps?: number;
+  isManualSwitchAmps?: boolean;
+  measuredAmps?: number;
   connectorType?: ElectricalConnectorType;
   solarPanelPresetId?: string;
   solarPanelQty?: number;
@@ -333,6 +338,10 @@ export interface ElectricalCatalogTemplate {
   busbarTermCount?: number;
   breakerAmps?: number;
   breakerPoles?: 1 | 2;
+  isManualBreaker?: boolean;
+  switchAmps?: number;
+  isManualSwitchAmps?: boolean;
+  measuredAmps?: number;
   connectorType?: ElectricalConnectorType;
   solarOutputMode?: 'combined' | 'individual';
   ports: ElectricalPort[];

@@ -101,10 +101,10 @@ export const CargoBoxItemsModal: React.FC = () => {
   };
 
   return (
-    <div className="modal-overlay" onClick={closeModal}>
+    <div className="modal-overlay open" onClick={closeModal}>
       <div
-        className="modal-container"
-        style={{ maxWidth: '820px', width: '95%', maxHeight: '90vh', overflowY: 'auto' }}
+        className="modal-window"
+        style={{ maxWidth: '820px', width: '95%', maxHeight: '90vh', overflowY: 'auto', borderRadius: '14px' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
