@@ -44,8 +44,10 @@ export interface HydraulicNodeData {
   systemKey?:
     | 'water_tank_u'
     | 'internal_clean_tank'
+    | 'water_jug'
     | 'gray_tank'
     | 'seaflo_pump'
+    | 'water_jug_pump'
     | 'porta_potti';
   label: string;
   subtitle?: string;

@@ -1,18 +1,154 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSolar } from '../../context/SolarContext';
-import { InternalBoxItem, BoxPanelsConfig, BoxPanelThicknessConfig, BoxJointStyle, BackPanelCoverMode } from '../../types';
+import {
+  InternalBoxItem,
+  BoxPanelsConfig,
+  BoxPanelThicknessConfig,
+  BoxPanelFaceKey,
+  BoxPanelTrimsConfig,
+  BoxSlideDirection,
+  PanelEdgeTrimMm,
+  BoxJointStyle,
+  BackPanelCoverMode,
+  getAvailableSlideDirections,
+  getBoxEffectiveDimensionsMm
+} from '../../types';
 
 interface PlannerBoxPanelsSectionProps {
   selectedBox: InternalBoxItem;
 }
 
+type FaceAvailability = 'active' | 'omitted' | 'open_mechanism';
+
+function resolveEffectiveSlideDirection(box: InternalBoxItem, allBoxes: InternalBoxItem[]): BoxSlideDirection {
+  if (box.slideDirection) return box.slideDirection;
+  if (allBoxes.length > 0) {
+    const firstFree = getAvailableSlideDirections(box, allBoxes).find((d) => d.isAvailable)?.direction;
+    if (firstFree) return firstFree;
+  }
+  return 'rear';
+}
+
+function getFaceAvailability(
+  box: InternalBoxItem,
+  face: BoxPanelFaceKey,
+  allBoxes: InternalBoxItem[]
+): { status: FaceAvailability; reason?: string } {
+  if (box.type === 'drawer' || box.type === 'slide_tray') {
+    const slideDir = resolveEffectiveSlideDirection(box, allBoxes);
+    if (face === slideDir) {
+      return { status: 'open_mechanism', reason: 'Abertura da corrediça/gaveta (carcaça vazada nesta face)' };
+    }
+  } else if (box.type === 'slat_bed' && box.bedMode !== 'hinged') {
+    const dir = box.slatBedDirection || 'left';
+    if (face === dir) {
+      return { status: 'open_mechanism', reason: 'Lado de abertura da cama retrátil (base vazada nesta face)' };
+    }
+    if (face === 'top') {
+      return { status: 'open_mechanism', reason: 'Estrado superior composto por ripas intercaladas' };
+    }
+  }
+
+  const defaultPresent =
+    face === 'bottom'
+      ? false
+      : face === 'top'
+        ? box.type !== 'open'
+        : face === 'rear'
+          ? box.type !== 'drawer'
+          : true;
+
+  const isPresent = box.panels?.[face] ?? defaultPresent;
+  return isPresent
+    ? { status: 'active' }
+    : { status: 'omitted', reason: 'Face desativada (✗ SEM) no tamponamento' };
+}
+
 export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = ({ selectedBox }) => {
-  const { updateInternalBox } = useSolar();
+  const { updateInternalBox, internalGrid, internalBoxes, sceneManager } = useSolar();
   const [showPerFaceThickness, setShowPerFaceThickness] = useState<boolean>(() => {
     const pt = selectedBox.panelThickness;
     if (!pt) return false;
     return Boolean(pt.rear || pt.front || pt.left || pt.right || pt.bottom || pt.cabinet || pt.slat || pt.shelf);
   });
+  const [activeTrimFace, setActiveTrimFace] = useState<BoxPanelFaceKey>('left');
+  const [activeTrimEdge, setActiveTrimEdge] = useState<keyof PanelEdgeTrimMm>('topMm');
+
+  const panelTrims = selectedBox.panelTrims || {};
+  const hasAnyTrim = (Object.values(panelTrims) as Array<PanelEdgeTrimMm | undefined>).some(
+    (tr) => tr && ((tr.topMm || 0) > 0 || (tr.bottomMm || 0) > 0 || (tr.leftMm || 0) > 0 || (tr.rightMm || 0) > 0)
+  );
+  const effectiveDims = getBoxEffectiveDimensionsMm(selectedBox, internalGrid);
+
+  // Ao trocar de módulo, seleciona automaticamente uma face ativa (priorizando faces já recortadas)
+  useEffect(() => {
+    const orderedFaces: BoxPanelFaceKey[] = ['left', 'right', 'front', 'rear', 'top', 'bottom'];
+    const trimmedActive = orderedFaces.find((f) => {
+      const tr = selectedBox.panelTrims?.[f];
+      const hasT = Boolean(tr && ((tr.topMm || 0) > 0 || (tr.bottomMm || 0) > 0 || (tr.leftMm || 0) > 0 || (tr.rightMm || 0) > 0));
+      return hasT && getFaceAvailability(selectedBox, f, internalBoxes).status === 'active';
+    });
+    if (trimmedActive) {
+      setActiveTrimFace(trimmedActive);
+      return;
+    }
+    const firstActive = orderedFaces.find((f) => getFaceAvailability(selectedBox, f, internalBoxes).status === 'active');
+    if (firstActive) {
+      setActiveTrimFace(firstActive);
+    }
+  }, [selectedBox.id]);
+
+  // Limpa destaque 3D ao desmontar
+  useEffect(() => {
+    return () => {
+      sceneManager?.highlightBoxPanelFace?.(selectedBox.id, null);
+    };
+  }, [sceneManager, selectedBox.id]);
+
+  const highlightFaceIn3D = (face: BoxPanelFaceKey | null) => {
+    sceneManager?.highlightBoxPanelFace?.(selectedBox.id, face);
+  };
+
+  const setFaceTrim = (face: BoxPanelFaceKey, edge: keyof PanelEdgeTrimMm, valMm: number) => {
+    const clean = Math.max(0, Math.round(Number.isFinite(valMm) ? valMm : 0));
+    const currentFace: PanelEdgeTrimMm = { ...(panelTrims[face] || {}) };
+    if (clean === 0) {
+      delete currentFace[edge];
+    } else {
+      currentFace[edge] = clean;
+    }
+    const nextTrims: BoxPanelTrimsConfig = { ...panelTrims };
+    if (Object.keys(currentFace).length === 0) {
+      delete nextTrims[face];
+    } else {
+      nextTrims[face] = currentFace;
+    }
+    updateInternalBox(selectedBox.id, { panelTrims: nextTrims });
+  };
+
+  const resetFaceTrim = (face: BoxPanelFaceKey) => {
+    const nextTrims: BoxPanelTrimsConfig = { ...panelTrims };
+    delete nextTrims[face];
+    updateInternalBox(selectedBox.id, { panelTrims: nextTrims });
+  };
+
+  const enablePanelFace = (face: BoxPanelFaceKey) => {
+    const currentPanels: BoxPanelsConfig = {
+      front: selectedBox.panels?.front ?? true,
+      rear: selectedBox.panels?.rear ?? (selectedBox.type !== 'drawer'),
+      left: selectedBox.panels?.left ?? true,
+      right: selectedBox.panels?.right ?? true,
+      top: selectedBox.panels?.top ?? (selectedBox.type !== 'open'),
+      bottom: selectedBox.panels?.bottom ?? false,
+      ...selectedBox.panels
+    };
+    updateInternalBox(selectedBox.id, {
+      panels: {
+        ...currentPanels,
+        [face]: true
+      }
+    });
+  };
 
   const baseThicknessMm = selectedBox.thicknessMm || 15;
   const pt = selectedBox.panelThickness || {};
@@ -506,6 +642,615 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
             );
           })}
         </div>
+
+        {/* ✂️ Recortar / Tirar Pedaço das Bordas de um Tampo ou Parede (Visual Interativo + Destaque 3D) */}
+        {(() => {
+          const boxHMm = selectedBox.heightMm ?? internalGrid.heightMm ?? 400;
+          const boxWMm = effectiveDims.widthMm;
+          const boxLMm = effectiveDims.lengthMm;
+          const tTopMm = pt.top ?? baseThicknessMm;
+          const tBottomMm = pt.bottom ?? baseThicknessMm;
+          const tLeftMm = pt.left ?? baseThicknessMm;
+          const tRightMm = pt.right ?? baseThicknessMm;
+          const tRearMm = pt.rear ?? baseThicknessMm;
+          const hasTopAct = getFaceAvailability(selectedBox, 'top', internalBoxes).status === 'active';
+          const hasBotAct = getFaceAvailability(selectedBox, 'bottom', internalBoxes).status === 'active';
+          const hasLeftAct = getFaceAvailability(selectedBox, 'left', internalBoxes).status === 'active';
+          const hasRightAct = getFaceAvailability(selectedBox, 'right', internalBoxes).status === 'active';
+          const hasRearAct = getFaceAvailability(selectedBox, 'rear', internalBoxes).status === 'active';
+
+          const isSidesOutside = (selectedBox.boxJointStyle || 'top_bottom_cap') === 'sides_outside';
+          const isBackOverlay = hasRearAct && ((selectedBox.boxBackCoverMode || 'inset') === 'overlay_all' || selectedBox.boxJointStyle === 'back_over_all');
+          const usableLMm = Math.max(40, boxLMm - (isBackOverlay ? tRearMm : 0));
+          const wallHMm = isSidesOutside
+            ? Math.max(40, boxHMm - (hasBotAct ? tBottomMm : 0))
+            : Math.max(40, boxHMm - (hasTopAct ? tTopMm : 0) - (hasBotAct ? tBottomMm : 0));
+          const innerWMm = Math.max(40, boxWMm - (hasLeftAct ? tLeftMm : 0) - (hasRightAct ? tRightMm : 0));
+          const frontRearHMm = Math.max(40, boxHMm - (hasTopAct ? tTopMm : 0) - (hasBotAct ? tBottomMm : 0));
+          const topBotWMm = isSidesOutside ? innerWMm : boxWMm;
+
+          const trimFaces: Array<{
+            key: BoxPanelFaceKey;
+            shortLabel: string;
+            fullLabel: string;
+            origHorizMm: number;
+            origVertMm: number;
+            edgeLabels: {
+              topMm: { short: string; full: string };
+              bottomMm: { short: string; full: string };
+              leftMm: { short: string; full: string };
+              rightMm: { short: string; full: string };
+            };
+          }> = [
+            {
+              key: 'left',
+              shortLabel: '⬅️ Lat. Esq.',
+              fullLabel: 'Lateral Esquerda (Motorista)',
+              origHorizMm: usableLMm,
+              origVertMm: wallHMm,
+              edgeLabels: {
+                topMm: { short: '⬆️ Cima', full: 'Cima (Topo da Parede)' },
+                bottomMm: { short: '⬇️ Baixo', full: 'Baixo (Junto ao Chão)' },
+                leftMm: { short: '⬅️ Frente', full: 'Lado Frente (Bancos)' },
+                rightMm: { short: '➡️ Trás', full: 'Lado Trás (Porta-malas)' }
+              }
+            },
+            {
+              key: 'right',
+              shortLabel: '➡️ Lat. Dir.',
+              fullLabel: 'Lateral Direita (Passageiro)',
+              origHorizMm: usableLMm,
+              origVertMm: wallHMm,
+              edgeLabels: {
+                topMm: { short: '⬆️ Cima', full: 'Cima (Topo da Parede)' },
+                bottomMm: { short: '⬇️ Baixo', full: 'Baixo (Junto ao Chão)' },
+                leftMm: { short: '⬅️ Frente', full: 'Lado Frente (Bancos)' },
+                rightMm: { short: '➡️ Trás', full: 'Lado Trás (Porta-malas)' }
+              }
+            },
+            {
+              key: 'front',
+              shortLabel: '⬆️ Frente',
+              fullLabel: 'Parede Frontal (Bancos)',
+              origHorizMm: innerWMm,
+              origVertMm: frontRearHMm,
+              edgeLabels: {
+                topMm: { short: '⬆️ Cima', full: 'Cima (Topo da Parede)' },
+                bottomMm: { short: '⬇️ Baixo', full: 'Baixo (Junto ao Chão)' },
+                leftMm: { short: '⬅️ Esq.', full: 'Lateral Esquerda (Motorista)' },
+                rightMm: { short: '➡️ Dir.', full: 'Lateral Direita (Passageiro)' }
+              }
+            },
+            {
+              key: 'rear',
+              shortLabel: '⬇️ Traseira',
+              fullLabel: 'Parede Traseira (Porta-malas)',
+              origHorizMm: isBackOverlay ? boxWMm : innerWMm,
+              origVertMm: isBackOverlay ? boxHMm : frontRearHMm,
+              edgeLabels: {
+                topMm: { short: '⬆️ Cima', full: 'Cima (Topo da Parede)' },
+                bottomMm: { short: '⬇️ Baixo', full: 'Baixo (Junto ao Chão)' },
+                leftMm: { short: '⬅️ Esq.', full: 'Lateral Esquerda (Motorista)' },
+                rightMm: { short: '➡️ Dir.', full: 'Lateral Direita (Passageiro)' }
+              }
+            },
+            {
+              key: 'top',
+              shortLabel: '🔝 Tampo',
+              fullLabel: 'Tampo Superior',
+              origHorizMm: topBotWMm,
+              origVertMm: usableLMm,
+              edgeLabels: {
+                topMm: { short: '⬆️ Frente', full: 'Borda Frente (Bancos)' },
+                bottomMm: { short: '⬇️ Trás', full: 'Borda Traseira (Porta-malas)' },
+                leftMm: { short: '⬅️ Esq.', full: 'Lateral Esquerda (Motorista)' },
+                rightMm: { short: '➡️ Dir.', full: 'Lateral Direita (Passageiro)' }
+              }
+            },
+            {
+              key: 'bottom',
+              shortLabel: '⏹️ Base',
+              fullLabel: 'Base Inferior (Fundo)',
+              origHorizMm: topBotWMm,
+              origVertMm: usableLMm,
+              edgeLabels: {
+                topMm: { short: '⬆️ Frente', full: 'Borda Frente (Bancos)' },
+                bottomMm: { short: '⬇️ Trás', full: 'Borda Traseira (Porta-malas)' },
+                leftMm: { short: '⬅️ Esq.', full: 'Lateral Esquerda (Motorista)' },
+                rightMm: { short: '➡️ Dir.', full: 'Lateral Direita (Passageiro)' }
+              }
+            }
+          ];
+
+          const activeMeta = trimFaces.find((f) => f.key === activeTrimFace) || trimFaces[0];
+          const activeAvail = getFaceAvailability(selectedBox, activeTrimFace, internalBoxes);
+          const curTrim = panelTrims[activeTrimFace] || {};
+
+          // Espelha o clamp do motor 3D (mínimo 20mm restante em cada eixo)
+          const clampPair = (total: number, a: number, b: number): [number, number] => {
+            const maxCut = Math.max(0, total - 20);
+            const sum = a + b;
+            if (sum <= maxCut || sum === 0) return [a, b];
+            const scale = maxCut / sum;
+            return [Math.round(a * scale), Math.round(b * scale)];
+          };
+
+          const [effTop, effBottom] = clampPair(activeMeta.origVertMm, curTrim.topMm || 0, curTrim.bottomMm || 0);
+          const [effLeft, effRight] = clampPair(activeMeta.origHorizMm, curTrim.leftMm || 0, curTrim.rightMm || 0);
+          const finalHorizMm = Math.max(20, activeMeta.origHorizMm - effLeft - effRight);
+          const finalVertMm = Math.max(20, activeMeta.origVertMm - effTop - effBottom);
+
+          const faceHasTrim = effTop > 0 || effBottom > 0 || effLeft > 0 || effRight > 0;
+
+          const topPct = Math.min(82, (effTop / Math.max(1, activeMeta.origVertMm)) * 100);
+          const botPct = Math.min(82, (effBottom / Math.max(1, activeMeta.origVertMm)) * 100);
+          const leftPct = Math.min(82, (effLeft / Math.max(1, activeMeta.origHorizMm)) * 100);
+          const rightPct = Math.min(82, (effRight / Math.max(1, activeMeta.origHorizMm)) * 100);
+
+          const getEdgeMaxMm = (edge: keyof PanelEdgeTrimMm): number => {
+            if (edge === 'topMm') return Math.max(20, activeMeta.origVertMm - (curTrim.bottomMm || 0) - 20);
+            if (edge === 'bottomMm') return Math.max(20, activeMeta.origVertMm - (curTrim.topMm || 0) - 20);
+            if (edge === 'leftMm') return Math.max(20, activeMeta.origHorizMm - (curTrim.rightMm || 0) - 20);
+            return Math.max(20, activeMeta.origHorizMm - (curTrim.leftMm || 0) - 20);
+          };
+
+          const activeEdgeVal = curTrim[activeTrimEdge] || 0;
+          const activeEdgeMax = getEdgeMaxMm(activeTrimEdge);
+          const activeEdgeLabel = activeMeta.edgeLabels[activeTrimEdge];
+
+          const renderEdgeButton = (edge: keyof PanelEdgeTrimMm, compact?: boolean) => {
+            const v = curTrim[edge] || 0;
+            const isSelEdge = activeTrimEdge === edge;
+            const lbl = activeMeta.edgeLabels[edge];
+            return (
+              <button
+                type="button"
+                onClick={() => setActiveTrimEdge(edge)}
+                style={{
+                  background: isSelEdge
+                    ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(217, 119, 6, 0.22))'
+                    : v > 0
+                      ? 'rgba(239, 68, 68, 0.16)'
+                      : 'rgba(30, 41, 59, 0.78)',
+                  border: isSelEdge
+                    ? '1.5px solid #fbbf24'
+                    : v > 0
+                      ? '1px solid rgba(248, 113, 113, 0.55)'
+                      : '1px solid rgba(148, 163, 184, 0.28)',
+                  borderRadius: '6px',
+                  padding: compact ? '5px 4px' : '4px 10px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: compact ? 'column' : 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: compact ? '2px' : '6px',
+                  minWidth: compact ? '66px' : '118px',
+                  transition: 'all 0.14s ease',
+                  boxShadow: isSelEdge ? '0 0 10px rgba(245, 158, 11, 0.25)' : 'none'
+                }}
+                title={`Clique para cortar a borda: ${lbl.full}`}
+              >
+                <span style={{ fontSize: '9px', fontWeight: 800, color: isSelEdge ? '#fef08a' : '#cbd5e1', whiteSpace: 'nowrap' }}>
+                  {lbl.short}
+                </span>
+                <span
+                  style={{
+                    fontSize: '9.5px',
+                    fontWeight: 800,
+                    fontFamily: 'var(--font-mono)',
+                    color: v > 0 ? '#fca5a5' : '#64748b',
+                    background: v > 0 ? 'rgba(239, 68, 68, 0.22)' : 'rgba(15, 23, 42, 0.55)',
+                    padding: '1px 5px',
+                    borderRadius: '4px'
+                  }}
+                >
+                  {v > 0 ? `-${v}mm` : '0mm'}
+                </span>
+              </button>
+            );
+          };
+
+          const quickPresets = [0, 30, 50, 100, 150, 200].filter((p) => p <= activeEdgeMax);
+
+          return (
+            <div
+              onMouseLeave={() => highlightFaceIn3D(null)}
+              style={{
+                marginTop: '10px',
+                padding: '10px',
+                background: hasAnyTrim ? 'rgba(245, 158, 11, 0.08)' : 'rgba(15, 23, 42, 0.6)',
+                border: `1px solid ${hasAnyTrim ? 'rgba(245, 158, 11, 0.45)' : 'rgba(56, 189, 248, 0.28)'}`,
+                borderRadius: '8px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '9px'
+              }}
+            >
+              {/* Cabeçalho */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#fbbf24' }}>
+                    ✂️ Tirar Pedaço de um Tampo / Parede
+                  </div>
+                  <div style={{ fontSize: '8.5px', color: '#94a3b8', marginTop: '1px' }}>
+                    1. Escolha a chapa (brilha no 3D) • 2. Clique na borda e corte
+                  </div>
+                </div>
+                {hasAnyTrim && (
+                  <button
+                    type="button"
+                    className="btn-compact"
+                    onClick={() => updateInternalBox(selectedBox.id, { panelTrims: {} })}
+                    style={{ fontSize: '8.8px', padding: '2px 7px', color: '#f87171', borderColor: 'rgba(239,68,68,0.35)' }}
+                    title="Remover todos os recortes de todas as faces deste módulo"
+                  >
+                    ↺ Zerar Tudo
+                  </button>
+                )}
+              </div>
+
+              {/* Passo 1: Seletor de Face com status real e destaque 3D */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px' }}>
+                {trimFaces.map((f) => {
+                  const avail = getFaceAvailability(selectedBox, f.key, internalBoxes);
+                  const fTr = panelTrims[f.key];
+                  const fModified = Boolean(
+                    fTr && ((fTr.topMm || 0) > 0 || (fTr.bottomMm || 0) > 0 || (fTr.leftMm || 0) > 0 || (fTr.rightMm || 0) > 0)
+                  );
+                  const isSel = activeTrimFace === f.key;
+                  const isInactive = avail.status !== 'active';
+                  return (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onMouseEnter={() => avail.status === 'active' && highlightFaceIn3D(f.key)}
+                      onClick={() => {
+                        setActiveTrimFace(f.key);
+                        if (avail.status === 'active') {
+                          highlightFaceIn3D(f.key);
+                        } else {
+                          highlightFaceIn3D(null);
+                        }
+                      }}
+                      style={{
+                        padding: '5px 4px',
+                        fontSize: '9.2px',
+                        fontWeight: 700,
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '2px',
+                        opacity: isInactive && !isSel ? 0.55 : 1,
+                        background: isSel
+                          ? 'rgba(245, 158, 11, 0.25)'
+                          : fModified
+                            ? 'rgba(245, 158, 11, 0.12)'
+                            : 'rgba(30, 41, 59, 0.65)',
+                        border: isSel
+                          ? '1.5px solid #f59e0b'
+                          : fModified
+                            ? '1px solid rgba(245, 158, 11, 0.45)'
+                            : isInactive
+                              ? '1px dashed rgba(148, 163, 184, 0.28)'
+                              : '1px solid rgba(148, 163, 184, 0.28)',
+                        color: isSel ? '#fde68a' : fModified ? '#fbbf24' : '#cbd5e1',
+                        transition: 'all 0.12s ease'
+                      }}
+                      title={avail.reason || `Selecionar ${f.fullLabel} (destaca no 3D)`}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                        <span>{f.shortLabel}</span>
+                        {fModified && <span style={{ fontSize: '7.5px', color: '#f87171' }}>✂️</span>}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '7.5px',
+                          fontWeight: 800,
+                          color: avail.status === 'active' ? '#34d399' : avail.status === 'omitted' ? '#f87171' : '#94a3b8'
+                        }}
+                      >
+                        {avail.status === 'active' ? '✓ ativa' : avail.status === 'omitted' ? '✗ sem chapa' : '⊘ vazada'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Aviso claro quando a face escolhida não está visível no 3D */}
+              {activeAvail.status !== 'active' ? (
+                <div
+                  style={{
+                    padding: '10px',
+                    borderRadius: '7px',
+                    background: 'rgba(239, 68, 68, 0.1)',
+                    border: '1px dashed rgba(248, 113, 113, 0.45)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '7px',
+                    textAlign: 'center'
+                  }}
+                >
+                  <span style={{ fontSize: '10px', fontWeight: 700, color: '#fca5a5' }}>
+                    ⚠️ {activeMeta.fullLabel}: {activeAvail.reason}
+                  </span>
+                  {activeAvail.status === 'omitted' ? (
+                    <button
+                      type="button"
+                      className="btn-compact"
+                      onClick={() => {
+                        enablePanelFace(activeTrimFace);
+                        setTimeout(() => highlightFaceIn3D(activeTrimFace), 60);
+                      }}
+                      style={{
+                        fontSize: '10px',
+                        padding: '5px 12px',
+                        fontWeight: 800,
+                        background: 'rgba(16, 185, 129, 0.22)',
+                        borderColor: '#10b981',
+                        color: '#6ee7b7'
+                      }}
+                    >
+                      ✓ Ativar esta chapa para recortar
+                    </button>
+                  ) : (
+                    <span style={{ fontSize: '9px', color: '#94a3b8' }}>
+                      Selecione outra face marcada como <strong style={{ color: '#34d399' }}>✓ ativa</strong> acima.
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {/* Passo 2: Diagrama Visual 2D da Chapa com as 4 Bordas Clicáveis ao Redor */}
+                  <div
+                    style={{
+                      background: 'rgba(2, 6, 23, 0.65)',
+                      border: '1px solid rgba(148, 163, 184, 0.2)',
+                      borderRadius: '8px',
+                      padding: '8px 6px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '6px'
+                    }}
+                  >
+                    {/* Borda Superior */}
+                    {renderEdgeButton('topMm')}
+
+                    {/* Linha do Meio: Borda Esquerda + Prévia Escalonada da Chapa + Borda Direita */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', width: '100%' }}>
+                      {renderEdgeButton('leftMm', true)}
+
+                      {/* Retângulo Visual da Chapa (Original tracejado + Madeira sólida + Zonas vermelhas removidas) */}
+                      <div
+                        style={{
+                          position: 'relative',
+                          flex: 1,
+                          maxWidth: '175px',
+                          height: '92px',
+                          border: '1.5px dashed rgba(148, 163, 184, 0.45)',
+                          borderRadius: '4px',
+                          background:
+                            'repeating-linear-gradient(45deg, rgba(239, 68, 68, 0.14), rgba(239, 68, 68, 0.14) 5px, rgba(15, 23, 42, 0.45) 5px, rgba(15, 23, 42, 0.45) 10px)',
+                          overflow: 'hidden'
+                        }}
+                        title={`${activeMeta.fullLabel}: ${finalHorizMm} × ${finalVertMm} mm (Original: ${activeMeta.origHorizMm} × ${activeMeta.origVertMm} mm)`}
+                      >
+                        {/* Peça restante de madeira */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: `${topPct}%`,
+                            bottom: `${botPct}%`,
+                            left: `${leftPct}%`,
+                            right: `${rightPct}%`,
+                            background: 'linear-gradient(135deg, rgba(217, 119, 6, 0.72), rgba(180, 83, 9, 0.62))',
+                            border: '1.5px solid #fbbf24',
+                            borderTopColor: activeTrimEdge === 'topMm' ? '#38bdf8' : '#fbbf24',
+                            borderBottomColor: activeTrimEdge === 'bottomMm' ? '#38bdf8' : '#fbbf24',
+                            borderLeftColor: activeTrimEdge === 'leftMm' ? '#38bdf8' : '#fbbf24',
+                            borderRightColor: activeTrimEdge === 'rightMm' ? '#38bdf8' : '#fbbf24',
+                            borderTopWidth: activeTrimEdge === 'topMm' ? '3px' : '1.5px',
+                            borderBottomWidth: activeTrimEdge === 'bottomMm' ? '3px' : '1.5px',
+                            borderLeftWidth: activeTrimEdge === 'leftMm' ? '3px' : '1.5px',
+                            borderRightWidth: activeTrimEdge === 'rightMm' ? '3px' : '1.5px',
+                            borderRadius: '2px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            transition: 'all 0.12s ease',
+                            padding: '2px'
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: '10px',
+                              fontWeight: 900,
+                              fontFamily: 'var(--font-mono)',
+                              color: '#fefce8',
+                              textShadow: '0 1px 3px rgba(0,0,0,0.85)',
+                              lineHeight: 1.1
+                            }}
+                          >
+                            {finalHorizMm}×{finalVertMm}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '7.5px',
+                              fontWeight: 700,
+                              color: '#fde68a',
+                              textShadow: '0 1px 2px rgba(0,0,0,0.85)'
+                            }}
+                          >
+                            mm {faceHasTrim ? '(cortado)' : '(inteiro)'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {renderEdgeButton('rightMm', true)}
+                    </div>
+
+                    {/* Borda Inferior */}
+                    {renderEdgeButton('bottomMm')}
+                  </div>
+
+                  {/* Passo 3: Controle Amplo e Direto da Borda Selecionada */}
+                  <div
+                    style={{
+                      background: 'rgba(15, 23, 42, 0.8)',
+                      border: '1px solid rgba(245, 158, 11, 0.45)',
+                      borderRadius: '7px',
+                      padding: '8px 9px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '7px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ fontSize: '10px', fontWeight: 800, color: '#fde68a' }}>
+                        ✂️ Tirar de: <span style={{ color: '#38bdf8' }}>{activeEdgeLabel.full}</span>
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                        <button
+                          type="button"
+                          onClick={() => setFaceTrim(activeTrimFace, activeTrimEdge, Math.max(0, activeEdgeVal - 10))}
+                          style={{
+                            width: '22px',
+                            height: '22px',
+                            borderRadius: '4px',
+                            border: '1px solid rgba(148, 163, 184, 0.35)',
+                            background: 'rgba(30, 41, 59, 0.9)',
+                            color: '#e2e8f0',
+                            fontWeight: 900,
+                            cursor: 'pointer',
+                            fontSize: '12px',
+                            lineHeight: 1
+                          }}
+                          title="Diminuir 10 mm"
+                        >
+                          −
+                        </button>
+                        <input
+                          type="number"
+                          min={0}
+                          max={activeEdgeMax}
+                          step={5}
+                          value={activeEdgeVal}
+                          onChange={(e) => setFaceTrim(activeTrimFace, activeTrimEdge, parseInt(e.target.value, 10) || 0)}
+                          style={{
+                            width: '54px',
+                            padding: '3px 5px',
+                            fontSize: '11px',
+                            fontWeight: 800,
+                            fontFamily: 'var(--font-mono)',
+                            textAlign: 'right',
+                            background: 'rgba(2, 6, 23, 0.85)',
+                            border: '1px solid rgba(245, 158, 11, 0.45)',
+                            borderRadius: '4px',
+                            color: activeEdgeVal > 0 ? '#fbbf24' : '#e2e8f0'
+                          }}
+                        />
+                        <span style={{ fontSize: '9px', color: '#94a3b8' }}>mm</span>
+                        <button
+                          type="button"
+                          onClick={() => setFaceTrim(activeTrimFace, activeTrimEdge, Math.min(activeEdgeMax, activeEdgeVal + 10))}
+                          style={{
+                            width: '22px',
+                            height: '22px',
+                            borderRadius: '4px',
+                            border: '1px solid rgba(148, 163, 184, 0.35)',
+                            background: 'rgba(30, 41, 59, 0.9)',
+                            color: '#e2e8f0',
+                            fontWeight: 900,
+                            cursor: 'pointer',
+                            fontSize: '12px',
+                            lineHeight: 1
+                          }}
+                          title="Aumentar 10 mm"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+
+                    <input
+                      type="range"
+                      className="custom-slider"
+                      min={0}
+                      max={activeEdgeMax}
+                      step={5}
+                      value={Math.min(activeEdgeMax, activeEdgeVal)}
+                      onChange={(e) => setFaceTrim(activeTrimFace, activeTrimEdge, parseInt(e.target.value, 10))}
+                    />
+
+                    {/* Atalhos rápidos de medida */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                        {quickPresets.map((mm) => {
+                          const isCur = activeEdgeVal === mm;
+                          return (
+                            <button
+                              key={mm}
+                              type="button"
+                              onClick={() => setFaceTrim(activeTrimFace, activeTrimEdge, mm)}
+                              style={{
+                                fontSize: '8.8px',
+                                fontWeight: 700,
+                                fontFamily: 'var(--font-mono)',
+                                padding: '2px 6px',
+                                borderRadius: '4px',
+                                cursor: 'pointer',
+                                background: isCur ? 'rgba(245, 158, 11, 0.3)' : 'rgba(30, 41, 59, 0.75)',
+                                border: isCur ? '1px solid #fbbf24' : '1px solid rgba(148, 163, 184, 0.25)',
+                                color: isCur ? '#fde68a' : '#cbd5e1'
+                              }}
+                            >
+                              {mm === 0 ? '0 (Inteiro)' : `-${mm}mm`}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {faceHasTrim && (
+                        <button
+                          type="button"
+                          className="btn-compact"
+                          onClick={() => resetFaceTrim(activeTrimFace)}
+                          style={{ fontSize: '8.5px', padding: '2px 7px', color: '#fca5a5', borderColor: 'rgba(248,113,113,0.35)' }}
+                        >
+                          ↺ Zerar Face
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Resumo da Medida Final vs Original */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: '9px',
+                      color: faceHasTrim ? '#fde68a' : '#94a3b8',
+                      padding: '0 2px'
+                    }}
+                  >
+                    <span>
+                      Original: <strong style={{ fontFamily: 'var(--font-mono)' }}>{activeMeta.origHorizMm}×{activeMeta.origVertMm} mm</strong>
+                    </span>
+                    <span>
+                      Final: <strong style={{ fontFamily: 'var(--font-mono)', color: faceHasTrim ? '#34d399' : '#e2e8f0' }}>{finalHorizMm}×{finalVertMm} mm</strong>
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Modo de Encaixe & Fechamento do Tampo Traseiro do Módulo */}
         <div

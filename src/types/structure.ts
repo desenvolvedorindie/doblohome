@@ -55,7 +55,7 @@ export function getMetalonColorLabel(color?: string): string {
 }
 
 export type ViewMode = 'internal_boxes' | 'assembled' | 'bars_lineup' | 'technical_drawing' | 'electrical_planar' | 'hydraulic_planar' | 'weights';
-export type PartsGroupFilter = 'all' | 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cork' | 'cutting';
+export type PartsGroupFilter = 'all' | 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cork' | 'air_conditioner' | 'cutting';
 
 export interface BarMeasurementData {
   name: string;
@@ -76,7 +76,7 @@ export interface BarMeasurementData {
   isElectrical?: boolean;
   electricalType?: 'battery' | 'mppt' | 'b2b' | 'usina' | 'water' | 'panel';
   isAppliance?: boolean;
-  applianceType?: 'stove' | 'fridge' | 'portapotti';
+  applianceType?: 'stove' | 'fridge' | 'portapotti' | 'water_jug';
   isWeldBead?: boolean;
   weldType?: string;
   isCargoBox?: boolean;

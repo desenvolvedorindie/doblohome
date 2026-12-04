@@ -66,22 +66,55 @@ export class FloorAndGridBuilder {
       this.floorMesh = undefined;
     }
 
-    // Caixas de roda estilizadas (referência dimensional real da Doblò)
-    const wheelArchGeo = new THREE.BoxGeometry(0.18, 0.32, 0.72);
+    // Caixas de roda arredondadas em arco elíptico (referência dimensional real da Doblò: 180 × 320 × 720 mm)
+    const archW = 0.18;
+    const archH = 0.32;
+    const archL = 0.72;
+    const bevel = 0.026; // Boleamento suave nas arestas laterais voltadas para a cabine
+    const innerDepth = Math.max(0.02, archW - 2 * bevel);
+    const innerHL = archL / 2 - bevel;
+    const innerArchH = archH - 2 * bevel;
+
+    const wheelArchShape = new THREE.Shape();
+    // Perfil em arco semicircular/elíptico contínuo (plano Z × Y), base assentada no assoalho
+    wheelArchShape.moveTo(innerHL, bevel);
+    wheelArchShape.absellipse(0, bevel, innerHL, innerArchH, 0, Math.PI, false, 0);
+    wheelArchShape.lineTo(innerHL, bevel);
+
+    const wheelArchGeo = new THREE.ExtrudeGeometry(wheelArchShape, {
+      depth: innerDepth,
+      bevelEnabled: true,
+      bevelThickness: bevel,
+      bevelSize: bevel,
+      bevelSegments: 6,
+      curveSegments: 32,
+      steps: 1
+    });
+    // Centraliza a espessura em X e gira para alinhar o arco ao eixo longitudinal Z
+    wheelArchGeo.translate(0, 0, -innerDepth / 2);
+    wheelArchGeo.rotateY(Math.PI / 2);
+    wheelArchGeo.computeVertexNormals();
+
     const wheelArchMat = new THREE.MeshStandardMaterial({
       color: 0x0f172a,
-      roughness: 0.7,
-      metalness: 0.2
+      roughness: 0.65,
+      metalness: 0.22
     });
 
     // Lado Esquerdo (Motorista — esquerda do observador olhando da traseira)
     const archLeft = new THREE.Mesh(wheelArchGeo, wheelArchMat);
-    archLeft.position.set(widthM / 2 + 0.09, floorY + 0.16, -1.15);
+    archLeft.name = 'WheelArch_Left';
+    archLeft.position.set(widthM / 2 + archW / 2, floorY, -1.15);
+    archLeft.castShadow = true;
+    archLeft.receiveShadow = true;
     this.floorGroup.add(archLeft);
 
     // Lado Direito (Passageiro — direita do observador olhando da traseira)
     const archRight = new THREE.Mesh(wheelArchGeo, wheelArchMat);
-    archRight.position.set(-(widthM / 2 + 0.09), floorY + 0.16, -1.15);
+    archRight.name = 'WheelArch_Right';
+    archRight.position.set(-(widthM / 2 + archW / 2), floorY, -1.15);
+    archRight.castShadow = true;
+    archRight.receiveShadow = true;
     this.floorGroup.add(archRight);
 
     // ─── MESA DINETTE CENTRAL (DESATIVADA — SEM PEDESTAL/PISTÃO NO MEIO DOS BAÚS) ───

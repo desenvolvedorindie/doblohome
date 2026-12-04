@@ -20,7 +20,9 @@ export class SolarTrayBuilder {
     orientation: PanelOrientation = 'longitudinal',
     panelSpecs = { width: 0.60, length: 1.00 },
     panelSpacing: number = 0.001,
-    panelFrameGap: number = 0.001
+    panelFrameGap: number = 0.001,
+    frameProfileSize: number = 0.030,
+    colGapOverride?: number
   ): TrayDimensions {
     const pW = (orientation === 'longitudinal') ? panelSpecs.width : panelSpecs.length;
     const pL = (orientation === 'longitudinal') ? panelSpecs.length : panelSpecs.width;
@@ -53,9 +55,11 @@ export class SolarTrayBuilder {
     }
 
     const hasOwnStructure = Boolean((panelSpecs as any)?.hasAluminumFrame);
-    const gapCol = (cols > 1) ? (hasOwnStructure ? panelSpacing : (panelSpacing > 0 ? panelSpacing : 0.030)) : 0.0;
+    const gapCol = (cols > 1)
+      ? (colGapOverride !== undefined ? colGapOverride : (hasOwnStructure ? panelSpacing : (panelSpacing > 0 ? panelSpacing : 0.030)))
+      : 0.0;
     const gapRow = (rows > 1) ? (hasOwnStructure ? panelSpacing : (panelSpacing > 0 ? panelSpacing : 0.030)) : 0.0;
-    const profileSize = 0.030; // Perfil 30x30 da estrutura em volta da bandeja
+    const profileSize = frameProfileSize;
     const marginFrame = (profileSize * 2) + (panelFrameGap * 2);
     const trayWidth = +((cols * pW) + ((cols - 1) * gapCol) + marginFrame).toFixed(4);
     const trayLength = +((rows * pL) + ((rows - 1) * gapRow) + marginFrame).toFixed(4);
@@ -69,7 +73,9 @@ export class SolarTrayBuilder {
       trayWidth,
       trayLength,
       panelSpacing,
-      panelFrameGap
+      panelFrameGap,
+      frameProfileSize: profileSize,
+      colGapOverride
     };
   }
 
@@ -91,7 +97,8 @@ export class SolarTrayBuilder {
     steelProfileUnit: SteelProfileUnit = 'mm',
     metalonThickness: number = 1.5,
     skipPerimeterFrame: boolean = false,
-    rackJointType: RackJointType = 'welded'
+    rackJointType: RackJointType = 'welded',
+    skipCenterLongBar: boolean = false
   ) {
     return TrayLevelBuilder.buildTrayLevel(
       targetGroup,
@@ -108,7 +115,11 @@ export class SolarTrayBuilder {
       steelProfileUnit,
       metalonThickness,
       skipPerimeterFrame,
-      rackJointType
+      rackJointType,
+      'window_profile',
+      'longitudinal',
+      0,
+      skipCenterLongBar
     );
   }
 
@@ -134,7 +145,8 @@ export class SolarTrayBuilder {
     steelProfileUnit: SteelProfileUnit = 'mm',
     metalonThickness: number = 1.5,
     slideRailType: SlideRailType = 'window_profile',
-    rackJointType: RackJointType = 'welded'
+    rackJointType: RackJointType = 'welded',
+    isSingleFixedLevel: boolean = false
   ): MotionPlan {
     const panels = (levelConfig && levelConfig.panels) ? levelConfig.panels : 2;
     const orient = (levelConfig && levelConfig.orientation) ? levelConfig.orientation : 'longitudinal';
@@ -145,11 +157,24 @@ export class SolarTrayBuilder {
     const l2Length = refL2Dims ? refL2Dims.trayLength : 1.08;
 
     if (dir === 'fixed') {
-      const dims = this.calculateTrayDimensions(panels, orient, panelSpecs);
+      const dims = this.calculateTrayDimensions(
+        panels,
+        orient,
+        panelSpecs,
+        0.001,
+        0.001,
+        isSingleFixedLevel ? 0.040 : 0.030,
+        isSingleFixedLevel ? 0.042 : undefined
+      );
       const isL2 = (levelNumber === 2);
-      // Quando Nível 2 é fixo, aproveitamos diretamente a estrutura do berço superior (travessas e longarinas dos pilares),
-      // eliminando o quadro perimetral sobreposto para economizar 30mm de altura e peso.
-      const yFixed = isL2 ? (yUpper - 0.030) : yLower;
+      const useBaseAsFrame = isL2 || isSingleFixedLevel;
+      // Quando Nível 2 é fixo (berço superior) ou Nível 1 único é fixo (direto no rack base 40x40 + longarinas),
+      // eliminamos o quadro perimetral 30x30 sobreposto e deixamos as placas niveladas pela face superior da estrutura.
+      const yFixed = isL2
+        ? (yUpper - 0.030)
+        : isSingleFixedLevel
+          ? (baseTopY - 0.015) // panelTop = yFixed + 0.015 = baseTopY (curBaseY + 0.020)
+          : yLower;
       this.buildTrayLevel(
         targetGroupA,
         dims,
@@ -164,8 +189,9 @@ export class SolarTrayBuilder {
         panelSpecs,
         steelProfileUnit,
         metalonThickness,
-        isL2, // skipPerimeterFrame para o Nível 2
-        rackJointType
+        useBaseAsFrame, // skipPerimeterFrame para Nível 2 fixo ou Nível 1 único fixo
+        rackJointType,
+        isSingleFixedLevel && dims.cols > 1 // 40x40 central do rack base já faz o papel da longarina central
       );
       return { dir: 'fixed', travelA: 0, travelB: 0 };
     }

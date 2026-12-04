@@ -119,8 +119,17 @@ export function resolveSceneHoverTarget(
     activeRoots.push(sceneManager.barsLineupGroup);
   } else if (sceneManager.viewMode === 'internal_boxes') {
     activeRoots.push(sceneManager.internalBoxesBuilder.group);
+    if (sceneManager.cabinCargoVisualizer?.group) {
+      activeRoots.push(sceneManager.cabinCargoVisualizer.group);
+    }
   } else {
     activeRoots.push(sceneManager.solarSystem.group, sceneManager.vehicle.group, sceneManager.internalBoxesBuilder.group);
+    if (sceneManager.airConditionerSystem?.group) {
+      activeRoots.push(sceneManager.airConditionerSystem.group);
+    }
+    if (sceneManager.cabinCargoVisualizer?.group) {
+      activeRoots.push(sceneManager.cabinCargoVisualizer.group);
+    }
   }
   const intersects = activeRoots.length > 0 ? sceneManager.raycaster.intersectObjects(activeRoots, true) : [];
 

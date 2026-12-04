@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { InternalBoxItem, BoxPanelsConfig, UpperCabinetSide, SinkShape, SinkPreset } from '../../types';
+import { InternalBoxItem, BoxPanelsConfig, BoxPanelFaceKey, BoxPanelTrimsConfig, UpperCabinetSide, SinkShape, SinkPreset } from '../../types';
 import { DEFAULT_SINK_PRESETS, loadSinkPresets } from '../../data/sinkPresets';
 
 export const PLYWOOD_THICKNESS = 0.015; // 15mm
@@ -34,6 +34,81 @@ export function getBoxThickness(box?: InternalBoxItem) {
 export function isBoxSlideTray(box?: InternalBoxItem): boolean {
   if (!box) return false;
   return box.type === 'slide_tray' || box.drawerMode === 'slide_tray';
+}
+
+/**
+ * Aplica recorte/redução (em mm) nas 4 bordas de um tampo ou parede do módulo,
+ * deslocando o centro da chapa para que apenas a borda recortada recue e as demais
+ * permaneçam exatamente ancoradas no lugar.
+ */
+export function applyPanelEdgeTrim(
+  face: BoxPanelFaceKey,
+  w: number,
+  h: number,
+  l: number,
+  posX: number,
+  posY: number,
+  posZ: number,
+  trims?: BoxPanelTrimsConfig
+): { w: number; h: number; l: number; posX: number; posY: number; posZ: number; trimmed: boolean } {
+  const cfg = trims?.[face];
+  if (!cfg) {
+    return { w, h, l, posX, posY, posZ, trimmed: false };
+  }
+
+  const MIN_M = 0.02; // Mínimo 20mm para evitar geometria degenerada
+  const rawTop = Math.max(0, (cfg.topMm || 0) / 1000);
+  const rawBottom = Math.max(0, (cfg.bottomMm || 0) / 1000);
+  const rawLeft = Math.max(0, (cfg.leftMm || 0) / 1000);
+  const rawRight = Math.max(0, (cfg.rightMm || 0) / 1000);
+
+  if (rawTop === 0 && rawBottom === 0 && rawLeft === 0 && rawRight === 0) {
+    return { w, h, l, posX, posY, posZ, trimmed: false };
+  }
+
+  let nw = w;
+  let nh = h;
+  let nl = l;
+  let nx = posX;
+  let ny = posY;
+  let nz = posZ;
+
+  const clampAxisPair = (size: number, a: number, b: number): [number, number] => {
+    const maxCut = Math.max(0, size - MIN_M);
+    const total = a + b;
+    if (total <= maxCut || total === 0) return [a, b];
+    const scale = maxCut / total;
+    return [a * scale, b * scale];
+  };
+
+  if (face === 'left' || face === 'right') {
+    // Chapa vertical no plano Y × Z (espessura = w)
+    const [cutTop, cutBot] = clampAxisPair(h, rawTop, rawBottom);
+    const [cutFront, cutRear] = clampAxisPair(l, rawLeft, rawRight);
+    nh = Math.max(MIN_M, h - cutTop - cutBot);
+    ny = posY + (cutBot - cutTop) / 2;
+    nl = Math.max(MIN_M, l - cutFront - cutRear);
+    nz = posZ + (cutRear - cutFront) / 2;
+  } else if (face === 'front' || face === 'rear') {
+    // Chapa vertical no plano X × Y (espessura = l)
+    const [cutTop, cutBot] = clampAxisPair(h, rawTop, rawBottom);
+    const [cutLeft, cutRight] = clampAxisPair(w, rawLeft, rawRight);
+    nh = Math.max(MIN_M, h - cutTop - cutBot);
+    ny = posY + (cutBot - cutTop) / 2;
+    nw = Math.max(MIN_M, w - cutLeft - cutRight);
+    nx = posX + (cutRight - cutLeft) / 2;
+  } else {
+    // Chapa horizontal ('top' | 'bottom') no plano X × Z (espessura = h)
+    // topMm = Frente (+Z), bottomMm = Traseira (-Z), leftMm = Esq (+X), rightMm = Dir (-X)
+    const [cutFront, cutRear] = clampAxisPair(l, rawTop, rawBottom);
+    const [cutLeft, cutRight] = clampAxisPair(w, rawLeft, rawRight);
+    nl = Math.max(MIN_M, l - cutFront - cutRear);
+    nz = posZ + (cutRear - cutFront) / 2;
+    nw = Math.max(MIN_M, w - cutLeft - cutRight);
+    nx = posX + (cutRight - cutLeft) / 2;
+  }
+
+  return { w: nw, h: nh, l: nl, posX: nx, posY: ny, posZ: nz, trimmed: true };
 }
 
 export function getBoxVerticalWallPresence(box?: InternalBoxItem): {
@@ -589,19 +664,30 @@ export function addTopPanel(
   box?: InternalBoxItem,
   extraUserData?: Record<string, any>
 ): THREE.Mesh {
+  const tr = applyPanelEdgeTrim('top', w, h, l, posX, posY, posZ, box?.panelTrims);
+  const effW = tr.w;
+  const effH = tr.h;
+  const effL = tr.l;
+  const effX = tr.posX;
+  const effY = tr.posY;
+  const effZ = tr.posZ;
+  const tMm = extraUserData?.thicknessMm || Math.round(effH * 1000);
+  const effLabel = tr.trimmed && panelLabel
+    ? `${panelLabel.replace(/\s*\(\d+×\d+(?:×\d+)?mm\)/, '')} (${Math.round(effW * 1000)}×${Math.round(effL * 1000)}×${tMm}mm)`
+    : panelLabel;
+
   if (box?.hasSink) {
-    const tMm = extraUserData?.thicknessMm || Math.round(h * 1000);
-    const sinkLabel = panelLabel
-      ? `${panelLabel} c/ Recorte CNC Cuba`
+    const sinkLabel = effLabel
+      ? `${effLabel} c/ Recorte CNC Cuba`
       : `${box.name} • Tampo c/ Recorte CNC Cuba (${tMm}mm)`;
-    return addSinkCutoutPanel(parent, w, h, l, posX, posY, posZ, mat, edgeMat, boxId, boxRoot, sinkLabel, box, extraUserData);
+    return addSinkCutoutPanel(parent, effW, effH, effL, effX, effY, effZ, mat, edgeMat, boxId, boxRoot, sinkLabel, box, extraUserData);
   }
 
   if (box?.topPerforated) {
-    return addPerforatedPanel(parent, w, h, l, posX, posY, posZ, mat, edgeMat, boxId, boxRoot, panelLabel, box, extraUserData);
+    return addPerforatedPanel(parent, effW, effH, effL, effX, effY, effZ, mat, edgeMat, boxId, boxRoot, effLabel, box, extraUserData);
   }
 
-  return addPanel(parent, w, h, l, posX, posY, posZ, mat, edgeMat, boxId, boxRoot, panelLabel, extraUserData);
+  return addPanel(parent, effW, effH, effL, effX, effY, effZ, mat, edgeMat, boxId, boxRoot, effLabel, extraUserData);
 }
 
 export function addPanel(
@@ -724,9 +810,10 @@ export function buildHollowBox(
     const tBMm = Math.round(tBottom * 1000);
     const bottomW = isSidesOutside ? innerW : w;
     const bottomX = isSidesOutside ? centerInnerX : 0;
+    const bt = applyPanelEdgeTrim('bottom', bottomW, tBottom, usableL, bottomX, -h / 2 + tBottom / 2, zCenterOffset, box?.panelTrims);
     addPanel(
-      parent, bottomW, tBottom, usableL, bottomX, -h / 2 + tBottom / 2, zCenterOffset, mat, edgeMat, boxId, boxRoot,
-      `${prefix}Fundo Base (${Math.round(bottomW * 1000)}×${Math.round(usableL * 1000)}×${tBMm}mm)`,
+      parent, bt.w, bt.h, bt.l, bt.posX, bt.posY, bt.posZ, mat, edgeMat, boxId, boxRoot,
+      `${prefix}Fundo Base (${Math.round(bt.w * 1000)}×${Math.round(bt.l * 1000)}×${tBMm}mm)`,
       { thicknessMm: tBMm, woodMaterial: woodMat, moduleName: boxName, partType: 'bottom', material: `${woodMat} ${tBMm}mm Impermeabilizado` }
     );
   }
@@ -734,9 +821,10 @@ export function buildHollowBox(
   // Lateral Esquerda (+X / motorista)
   if (hasLeft) {
     const tLMm = Math.round(tLeft * 1000);
+    const lt = applyPanelEdgeTrim('left', tLeft, wallH, usableL, w / 2 - tLeft / 2, wallY, zCenterOffset, box?.panelTrims);
     addPanel(
-      parent, tLeft, wallH, usableL, w / 2 - tLeft / 2, wallY, zCenterOffset, mat, edgeMat, boxId, boxRoot,
-      `${prefix}Lateral Esquerda (${Math.round(usableL * 1000)}×${Math.round(wallH * 1000)}×${tLMm}mm)`,
+      parent, lt.w, lt.h, lt.l, lt.posX, lt.posY, lt.posZ, mat, edgeMat, boxId, boxRoot,
+      `${prefix}Lateral Esquerda (${Math.round(lt.l * 1000)}×${Math.round(lt.h * 1000)}×${tLMm}mm)`,
       { thicknessMm: tLMm, woodMaterial: woodMat, moduleName: boxName, partType: 'left', material: `${woodMat} ${tLMm}mm Impermeabilizado` }
     );
   }
@@ -744,9 +832,10 @@ export function buildHollowBox(
   // Lateral Direita (-X / passageiro)
   if (hasRight) {
     const tRMm = Math.round(tRight * 1000);
+    const rt = applyPanelEdgeTrim('right', tRight, wallH, usableL, -w / 2 + tRight / 2, wallY, zCenterOffset, box?.panelTrims);
     addPanel(
-      parent, tRight, wallH, usableL, -w / 2 + tRight / 2, wallY, zCenterOffset, mat, edgeMat, boxId, boxRoot,
-      `${prefix}Lateral Direita (${Math.round(usableL * 1000)}×${Math.round(wallH * 1000)}×${tRMm}mm)`,
+      parent, rt.w, rt.h, rt.l, rt.posX, rt.posY, rt.posZ, mat, edgeMat, boxId, boxRoot,
+      `${prefix}Lateral Direita (${Math.round(rt.l * 1000)}×${Math.round(rt.h * 1000)}×${tRMm}mm)`,
       { thicknessMm: tRMm, woodMaterial: woodMat, moduleName: boxName, partType: 'right', material: `${woodMat} ${tRMm}mm Impermeabilizado` }
     );
   }
@@ -758,9 +847,10 @@ export function buildHollowBox(
   // Parede Frontal (+Z, em direção aos bancos dianteiros)
   if (hasFront) {
     const tFMm = Math.round(tFront * 1000);
+    const ft = applyPanelEdgeTrim('front', innerW, frontRearH, tFront, centerInnerX, frontRearY, l / 2 - tFront / 2, box?.panelTrims);
     addPanel(
-      parent, innerW, frontRearH, tFront, centerInnerX, frontRearY, l / 2 - tFront / 2, mat, edgeMat, boxId, boxRoot,
-      `${prefix}Parede Frontal (${Math.round(innerW * 1000)}×${Math.round(frontRearH * 1000)}×${tFMm}mm)`,
+      parent, ft.w, ft.h, ft.l, ft.posX, ft.posY, ft.posZ, mat, edgeMat, boxId, boxRoot,
+      `${prefix}Parede Frontal (${Math.round(ft.w * 1000)}×${Math.round(ft.h * 1000)}×${tFMm}mm)`,
       { thicknessMm: tFMm, woodMaterial: woodMat, moduleName: boxName, partType: 'front', material: `${woodMat} ${tFMm}mm Impermeabilizado` }
     );
   }
@@ -772,11 +862,12 @@ export function buildHollowBox(
     const rearH = isBackOverlay ? h : frontRearH;
     const rearX = isBackOverlay ? 0 : centerInnerX;
     const rearY = isBackOverlay ? 0 : frontRearY;
+    const rtr = applyPanelEdgeTrim('rear', rearW, rearH, tRear, rearX, rearY, -l / 2 + tRear / 2, box?.panelTrims);
     const rearLabel = isBackOverlay
-      ? `${prefix}Tampo Traseiro Total (Fecha 5 Partes • ${Math.round(rearW * 1000)}×${Math.round(rearH * 1000)}×${tRMm}mm)`
-      : `${prefix}Fundo Traseiro Embutido (4 Partes em Volta • ${Math.round(rearW * 1000)}×${Math.round(rearH * 1000)}×${tRMm}mm)`;
+      ? `${prefix}Tampo Traseiro Total (Fecha 5 Partes • ${Math.round(rtr.w * 1000)}×${Math.round(rtr.h * 1000)}×${tRMm}mm)`
+      : `${prefix}Fundo Traseiro Embutido (4 Partes em Volta • ${Math.round(rtr.w * 1000)}×${Math.round(rtr.h * 1000)}×${tRMm}mm)`;
     addPanel(
-      parent, rearW, rearH, tRear, rearX, rearY, -l / 2 + tRear / 2, mat, edgeMat, boxId, boxRoot,
+      parent, rtr.w, rtr.h, rtr.l, rtr.posX, rtr.posY, rtr.posZ, mat, edgeMat, boxId, boxRoot,
       rearLabel,
       { thicknessMm: tRMm, woodMaterial: woodMat, moduleName: boxName, partType: 'rear', material: `${woodMat} ${tRMm}mm Impermeabilizado` }
     );

@@ -7,6 +7,7 @@ import {
   addPerforatedPanel,
   addTopPanel,
   addPanel,
+  applyPanelEdgeTrim,
   buildHollowBox
 } from './BoxGeometryHelpers';
 
@@ -208,7 +209,8 @@ export class DrawerBuilder {
     }
     // Fundo inferior próprio da carcaça
     if (hasBottom) {
-      addPanel(container, topBottomW, tBottom, panelLengthZ, topBottomX, -h / 2 + tBottom / 2, backOffsetZ, cabinetMat, edgeMat, box.id, container, `${box.name} • Base Carcaça (${Math.round(topBottomW * 1000)}×${Math.round(panelLengthZ * 1000)}×${tBottomMm}mm)`, {
+      const bt = applyPanelEdgeTrim('bottom', topBottomW, tBottom, panelLengthZ, topBottomX, -h / 2 + tBottom / 2, backOffsetZ, box.panelTrims);
+      addPanel(container, bt.w, bt.h, bt.l, bt.posX, bt.posY, bt.posZ, cabinetMat, edgeMat, box.id, container, `${box.name} • Base Carcaça (${Math.round(bt.w * 1000)}×${Math.round(bt.l * 1000)}×${tBottomMm}mm)`, {
         thicknessMm: tBottomMm, woodMaterial: woodMat, moduleName: box.name, partType: 'bottom', material: `${woodMat} ${tBottomMm}mm Impermeabilizado`
       });
     }
@@ -217,14 +219,23 @@ export class DrawerBuilder {
     const innerVertH = Math.max(0.01, h - (hasTop ? tTop : 0) - (hasBottom ? tBottom : 0));
     const innerVertY = hasBottom ? (-h / 2 + tBottom + innerVertH / 2) : (hasTop ? -tTop / 2 : 0);
 
-    // Paredes verticais da carcaça
+    // Paredes verticais da carcaça (guarda a cota inferior Y real de cada face após panelTrims)
+    let leftBottomY = Infinity;
+    let rightBottomY = Infinity;
+    let frontBottomY = Infinity;
+    let rearBottomY = Infinity;
+
     if (hasLeft) {
-      addPanel(container, tLeft, sideH, panelLengthZ, w / 2 - tLeft / 2, sideY, backOffsetZ, cabinetMat, edgeMat, box.id, container, `${box.name} • Lateral Esq. Carcaça (${Math.round(panelLengthZ * 1000)}×${Math.round(sideH * 1000)}×${tLeftMm}mm)`, {
+      const lt = applyPanelEdgeTrim('left', tLeft, sideH, panelLengthZ, w / 2 - tLeft / 2, sideY, backOffsetZ, box.panelTrims);
+      leftBottomY = lt.posY - lt.h / 2;
+      addPanel(container, lt.w, lt.h, lt.l, lt.posX, lt.posY, lt.posZ, cabinetMat, edgeMat, box.id, container, `${box.name} • Lateral Esq. Carcaça (${Math.round(lt.l * 1000)}×${Math.round(lt.h * 1000)}×${tLeftMm}mm)`, {
         thicknessMm: tLeftMm, woodMaterial: woodMat, moduleName: box.name, partType: 'left', material: `${woodMat} ${tLeftMm}mm Impermeabilizado`
       });
     }
     if (hasRight) {
-      addPanel(container, tRight, sideH, panelLengthZ, -w / 2 + tRight / 2, sideY, backOffsetZ, cabinetMat, edgeMat, box.id, container, `${box.name} • Lateral Dir. Carcaça (${Math.round(panelLengthZ * 1000)}×${Math.round(sideH * 1000)}×${tRightMm}mm)`, {
+      const rt = applyPanelEdgeTrim('right', tRight, sideH, panelLengthZ, -w / 2 + tRight / 2, sideY, backOffsetZ, box.panelTrims);
+      rightBottomY = rt.posY - rt.h / 2;
+      addPanel(container, rt.w, rt.h, rt.l, rt.posX, rt.posY, rt.posZ, cabinetMat, edgeMat, box.id, container, `${box.name} • Lateral Dir. Carcaça (${Math.round(rt.l * 1000)}×${Math.round(rt.h * 1000)}×${tRightMm}mm)`, {
         thicknessMm: tRightMm, woodMaterial: woodMat, moduleName: box.name, partType: 'right', material: `${woodMat} ${tRightMm}mm Impermeabilizado`
       });
     }
@@ -234,10 +245,12 @@ export class DrawerBuilder {
       const fH = (isFrontServingAsBack && isBackOverlay) ? h : innerVertH;
       const fX = (isFrontServingAsBack && isBackOverlay) ? 0 : cabCenterX;
       const fY = (isFrontServingAsBack && isBackOverlay) ? 0 : innerVertY;
+      const ft = applyPanelEdgeTrim('front', fW, fH, tFront, fX, fY, l / 2 - tFront / 2, box.panelTrims);
+      frontBottomY = ft.posY - ft.h / 2;
       const fLabel = (isFrontServingAsBack && isBackOverlay)
-        ? `${box.name} • Tampo de Fundo Carcaça (Fecha 5 Partes • ${Math.round(fW * 1000)}×${Math.round(fH * 1000)}×${tFrontMm}mm)`
-        : `${box.name} • Fundo Frontal Carcaça (${Math.round(fW * 1000)}×${Math.round(fH * 1000)}×${tFrontMm}mm)`;
-      addPanel(container, fW, fH, tFront, fX, fY, l / 2 - tFront / 2, cabinetMat, edgeMat, box.id, container, fLabel, {
+        ? `${box.name} • Tampo de Fundo Carcaça (Fecha 5 Partes • ${Math.round(ft.w * 1000)}×${Math.round(ft.h * 1000)}×${tFrontMm}mm)`
+        : `${box.name} • Fundo Frontal Carcaça (${Math.round(ft.w * 1000)}×${Math.round(ft.h * 1000)}×${tFrontMm}mm)`;
+      addPanel(container, ft.w, ft.h, ft.l, ft.posX, ft.posY, ft.posZ, cabinetMat, edgeMat, box.id, container, fLabel, {
         thicknessMm: tFrontMm, woodMaterial: woodMat, moduleName: box.name, partType: 'front', material: `${woodMat} ${tFrontMm}mm Impermeabilizado`
       });
     }
@@ -247,10 +260,12 @@ export class DrawerBuilder {
       const rH = isBackOverlay ? h : innerVertH;
       const rX = isBackOverlay ? 0 : cabCenterX;
       const rY = isBackOverlay ? 0 : innerVertY;
+      const rtr = applyPanelEdgeTrim('rear', rW, rH, tRear, rX, rY, -l / 2 + tRear / 2, box.panelTrims);
+      rearBottomY = rtr.posY - rtr.h / 2;
       const rLabel = isBackOverlay
-        ? `${box.name} • Tampo Traseiro Carcaça (Fecha 5 Partes • ${Math.round(rW * 1000)}×${Math.round(rH * 1000)}×${tRearMm}mm)`
-        : `${box.name} • Fechamento Traseiro Carcaça (4 Partes • ${Math.round(rW * 1000)}×${Math.round(rH * 1000)}×${tRearMm}mm)`;
-      addPanel(container, rW, rH, tRear, rX, rY, -l / 2 + tRear / 2, cabinetMat, edgeMat, box.id, container, rLabel, {
+        ? `${box.name} • Tampo Traseiro Carcaça (Fecha 5 Partes • ${Math.round(rtr.w * 1000)}×${Math.round(rtr.h * 1000)}×${tRearMm}mm)`
+        : `${box.name} • Fechamento Traseiro Carcaça (4 Partes • ${Math.round(rtr.w * 1000)}×${Math.round(rtr.h * 1000)}×${tRearMm}mm)`;
+      addPanel(container, rtr.w, rtr.h, rtr.l, rtr.posX, rtr.posY, rtr.posZ, cabinetMat, edgeMat, box.id, container, rLabel, {
         thicknessMm: tRearMm, woodMaterial: woodMat, moduleName: box.name, partType: 'rear', material: `${woodMat} ${tRearMm}mm Impermeabilizado`
       });
     }
@@ -272,33 +287,79 @@ export class DrawerBuilder {
     let dW = 0;
     let dL = 0;
     const dH = Math.max(0.05, sideH - VERTICAL_CLEARANCE);
+    const trayY = -dH / 2 + tTray / 2;
+    const SLIDE_TRAY_LIP_H = 0.045;
+    const trayTopOfLipY = trayY + tTray / 2 + SLIDE_TRAY_LIP_H;
+
+    // Caso a parede de FUNDO (face oposta à abertura da bandeja corrediça baixa) possua abertura
+    // embaixo livre para a altura da bandeja (ou esteja totalmente aberta), a bandeja vai até o final do módulo.
+    const backWallBottomY =
+      slideDir === 'rear'
+        ? frontBottomY
+        : slideDir === 'front'
+          ? rearBottomY
+          : slideDir === 'left'
+            ? rightBottomY
+            : leftBottomY;
+    const hasBackWallAtAll =
+      slideDir === 'rear'
+        ? hasFront
+        : slideDir === 'front'
+          ? hasRear
+          : slideDir === 'left'
+            ? hasRight
+            : hasLeft;
+    const extendSlideTrayToBackEnd =
+      isSlideTray && (!hasBackWallAtAll || backWallBottomY >= trayTopOfLipY - 0.002);
+
+    let trayCenterX = cabCenterX;
+    let trayCenterZ = cabCenterZ;
 
     if (slideDir === 'rear') {
       slideOffsetZ = isOpen ? -l * 0.75 : 0;
       dW = Math.max(0.05, cabInnerW - SLIDE_CLEARANCE_TOTAL);
-      dL = Math.max(0.05, cabInnerL - DEPTH_CLEARANCE);
+      if (extendSlideTrayToBackEnd) {
+        dL = Math.max(0.05, l);
+        trayCenterZ = 0;
+      } else {
+        dL = Math.max(0.05, cabInnerL - DEPTH_CLEARANCE);
+      }
     } else if (slideDir === 'front') {
       slideOffsetZ = isOpen ? l * 0.75 : 0;
       dW = Math.max(0.05, cabInnerW - SLIDE_CLEARANCE_TOTAL);
-      dL = Math.max(0.05, cabInnerL - DEPTH_CLEARANCE);
+      if (extendSlideTrayToBackEnd) {
+        dL = Math.max(0.05, l);
+        trayCenterZ = 0;
+      } else {
+        dL = Math.max(0.05, cabInnerL - DEPTH_CLEARANCE);
+      }
     } else if (slideDir === 'left') {
       slideOffsetX = isOpen ? w * 0.75 : 0;
-      dW = Math.max(0.05, cabInnerW - DEPTH_CLEARANCE);
       dL = Math.max(0.05, cabInnerL - SLIDE_CLEARANCE_TOTAL);
+      if (extendSlideTrayToBackEnd) {
+        dW = Math.max(0.05, w);
+        trayCenterX = 0;
+      } else {
+        dW = Math.max(0.05, cabInnerW - DEPTH_CLEARANCE);
+      }
     } else { // 'right'
       slideOffsetX = isOpen ? -w * 0.75 : 0;
-      dW = Math.max(0.05, cabInnerW - DEPTH_CLEARANCE);
       dL = Math.max(0.05, cabInnerL - SLIDE_CLEARANCE_TOTAL);
+      if (extendSlideTrayToBackEnd) {
+        dW = Math.max(0.05, w);
+        trayCenterX = 0;
+      } else {
+        dW = Math.max(0.05, cabInnerW - DEPTH_CLEARANCE);
+      }
     }
 
     drawerGroup.position.set(slideOffsetX, 0, slideOffsetZ);
 
-    const trayY = -dH / 2 + tTray / 2;
     drawerGroup.userData = {
       isDrawerSlide: true,
       slideDirection: slideDir,
-      cabCenterX,
-      cabCenterZ,
+      cabCenterX: trayCenterX,
+      cabCenterZ: trayCenterZ,
       trayY,
       trayTopY: trayY + tTray / 2,
       dW,
@@ -310,7 +371,7 @@ export class DrawerBuilder {
 
     const drawerBodyGroup = new THREE.Group();
     drawerBodyGroup.name = 'DrawerBody';
-    drawerBodyGroup.position.set(cabCenterX, 0, cabCenterZ);
+    drawerBodyGroup.position.set(trayCenterX, 0, trayCenterZ);
 
     if (isSlideTray) {
       // Bandeja Corrediça Rasa (para Geladeira 12V / Fogão portátil):
@@ -436,6 +497,7 @@ export class DrawerBuilder {
       // Gaveteiro Alto Fechado Convencional — usa tTray na caixa interna da gaveta e tDoor na porta/frente
       const drawerInnerBox: InternalBoxItem = {
         ...box,
+        panelTrims: undefined,
         thicknessMm: tTrayMm,
         panelThickness: {
           top: box.panelThickness?.top ?? tTrayMm,
@@ -455,6 +517,7 @@ export class DrawerBuilder {
           const pt = child.userData.partType;
           const pThickMm = child.userData.thicknessMm || tTrayMm;
           child.userData.moduleName = box.name;
+          child.userData.isDrawerInner = true;
           if (pt === 'bottom') {
             child.userData.partLabel = `${box.name} • Fundo Base da Gaveta (${pThickMm}mm)`;
           } else if (pt === 'left') {
@@ -570,7 +633,7 @@ export class DrawerBuilder {
     });
     const drawerHitMesh = new THREE.Mesh(drawerHitGeo, drawerHitMat);
     drawerHitMesh.name = '__box_hitbox';
-    drawerHitMesh.position.set(cabCenterX, 0, cabCenterZ);
+    drawerHitMesh.position.set(trayCenterX, 0, trayCenterZ);
     drawerHitMesh.userData = {
       isInternalBoxHitbox: true,
       isInternalBox: true,

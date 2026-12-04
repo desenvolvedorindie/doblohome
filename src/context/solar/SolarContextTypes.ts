@@ -20,9 +20,11 @@ import {
   CargoBoxConfig,
   CargoBoxPreset,
   CargoBoxItem,
+  CargoItemCategory,
   CabinCargoItem,
   WaterTankConfig,
   AwningConfig,
+  AirConditionerConfig,
   SolarPanelPreset,
   FridgePreset,
   PortaPottiPreset,
@@ -57,6 +59,7 @@ export type ActiveModalId =
   | 'cargo-presets'
   | 'cargo-items'
   | 'cabin-items'
+  | 'cargo-categories'
   | 'fridge-presets'
   | 'portapotti-presets'
   | 'stove-presets'
@@ -90,6 +93,11 @@ export interface SolarContextType {
   cargoBox: CargoBoxConfig;
   // Itens e Carga no Interior da Doblò (Corredor Central / Cabine — ex: Moto Pop 100)
   cabinCargoItems: CabinCargoItem[];
+  // Categorias cadastráveis de itens de carga (padrões protegidas contra exclusão)
+  cargoItemCategories: CargoItemCategory[];
+  addCargoItemCategory: (cat: Omit<CargoItemCategory, 'id' | 'isDefault'>) => boolean;
+  updateCargoItemCategory: (id: string, updates: Partial<Omit<CargoItemCategory, 'id' | 'isDefault'>>) => boolean;
+  removeCargoItemCategory: (id: string) => boolean;
 
   // Caixa d'Água Lateral (2× Canos PVC 200mm — 1 de cada lado)
   waterTank: WaterTankConfig;
@@ -98,6 +106,11 @@ export interface SolarContextType {
   awning: AwningConfig;
   setAwning: (updates: Partial<AwningConfig>) => void;
   toggleAwningOpen: () => void;
+
+  // Ar Condicionado Split 12V 12000 BTU (Porta Direita Traseira)
+  airConditioner: AirConditionerConfig;
+  setAirConditioner: (updates: Partial<AirConditionerConfig>) => void;
+  toggleAirConditionerRunning: () => void;
 
   // Carregador Inteligente DC-DC B2B1230 (Alternador Doblò -> LiFePO4)
   b2bCharger: B2BChargerConfig;
@@ -113,6 +126,7 @@ export interface SolarContextType {
   isTraysVisible: boolean;
   isRailsVisible: boolean;
   isAwningVisible: boolean;
+  isAirConditionerVisible: boolean;
   isCorkVisible: boolean;
   vehicleOpacity: number;
   setVehicleOpacity: (opacity: number) => void;
@@ -304,6 +318,8 @@ export interface SolarContextType {
   setRailsVisible: (visible: boolean) => void;
   toggleAwningVisibility: () => void;
   setAwningVisible: (visible: boolean) => void;
+  toggleAirConditionerVisibility: () => void;
+  setAirConditionerVisible: (visible: boolean) => void;
   toggleCorkVisibility: () => void;
   setCorkVisible: (visible: boolean) => void;
   toggleDimensions: () => void;

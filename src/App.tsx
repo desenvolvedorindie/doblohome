@@ -21,6 +21,7 @@ import { PanelPresetsModal } from './components/modals/PanelPresetsModal';
 import { CargoBoxPresetsModal } from './components/modals/CargoBoxPresetsModal';
 import { CargoBoxItemsModal } from './components/modals/CargoBoxItemsModal';
 import { CabinCargoItemsModal } from './components/modals/CabinCargoItemsModal';
+import { CargoCategoriesModal } from './components/modals/CargoCategoriesModal';
 import { FridgePresetsModal } from './components/modals/FridgePresetsModal';
 import { PortaPottiPresetsModal } from './components/modals/PortaPottiPresetsModal';
 import { StovePresetsModal } from './components/modals/StovePresetsModal';
@@ -128,6 +129,7 @@ export const App: React.FC = () => {
           <CargoBoxPresetsModal />
           <CargoBoxItemsModal />
           <CabinCargoItemsModal />
+          <CargoCategoriesModal />
           <FridgePresetsModal />
           <PortaPottiPresetsModal />
           <StovePresetsModal />

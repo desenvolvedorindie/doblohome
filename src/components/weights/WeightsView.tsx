@@ -21,6 +21,7 @@ export const WeightsView: React.FC = () => {
     activeCargoBoxPreset,
     waterTank,
     awning,
+    airConditioner,
     internalGrid,
     internalBoxes,
     activeBatteryPreset,
@@ -49,6 +50,7 @@ export const WeightsView: React.FC = () => {
   const [showSsfModal, setShowSsfModal] = useState<boolean>(false);
   const [isWaterFull, setIsWaterFull] = useState<boolean>(true);
   const [isPortaPottiFull, setIsPortaPottiFull] = useState<boolean>(false);
+  const [isCargoBoxFull, setIsCargoBoxFull] = useState<boolean>(true);
   const [includeOccupants, setIncludeOccupants] = useState<boolean>(true);
   const [selectedCategory, setSelectedCategory] = useState<WeightCategory | 'all'>('all');
   const [search, setSearch] = useState<string>('');
@@ -67,6 +69,7 @@ export const WeightsView: React.FC = () => {
       activeCargoBoxPreset,
       waterTank,
       awning,
+      airConditioner,
       internalGrid,
       internalBoxes,
       activeBatteryPreset,
@@ -92,6 +95,7 @@ export const WeightsView: React.FC = () => {
       rackJointType,
       isWaterFull,
       isPortaPottiFull,
+      isCargoBoxFull,
     });
   }, [
     structureMaterial,
@@ -106,6 +110,7 @@ export const WeightsView: React.FC = () => {
     activeCargoBoxPreset,
     waterTank,
     awning,
+    airConditioner,
     internalGrid,
     internalBoxes,
     activeBatteryPreset,
@@ -131,6 +136,7 @@ export const WeightsView: React.FC = () => {
     rackJointType,
     isWaterFull,
     isPortaPottiFull,
+    isCargoBoxFull,
   ]);
 
   const filteredItems = useMemo(() => {
@@ -277,6 +283,26 @@ export const WeightsView: React.FC = () => {
             <span>Porta Potti: {isPortaPottiFull ? 'Cheio' : 'Vazio'}</span>
           </button>
 
+          {cargoBox.enabled && (
+            <button
+              type="button"
+              className="welcome-btn welcome-btn-secondary"
+              style={{
+                height: '34px',
+                padding: '0 12px',
+                fontSize: '12.5px',
+                background: isCargoBoxFull ? 'rgba(245, 158, 11, 0.15)' : '#1e293b',
+                borderColor: isCargoBoxFull ? '#f59e0b' : '#334155',
+                color: isCargoBoxFull ? '#fbbf24' : '#cbd5e1',
+              }}
+              onClick={() => setIsCargoBoxFull(!isCargoBoxFull)}
+              title="Alternar entre baú de teto vazio (apenas tara) e cheio (tara + itens cadastrados)"
+            >
+              <span>{isCargoBoxFull ? '🧰' : '📭'}</span>
+              <span>Baú: {isCargoBoxFull ? 'Cheio' : 'Vazio'}</span>
+            </button>
+          )}
+
           {/* Botão de Atalho Rápido para Itens no Interior da Doblò */}
           <button
             type="button"
@@ -307,7 +333,7 @@ export const WeightsView: React.FC = () => {
                 fontWeight: 800,
               }}
             >
-              {cabinCargoItems.length}
+              {cabinCargoItems.filter((it) => it.enabled !== false).length}
             </span>
           </button>
 
@@ -341,7 +367,7 @@ export const WeightsView: React.FC = () => {
                 fontWeight: 800,
               }}
             >
-              {cargoBox.items?.length || 0}
+              {(cargoBox.items || []).filter((it) => it.enabled !== false).length}
             </span>
           </button>
 
@@ -403,6 +429,34 @@ export const WeightsView: React.FC = () => {
               {summary.cg.combinedCg.yMm} mm{' '}
               <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
                 (Piso: {summary.floorSharePct}% | Teto: {summary.roofSharePct}%)
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div
+          style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}
+          onClick={() => setActiveMainTab('kpis')}
+          title={`${summary.speedLimits.limitingReason} (Clique para ver detalhes na aba Balanço Geral)`}
+        >
+          <span style={{ fontSize: '20px' }}>🏎️</span>
+          <div>
+            <div style={{ fontSize: '11px', color: '#64748b' }}>Vel. Máx. Recomendada</div>
+            <div
+              style={{
+                fontSize: '15px',
+                fontWeight: 800,
+                color:
+                  summary.speedLimits.recommendedCruiseMaxKmh < 90
+                    ? '#f87171'
+                    : summary.speedLimits.recommendedCruiseMaxKmh < 105
+                    ? '#f59e0b'
+                    : '#38bdf8',
+              }}
+            >
+              {summary.speedLimits.recommendedCruiseMaxKmh} km/h{' '}
+              <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
+                (Top ~{summary.speedLimits.theoreticalTopSpeedKmh})
               </span>
             </div>
           </div>
@@ -781,17 +835,27 @@ export const WeightsView: React.FC = () => {
             </div>
 
             <div style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1.4 }}>
-              {cabinCargoItems.length === 0
-                ? 'Ideal para cadastrar Moto (ex: Pop 100 entre os armários), bicicleta, malas e cargas no assoalho.'
-                : cabinCargoItems
+              {(() => {
+                const activeCabin = cabinCargoItems.filter((it) => it.enabled !== false);
+                if (cabinCargoItems.length === 0) {
+                  return 'Ideal para cadastrar Moto (ex: Pop 100 entre os armários), bicicleta, malas e cargas no assoalho.';
+                }
+                if (activeCabin.length === 0) {
+                  return `Todos os ${cabinCargoItems.length} itens cadastrados estão desativados no cálculo.`;
+                }
+                return (
+                  activeCabin
                     .slice(0, 3)
                     .map((it) => `${it.name} (${+(it.weightKg * Math.max(1, it.quantity || 1)).toFixed(1)}kg)`)
-                    .join(' • ') + (cabinCargoItems.length > 3 ? ` +${cabinCargoItems.length - 3}` : '')}
+                    .join(' • ') + (activeCabin.length > 3 ? ` +${activeCabin.length - 3}` : '')
+                );
+              })()}
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: '11px', color: '#94a3b8' }}>
-                {cabinCargoItems.length} {cabinCargoItems.length === 1 ? 'item cadastrado' : 'itens cadastrados'} no interior
+                {cabinCargoItems.filter((it) => it.enabled !== false).length}/{cabinCargoItems.length}{' '}
+                {cabinCargoItems.length === 1 ? 'item ativo' : 'itens ativos'} no interior
               </span>
               <button
                 type="button"
@@ -1240,6 +1304,108 @@ export const WeightsView: React.FC = () => {
                 >
                   🎒 Gerenciar Itens &rarr;
                 </button>
+              </div>
+            </div>
+
+            {/* Card 5: Velocidade Máxima & Desempenho Dinâmico */}
+            <div
+              style={{
+                background: '#111827',
+                border: `1px solid ${summary.speedLimits.recommendedCruiseMaxKmh < 95 ? 'rgba(245, 158, 11, 0.5)' : '#1f2937'}`,
+                borderRadius: '12px',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                boxShadow: '0 4px 16px rgba(0,0,0,0.3)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Velocidade Máxima Estimada
+                </span>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: '4px',
+                    background:
+                      summary.speedLimits.recommendedCruiseMaxKmh < 90
+                        ? 'rgba(239, 68, 68, 0.2)'
+                        : summary.speedLimits.recommendedCruiseMaxKmh < 105
+                        ? 'rgba(245, 158, 11, 0.2)'
+                        : 'rgba(16, 185, 129, 0.2)',
+                    color:
+                      summary.speedLimits.recommendedCruiseMaxKmh < 90
+                        ? '#f87171'
+                        : summary.speedLimits.recommendedCruiseMaxKmh < 105
+                        ? '#fbbf24'
+                        : '#34d399',
+                    border: `1px solid ${
+                      summary.speedLimits.recommendedCruiseMaxKmh < 90
+                        ? 'rgba(239, 68, 68, 0.4)'
+                        : summary.speedLimits.recommendedCruiseMaxKmh < 105
+                        ? 'rgba(245, 158, 11, 0.4)'
+                        : 'rgba(16, 185, 129, 0.4)'
+                    }`,
+                  }}
+                >
+                  {summary.speedLimits.limitingFactor === 'legal_cruise'
+                    ? 'Cruzeiro Livre'
+                    : summary.speedLimits.limitingFactor === 'roof_load'
+                    ? 'Limite Teto/Vento'
+                    : summary.speedLimits.limitingFactor === 'payload_braking'
+                    ? 'Limite Frenagem/PBT'
+                    : 'Limite Estabilidade SSF'}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <div>
+                  <div style={{ fontSize: '10.5px', color: '#64748b' }}>Cruzeiro Seguro (Rodovia)</div>
+                  <span style={{ fontSize: '26px', fontWeight: 800, color: '#38bdf8' }}>
+                    {summary.speedLimits.recommendedCruiseMaxKmh} km/h
+                  </span>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: '10.5px', color: '#64748b' }}>Máx. Teórica (Doblò 1.8)</div>
+                  <span style={{ fontSize: '18px', fontWeight: 800, color: '#f8fafc' }}>
+                    {summary.speedLimits.theoreticalTopSpeedKmh} km/h
+                  </span>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  gap: '6px',
+                  fontSize: '10.5px',
+                  background: '#090d16',
+                  padding: '8px',
+                  borderRadius: '8px',
+                  border: '1px solid #1e293b',
+                }}
+              >
+                <div>
+                  <div style={{ color: '#64748b', fontSize: '9.5px' }}>Subida 6% (Serra)</div>
+                  <strong style={{ color: '#cbd5e1' }}>{summary.speedLimits.hillClimbSpeedKmh} km/h</strong>
+                </div>
+                <div>
+                  <div style={{ color: '#64748b', fontSize: '9.5px' }}>Curva R=100m (SSF)</div>
+                  <strong style={{ color: '#fbbf24' }}>{summary.speedLimits.curveSafetySpeedR100Kmh} km/h</strong>
+                </div>
+                <div>
+                  <div style={{ color: '#64748b', fontSize: '9.5px' }}>Arrasto / Freio</div>
+                  <strong style={{ color: '#f97316' }}>
+                    +{summary.speedLimits.aeroDragPenaltyPct}% / +{summary.speedLimits.brakingDistanceIncreasePct}%
+                  </strong>
+                </div>
+              </div>
+
+              <div style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1.4 }}>
+                {summary.speedLimits.limitingReason}
               </div>
             </div>
           </div>

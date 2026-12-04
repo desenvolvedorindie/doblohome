@@ -22,6 +22,7 @@ export function useRackWeightAndHeight() {
   } = useSolar();
 
   const [isWaterWeightFull, setIsWaterWeightFull] = useState<boolean>(true);
+  const [isCargoBoxWeightFull, setIsCargoBoxWeightFull] = useState<boolean>(true);
   const [showWeightDetails, setShowWeightDetails] = useState<boolean>(false);
 
   // --- ESTIMATIVA DE PESO DO RACK (TETO DA FIAT DOBLÒ) SINCRONIZADA COM PESOS & CARGAS ---
@@ -51,6 +52,7 @@ export function useRackWeightAndHeight() {
       waterTank,
       awning,
       isWaterFull: isWaterWeightFull,
+      isCargoBoxFull: isCargoBoxWeightFull,
     });
 
     const getKg = (id: string) => rackCalc.items.find((i) => i.id === id)?.totalWeightKg ?? 0;
@@ -66,7 +68,10 @@ export function useRackWeightAndHeight() {
     const pipeWeight = rackCalc.pipeWeightKg;
     const waterWeight = isWaterWeightFull ? waterLiters : 0;
     const waterSystemWeight = +(pipeWeight + waterWeight).toFixed(1);
-    const cargoBoxWeight = +(getKg('cargo_box') + rackCalc.cargoBoxItemsWeightKg).toFixed(1);
+    const cargoBoxTareKg = rackCalc.cargoBoxTareKg;
+    const cargoBoxItemsKg = rackCalc.cargoBoxItemsWeightKg;
+    const cargoBoxPotentialItemsKg = rackCalc.cargoBoxPotentialItemsWeightKg;
+    const cargoBoxWeight = +(cargoBoxTareKg + cargoBoxItemsKg).toFixed(1);
     const awningWeight = getKg('awning');
     const hardwareWeight = getKg('rack_hardware');
 
@@ -100,7 +105,11 @@ export function useRackWeightAndHeight() {
       waterWeight,
       waterSystemWeight,
       cargoBoxEnabled: cargoBox.enabled,
+      cargoBoxTareKg,
+      cargoBoxItemsKg,
+      cargoBoxPotentialItemsKg,
       cargoBoxWeight,
+      isCargoBoxWeightFull,
       awningEnabled: awning.enabled,
       awningWeight,
       awningType: awning.type,
@@ -128,6 +137,7 @@ export function useRackWeightAndHeight() {
     activePanelPreset,
     waterTank,
     isWaterWeightFull,
+    isCargoBoxWeightFull,
     cargoBox,
     activeCargoBoxPreset,
     awning
@@ -272,6 +282,8 @@ export function useRackWeightAndHeight() {
   return {
     isWaterWeightFull,
     setIsWaterWeightFull,
+    isCargoBoxWeightFull,
+    setIsCargoBoxWeightFull,
     showWeightDetails,
     setShowWeightDetails,
     rackWeightStats,

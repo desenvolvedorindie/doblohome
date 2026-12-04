@@ -5,7 +5,7 @@ import { MechanicalAudio } from './Audio';
 import { DobloVehicle } from './DobloModel';
 import { SolarSystem } from './SolarSystem';
 import { SolarSimulation } from './SolarSimulation';
-import { BarMeasurementData, CameraPreset, ViewMode, PartsGroupFilter, RackLayerMask, InternalBoxItem, InternalGridConfig, InternalBoxesPreviewOptions, RulerLiveState } from '../types';
+import { BarMeasurementData, CameraPreset, ViewMode, PartsGroupFilter, RackLayerMask, InternalBoxItem, InternalGridConfig, InternalBoxesPreviewOptions, RulerLiveState, BoxPanelFaceKey } from '../types';
 import { CollisionChecker, CollisionSummary } from './CollisionChecker';
 import { ModuleCollisionChecker, ModuleCollisionSummary } from './boxes/ModuleCollisionChecker';
 import { FloatingChecker, FloatingSummary } from './FloatingChecker';
@@ -16,6 +16,8 @@ import { BarsLineupBuilder } from './scene/BarsLineupBuilder';
 import { SceneCameraManager } from './scene/SceneCameraManager';
 import { SceneEnvironment } from './scene/SceneEnvironment';
 import { HumanFigureBuilder } from './HumanFigureBuilder';
+import { AirConditionerSystem } from './AirConditionerSystem';
+import { CabinCargoVisualizer } from './CabinCargoVisualizer';
 import { buildTargetHoverPayload } from './scene/raycaster/RaycasterHoverPayloads';
 
 export class SceneManager {
@@ -52,6 +54,9 @@ export class SceneManager {
   savedVehicleVisible: boolean = true;
   savedHumanFigureVisible: boolean = true;
   humanFigure: HumanFigureBuilder;
+  airConditionerSystem: AirConditionerSystem;
+  cabinCargoVisualizer: CabinCargoVisualizer;
+  airConditionerVisible: boolean = true;
 
   activeExpansionAnim: number | null = null;
   rewindTimeout: any = null;
@@ -126,6 +131,14 @@ export class SceneManager {
     this.humanFigure = new HumanFigureBuilder();
     this.humanFigure.group.visible = true; // começa visível por padrão
     this.scene.add(this.humanFigure.group);
+
+    // Ar Condicionado Split 12V 12000 BTU fixado na porta direita traseira da Doblò
+    this.airConditionerSystem = new AirConditionerSystem();
+    this.scene.add(this.airConditionerSystem.group);
+
+    // Cargas internas desenhadas em 3D (ex.: Honda Pop 110i no corredor central)
+    this.cabinCargoVisualizer = new CabinCargoVisualizer();
+    this.scene.add(this.cabinCargoVisualizer.group);
 
     const origBuildSystem = this.solarSystem.buildSystem.bind(this.solarSystem);
     this.solarSystem.buildSystem = () => {
@@ -657,6 +670,11 @@ export class SceneManager {
     this.updateTechnicalGroupVisibility();
   }
 
+  setDriverLookDirection(direction: 'rear' | 'front') {
+    this.currentCameraPreset = 'driver';
+    SceneCameraManager.setDriverLookDirection(this.camera, this.controls, direction);
+  }
+
   updateTechnicalGroupVisibility() {
     if (!this.solarSystem) return;
     const showDims = this.solarSystem.showDimensions ?? true;
@@ -903,6 +921,15 @@ export class SceneManager {
     SceneRaycaster.clearBarHover(this);
   }
 
+  highlightBoxPanelFace(boxId: string, face: BoxPanelFaceKey | null) {
+    this.clearBarHover();
+    if (!face) return;
+    const mesh = this.internalBoxesBuilder?.findBoxPanelMesh(boxId, face);
+    if (mesh) {
+      this.highlightObject(mesh);
+    }
+  }
+
   // ─── Modo de Visualização: Caixas Internas vs Montado vs Só Barras ──────────
 
   updateInternalBoxes(
@@ -914,6 +941,14 @@ export class SceneManager {
   ) {
     this.clearBarHover();
     this.internalBoxesBuilder.update(grid, boxes, selectedBoxId, previewOpen, isolatedBoxId);
+    if (this.cabinCargoVisualizer) {
+      this.cabinCargoVisualizer.setGridOffset(
+        grid.offsetX || 0,
+        grid.offsetY || 0,
+        grid.offsetZ || 0,
+        (grid.lengthMm || 1700) / 1000
+      );
+    }
     if (this.isWireframe) this.applyWireframe();
 
     // Sincroniza componentes elétricos instalados nos módulos para evitar duplicatas flutuantes
@@ -925,6 +960,7 @@ export class SceneManager {
     this.solarSystem.setAssignedElectronics(assigned);
 
     if (this.viewMode === 'bars_lineup') {
+      this.airConditionerSystem.group.visible = false;
       this.buildBarsLineup(this.currentLineupFilter);
     }
   }
@@ -950,6 +986,8 @@ export class SceneManager {
       this.vehicle.setVisible(false);
       this.internalBoxesBuilder.group.visible = true;
 
+      this.syncAirConditionerVisibility();
+
       // Câmera isométrica focada no assoalho traseiro da Doblò
       this.animateCameraTo(
         new THREE.Vector3(1.6, 2.0, -2.5),
@@ -960,6 +998,7 @@ export class SceneManager {
       this.solarSystem.group.visible = false;
       this.vehicle.setVisible(false);
       this.internalBoxesBuilder.group.visible = false;
+      this.airConditionerSystem.group.visible = false;
       this.buildBarsLineup(this.currentLineupFilter);
       this.barsLineupGroup.visible = true;
 
@@ -974,18 +1013,96 @@ export class SceneManager {
         new THREE.Vector3(centerX, 0.05, centerZ)
       );
     } else if (mode === 'electrical_planar' || mode === 'hydraulic_planar' || mode === 'weights' || mode === 'technical_drawing') {
+      this.airConditionerSystem.group.visible = false;
       this.barsLineupGroup.visible = false;
       this.solarSystem.group.visible = false;
       this.vehicle.setVisible(false);
       this.internalBoxesBuilder.group.visible = false;
     } else {
       // assembled
+      this.syncAirConditionerVisibility();
       this.barsLineupGroup.visible = false;
       this.solarSystem.group.visible = true;
       this.vehicle.setVisible(currentVehicleVisible);
       this.internalBoxesBuilder.group.visible = true;
       this.setCameraPreset('iso');
     }
+    this.syncCabinCargoVisibility();
+  }
+
+  syncCabinCargoVisibility() {
+    if (!this.cabinCargoVisualizer) return;
+    this.cabinCargoVisualizer.setAssembledView(this.viewMode === 'assembled');
+    this.cabinCargoVisualizer.setModeVisible(this.viewMode === 'assembled' || this.viewMode === 'internal_boxes');
+  }
+
+  setCabinCargoItems(items: any[]) {
+    if (!this.cabinCargoVisualizer) return;
+    this.cabinCargoVisualizer.setItems(items);
+    this.syncCabinCargoVisibility();
+    if (this.isWireframe) this.applyWireframe();
+  }
+
+  setCabinRampMode(mode: 'deployed' | 'folded') {
+    if (!this.cabinCargoVisualizer) return;
+    this.cabinCargoVisualizer.setRampMode(mode);
+    this.syncCabinCargoVisibility();
+    if (this.isWireframe) this.applyWireframe();
+  }
+
+  focusOnCabinRamp(itemId?: string) {
+    if (!this.cabinCargoVisualizer || this.cabinCargoVisualizer.group.children.length === 0) return;
+    const ramps = this.cabinCargoVisualizer.group.children.filter((c) => c.userData?.isCabinCargoRamp);
+    const targetObj = itemId
+      ? ramps.find((c) => c.userData?.cabinCargoItemId === itemId) || ramps[0]
+      : ramps[0];
+    if (!targetObj) return;
+    this.cabinCargoVisualizer.group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(targetObj);
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    const camPos = new THREE.Vector3(center.x + 1.55, Math.max(1.25, center.y + 0.75), center.z - 2.35);
+    SceneCameraManager.restoreFreeOrbitControls(this.camera, this.controls);
+    this.animateCameraTo(camPos, center);
+  }
+
+  focusOnCabinMoto(itemId?: string) {
+    if (!this.cabinCargoVisualizer || this.cabinCargoVisualizer.group.children.length === 0) return;
+    const targetObj = itemId
+      ? this.cabinCargoVisualizer.group.children.find((c) => c.userData?.cabinCargoItemId === itemId) ||
+        this.cabinCargoVisualizer.group.children[0]
+      : this.cabinCargoVisualizer.group.children[0];
+    if (!targetObj) return;
+    this.cabinCargoVisualizer.group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(targetObj);
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    // Câmera olhando por trás/diagonal para enxergar a moto inteira no corredor sem bater no teto
+    const camPos = new THREE.Vector3(center.x + 1.05, Math.max(1.35, center.y + 0.45), center.z - 2.25);
+    SceneCameraManager.restoreFreeOrbitControls(this.camera, this.controls);
+    this.animateCameraTo(camPos, center);
+  }
+
+  syncAirConditionerVisibility() {
+    if (!this.airConditionerSystem) return;
+    const modeAllows = this.viewMode === 'assembled';
+    const hasContent =
+      Boolean(this.airConditionerSystem.config.enabled) ||
+      this.airConditionerSystem.config.leftDoorEnabled !== false;
+    this.airConditionerSystem.group.visible =
+      modeAllows && this.airConditionerVisible && hasContent;
+  }
+
+  setAirConditionerConfig(cfg: any) {
+    if (!this.airConditionerSystem) return;
+    this.airConditionerSystem.setConfig(cfg);
+    this.syncAirConditionerVisibility();
+    if (this.isWireframe) this.applyWireframe();
+  }
+
+  setAirConditionerVisible(visible: boolean) {
+    this.airConditionerVisible = visible;
+    this.syncAirConditionerVisibility();
   }
 
   setVehicleOpacity(opacity: number) {
@@ -1114,6 +1231,9 @@ export class SceneManager {
 
     const delta = this.clock.getDelta();
     this.controls.update();
+    if (this.airConditionerSystem) {
+      this.airConditionerSystem.updateAnimation(delta);
+    }
 
     if (this.isAutoAnimating) {
       if (this.autoAnimPause > 0) {

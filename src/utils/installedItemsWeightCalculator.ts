@@ -24,6 +24,7 @@ import { DEFAULT_STOVE_PRESETS } from '../data/stovePresets';
 import { DEFAULT_BATTERY_PRESETS } from '../data/batteryPresets';
 import { DEFAULT_MPPT_PRESETS } from '../data/mpptPresets';
 import { DEFAULT_B2B_PRESETS } from '../data/b2bPresets';
+import { getWaterJugPresetById } from '../data/waterJugPresets';
 import type { InstalledWeightItem } from './weightCalculator';
 
 const FLOOR_Y = 0.48;
@@ -458,6 +459,7 @@ export function calculateInstalledItemsAndOccupants(
   let stoveCount = 0;
   let sinkCount = 0;
   let faucetCount = 0;
+  let waterJugCount = 0;
 
   internalBoxes.forEach((box) => {
     const g = getBoxCoords(box, internalGrid);
@@ -613,6 +615,37 @@ export function calculateInstalledItemsAndOccupants(
         },
       });
     }
+
+    // 4.6 Garrafão de Água Mineral (10L / 20L) instalado no módulo
+    if (box.hasWaterJug) {
+      waterJugCount++;
+      const preset = getWaterJugPresetById(box.waterJugPresetId);
+      const fillPct = Math.max(0, Math.min(100, box.waterJugFillPercent ?? 100));
+      const waterLiters = +((preset.capacityLiters * fillPct) / 100).toFixed(1);
+      const totalJugKg = +(preset.weightEmptyKg + waterLiters).toFixed(2);
+      const placement = box.waterJugPlacement === 'top' ? 'top' : 'inside';
+      const jugH = preset.heightMm / 1000;
+      const jugY = placement === 'top' ? FLOOR_Y + g.h + jugH / 2 : FLOOR_Y + jugH / 2;
+
+      items.push({
+        id: waterJugCount === 1 ? 'water_jug' : `water_jug_${box.id}`,
+        name: `${preset.shortName}: ${box.name}`,
+        specification: `${preset.capacityLiters}L (${preset.heightMm}×Ø${preset.diameterMm}mm · ${fillPct}% cheio · ${waterLiters}L água)`,
+        category: 'appliances',
+        categoryLabel: 'Eletrodomésticos',
+        location: `${placement === 'top' ? 'Bancada' : 'Interior'}: ${box.name}`,
+        quantity: 1,
+        unitWeightKg: totalJugKg,
+        totalWeightKg: totalJugKg,
+        isOptionalOrVariable: true,
+        icon: '💧',
+        coords: {
+          x: +g.centerX.toFixed(2),
+          y: +jugY.toFixed(2),
+          z: +g.centerZ.toFixed(2),
+        },
+      });
+    }
   });
 
   // ==========================================
@@ -658,6 +691,7 @@ export function calculateInstalledItemsAndOccupants(
   // ==========================================
   if (cabinCargoItems && cabinCargoItems.length > 0) {
     cabinCargoItems.forEach((item) => {
+      if (item.enabled === false) return;
       const qty = Math.max(1, item.quantity || 1);
       const unitKg = Math.max(0, Number(item.weightKg) || 0);
       const totalKg = +(unitKg * qty).toFixed(1);

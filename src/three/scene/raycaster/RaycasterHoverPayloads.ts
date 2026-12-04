@@ -137,13 +137,24 @@ export function buildTargetHoverPayload(target: THREE.Object3D): BarMeasurementD
   }
   if (d.isAppliance) {
     const dims = d.dimensions || {};
-    const applianceType = d.isStove ? 'stove' : d.isFridge ? 'fridge' : 'portapotti';
+    const applianceType = d.isWaterJug
+      ? 'water_jug'
+      : d.isStove
+        ? 'stove'
+        : d.isFridge
+          ? 'fridge'
+          : 'portapotti';
+    const barProfile = d.isWaterJug && dims.diameterMm
+      ? `Ø${dims.diameterMm} × ${dims.heightMm} mm (Boca Ø${dims.mouthDiameterMm || 50} mm)`
+      : dims.widthMm
+        ? `${dims.widthMm} × ${dims.depthMm} × ${dims.heightMm} mm`
+        : undefined;
     return {
       name: d.partLabel || d.name || 'Equipamento Embarcado',
       category: d.category || 'Equipamento Camper',
       isAppliance: true,
       applianceType,
-      barProfile: dims.widthMm ? `${dims.widthMm} × ${dims.depthMm} × ${dims.heightMm} mm` : undefined,
+      barProfile,
       power: d.power,
       capacity: d.capacity,
       weightText: d.weightKg !== undefined ? `${d.weightKg} kg` : undefined,

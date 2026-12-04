@@ -8,7 +8,9 @@ import { MetalBarsTab } from './MetalBarsTab';
 import { PvcPipesTab } from './PvcPipesTab';
 import { AwningHardwareTab } from './AwningHardwareTab';
 import { CorkPiecesTab } from './CorkPiecesTab';
+import { AirConditionerCutTab } from './AirConditionerCutTab';
 import { extractCorkStats } from '../../utils/corkUtils';
+import { extractAirConditionerCutStats } from '../../utils/airConditionerCuttingUtils';
 import {
   extractWoodCutGroups,
   extractBarStats,
@@ -27,6 +29,7 @@ export type CuttingTabId =
   | 'metal_bars'
   | 'pvc_pipes'
   | 'awning_hardware'
+  | 'air_conditioner'
   | 'cork_pieces';
 
 interface CuttingPlanSidePanelProps {
@@ -59,6 +62,8 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
     waterTank,
     setWaterTankEnabled,
     awning,
+    airConditioner,
+    setAirConditioner,
     isCorkVisible,
     toggleCorkVisibility,
     flashToast
@@ -68,7 +73,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
   const [internalActiveTab, setActiveTabState] = useState<CuttingTabId>(() => {
     try {
       const v = localStorage.getItem('doblo_cutting_active_tab');
-      if (v === 'cutting_plan' || v === 'wood_pieces' || v === 'upholstery_pieces' || v === 'metal_bars' || v === 'pvc_pipes' || v === 'awning_hardware' || v === 'cork_pieces') return v;
+      if (v === 'cutting_plan' || v === 'wood_pieces' || v === 'upholstery_pieces' || v === 'metal_bars' || v === 'pvc_pipes' || v === 'awning_hardware' || v === 'air_conditioner' || v === 'cork_pieces') return v;
     } catch { }
     return 'cutting_plan';
   });
@@ -155,7 +160,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         if (mounted && savedCollapsed !== undefined && savedCollapsed !== null) setIsCollapsedState(savedCollapsed);
 
         const savedTab = await dbGet<CuttingTabId>('doblo_cutting_active_tab');
-        if (mounted && savedTab && ['cutting_plan', 'wood_pieces', 'upholstery_pieces', 'metal_bars', 'pvc_pipes', 'awning_hardware', 'cork_pieces'].includes(savedTab)) {
+        if (mounted && savedTab && ['cutting_plan', 'wood_pieces', 'upholstery_pieces', 'metal_bars', 'pvc_pipes', 'awning_hardware', 'air_conditioner', 'cork_pieces'].includes(savedTab)) {
           setActiveTabState(savedTab);
         }
       } catch { }
@@ -218,6 +223,11 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
     ? (awningStats.fabricCut.patternType === 'batwing_sectors' ? 5 : 1)
     : 0;
 
+  // Extração de estatísticas e plano de corte da caixa de alumínio 10×10 + ACM 4mm do Ar Condicionado
+  const acCutStats = useMemo(() => {
+    return extractAirConditionerCutStats(airConditioner);
+  }, [airConditioner.enabled, airConditioner.frameProfileSizeMm, airConditioner.frameBoxDepthMm, airConditioner.frameBoxSidePanels]);
+
   // Extração de estatísticas dos filetes e fitas de cortiça emborrachada 1mm
   const corkStats = useMemo(() => {
     return extractCorkStats(sceneManager, {
@@ -234,7 +244,8 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
     barStats.totalPieces +
     corkStats.totalPieces +
     (waterTank.enabled ? pvcStats.totalPieces : 0) +
-    (awning.enabled ? awningStats.totalProfilePieces + awningFabricPiecesCount : 0);
+    (awning.enabled ? awningStats.totalProfilePieces + awningFabricPiecesCount : 0) +
+    (airConditioner.enabled ? acCutStats.totalAllCutPieces : 0);
 
   // Inclui as peças de corte de tecido/lona no otimizador de plano de corte 2D
   const allCutGroups = useMemo(() => {
@@ -274,8 +285,30 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         partType: 'awning_fabric'
       });
     }
+    if (airConditioner.enabled) {
+      acCutStats.acmItems.forEach((acm) => {
+        groups.push({
+          key: acm.id,
+          label: acm.label,
+          moduleName: '❄️ Ar Condicionado (Porta Direita)',
+          lengthMm: acm.lengthMm,
+          widthMm: acm.widthMm,
+          thicknessMm: acm.thicknessMm,
+          lengthM: acm.lengthMm / 1000,
+          widthM: acm.widthMm / 1000,
+          areaM2: acm.areaM2,
+          qty: acm.qty,
+          totalAreaM2: acm.totalAreaM2,
+          material: 'Chapa ACM 6mm Preto/Grafite (Dupla Face Alumínio)',
+          woodMaterial: '🛡️ Chapa ACM 6mm (Ar Condicionado)',
+          isPerforated: false,
+          isUpholstery: false,
+          partType: 'acm'
+        });
+      });
+    }
     return groups;
-  }, [woodStats.cutGroups, awning.enabled, awningStats.fabricCut]);
+  }, [woodStats.cutGroups, awning.enabled, awningStats.fabricCut, airConditioner.enabled, acCutStats.acmItems]);
 
   // Efeito para ajustar o filtro no SceneManager quando o usuário alterna entre as abas do painel
   useEffect(() => {
@@ -290,6 +323,8 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
       if (partsFilter !== 'pvc') setPartsFilter('pvc');
     } else if (activeTab === 'awning_hardware') {
       if (partsFilter !== 'awning') setPartsFilter('awning');
+    } else if (activeTab === 'air_conditioner') {
+      if (partsFilter !== 'air_conditioner') setPartsFilter('air_conditioner');
     } else if (activeTab === 'cork_pieces') {
       if (partsFilter !== 'cork') setPartsFilter('cork');
     } else if (activeTab === 'cutting_plan') {
@@ -650,6 +685,31 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         </button>
 
         <button
+          className={`btn-compact ${activeTab === 'air_conditioner' ? 'active primary' : ''}`}
+          onClick={() => setActiveTab('air_conditioner')}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '11px',
+            padding: '6px 10px',
+            fontWeight: 700,
+            borderRadius: '6px',
+            opacity: airConditioner.enabled ? 1 : 0.65
+          }}
+          title="Plano de corte da caixa em Metalon Alumínio 10×10 mm e chapas de ACM 6 mm do Ar Condicionado"
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span>❄️</span>
+            <span>Ar Condicionado {airConditioner.enabled ? `(${acCutStats.totalAllCutPieces})` : '(Off)'}</span>
+          </span>
+          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+            Alum. 10×10 + ACM
+          </span>
+        </button>
+
+        <button
           className={`btn-compact ${activeTab === 'cork_pieces' ? 'active accent-amber' : ''}`}
           onClick={() => setActiveTab('cork_pieces')}
           style={{
@@ -701,6 +761,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
               else if (activeTab === 'metal_bars') setPartsFilter('metal');
               else if (activeTab === 'pvc_pipes') setPartsFilter('pvc');
               else if (activeTab === 'awning_hardware') setPartsFilter('awning');
+              else if (activeTab === 'air_conditioner') setPartsFilter('air_conditioner');
               else if (activeTab === 'cork_pieces') setPartsFilter('cork');
               else {
                 const isFoam = activeGroupKey.includes('Espuma') || (woodStats.cutGroups.find((g) => g.key === activeGroupKey)?.isUpholstery ?? false);
@@ -779,6 +840,20 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
           flashToast={flashToast}
           setPartsFilter={setPartsFilter}
           setViewMode={setViewMode}
+        />
+      )}
+
+      {activeTab === 'air_conditioner' && (
+        <AirConditionerCutTab
+          acStats={acCutStats}
+          setAirConditionerEnabled={(enabled) => setAirConditioner({ enabled })}
+          flashToast={flashToast}
+          setPartsFilter={setPartsFilter}
+          setViewMode={setViewMode}
+          onOpen2DOptimizer={() => {
+            setActiveGroupKey('🛡️ Chapa ACM 6mm (Ar Condicionado) • 6mm');
+            setActiveTab('cutting_plan');
+          }}
         />
       )}
 

@@ -45,6 +45,7 @@ export function useElectricalPlanarState() {
     energyStats,
     b2bCharger,
     usinaCharger,
+    airConditioner,
     appliances,
     panelPresets,
     activePanelPreset,
@@ -145,7 +146,8 @@ export function useElectricalPlanarState() {
         activeBatteryPreset,
         activeMpptPreset,
         activeB2bPreset,
-        activePanelPreset
+        activePanelPreset,
+        airConditioner
       );
       const sysMap = new Map(sysTemplates.map((t) => [t.catalogId, t]));
       const appMap = new Map(appliances.map((a) => [`load_${a.id}`, a]));
@@ -335,6 +337,7 @@ export function useElectricalPlanarState() {
     energyStats,
     b2bCharger,
     usinaCharger,
+    airConditioner,
     appliances,
     panelPresets,
     activePanelPreset,

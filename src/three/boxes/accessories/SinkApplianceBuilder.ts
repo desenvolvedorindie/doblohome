@@ -172,19 +172,18 @@ export function buildSinkApplianceAccessory(
     bottomMesh.receiveShadow = true;
     bowlGroup.add(bottomMesh);
   } else {
-    // CUBA RETANGULAR:
-    const cornerR = Math.min(0.04, Math.max(0.012, (preset.cornerRadMm || 25) / 1000));
+    // CUBA RETANGULAR ESTAMPADA (parede contínua c/ cantos arredondados + curva suave na base + fundo estanque):
+    const cornerR = Math.min(0.04, Math.max(0.014, (preset.cornerRadMm || 25) / 1000));
     const innerW = Math.max(0.08, sWM - 2 * flangeM);
     const innerL = Math.max(0.08, sLM - 2 * flangeM);
-    const bottomW = innerW * 0.92;
-    const bottomL = innerL * 0.92;
+    const bowlHeight = sDM;
 
-    // Helper para gerar retângulo com cantos arredondados no THREE.Shape
-    const createRoundedRectPath = (wMm: number, lMm: number, rMm: number) => {
+    // Helper para gerar retângulo com cantos arredondados no THREE.Shape (para a aba superior)
+    const createRoundedRectPath = (wM: number, lM: number, rM: number) => {
       const p = new THREE.Path();
-      const hw = wMm / 2;
-      const hl = lMm / 2;
-      const r = Math.min(rMm, hw, hl);
+      const hw = wM / 2;
+      const hl = lM / 2;
+      const r = Math.min(rM, hw, hl);
       p.moveTo(-hw + r, hl);
       p.lineTo(hw - r, hl);
       p.quadraticCurveTo(hw, hl, hw, hl - r);
@@ -197,9 +196,66 @@ export function buildSinkApplianceAccessory(
       return p;
     };
 
-    // Aba perimetral retangular
+    // Helper para amostrar um anel contínuo de retângulo com cantos arredondados no plano X×Z
+    const sampleRoundedRectRing = (wM: number, lM: number, rM: number, segsPerCorner = 8) => {
+      const hw = Math.max(0.002, wM / 2);
+      const hl = Math.max(0.002, lM / 2);
+      const r = Math.min(Math.max(0.001, rM), hw - 0.0005, hl - 0.0005);
+      const corners = [
+        { cx: hw - r, cz: hl - r, start: 0, end: Math.PI / 2 },
+        { cx: -hw + r, cz: hl - r, start: Math.PI / 2, end: Math.PI },
+        { cx: -hw + r, cz: -hl + r, start: Math.PI, end: (Math.PI * 3) / 2 },
+        { cx: hw - r, cz: -hl + r, start: (Math.PI * 3) / 2, end: Math.PI * 2 }
+      ];
+      const pts: Array<{ x: number; z: number }> = [];
+      for (const c of corners) {
+        for (let s = 0; s <= segsPerCorner; s++) {
+          const a = c.start + ((c.end - c.start) * s) / segsPerCorner;
+          pts.push({
+            x: c.cx + Math.cos(a) * r,
+            z: c.cz + Math.sin(a) * r
+          });
+        }
+      }
+      return pts;
+    };
+
+    // Constrói malha contínua (loft) ligando anéis horizontais sem frestas
+    const buildLoftGeometry = (rings: Array<{ y: number; pts: Array<{ x: number; z: number }> }>) => {
+      const positions: number[] = [];
+      const indices: number[] = [];
+      const n = rings[0].pts.length;
+
+      for (const ring of rings) {
+        for (const pt of ring.pts) {
+          positions.push(pt.x, ring.y, pt.z);
+        }
+      }
+
+      for (let r = 0; r < rings.length - 1; r++) {
+        const rowA = r * n;
+        const rowB = (r + 1) * n;
+        for (let i = 0; i < n; i++) {
+          const next = (i + 1) % n;
+          const a0 = rowA + i;
+          const a1 = rowA + next;
+          const b0 = rowB + i;
+          const b1 = rowB + next;
+          indices.push(a0, b0, a1);
+          indices.push(a1, b0, b1);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    // 1) Aba perimetral retangular superior com cantos arredondados
     const outerPath = createRoundedRectPath(sWM, sLM, cornerR + flangeM);
-    const flangeShape = new THREE.Shape(outerPath.getPoints());
+    const flangeShape = new THREE.Shape(outerPath.getPoints(24));
     const innerHole = createRoundedRectPath(innerW, innerL, cornerR);
     flangeShape.holes.push(innerHole);
 
@@ -209,42 +265,65 @@ export function buildSinkApplianceAccessory(
       bevelSegments: 2,
       steps: 1,
       bevelSize: 0.0008,
-      bevelThickness: 0.0005
+      bevelThickness: 0.0005,
+      curveSegments: 24
     });
     const flangeMesh = new THREE.Mesh(flangeGeo, sinkMat);
+    flangeMesh.name = 'RectSinkFlange';
     flangeMesh.rotation.x = -Math.PI / 2;
     flangeMesh.position.y = 0;
     flangeMesh.castShadow = true;
     flangeMesh.receiveShadow = true;
     bowlGroup.add(flangeMesh);
 
-    // Paredes estampadas da cuba retangular
-    const bowlHeight = sDM;
-    // 4 paredes com cantos suaves
-    const wallThick = 0.002;
-    // Lateral frontal (+Z) e traseira (-Z)
-    const wallFBGeo = new THREE.BoxGeometry(innerW, bowlHeight, wallThick);
-    const wallFMesh = new THREE.Mesh(wallFBGeo, sinkMat);
-    wallFMesh.position.set(0, -bowlHeight / 2, innerL / 2 - wallThick / 2);
-    const wallBMesh = new THREE.Mesh(wallFBGeo, sinkMat);
-    wallBMesh.position.set(0, -bowlHeight / 2, -innerL / 2 + wallThick / 2);
+    // 2) Paredes perimetrais contínuas estampadas com os 4 cantos arredondados (sem frestas)
+    const bottomFilletR = Math.min(0.024, bowlHeight * 0.25, innerW * 0.18, innerL * 0.18);
+    const yFilletStart = -(bowlHeight - bottomFilletR);
+    const wallBottomW = innerW * 0.97;
+    const wallBottomL = innerL * 0.97;
+    const wallBottomR = Math.max(0.008, cornerR * 0.95);
 
-    // Lateral esquerda (+X) e direita (-X)
-    const wallLRGeo = new THREE.BoxGeometry(wallThick, bowlHeight, innerL - 2 * wallThick);
-    const wallLMesh = new THREE.Mesh(wallLRGeo, sinkMat);
-    wallLMesh.position.set(innerW / 2 - wallThick / 2, -bowlHeight / 2, 0);
-    const wallRMesh = new THREE.Mesh(wallLRGeo, sinkMat);
-    wallRMesh.position.set(-innerW / 2 + wallThick / 2, -bowlHeight / 2, 0);
+    const wallRings = [
+      { y: 0.0006, pts: sampleRoundedRectRing(innerW, innerL, cornerR) },
+      { y: yFilletStart * 0.5, pts: sampleRoundedRectRing((innerW + wallBottomW) / 2, (innerL + wallBottomL) / 2, (cornerR + wallBottomR) / 2) },
+      { y: yFilletStart, pts: sampleRoundedRectRing(wallBottomW, wallBottomL, wallBottomR) }
+    ];
+    const wallsMesh = new THREE.Mesh(buildLoftGeometry(wallRings), sinkMat);
+    wallsMesh.name = 'RectSinkWalls';
+    wallsMesh.castShadow = true;
+    wallsMesh.receiveShadow = true;
+    bowlGroup.add(wallsMesh);
 
-    bowlGroup.add(wallFMesh);
-    bowlGroup.add(wallBMesh);
-    bowlGroup.add(wallLMesh);
-    bowlGroup.add(wallRMesh);
+    // 3) Curva de concordância suave na base (transição arredondada de 90° parede -> fundo)
+    const filletSteps = 8;
+    const baseCurveRings: Array<{ y: number; pts: Array<{ x: number; z: number }> }> = [];
+    for (let step = 0; step <= filletSteps; step++) {
+      const theta = (step / filletSteps) * (Math.PI / 2);
+      const yRing = yFilletStart - Math.sin(theta) * bottomFilletR;
+      const shrink = (1 - Math.cos(theta)) * bottomFilletR;
+      const wRing = Math.max(0.02, wallBottomW - 2 * shrink);
+      const lRing = Math.max(0.02, wallBottomL - 2 * shrink);
+      const rRing = Math.max(0.005, wallBottomR - shrink * 0.65);
+      baseCurveRings.push({
+        y: yRing,
+        pts: sampleRoundedRectRing(wRing, lRing, rRing)
+      });
+    }
+    const baseCurveMesh = new THREE.Mesh(buildLoftGeometry(baseCurveRings), sinkMat);
+    baseCurveMesh.name = 'RectSinkBaseCurve';
+    baseCurveMesh.castShadow = true;
+    baseCurveMesh.receiveShadow = true;
+    bowlGroup.add(baseCurveMesh);
 
-    // Fundo da cuba retangular com rebaixo
-    const bottomGeo = new THREE.BoxGeometry(bottomW, 0.004, bottomL);
-    const bottomMesh = new THREE.Mesh(bottomGeo, sinkMat);
-    bottomMesh.position.set(0, -bowlHeight, 0);
+    // 4) Fundo estanque arredondado conectado à borda da curva da base (com leve caimento p/ o ralo)
+    const lastCurveRing = baseCurveRings[baseCurveRings.length - 1];
+    const bottomCenterRing = {
+      y: -bowlHeight - 0.002,
+      pts: lastCurveRing.pts.map(() => ({ x: 0, z: 0 }))
+    };
+    const bottomMesh = new THREE.Mesh(buildLoftGeometry([lastCurveRing, bottomCenterRing]), sinkMat);
+    bottomMesh.name = 'RectSinkBottom';
+    bottomMesh.receiveShadow = true;
     bowlGroup.add(bottomMesh);
   }
 

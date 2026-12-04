@@ -103,7 +103,11 @@ describe('Módulo de Cuba de Pia (Redonda e Retangular sob Desenho Técnico)', (
 
     const bowlGroup = sinkGroup?.getObjectByName('SinkBowlGroup');
     expect(bowlGroup).toBeDefined();
-    expect(bowlGroup?.children.length).toBeGreaterThanOrEqual(4); // Flange + 4 paredes + fundo
+    expect(bowlGroup?.children.length).toBeGreaterThanOrEqual(4); // Flange + paredes arredondadas + curva na base + fundo
+    expect(bowlGroup?.getObjectByName('RectSinkFlange')).toBeDefined();
+    expect(bowlGroup?.getObjectByName('RectSinkWalls')).toBeDefined();
+    expect(bowlGroup?.getObjectByName('RectSinkBaseCurve')).toBeDefined();
+    expect(bowlGroup?.getObjectByName('RectSinkBottom')).toBeDefined();
 
     expect(sinkGroup?.userData?.technicalSpec?.shape).toBe('rectangular');
     expect(sinkGroup?.userData?.technicalSpec?.widthMm).toBe(340);

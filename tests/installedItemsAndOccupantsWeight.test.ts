@@ -240,4 +240,103 @@ describe('Itens Instalados nos Módulos e Peso dos Ocupantes (Bonecos)', () => {
     expect(cabinImpact!.totalKg).toBe(87);
     expect(cabinImpact!.avgYMm).toBe(720);
   });
+
+  it('ignora itens desativados (enabled: false) no interior, no baú de teto e nos baús internos dos módulos', () => {
+    const withDisabled = runCalc({
+      cargoBox: {
+        enabled: true,
+        length: 1600,
+        width: 1000,
+        height: 330,
+        hingeSide: 'driver',
+        tiltAngle: 0,
+        lidAngle: 0,
+        items: [
+          { id: 'tent_on', name: 'Barraca', weightKg: 4, quantity: 1, enabled: true },
+          { id: 'tools_off', name: 'Ferramentas Pesadas', weightKg: 25, quantity: 1, enabled: false },
+        ],
+      },
+      cabinCargoItems: [
+        { id: 'pop_off', name: 'Moto Honda Pop 100', weightKg: 87, quantity: 1, zone: 'center_aisle', enabled: false },
+        { id: 'mala_on', name: 'Mala', weightKg: 10, quantity: 1, zone: 'rear_floor', enabled: true },
+      ],
+      internalBoxes: [
+        {
+          id: 'b1',
+          name: 'Baú',
+          type: 'chest',
+          colStart: 0,
+          colSpan: 1,
+          rowStart: 0,
+          rowSpan: 2,
+          heightMm: 400,
+          color: '#38bdf8',
+          material: 'plywood',
+          chestItems: [
+            { id: 'c_on', name: 'Cobertor', weightKg: 3, quantity: 1, enabled: true },
+            { id: 'c_off', name: 'Chumbo Extra', weightKg: 20, quantity: 1, enabled: false },
+          ],
+        },
+      ],
+    });
+
+    expect(withDisabled.cargoBoxItemsWeightKg).toBe(4);
+    expect(withDisabled.items.find((i) => i.id === 'cargo_box_item_tools_off')).toBeUndefined();
+    expect(withDisabled.cabinCargoTotalKg).toBe(10);
+    expect(withDisabled.items.find((i) => i.id === 'cabin_item_pop_off')).toBeUndefined();
+    expect(withDisabled.items.find((i) => i.id === 'chest_item_b1_c_on')).toBeDefined();
+    expect(withDisabled.items.find((i) => i.id === 'chest_item_b1_c_off')).toBeUndefined();
+  });
+
+  it('calcula velocidade máxima teórica, aclive e cruzeiro seguro com penalidade de teto e carga', () => {
+    const cleanLight = runCalc({
+      stackLevels: 0,
+      panelCount: 0,
+      cargoBox: { enabled: false, length: 1600, width: 1000, height: 330, hingeSide: 'driver', tiltAngle: 0, lidAngle: 0 },
+      waterTank: { enabled: false, lengthMm: 2200, diameterMm: 200, connectionPosition: 'front' },
+      awning: { enabled: false, width: 2000, extension: 2000, heightOffset: 0, side: 'passenger' },
+      includeOccupants: false,
+      cabinCargoItems: [],
+      internalBoxes: [],
+    });
+
+    const heavyRoofLoaded = runCalc({
+      stackLevels: 1,
+      panelCount: 2,
+      cargoBox: {
+        enabled: true,
+        length: 1600,
+        width: 1000,
+        height: 330,
+        hingeSide: 'driver',
+        tiltAngle: 0,
+        lidAngle: 0,
+        items: [{ id: 'heavy_roof', name: 'Baterias no Teto', weightKg: 95, quantity: 1, enabled: true }],
+      },
+      waterTank: { enabled: true, lengthMm: 2200, diameterMm: 200, connectionPosition: 'front' },
+      awning: { enabled: true, width: 2000, extension: 2000, heightOffset: 0, side: 'passenger' },
+      cabinCargoItems: [
+        { id: 'heavy_floor', name: 'Carga Pesada', weightKg: 420, quantity: 1, zone: 'center_aisle', enabled: true },
+      ],
+    });
+
+    expect(cleanLight.speedLimits.theoreticalTopSpeedKmh).toBeGreaterThanOrEqual(165);
+    expect(cleanLight.speedLimits.recommendedCruiseMaxKmh).toBe(110);
+    expect(cleanLight.speedLimits.aeroDragPenaltyPct).toBe(0);
+
+    expect(heavyRoofLoaded.speedLimits.aeroDragPenaltyPct).toBeGreaterThan(25);
+    expect(heavyRoofLoaded.speedLimits.brakingDistanceIncreasePct).toBeGreaterThan(30);
+    expect(heavyRoofLoaded.speedLimits.theoreticalTopSpeedKmh).toBeLessThan(
+      cleanLight.speedLimits.theoreticalTopSpeedKmh
+    );
+    expect(heavyRoofLoaded.speedLimits.hillClimbSpeedKmh).toBeLessThan(
+      cleanLight.speedLimits.hillClimbSpeedKmh
+    );
+    expect(heavyRoofLoaded.speedLimits.recommendedCruiseMaxKmh).toBeLessThan(
+      cleanLight.speedLimits.recommendedCruiseMaxKmh
+    );
+    expect(heavyRoofLoaded.speedLimits.curveSafetySpeedR100Kmh).toBeLessThan(
+      cleanLight.speedLimits.curveSafetySpeedR100Kmh
+    );
+  });
 });

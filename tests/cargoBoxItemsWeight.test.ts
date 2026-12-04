@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { calculateWeightBalance } from '../src/utils/weightCalculator';
+import { DEFAULT_CARGO_ITEM_CATEGORIES, reconcileCargoItemCategories } from '../src/data/cargoItemCategories';
 import { CargoBoxConfig, CargoBoxPreset, InternalBoxItem } from '../src/types';
 
 describe('Cadastro de Itens no Baú e Cálculo de Peso', () => {
@@ -220,5 +221,62 @@ describe('Cadastro de Itens no Baú e Cálculo de Peso', () => {
     // Validação matemática do SSF: SSF = Bitola / (2 * H)
     const expectedSsf = +(1.514 / (2 * summary.cg.combinedCg.yM)).toFixed(2);
     expect(summary.cg.staticStabilityFactor).toBeCloseTo(expectedSsf, 2);
+  });
+
+  it('mantém todas as categorias padrão protegidas, remove "Outros" e preserva categorias personalizadas cadastradas', () => {
+    expect(DEFAULT_CARGO_ITEM_CATEGORIES.every((c) => c.isDefault === true)).toBe(true);
+    expect(DEFAULT_CARGO_ITEM_CATEGORIES.some((c) => c.name.toLowerCase() === 'outros')).toBe(false);
+
+    const reconciled = reconcileCargoItemCategories([
+      { id: 'legacy-outros', name: 'Outros', isDefault: false },
+      { id: 'dup-camping', name: 'camping', isDefault: false },
+      { id: 'custom-pesca', name: 'Pesca', icon: '🎣', isDefault: false },
+    ]);
+
+    // Todas as padrão presentes e protegidas
+    DEFAULT_CARGO_ITEM_CATEGORIES.forEach((def) => {
+      const found = reconciled.find((c) => c.name === def.name);
+      expect(found).toBeDefined();
+      expect(found!.isDefault).toBe(true);
+    });
+    // Sem "Outros" e sem duplicata de Camping
+    expect(reconciled.some((c) => c.name.toLowerCase() === 'outros')).toBe(false);
+    expect(reconciled.filter((c) => c.name.toLowerCase() === 'camping')).toHaveLength(1);
+    // Personalizada preservada e excluível (isDefault: false)
+    const pesca = reconciled.find((c) => c.name === 'Pesca');
+    expect(pesca).toBeDefined();
+    expect(pesca!.isDefault).toBe(false);
+  });
+
+  it('alterna corretamente entre baú vazio (apenas tara) e baú cheio (tara + itens internos)', () => {
+    const baseParams = {
+      structureMaterial: 'aluminum' as const,
+      panelCount: 4,
+      activePanelPreset: dummyPreset,
+      activeBatteryPreset: dummyBattery,
+      cargoBox: {
+        enabled: true,
+        items: [
+          { id: 'tent', name: 'Barraca Teto', weightKg: 12, quantity: 1, enabled: true },
+          { id: 'chairs', name: 'Cadeiras Camping', weightKg: 4, quantity: 2, enabled: true },
+        ],
+      } as any,
+      activeCargoBoxPreset,
+      waterTank: { enabled: false } as any,
+      awning: { enabled: false } as any,
+      internalGrid: { widthMm: 1200, lengthMm: 1500, colsX: 3, rowsZ: 4, hasFloor: true } as any,
+      internalBoxes: [],
+    };
+
+    const fullBox = calculateWeightBalance({ ...baseParams, isCargoBoxFull: true });
+    const emptyBox = calculateWeightBalance({ ...baseParams, isCargoBoxFull: false });
+
+    expect(fullBox.cargoBoxItemsWeightKg).toBe(20);
+    expect(emptyBox.cargoBoxItemsWeightKg).toBe(0);
+    // Diferença exata de 20 kg entre baú cheio e vazio mantendo a tara de 18 kg
+    expect(fullBox.roofTotalKg - emptyBox.roofTotalKg).toBeCloseTo(20, 1);
+    expect(emptyBox.items.find((i) => i.id === 'cargo_box')?.totalWeightKg).toBe(18);
+    expect(emptyBox.items.find((i) => i.id === 'cargo_box_item_tent')).toBeUndefined();
+    expect(fullBox.items.find((i) => i.id === 'cargo_box_item_tent')).toBeDefined();
   });
 });

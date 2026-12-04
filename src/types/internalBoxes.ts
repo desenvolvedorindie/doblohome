@@ -1,5 +1,6 @@
 import type { InstalledElectronicItem } from './electronics';
 import type { SinkShape, SinkFinish, FaucetType, FaucetPosition } from './sink';
+import type { WaterJugPlacement } from './waterJug';
 import type { CargoBoxItem } from './solar';
 
 export type InternalBoxType = 'chest' | 'drawer' | 'slide_tray' | 'open' | 'slat_bed' | 'vertical_lift';
@@ -142,6 +143,17 @@ export interface InternalBoxesPreviewOptions {
   hideCeiling?: boolean;
 }
 
+export type BoxPanelFaceKey = 'top' | 'bottom' | 'left' | 'right' | 'front' | 'rear';
+
+export interface PanelEdgeTrimMm {
+  topMm?: number;    // Tira pedaço de cima (+Y nas verticais | frente +Z nas horizontais)
+  bottomMm?: number; // Tira pedaço de baixo (-Y nas verticais | traseira -Z nas horizontais)
+  leftMm?: number;   // Tira pedaço da lateral 1 (frente +Z em left/right | esq +X nas demais)
+  rightMm?: number;  // Tira pedaço da lateral 2 (traseira -Z em left/right | dir -X nas demais)
+}
+
+export type BoxPanelTrimsConfig = Partial<Record<BoxPanelFaceKey, PanelEdgeTrimMm>>;
+
 export interface BoxPanelsConfig {
   front?: boolean;   // Parede frontal (voltada para os bancos dianteiros: +Z)
   rear?: boolean;    // Parede traseira/fundo (voltada para o porta-malas: -Z)
@@ -238,14 +250,14 @@ export interface VerticalLiftForceSpec {
   gravityForceN: number;
   strokeMm: number;
   gasStrut: {
-    qty: 1;
+    qty: 1 | 2;
     safetyFactor: number;
     requiredN: number;
     recommendedN: number;
     recommendedKgf: number;
   };
   linearActuator: {
-    qty: 1;
+    qty: 1 | 2;
     safetyFactor: number;
     requiredN: number;
     recommendedN: number;
@@ -305,13 +317,16 @@ export function calculateVerticalLiftForce(
   const apronWoodKg = apronVolM3 * densityKgM3;
   const lidWoodKg = +((hasTop ? lidAreaM2 * lidUnitKgM2 + apronWoodKg : 0)).toFixed(2);
 
-  // Peso efetivo da parte móvel do mecanismo metálico (colunas superiores ou metade da tesoura X)
+  // Peso efetivo da parte móvel do mecanismo metálico:
+  // - 'telescopic' (2 pistões em diagonal + 2 barras telescópicas encaixadas na diagonal oposta)
+  // - 'pantograph' (tesoura em X): metade dos 2 pares pantográficos 25x6mm
   const mechanism: LiftMechanismType =
     box.liftMechanism === 'telescopic' ? 'telescopic' : 'pantograph';
+  const actuatorQty: 1 | 2 = mechanism === 'telescopic' ? 2 : 1;
   const sleeveH = Math.max(0.05, (safeH - topThickMm - 12) / 1000);
   const movingHardwareKg =
     mechanism === 'telescopic'
-      ? +(4 * sleeveH * 1.12 + 0.4).toFixed(2) // 4 tubos 25x25x1.5mm + flanges
+      ? +(2 * sleeveH * 1.12 + 0.5).toFixed(2) // 2 tubos 25x25mm em diagonal + flanges/sapatas
       : +(2 * Math.max(0.25, safeL / 1000) * 1.18 + 0.6).toFixed(2); // 2 pares pantográficos 25x6mm (CG em 0.5x curso)
 
   // Equipamentos instalados diretamente sobre o tampo móvel
@@ -347,20 +362,20 @@ export function calculateVerticalLiftForce(
     Math.min(maxLiftMm, Math.round(box.liftHeightMm ?? Math.min(250, maxLiftMm)))
   );
 
-  // 1× Pistão a Gás Central: fator 1.20 (+20% para vencer atrito das guias e manter erguido sem ficar pesado p/ baixar)
+  // Pistão a Gás: fator 1.20 (+20% para vencer atrito e manter erguido), dividido pela qtd (2 em diagonal ou 1 central)
   const gasSafety = 1.2;
-  const gasRequiredN = Math.max(40, Math.ceil(gravityForceN * gasSafety));
+  const gasRequiredN = Math.max(40, Math.ceil((gravityForceN * gasSafety) / actuatorQty));
   const gasRecommendedN = pickCommercialNewtons(gasRequiredN, COMMERCIAL_GAS_STRUT_NEWTONS);
 
-  // 1× Atuador Linear Elétrico 12V Central: fator 1.50 (+50% para torque de partida, atrito e carga excêntrica)
+  // Atuador Linear Elétrico 12V: fator 1.50 (+50% para torque de partida e carga excêntrica), dividido pela qtd
   const actuatorSafety = 1.5;
-  const actuatorRequiredN = Math.max(60, Math.ceil(gravityForceN * actuatorSafety));
+  const actuatorRequiredN = Math.max(60, Math.ceil((gravityForceN * actuatorSafety) / actuatorQty));
   const actuatorRecommendedN = pickCommercialNewtons(
     actuatorRequiredN,
     COMMERCIAL_LINEAR_ACTUATOR_NEWTONS
   );
-  // Corrente estimada de pico em 12V DC para atuadores lineares comerciais típicos
-  const estimatedAmps12V =
+  // Corrente estimada de pico em 12V DC para atuadores lineares comerciais típicos (total do conjunto)
+  const unitAmps12V =
     actuatorRecommendedN <= 300
       ? 2.5
       : actuatorRecommendedN <= 750
@@ -368,6 +383,7 @@ export function calculateVerticalLiftForce(
         : actuatorRecommendedN <= 1500
           ? 4.5
           : 6.0;
+  const estimatedAmps12V = +(unitAmps12V * actuatorQty).toFixed(1);
 
   return {
     lidWoodKg,
@@ -378,14 +394,14 @@ export function calculateVerticalLiftForce(
     gravityForceN,
     strokeMm,
     gasStrut: {
-      qty: 1,
+      qty: actuatorQty,
       safetyFactor: gasSafety,
       requiredN: gasRequiredN,
       recommendedN: gasRecommendedN,
       recommendedKgf: +(gasRecommendedN / 9.81).toFixed(1)
     },
     linearActuator: {
-      qty: 1,
+      qty: actuatorQty,
       safetyFactor: actuatorSafety,
       requiredN: actuatorRequiredN,
       recommendedN: actuatorRecommendedN,
@@ -606,10 +622,20 @@ export interface InternalBoxItem {
   faucetOffsetZ?: number;        // Deslocamento fino longitudinal da torneira em mm (-150 a +150mm)
   hasCuttingBoard?: boolean;     // Tábua de corte opcional encaixável sobre a cuba no formato da pia (madeira nobre teca)
   cuttingBoardWood?: string;     // Acabamento / madeira da tábua de corte (ex: 'teak', 'bamboo')
+  hasWaterJug?: boolean;         // Garrafão de água mineral (10L ou 20L) instalado no módulo
+  waterJugPresetId?: string;     // ID do preset do garrafão ('water-jug-10l' | 'water-jug-20l')
+  waterJugPlacement?: WaterJugPlacement; // Local de instalação: 'inside' (interior) ou 'top' (sobre o tampo)
+  waterJugAlignX?: 'center' | 'left' | 'right'; // Alinhamento lateral no módulo
+  waterJugAlignZ?: 'center' | 'front' | 'back'; // Alinhamento longitudinal no módulo
+  waterJugOffsetX?: number;      // Deslocamento fino lateral em mm (-250 a +250mm)
+  waterJugOffsetZ?: number;      // Deslocamento fino longitudinal em mm (-250 a +250mm)
+  waterJugFillPercent?: number;  // Nível de água preenchido no garrafão (0 a 100%, padrão 100%)
+  waterJugHasCap?: boolean;      // Exibe tampa/lacre azul na boca do garrafão (padrão true)
   isOpen?: boolean;
   panels?: BoxPanelsConfig;
   thicknessMm?: number;          // Espessura padrão das chapas de madeira do módulo em mm (padrão: 15mm)
   panelThickness?: BoxPanelThicknessConfig; // Espessura individual por face/parte do módulo
+  panelTrims?: BoxPanelTrimsConfig; // Recorte/redução linear (em mm) nas bordas (cima, baixo, laterais) de cada tampo/parede
   electronics?: InstalledElectronicItem[]; // Componentes elétricos instalados no interior deste módulo
 }
 

@@ -9,9 +9,10 @@ import type {
   AluminumColor
 } from './structure';
 import type { AwningConfig } from './awning';
+import type { AirConditionerConfig } from './airConditioner';
 import type { InternalBoxItem, InternalGridConfig } from './internalBoxes';
 
-export type CameraPreset = 'iso' | 'top' | 'front' | 'side' | 'left' | 'panels';
+export type CameraPreset = 'iso' | 'top' | 'front' | 'side' | 'left' | 'panels' | 'driver';
 
 export type RackLayerMask = 'all' | 'lower' | 'upper';
 
@@ -44,13 +45,21 @@ export const DEFAULT_HUMAN_FIGURES: HumanFigureItem[] = [
   { id: 'fig-1', type: 'man', heightM: 1.75, weightKg: 77, label: 'Homem' }
 ];
 
+export interface CargoItemCategory {
+  id: string;
+  name: string;
+  icon?: string;
+  isDefault?: boolean; // Categorias padrão do sistema não podem ser excluídas
+}
+
 export interface CargoBoxItem {
   id: string;
   name: string;        // Nome do item (ex: "Barraca Iglu 3 Pessoas", "Caixa de Ferramentas")
   weightKg: number;    // Peso unitário em kg (ex: 4.5)
   quantity: number;    // Quantidade (padrão: 1)
-  category?: string;   // Categoria (ex: "Camping", "Ferramentas", "Cozinha", "Vestuário", "Recuperação", "Outros")
+  category?: string;   // Categoria cadastrada (ex: "Camping", "Ferramentas", "Cozinha", "Moto / Bike")
   notes?: string;      // Observações adicionais
+  enabled?: boolean;   // Se false, item fica salvo na lista mas fora do cálculo de peso e CG (padrão: true)
 }
 
 export type CabinCargoZone =
@@ -193,6 +202,7 @@ export interface SavedConfig {
   cabinCargoItems?: CabinCargoItem[];
   waterTank?: WaterTankConfig;
   awning?: AwningConfig;
+  airConditioner?: AirConditionerConfig;
   offsetZ?: number;
   offsetY?: number;
   expansionProgress?: number;
@@ -221,6 +231,7 @@ export interface SavedConfig {
   isTraysVisible?: boolean;
   isRailsVisible?: boolean;
   isAwningVisible?: boolean;
+  isAirConditionerVisible?: boolean;
   isCorkVisible?: boolean;
   panelSpacingMm?: number;
   panelFrameGapMm?: number;

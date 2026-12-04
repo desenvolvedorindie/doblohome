@@ -85,4 +85,80 @@ describe('Reflexão Completa de Todas as Peças do Rack em Peças & Corte', () =
     expect(runnerRow).toBeDefined();
     expect(runnerRow!.items.length).toBe(4);
   });
+
+  it('em nível único fixo (stackLevels = 1, fixed), usa apenas a estrutura inferior 40x40 com longarinas sem bandeja 30x30 sobreposta', () => {
+    const scene = new THREE.Scene();
+    const solarSystem = new SolarSystem(scene);
+    solarSystem.stackLevels = 1;
+    solarSystem.level1 = { panels: 4, slideDirection: 'fixed', orientation: 'longitudinal' };
+    solarSystem.buildSystem();
+
+    const stats = extractBarStats({ solarSystem });
+    const trayPerimeterBars = stats.cutGroups.filter(
+      (g) =>
+        g.label.includes('Longarina da Bandeja') ||
+        g.label.includes('Travessa Frontal da Bandeja') ||
+        g.label.includes('Travessa Traseira da Bandeja')
+    );
+    expect(trayPerimeterBars.length).toBe(0);
+
+    const supportLongarinas = stats.cutGroups.filter((g) => g.label.includes('Apoio das Placas'));
+    expect(supportLongarinas.length).toBeGreaterThanOrEqual(1);
+    const totalSupportQty = supportLongarinas.reduce((sum, g) => sum + g.qty, 0);
+    expect(totalSupportQty).toBeGreaterThanOrEqual(1);
+
+    // Topo das placas solares fica exatamente nivelado com o topo da estrutura 40x40 (sem ficar acima)
+    solarSystem.group.updateMatrixWorld(true);
+    const rackBox = new THREE.Box3();
+    solarSystem.fixedFrameGroup.traverse((obj: any) => {
+      if (obj.isMesh && obj.userData?.barLabel?.includes('Longarina Lateral do Rack Base')) {
+        rackBox.expandByObject(obj);
+      }
+    });
+    const panelTops: number[] = [];
+    solarSystem.slidingLayerGroup1.traverse((obj: any) => {
+      if (obj.userData?.isElectricalRoot && obj.userData?.isPanel) {
+        const halfH = ((obj.userData.hasAluminumFrame ? obj.userData.frameProfileMm : 3) || 3) / 2000;
+        const worldPos = new THREE.Vector3();
+        obj.getWorldPosition(worldPos);
+        panelTops.push(worldPos.y + halfH);
+      }
+    });
+    expect(panelTops.length).toBe(4);
+    panelTops.forEach((topY) => {
+      expect(topY).toBeCloseTo(rackBox.max.y, 3);
+    });
+
+    // Também com painéis rígidos de moldura 30mm: topo fica nivelado no mesmo nível da estrutura 40x40
+    solarSystem.PANEL_SPECS = {
+      ...solarSystem.PANEL_SPECS,
+      width: 0.67,
+      length: 1.12,
+      thickness: 0.03,
+      hasAluminumFrame: true,
+      frameProfileMm: 30,
+    } as any;
+    solarSystem.buildSystem();
+    solarSystem.group.updateMatrixWorld(true);
+
+    const rigidRackBox = new THREE.Box3();
+    solarSystem.fixedFrameGroup.traverse((obj: any) => {
+      if (obj.isMesh && obj.userData?.barLabel?.includes('Longarina Lateral do Rack Base')) {
+        rigidRackBox.expandByObject(obj);
+      }
+    });
+    const rigidPanelTops: number[] = [];
+    solarSystem.slidingLayerGroup1.traverse((obj: any) => {
+      if (obj.userData?.isElectricalRoot && obj.userData?.isPanel) {
+        const halfH = (obj.userData.frameProfileMm || 30) / 2000;
+        const worldPos = new THREE.Vector3();
+        obj.getWorldPosition(worldPos);
+        rigidPanelTops.push(worldPos.y + halfH);
+      }
+    });
+    expect(rigidPanelTops.length).toBe(4);
+    rigidPanelTops.forEach((topY) => {
+      expect(topY).toBeCloseTo(rigidRackBox.max.y, 3);
+    });
+  });
 });

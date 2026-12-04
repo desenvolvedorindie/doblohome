@@ -30,7 +30,14 @@ export class BaseRackBuilder {
     rackLengthInput?: number,
     includeOverhangRibs: boolean = false,
     includeBedRibs: boolean = false,
-    rackJointType: RackJointType = 'welded'
+    rackJointType: RackJointType = 'welded',
+    singleFixedSupportConfig?: {
+      cols: number;
+      panelW: number;
+      trayWidth: number;
+      colGap?: number;
+      hasOwnStructure: boolean;
+    }
   ) {
     const mats = MaterialLibrary.materials;
     const rack = new THREE.Group();
@@ -148,6 +155,50 @@ export class BaseRackBuilder {
           rack.add(midBar);
           rackMeshes.push(midBar);
         });
+      });
+    }
+
+    // 2.2 Longarinas Contínuas 40x40 Niveladas com a Estrutura para Encaixe das Placas (1 nível fixo)
+    if (singleFixedSupportConfig) {
+      const innerSpanLen = Math.max(0.2, +(length - profileSize * 2).toFixed(4));
+      const outerLongX = width / 2 - profileSize / 2;
+      const colGap = singleFixedSupportConfig.colGap ?? 0.042;
+      const panelsNetW =
+        singleFixedSupportConfig.cols * singleFixedSupportConfig.panelW +
+        Math.max(0, singleFixedSupportConfig.cols - 1) * colGap;
+      // Posição ideal da longarina que abraça a borda externa da placa sem cruzar através dela
+      const edgeFrameX = +(panelsNetW / 2 + 0.001 + profileSize / 2).toFixed(3);
+      const gapToOuterBar = outerLongX - edgeFrameX;
+      const longarinaPositions: Array<{ x: number; label: string }> = [];
+
+      if (singleFixedSupportConfig.cols <= 1) {
+        const xPos = gapToOuterBar >= profileSize ? edgeFrameX : Math.max(0.18, +(outerLongX - profileSize).toFixed(3));
+        longarinaPositions.push(
+          { x: -xPos, label: 'Longarina Interna de Apoio das Placas (Esquerda)' },
+          { x: xPos, label: 'Longarina Interna de Apoio das Placas (Direita)' }
+        );
+      } else {
+        longarinaPositions.push({ x: 0, label: 'Longarina Central de Apoio das Placas' });
+        if (gapToOuterBar >= profileSize + 0.005) {
+          longarinaPositions.push(
+            { x: -edgeFrameX, label: 'Longarina Longitudinal de Apoio das Placas (Esquerda)' },
+            { x: edgeFrameX, label: 'Longarina Longitudinal de Apoio das Placas (Direita)' }
+          );
+        }
+      }
+
+      longarinaPositions.forEach((lp) => {
+        let supportBar;
+        if (isTSlot) {
+          supportBar = AluminumExtrusionFactory.createProfileMesh(innerSpanLen, frameMat, { axis: 'z', showCutFace: true });
+        } else {
+          supportBar = MetalonTubeFactory.createTubeMesh(innerSpanLen, frameMat, { axis: 'z', size: profileSize, thickness: thicknessM, showCutFace: true });
+        }
+        supportBar.position.set(lp.x, curBaseY, zCenter);
+        supportBar.castShadow = true;
+        supportBar.userData = { isBar: true, barLength: innerSpanLen, barLabel: lp.label, profileSpec: profileSpec40 };
+        rack.add(supportBar);
+        rackMeshes.push(supportBar);
       });
     }
 

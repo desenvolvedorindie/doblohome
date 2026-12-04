@@ -51,6 +51,9 @@ export function useViewAndInspectionActions(
   const [isAwningVisible, setIsAwningVisibleState] = useState<boolean>(() => {
     return initialCfg?.isAwningVisible !== undefined ? initialCfg.isAwningVisible : true;
   });
+  const [isAirConditionerVisible, setIsAirConditionerVisibleState] = useState<boolean>(() => {
+    return initialCfg?.isAirConditionerVisible !== undefined ? initialCfg.isAirConditionerVisible : true;
+  });
   const [isCorkVisible, setIsCorkVisibleState] = useState<boolean>(() => {
     return initialCfg?.isCorkVisible !== undefined ? initialCfg.isCorkVisible : true;
   });
@@ -322,6 +325,20 @@ export function useViewAndInspectionActions(
     flashToast(next ? '⛺ Toldo Retrátil visível' : '👁️ Toldo Retrátil ocultado');
   };
 
+  const setAirConditionerVisible = (visible: boolean) => {
+    setIsAirConditionerVisibleState(visible);
+    if (sceneManager?.setAirConditionerVisible) {
+      sceneManager.setAirConditionerVisible(visible);
+    }
+    saveConfig?.({ isAirConditionerVisible: visible });
+  };
+
+  const toggleAirConditionerVisibility = () => {
+    const next = !isAirConditionerVisible;
+    setAirConditionerVisible(next);
+    flashToast(next ? '❄️ Ar Condicionado 12V visível' : '👁️ Ar Condicionado 12V ocultado');
+  };
+
   const setCorkVisible = (visible: boolean) => {
     setIsCorkVisibleState(visible);
     if (sceneManager?.solarSystem?.setCorkVisible) {
@@ -579,6 +596,10 @@ export function useViewAndInspectionActions(
     setIsAwningVisibleState,
     setAwningVisible,
     toggleAwningVisibility,
+    isAirConditionerVisible,
+    setIsAirConditionerVisibleState,
+    setAirConditionerVisible,
+    toggleAirConditionerVisibility,
     isCorkVisible,
     setIsCorkVisibleState,
     setCorkVisible,

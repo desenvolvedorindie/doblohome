@@ -25,7 +25,7 @@ export const HydraulicPaletteSidebar: React.FC<HydraulicPaletteSidebarProps> = (
   onCreateCustomTemplate,
   onRemoveCustomTemplate
 }) => {
-  const { waterTank, appliances, activePortaPottiPreset } = useSolar();
+  const { waterTank, appliances, activePortaPottiPreset, internalBoxes } = useSolar();
   const [search, setSearch] = useState('');
   const [showCustomForm, setShowCustomForm] = useState(false);
 
@@ -39,7 +39,8 @@ export const HydraulicPaletteSidebar: React.FC<HydraulicPaletteSidebarProps> = (
   const systemTemplates = buildHydraulicSystemTemplates(
     waterTank,
     appliances,
-    activePortaPottiPreset
+    activePortaPottiPreset,
+    internalBoxes
   );
 
   const q = search.trim().toLowerCase();

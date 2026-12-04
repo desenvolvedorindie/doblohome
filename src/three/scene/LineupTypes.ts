@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 export interface LineupItem {
   sourceMesh: THREE.Mesh | null;
-  type: 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cork';
+  type: 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cork' | 'air_conditioner';
   length: number;
   width: number;
   thickness: number;
@@ -23,12 +23,13 @@ export interface LineupItem {
   pvcFittingType?: 'elbow_90' | 'tee_90' | 'cap' | 'pipe';
   isMetalonCap?: boolean;
   capProfileSize?: 30 | 40;
+  isAcmSheet?: boolean;
   colorHex?: number;
 }
 
 export interface LineupRowGroup {
   key: string;
-  type: 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cork';
+  type: 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cork' | 'air_conditioner';
   title: string;
   subtitle: string;
   woodMaterial?: string;

@@ -690,32 +690,77 @@ export const CenterOfGravityAxesChart: React.FC<CenterOfGravityAxesChartProps> =
             </div>
           ) : (
             <>
-              {cabinCargoItems.length > 1 && (
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                  {cabinCargoItems.map((it) => {
-                    const isSel = it.id === effectiveSelectedId;
-                    return (
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                {cabinCargoItems.map((it) => {
+                  const isSel = it.id === effectiveSelectedId;
+                  const isEnabled = it.enabled !== false;
+                  return (
+                    <div
+                      key={it.id}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '3px 9px',
+                        borderRadius: '999px',
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        border: `1px solid ${isSel ? '#f97316' : '#334155'}`,
+                        background: isSel ? 'rgba(249, 115, 22, 0.22)' : '#0f172a',
+                        color: isSel ? '#ffedd5' : '#94a3b8',
+                        opacity: isEnabled ? 1 : 0.55,
+                      }}
+                    >
                       <button
-                        key={it.id}
+                        type="button"
+                        role="switch"
+                        aria-checked={isEnabled}
+                        onClick={() => onUpdateCabinCargoItem(it.id, { enabled: !isEnabled })}
+                        title={isEnabled ? 'Desativar item do cálculo de peso e CG' : 'Ativar item no cálculo de peso e CG'}
+                        style={{
+                          width: '26px',
+                          height: '14px',
+                          borderRadius: '999px',
+                          border: `1px solid ${isEnabled ? '#f97316' : '#475569'}`,
+                          background: isEnabled ? '#f97316' : '#1e293b',
+                          position: 'relative',
+                          cursor: 'pointer',
+                          padding: 0,
+                          flexShrink: 0,
+                        }}
+                      >
+                        <span
+                          style={{
+                            position: 'absolute',
+                            top: '1px',
+                            left: isEnabled ? '13px' : '1px',
+                            width: '10px',
+                            height: '10px',
+                            borderRadius: '50%',
+                            background: '#ffffff',
+                            transition: 'left 0.15s ease',
+                          }}
+                        />
+                      </button>
+                      <button
                         type="button"
                         onClick={() => setSelectedCabinItemId(it.id)}
                         style={{
-                          padding: '3px 9px',
-                          borderRadius: '999px',
-                          fontSize: '10.5px',
-                          fontWeight: 700,
+                          border: 'none',
+                          background: 'transparent',
+                          color: 'inherit',
+                          font: 'inherit',
+                          padding: 0,
                           cursor: 'pointer',
-                          border: `1px solid ${isSel ? '#f97316' : '#334155'}`,
-                          background: isSel ? 'rgba(249, 115, 22, 0.25)' : '#0f172a',
-                          color: isSel ? '#ffedd5' : '#94a3b8',
+                          textDecoration: isEnabled ? 'none' : 'line-through',
                         }}
                       >
                         {it.name} ({+(it.weightKg * Math.max(1, it.quantity || 1)).toFixed(1)} kg)
                       </button>
-                    );
-                  })}
-                </div>
-              )}
+                    </div>
+                  );
+                })}
+              </div>
 
               {activeSelectedCabinItem && (() => {
                 const c = resolveCabinCargoCoordsM(activeSelectedCabinItem);

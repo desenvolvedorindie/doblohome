@@ -1,4 +1,5 @@
-import { ApplianceItem, PortaPottiPreset, WaterTankConfig } from '../types';
+import { ApplianceItem, InternalBoxItem, PortaPottiPreset, WaterTankConfig } from '../types';
+import { getWaterJugPresetById } from '../data/waterJugPresets';
 import {
   HydraulicCatalogTemplate,
   HydraulicNodeData,
@@ -9,19 +10,42 @@ import { extractPvcCutStats } from './pvcUtils';
 export function buildHydraulicSystemTemplates(
   waterTank: WaterTankConfig,
   appliances: ApplianceItem[],
-  activePortaPottiPreset?: PortaPottiPreset
+  activePortaPottiPreset?: PortaPottiPreset,
+  internalBoxes?: InternalBoxItem[]
 ): HydraulicCatalogTemplate[] {
   const pvcStats = extractPvcCutStats(waterTank);
-  const pumpApp = appliances.find(
-    (a) =>
-      a.name.toLowerCase().includes('bomba') ||
-      a.name.toLowerCase().includes('seaflo') ||
-      a.name.toLowerCase().includes('água')
-  );
+  const pumpApp = appliances.find((a) => {
+    const lower = a.name.toLowerCase();
+    if (lower.includes('garraf')) return false;
+    return lower.includes('bomba') || lower.includes('seaflo') || lower.includes('água');
+  });
   const pumpWatts = pumpApp ? Math.round(pumpApp.watts * (pumpApp.qty || 1)) : 60;
+  const jugPumpApp = appliances.find((a) => {
+    const lower = a.name.toLowerCase();
+    return lower.includes('garraf') || (lower.includes('bomba') && lower.includes('usb'));
+  });
+  const jugPumpWatts = jugPumpApp ? Math.round(jugPumpApp.watts * (jugPumpApp.qty || 1)) : 5;
   const ppModel = activePortaPottiPreset?.model || activePortaPottiPreset?.name || 'Porta Potti 20L';
   const ppFlushL = activePortaPottiPreset?.freshWaterCapacityLiters || 12;
   const ppWasteL = activePortaPottiPreset?.wasteCapacityLiters || 20;
+
+  const jugBoxes = (internalBoxes || []).filter((b) => b.hasWaterJug);
+  let waterJugLabel = 'Garrafão de Água Mineral (20L)';
+  let waterJugSubtitle = 'Galão 10L / 20L · Boca Ø50mm p/ Bomba USB/12V';
+  let waterJugCapacityL = 20;
+
+  if (jugBoxes.length === 1) {
+    const preset = getWaterJugPresetById(jugBoxes[0].waterJugPresetId);
+    waterJugCapacityL = preset.capacityLiters;
+    waterJugLabel = `Garrafão de Água (${preset.capacityLiters}L)`;
+    waterJugSubtitle = `${preset.shortName} ativo no 3D (${jugBoxes[0].name || 'Módulo'}) · Boca Ø${preset.mouthDiameterMm}mm`;
+  } else if (jugBoxes.length > 1) {
+    const presets = jugBoxes.map((b) => getWaterJugPresetById(b.waterJugPresetId));
+    waterJugCapacityL = presets.reduce((sum, p) => sum + p.capacityLiters, 0);
+    const sizesSummary = presets.map((p) => `${p.capacityLiters}L`).join('+');
+    waterJugLabel = `Garrafões de Água (${waterJugCapacityL}L)`;
+    waterJugSubtitle = `${jugBoxes.length}× no 3D (${sizesSummary}) · Boca Ø50mm`;
+  }
 
   return [
     {
@@ -64,6 +88,24 @@ export function buildHydraulicSystemTemplates(
       ]
     },
     {
+      catalogId: 'sys_water_jug',
+      label: waterJugLabel,
+      subtitle: waterJugSubtitle,
+      category: 'system_fixed',
+      kind: 'tank',
+      icon: '🫙',
+      flowLpm: 0,
+      pressurePsi: 0,
+      capacityLiters: waterJugCapacityL,
+      defaultDiameterMm: 8,
+      isSource: true,
+      ports: [
+        { id: 'out_jug_pump', label: 'Boca Ø50mm (Bomba)', fluidType: 'cold', side: 'top', direction: 'out', connectionSpec: 'Boca 50mm' },
+        { id: 'out_suction', label: 'Sucção / Mangueira', fluidType: 'cold', side: 'right', direction: 'out', connectionSpec: '5/16" (8mm)' },
+        { id: 'in_refill', label: 'Reabastecimento', fluidType: 'cold', side: 'left', direction: 'in', connectionSpec: 'Boca 50mm' }
+      ]
+    },
+    {
       catalogId: 'sys_gray_tank',
       label: 'Caixa de Água Cinza (Esgoto)',
       subtitle: 'Reservatório Coletor 40L Sob Assoalho',
@@ -100,6 +142,24 @@ export function buildHydraulicSystemTemplates(
       ]
     },
     {
+      catalogId: 'sys_water_jug_pump',
+      label: 'Bomba de Garrafão (USB / 12V)',
+      subtitle: `Bomba Elétrica Dispenser Boca Ø50mm · 1.8 L/min (${jugPumpWatts}W)`,
+      category: 'system_fixed',
+      kind: 'pump',
+      icon: '🌀',
+      flowLpm: 1.8,
+      pressurePsi: 8,
+      capacityLiters: 0,
+      defaultDiameterMm: 8,
+      isSource: true,
+      ports: [
+        { id: 'in_suction', label: 'Tubo Silicone (Garrafão)', fluidType: 'cold', side: 'bottom', direction: 'in', connectionSpec: '8mm Silicone' },
+        { id: 'out_spout', label: 'Bica / Mangueira OUT', fluidType: 'cold', side: 'right', direction: 'out', connectionSpec: '5/16" (8mm)' },
+        { id: 'ctrl_usb', label: 'Botão / Acionamento', fluidType: 'control', side: 'left', direction: 'in' }
+      ]
+    },
+    {
       catalogId: 'sys_porta_potti',
       label: ppModel,
       subtitle: `Descarga ${ppFlushL}L · Detritos ${ppWasteL}L`,
@@ -124,8 +184,10 @@ export function hydraulicTemplateToNodeData(
   const systemKeyMap: Record<string, HydraulicNodeData['systemKey']> = {
     sys_water_tank_u: 'water_tank_u',
     sys_internal_clean_tank: 'internal_clean_tank',
+    sys_water_jug: 'water_jug',
     sys_gray_tank: 'gray_tank',
     sys_seaflo_pump: 'seaflo_pump',
+    sys_water_jug_pump: 'water_jug_pump',
     sys_porta_potti: 'porta_potti'
   };
 

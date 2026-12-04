@@ -215,6 +215,15 @@ export const LoadsModal: React.FC = () => {
             <button
               type="button"
               className="preset-chip"
+              style={{ background: 'rgba(14, 165, 233, 0.22)', borderColor: '#38bdf8', color: '#7dd3fc', fontWeight: 700 }}
+              onClick={() => applyPreset('Ar Condicionado Aspligo 12000 BTU 12V', 800, 4, 1)}
+              title="Ar Condicionado Split 12V 12000 BTU (800W · 60-80A · Cabo 12mm²)"
+            >
+              + ❄️ Ar Cond. 12000 BTU 12V (800W · 4h)
+            </button>
+            <button
+              type="button"
+              className="preset-chip"
               onClick={() => applyPreset('TV LED 24 pol', 30, 3, 1)}
             >
               + TV 12V (30W · 3h)

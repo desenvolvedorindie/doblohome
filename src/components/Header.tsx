@@ -839,6 +839,17 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <span>🔄 Carregadores DC-DC B2B</span>
                 </button>
+                <div className="ide-menu-separator" />
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    openModal('cargo-categories');
+                    closeMenu();
+                  }}
+                >
+                  <span>🏷️ Categorias de Carga &amp; Itens</span>
+                </button>
               </div>
             )}
           </div>

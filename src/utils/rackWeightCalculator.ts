@@ -75,8 +75,9 @@ function computeTrayDimsM(
   orientation: 'longitudinal' | 'transverse',
   panelW: number,
   panelL: number,
-  hasAluminumFrame: boolean
-): { trayW: number; trayL: number; cols: number; rows: number } {
+  hasAluminumFrame: boolean,
+  isSingleFixedLevel: boolean = false
+): { trayW: number; trayL: number; cols: number; rows: number; panelsNetW: number } {
   const pW = orientation === 'longitudinal' ? panelW : panelL;
   const pL = orientation === 'longitudinal' ? panelL : panelW;
 
@@ -106,11 +107,14 @@ function computeTrayDimsM(
     rows = 2;
   }
 
-  const gap = hasAluminumFrame ? 0.002 : 0.01;
-  const margin = PROFILE_30 * 2 + 0.002;
-  const trayW = cols * pW + Math.max(0, cols - 1) * gap + margin;
-  const trayL = rows * pL + Math.max(0, rows - 1) * gap + margin;
-  return { trayW, trayL, cols, rows };
+  const gapCol = isSingleFixedLevel && cols > 1 ? 0.042 : (hasAluminumFrame ? 0.002 : 0.01);
+  const gapRow = hasAluminumFrame ? 0.002 : 0.01;
+  const profileSize = isSingleFixedLevel ? PROFILE_40 : PROFILE_30;
+  const margin = profileSize * 2 + 0.002;
+  const panelsNetW = cols * pW + Math.max(0, cols - 1) * gapCol;
+  const trayW = panelsNetW + margin;
+  const trayL = rows * pL + Math.max(0, rows - 1) * gapRow + margin;
+  return { trayW, trayL, cols, rows, panelsNetW };
 }
 
 export interface RackWeightParams {
@@ -129,11 +133,14 @@ export interface RackWeightParams {
   waterTank: WaterTankConfig;
   awning: AwningConfig;
   isWaterFull: boolean;
+  isCargoBoxFull?: boolean;
 }
 
 export interface RackWeightResult {
   items: InstalledWeightItem[];
+  cargoBoxTareKg: number;
   cargoBoxItemsWeightKg: number;
+  cargoBoxPotentialItemsWeightKg: number;
   cargoBoxMaxLoadKg: number;
   isCargoBoxOverloaded: boolean;
   cargoBoxPayloadUsagePct: number;
@@ -163,6 +170,7 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
     waterTank,
     awning,
     isWaterFull,
+    isCargoBoxFull = true,
   } = params;
 
   const items: InstalledWeightItem[] = [];
@@ -191,7 +199,11 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
   const l2Orient = level2?.orientation ?? 'longitudinal';
   const l2Dir = level2?.direction ?? 'fixed';
 
-  const dimsL1 = computeTrayDimsM(l1Panels, l1Orient, panelW, panelL, hasOwnPanelFrame);
+  const l1Slides = l1Dir !== 'fixed';
+  const l2Slides = stackLevels === 2 && l2Dir !== 'fixed';
+  const isSingleFixedLevel = stackLevels === 1 && !l1Slides;
+
+  const dimsL1 = computeTrayDimsM(l1Panels, l1Orient, panelW, panelL, hasOwnPanelFrame, isSingleFixedLevel);
   const dimsL2 =
     stackLevels === 2
       ? computeTrayDimsM(Math.max(1, l2Panels), l2Orient, panelW, panelL, hasOwnPanelFrame)
@@ -219,8 +231,12 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
     }
   }
 
-  const neededRackW = maxTrayW > 1.30 ? +(maxTrayW + 0.06).toFixed(3) : 1.40;
-  const rackW = cargoBox?.enabled ? subW : Math.max(1.40, neededRackW);
+  const neededRackW = isSingleFixedLevel
+    ? +(Math.max(1.40, maxTrayW)).toFixed(3)
+    : (maxTrayW > 1.30 ? +(maxTrayW + 0.06).toFixed(3) : 1.40);
+  const rackW = cargoBox?.enabled
+    ? Math.max(subW, isSingleFixedLevel ? maxTrayW : 0)
+    : Math.max(1.40, neededRackW);
   const minRackL = Math.max(1.80, maxTrayL);
   const rackL = cargoBox?.enabled ? Math.max(subL, minRackL) : minRackL;
 
@@ -231,11 +247,19 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
     ? VAN_ROOF_BASE_Y + PROFILE_40 / 2 + boxH + 0.023 + PROFILE_40 / 2 + liftM
     : VAN_ROOF_BASE_Y;
 
-  // ==========================================
-  // 1.1 CHASSI DO RACK, SUBCHASSI, TORRES & PILARES L2
-  // ==========================================
-  // Quadro superior do rack solar (2 longarinas + 2 travessas 40x40)
-  const upperFrame40M = 2 * rackL + 2 * Math.max(0.2, rackW - 2 * PROFILE_40);
+  const slidingLevelsCount = (l1Slides ? 1 : 0) + (l2Slides ? 1 : 0);
+
+  // Quadro superior do rack solar (2 longarinas + 2 travessas 40x40 + longarinas internas quando 1 nível fixo direto)
+  const outerLongX = rackW / 2 - PROFILE_40 / 2;
+  const edgeFrameX = dimsL1.panelsNetW / 2 + 0.001 + PROFILE_40 / 2;
+  const gapToOuterBar = outerLongX - edgeFrameX;
+  const internalLongarinasCount = isSingleFixedLevel
+    ? (dimsL1.cols <= 1 ? 2 : 1 + (gapToOuterBar >= PROFILE_40 + 0.005 ? 2 : 0))
+    : 0;
+  const internalLongarinas40M =
+    internalLongarinasCount * Math.max(0.2, rackL - 2 * PROFILE_40);
+  const upperFrame40M =
+    2 * rackL + 2 * Math.max(0.2, rackW - 2 * PROFILE_40) + internalLongarinas40M;
 
   // Subchassi inferior do baú + 4 torres verticais (quando baú ativo)
   let lowerSubchassis40M = 0;
@@ -282,7 +306,9 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
       ? `Tubo Alumínio 40×40×${metalonThickness40.toFixed(1)}mm`
       : 'Perfil T-Slot 40×40';
 
-  const frameExtras: string[] = [`${totalMeters40}m perfil 40×40`];
+  const frameExtras: string[] = [
+    `${totalMeters40}m perfil 40×40${isSingleFixedLevel ? ` (incl. ${internalLongarinasCount} longarinas de apoio)` : ''}`,
+  ];
   if (totalMeters30Frame > 0) {
     frameExtras.push(`${totalMeters30Frame}m perfil 30×30 (${cargoBox?.enabled && isTelescopic ? 'torres telescópicas' : ''}${cargoBox?.enabled && isTelescopic && stackLevels === 2 ? ' + ' : ''}${stackLevels === 2 ? 'berço L2' : ''})`);
   }
@@ -304,14 +330,11 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
   // ==========================================
   // 1.2 BANDEJAS SOLARES & SISTEMA DESLIZANTE
   // ==========================================
-  const l1Slides = l1Dir !== 'fixed';
-  const l2Slides = stackLevels === 2 && l2Dir !== 'fixed';
-  const slidingLevelsCount = (l1Slides ? 1 : 0) + (l2Slides ? 1 : 0);
   // Em sub-níveis no Nível 1 há 2 pares de trilhos independentes
   const effectiveSlideSets = (l1Slides ? (l1SubLevels ? 1.5 : 1) : 0) + (l2Slides ? 1 : 0);
 
   let traysMeters30 = 0;
-  if (!isSelfFramed) {
+  if (!isSelfFramed && !isSingleFixedLevel) {
     const tailExt = isThreeBolts ? 0.22 : 0;
     const calcLevelTrayMeters = (dims: { trayW: number; trayL: number }, slides: boolean, splitTwo: boolean) => {
       const longLen = dims.trayL + (slides ? tailExt : 0);
@@ -342,29 +365,33 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
       : effectiveSlideSets * 0.8; // Trilhos de alumínio janela de correr + roldanas nylon blindadas
 
   const slidingSystemWeightKg = +(traysWeightKg + guideHardwareKg).toFixed(1);
-  const traysCgY = +(upperRackBaseY + (stackLevels === 2 ? 0.08 : 0.045)).toFixed(2);
+  const traysCgY = +(upperRackBaseY + (stackLevels === 2 ? 0.08 : isSingleFixedLevel ? 0.0 : 0.045)).toFixed(2);
 
   items.push({
     id: 'sliding_trays_slides',
-    name: isHeavyDuty
-      ? 'Bandejas Solares & Corrediças Telescópicas Heavy Duty'
-      : isThreeBolts
-        ? 'Bandejas Solares & Sistema Deslizante 3 Parafusos Guia'
-        : 'Bandejas Solares & Trilhos de Janela de Correr',
-    specification: isSelfFramed
-      ? `${stackLevels} nível(is) c/ painéis de moldura própria (sem quadro 30×30) + ${slidingLevelsCount} nível(is) deslizante(s) em tubo retangular alumínio 30×20mm e parafusos M8 inox`
+    name: isSingleFixedLevel
+      ? 'Apoio Direto das Placas no Rack Base (Sem Bandeja Sobreposta)'
       : isHeavyDuty
-        ? `${stackLevels} nível(is) (${traysMeters30.toFixed(1)}m perfil 30×30) c/ ${slidingLevelsCount} conj. corrediças telescópicas Heavy Duty aço 150kg`
+        ? 'Bandejas Solares & Corrediças Telescópicas Heavy Duty'
         : isThreeBolts
-          ? `${stackLevels} nível(is) (${traysMeters30.toFixed(1)}m perfil 30×30) c/ tubo retangular alumínio 30×20mm cavado e 3 parafusos M8 inox por trilho`
-          : `${stackLevels} nível(is) (${traysMeters30.toFixed(1)}m perfil 30×30) c/ trilhos de alumínio para janela de correr e roldanas de nylon (sem corrediças metálicas)`,
+          ? 'Bandejas Solares & Sistema Deslizante 3 Parafusos Guia'
+          : 'Bandejas Solares & Trilhos de Janela de Correr',
+    specification: isSingleFixedLevel
+      ? `1 nível fixo assentado direto no rack 40×40 + ${internalLongarinasCount} longarinas internas (sem quadro 30×30 sobreposto)`
+      : isSelfFramed
+        ? `${stackLevels} nível(is) c/ painéis de moldura própria (sem quadro 30×30) + ${slidingLevelsCount} nível(is) deslizante(s) em tubo retangular alumínio 30×20mm e parafusos M8 inox`
+        : isHeavyDuty
+          ? `${stackLevels} nível(is) (${traysMeters30.toFixed(1)}m perfil 30×30) c/ ${slidingLevelsCount} conj. corrediças telescópicas Heavy Duty aço 150kg`
+          : isThreeBolts
+            ? `${stackLevels} nível(is) (${traysMeters30.toFixed(1)}m perfil 30×30) c/ tubo retangular alumínio 30×20mm cavado e 3 parafusos M8 inox por trilho`
+            : `${stackLevels} nível(is) (${traysMeters30.toFixed(1)}m perfil 30×30) c/ trilhos de alumínio para janela de correr e roldanas de nylon (sem corrediças metálicas)`,
     category: 'roof',
     categoryLabel: 'Teto & Estrutura',
     location: 'Rack de Teto',
     quantity: 1,
     unitWeightKg: slidingSystemWeightKg,
     totalWeightKg: slidingSystemWeightKg,
-    icon: isHeavyDuty ? '🗄️' : isThreeBolts ? '🔩' : '🪟',
+    icon: isSingleFixedLevel ? '🔩' : isHeavyDuty ? '🗄️' : isThreeBolts ? '🔩' : '🪟',
     coords: { x: 0, y: traysCgY, z: -0.08 },
   });
 
@@ -372,8 +399,8 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
   // 1.3 CANTONEIRAS DE ALUMÍNIO & PARAFUSOS INOX (T-SLOT OU JUNÇÃO PARAFUSADA)
   // ==========================================
   if (rackJointType === 'aluminum_corner_bracket' || isTSlot) {
-    const brackets40Count = 4 + (cargoBox?.enabled ? 16 : 0); // 4 cantos rack superior + subchassi/torres
-    const brackets30Count = (isSelfFramed ? 0 : stackLevels * 4) + (stackLevels === 2 ? 8 : 0);
+    const brackets40Count = 4 + internalLongarinasCount * 2 + (cargoBox?.enabled ? 16 : 0); // 4 cantos rack superior + pontas longarinas + subchassi/torres
+    const brackets30Count = (isSelfFramed || isSingleFixedLevel ? 0 : stackLevels * 4) + (stackLevels === 2 ? 8 : 0);
     const totalBrackets = brackets40Count + brackets30Count;
     const totalScrews = totalBrackets * 4;
     const bracketsWeightKg = +(brackets40Count * 0.045 + brackets30Count * 0.025 + totalScrews * 0.005).toFixed(1);
@@ -401,7 +428,7 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
   const panelNameLabel = hasOwnPanelFrame
     ? 'Painéis Fotovoltaicos com Moldura de Alumínio'
     : 'Painéis Fotovoltaicos Flexíveis';
-  const panelsCgY = +(upperRackBaseY + (stackLevels === 2 ? 0.11 : 0.07)).toFixed(2);
+  const panelsCgY = +(upperRackBaseY + (stackLevels === 2 ? 0.11 : isSingleFixedLevel ? 0.015 : 0.07)).toFixed(2);
 
   items.push({
     id: 'solar_panels',
@@ -422,7 +449,9 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
   // ==========================================
   // 1.5 BAÚ DE TETO MOTOBUL & CARGA INTERNA
   // ==========================================
+  let cargoBoxTareKg = 0;
   let cargoBoxItemsWeightKg = 0;
+  let cargoBoxPotentialItemsWeightKg = 0;
   const cargoBoxCgY = +(VAN_ROOF_BASE_Y + PROFILE_40 / 2 + boxH / 2).toFixed(2);
   const cargoBoxCgZ = waterTank?.enabled && waterTank?.connectionPosition === 'rear' ? -0.15 : -0.35;
 
@@ -430,6 +459,7 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
     const cargoWeight =
       activeCargoBoxPreset?.weightKg ??
       (cargoBox.length >= 1800 ? 21.0 : cargoBox.length <= 1500 ? 15.5 : 18.0);
+    cargoBoxTareKg = +cargoWeight.toFixed(2);
 
     items.push({
       id: 'cargo_box',
@@ -449,22 +479,26 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
 
     if (cargoBox.items && cargoBox.items.length > 0) {
       cargoBox.items.forEach((cItem) => {
+        if (cItem.enabled === false) return;
         const itemQty = cItem.quantity && cItem.quantity > 0 ? cItem.quantity : 1;
         const itemTotalKg = +(cItem.weightKg * itemQty).toFixed(2);
-        cargoBoxItemsWeightKg = +(cargoBoxItemsWeightKg + itemTotalKg).toFixed(2);
-        items.push({
-          id: `cargo_box_item_${cItem.id}`,
-          name: `${cItem.name} (no Baú)`,
-          specification: `${itemQty} un × ${cItem.weightKg} kg ${cItem.category ? `• ${cItem.category}` : ''} • Carga Interna do Baú`,
-          category: 'roof',
-          categoryLabel: 'Teto & Estrutura',
-          location: 'Interior do Baú de Teto',
-          quantity: itemQty,
-          unitWeightKg: cItem.weightKg,
-          totalWeightKg: itemTotalKg,
-          icon: '🎒',
-          coords: { x: 0, y: cargoBoxCgY, z: cargoBoxCgZ },
-        });
+        cargoBoxPotentialItemsWeightKg = +(cargoBoxPotentialItemsWeightKg + itemTotalKg).toFixed(2);
+        if (isCargoBoxFull) {
+          cargoBoxItemsWeightKg = +(cargoBoxItemsWeightKg + itemTotalKg).toFixed(2);
+          items.push({
+            id: `cargo_box_item_${cItem.id}`,
+            name: `${cItem.name} (no Baú)`,
+            specification: `${itemQty} un × ${cItem.weightKg} kg ${cItem.category ? `• ${cItem.category}` : ''} • Carga Interna do Baú`,
+            category: 'roof',
+            categoryLabel: 'Teto & Estrutura',
+            location: 'Interior do Baú de Teto',
+            quantity: itemQty,
+            unitWeightKg: cItem.weightKg,
+            totalWeightKg: itemTotalKg,
+            icon: '🎒',
+            coords: { x: 0, y: cargoBoxCgY, z: cargoBoxCgZ },
+          });
+        }
       });
     }
   }
@@ -587,7 +621,9 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
 
   return {
     items,
+    cargoBoxTareKg,
     cargoBoxItemsWeightKg,
+    cargoBoxPotentialItemsWeightKg,
     cargoBoxMaxLoadKg,
     isCargoBoxOverloaded,
     cargoBoxPayloadUsagePct,

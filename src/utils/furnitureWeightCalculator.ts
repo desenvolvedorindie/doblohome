@@ -486,14 +486,16 @@ export function calculateFurnitureWeightItems(
       const battensVol = 2 * 0.025 * 0.035 * battenLen; // 2 sarrafos reforço sob tampo (25×35mm)
       internalSubWoodKg += battensVol * density;
 
-      const mechKg = box.liftMechanism === 'telescopic' ? 2.8 : 3.6; // Corrediças verticais vs pantográfico de ferro
-      const actKg = box.liftActuatorType === 'linear_actuator' ? 1.6 : 0.45; // Atuador linear 12V vs 1× pistão a gás
+      const isDiagonal = box.liftMechanism === 'telescopic';
+      const mechKg = isDiagonal ? 1.6 : 3.6; // 2 colunas guia telescópicas em diagonal vs pantográfico em X
+      const actQty = isDiagonal ? 2 : 1;
+      const actKg = actQty * (box.liftActuatorType === 'linear_actuator' ? 1.6 : 0.45);
       hardwareKg += mechKg + actKg;
 
       detailParts.push(
         box.liftActuatorType === 'linear_actuator'
-          ? 'Atuador Linear 12V + sarrafos'
-          : '1× Pistão a Gás + sarrafos'
+          ? `${actQty}× Atuador Linear 12V${isDiagonal ? ' + 2 guias diagonais' : ''} + sarrafos`
+          : `${actQty}× Pistão a Gás${isDiagonal ? ' + 2 guias diagonais' : ''} + sarrafos`
       );
     }
 
@@ -847,6 +849,7 @@ export function calculateFurnitureWeightItems(
     // ==========================================
     if (box.chestItems && box.chestItems.length > 0) {
       box.chestItems.forEach((cItem) => {
+        if (cItem.enabled === false) return;
         const itemQty = cItem.quantity && cItem.quantity > 0 ? cItem.quantity : 1;
         const itemTotalKg = +(cItem.weightKg * itemQty).toFixed(2);
         items.push({

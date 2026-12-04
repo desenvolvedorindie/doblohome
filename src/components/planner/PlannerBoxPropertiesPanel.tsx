@@ -146,6 +146,7 @@ export const PlannerBoxPropertiesPanel: React.FC = () => {
                             {b.rearFoldShelf ? ' • Traseira' : ''}
                             {b.hasBed && b.type !== 'slat_bed' ? (b.bedMode === 'hinged' ? ' • 🚪 Cama Dobradiça' : ' • 🛏️ Cama Ripas') : ''}
                             {b.hasStove ? ' • 🔥 Fogareiro' : ''}
+                            {b.hasWaterJug ? ` • 💧 Garrafão ${b.waterJugPresetId === 'water-jug-20l' ? '20L' : '10L'}` : ''}
                           </div>
                         </div>
                       </div>

@@ -67,6 +67,7 @@ export interface RestoreHandlers {
   setCabinCargoItemsState?: (val: any) => void;
   setWaterTankState: (val: any) => void;
   setAwningState: (val: any) => void;
+  setAirConditionerState?: (val: any) => void;
   setB2BCharger: (updater: (prev: any) => any) => void;
   setActivePanelPresetIdState: (val: string) => void;
   setActiveCargoPresetIdState: (val: string) => void;
@@ -92,6 +93,7 @@ export interface RestoreHandlers {
   setIsTraysVisibleState?: (val: boolean) => void;
   setIsRailsVisibleState?: (val: boolean) => void;
   setIsAwningVisibleState?: (val: boolean) => void;
+  setIsAirConditionerVisibleState?: (val: boolean) => void;
   setIsCorkVisibleState?: (val: boolean) => void;
   setVehicleOpacityState?: (val: number) => void;
   setIsDimensionsVisibleState?: (val: boolean) => void;
@@ -228,6 +230,12 @@ export class SolarPersistence {
         handlers.setAwningState(cfg.awning);
         if (handlers.sceneManager) {
           handlers.sceneManager.solarSystem.setAwningConfig(cfg.awning);
+        }
+      }
+      if (cfg.airConditioner && handlers.setAirConditionerState) {
+        handlers.setAirConditionerState(cfg.airConditioner);
+        if (handlers.sceneManager?.setAirConditionerConfig) {
+          handlers.sceneManager.setAirConditionerConfig(cfg.airConditioner);
         }
       }
       if (cfg.b2bEngineHours !== undefined) {
@@ -377,6 +385,12 @@ export class SolarPersistence {
         handlers.setIsAwningVisibleState(cfg.isAwningVisible);
         if (handlers.sceneManager?.solarSystem?.setAwningVisible) {
           handlers.sceneManager.solarSystem.setAwningVisible(cfg.isAwningVisible);
+        }
+      }
+      if (cfg.isAirConditionerVisible !== undefined && handlers.setIsAirConditionerVisibleState) {
+        handlers.setIsAirConditionerVisibleState(cfg.isAirConditionerVisible);
+        if (handlers.sceneManager?.setAirConditionerVisible) {
+          handlers.sceneManager.setAirConditionerVisible(cfg.isAirConditionerVisible);
         }
       }
       if (cfg.isCorkVisible !== undefined && handlers.setIsCorkVisibleState) {
@@ -603,6 +617,12 @@ export class SolarPersistence {
             handlers.sceneManager.solarSystem.setAwningConfig(cfg.awning);
           }
         }
+        if (cfg.airConditioner && handlers.setAirConditionerState) {
+          handlers.setAirConditionerState(cfg.airConditioner);
+          if (handlers.sceneManager?.setAirConditionerConfig) {
+            handlers.sceneManager.setAirConditionerConfig(cfg.airConditioner);
+          }
+        }
         if (cfg.b2bEngineHours !== undefined) {
           handlers.setB2BCharger((prev: any) => ({ ...prev, engineHoursPerDay: cfg!.b2bEngineHours! }));
         }
@@ -694,6 +714,12 @@ export class SolarPersistence {
           handlers.setIsAwningVisibleState(cfg.isAwningVisible);
           if (handlers.sceneManager?.solarSystem?.setAwningVisible) {
             handlers.sceneManager.solarSystem.setAwningVisible(cfg.isAwningVisible);
+          }
+        }
+        if (cfg.isAirConditionerVisible !== undefined && handlers.setIsAirConditionerVisibleState) {
+          handlers.setIsAirConditionerVisibleState(cfg.isAirConditionerVisible);
+          if (handlers.sceneManager?.setAirConditionerVisible) {
+            handlers.sceneManager.setAirConditionerVisible(cfg.isAirConditionerVisible);
           }
         }
         if (cfg.isCorkVisible !== undefined && handlers.setIsCorkVisibleState) {

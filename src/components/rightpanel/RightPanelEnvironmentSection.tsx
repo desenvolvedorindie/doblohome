@@ -22,6 +22,8 @@ export const RightPanelEnvironmentSection: React.FC = () => {
     toggleRailsVisibility,
     isAwningVisible,
     toggleAwningVisibility,
+    isAirConditionerVisible,
+    toggleAirConditionerVisibility,
     isCorkVisible,
     toggleCorkVisibility,
     isDimensionsVisible,
@@ -154,6 +156,15 @@ export const RightPanelEnvironmentSection: React.FC = () => {
           title="Exibir ou ocultar o toldo retrátil 270° / lateral"
         >
           <span>⛺ Toldo</span>
+          <div className="toggle-indicator"></div>
+        </button>
+        <button
+          className={`toggle-btn ${isAirConditionerVisible ? 'active' : ''}`}
+          id="toggle-air-conditioner"
+          onClick={toggleAirConditionerVisibility}
+          title="Exibir ou ocultar o Ar Condicionado 12V 12000 BTU na porta direita traseira"
+        >
+          <span>❄️ Ar Condic.</span>
           <div className="toggle-indicator"></div>
         </button>
         <button
@@ -300,6 +311,20 @@ export const RightPanelEnvironmentSection: React.FC = () => {
           title="Vista lateral esquerda (ou perfil): mostra a peça vista pela lateral esquerda"
         >
           📏 Perfil Esquerdo
+        </button>
+        <button
+          className={`cam-btn ${activeCameraPreset === 'driver' ? 'active' : ''}`}
+          onClick={() => { setCameraPreset('driver'); setQuadView(false); }}
+          style={{
+            gridColumn: 'span 4',
+            background: activeCameraPreset === 'driver' ? 'rgba(245, 158, 11, 0.25)' : 'rgba(245, 158, 11, 0.12)',
+            borderColor: 'rgba(245, 158, 11, 0.45)',
+            color: '#fbbf24',
+            fontWeight: 800,
+          }}
+          title="Câmera fixa na posição dos olhos do motorista dentro da Doblò (arraste para olhar ao redor)"
+        >
+          🪑 Visão Fixa do Motorista (Banco Dianteiro)
         </button>
         <button
           className={`cam-btn ${activeCameraPreset === 'panels' ? 'active' : ''}`}

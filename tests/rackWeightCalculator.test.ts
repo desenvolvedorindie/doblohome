@@ -166,4 +166,20 @@ describe('Cálculo Completo e Realista de Peso do Rack de Teto', () => {
     const weldedSteel = calcRack({ structureMaterial: 'steel', rackJointType: 'welded' });
     expect(weldedSteel.items.find((i) => i.id === 'rack_corner_brackets')).toBeUndefined();
   });
+
+  it('quando há apenas 1 nível fixo, reutiliza o rack base 40x40 com longarinas e elimina bandeja 30x30 sobreposta', () => {
+    const singleFixed = calcRack({
+      stackLevels: 1,
+      panelCount: 4,
+      activePanelPreset: rigidPanel155,
+      level1: { panels: 4, direction: 'fixed', orientation: 'longitudinal' },
+    });
+
+    const trayItem = singleFixed.items.find((i) => i.id === 'sliding_trays_slides')!;
+    const frameItem = singleFixed.items.find((i) => i.id === 'rack_base_frame')!;
+
+    expect(trayItem.totalWeightKg).toBe(0);
+    expect(trayItem.specification).toContain('sem quadro 30×30 sobreposto');
+    expect(frameItem.specification).toContain('longarinas de apoio');
+  });
 });

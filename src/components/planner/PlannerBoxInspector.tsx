@@ -21,6 +21,7 @@ import { PlannerFridgeSection } from './PlannerFridgeSection';
 import { PlannerPortaPottiSection } from './PlannerPortaPottiSection';
 import { PlannerStoveSection } from './PlannerStoveSection';
 import { PlannerSinkSection } from './PlannerSinkSection';
+import { PlannerWaterJugSection } from './PlannerWaterJugSection';
 import { PlannerBatterySection } from './PlannerBatterySection';
 import { PlannerMpptSection } from './PlannerMpptSection';
 import { PlannerB2bSection } from './PlannerB2bSection';
@@ -640,12 +641,12 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
             {/* Tipo de Mecanismo de Barras de Ferro */}
             <div>
               <label style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
-                🔩 Estrutura das Barras de Ferro Internas:
+                🔩 Sistema de Sustentação &amp; Elevação:
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
                 {[
-                  { id: 'pantograph', label: 'Tesoura X', desc: 'Braços Pantográficos em X', icon: '✂️' },
-                  { id: 'telescopic', label: 'Telescópico', desc: '4 Colunas Guia de Canto', icon: '🏛️' }
+                  { id: 'pantograph', label: 'Tesoura X', desc: 'Braços em X + 1 Central', icon: '✂️' },
+                  { id: 'telescopic', label: '2 Pistões + 2 Guias', desc: 'Diagonais Cruzadas', icon: '🚀' }
                 ].map((mech) => {
                   const currentMech = selectedBox.liftMechanism === 'telescopic' ? 'telescopic' : 'pantograph';
                   const isCurrent = currentMech === mech.id;
@@ -682,25 +683,29 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
               const payloadKg = selectedBox.liftPayloadKg ?? 5;
               const forceSpec = calculateVerticalLiftForce(selectedBox, boxWMm, boxLMm);
 
+              const isDiagonalMode = selectedBox.liftMechanism === 'telescopic';
+              const qtyLabel = isDiagonalMode ? '2×' : '1×';
+              const eachSuffix = isDiagonalMode ? ' cada' : '';
+
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <div>
                     <label style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
-                      🚀 Acionamento Vertical Central (1 unidade):
+                      🚀 {isDiagonalMode ? 'Acionamento em Diagonal (2 unidades):' : 'Acionamento Vertical Central (1 unidade):'}
                     </label>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
                       {[
                         {
                           id: 'gas_strut' as const,
                           icon: '🚀',
-                          label: '1× Pistão a Gás',
-                          desc: `${forceSpec.gasStrut.recommendedN}N (~${forceSpec.gasStrut.recommendedKgf} kgf)`
+                          label: `${qtyLabel} Pistão a Gás`,
+                          desc: `${forceSpec.gasStrut.recommendedN}N${eachSuffix} (~${forceSpec.gasStrut.recommendedKgf} kgf)`
                         },
                         {
                           id: 'linear_actuator' as const,
                           icon: '⚡',
-                          label: '1× Atuador Linear',
-                          desc: `12V · ${forceSpec.linearActuator.recommendedN}N (~${forceSpec.linearActuator.recommendedKgf} kgf)`
+                          label: `${qtyLabel} Atuador Linear`,
+                          desc: `12V · ${forceSpec.linearActuator.recommendedN}N${eachSuffix} (~${forceSpec.linearActuator.recommendedKgf} kgf)`
                         }
                       ].map((opt) => {
                         const isActive = currentActuator === opt.id;
@@ -849,16 +854,16 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
                         }}
                       >
                         <div style={{ fontSize: '9.5px', fontWeight: 800, color: currentActuator === 'gas_strut' ? '#6ee7b7' : '#cbd5e1' }}>
-                          🚀 1× Pistão a Gás
+                          🚀 {qtyLabel} Pistão a Gás{isDiagonalMode ? ' (Diagonal)' : ''}
                         </div>
                         <div style={{ fontSize: '13px', fontWeight: 900, fontFamily: 'var(--font-mono)', color: '#f8fafc', marginTop: '2px' }}>
-                          {forceSpec.gasStrut.recommendedN} N
+                          {forceSpec.gasStrut.recommendedN} N{eachSuffix}
                           <span style={{ fontSize: '9.5px', fontWeight: 600, color: '#94a3b8', marginLeft: '4px' }}>
                             (~{forceSpec.gasStrut.recommendedKgf} kgf)
                           </span>
                         </div>
                         <div style={{ fontSize: '8.5px', color: '#94a3b8', marginTop: '2px' }}>
-                          Mín. c/ +20%: {forceSpec.gasStrut.requiredN}N · Curso {forceSpec.strokeMm}mm
+                          Mín. c/ +20%: {forceSpec.gasStrut.requiredN}N{eachSuffix} · Curso {forceSpec.strokeMm}mm
                         </div>
                       </div>
 
@@ -877,16 +882,16 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
                         }}
                       >
                         <div style={{ fontSize: '9.5px', fontWeight: 800, color: currentActuator === 'linear_actuator' ? '#7dd3fc' : '#cbd5e1' }}>
-                          ⚡ 1× Atuador Linear 12V
+                          ⚡ {qtyLabel} Atuador Linear 12V{isDiagonalMode ? ' (Diagonal)' : ''}
                         </div>
                         <div style={{ fontSize: '13px', fontWeight: 900, fontFamily: 'var(--font-mono)', color: '#f8fafc', marginTop: '2px' }}>
-                          {forceSpec.linearActuator.recommendedN} N
+                          {forceSpec.linearActuator.recommendedN} N{eachSuffix}
                           <span style={{ fontSize: '9.5px', fontWeight: 600, color: '#94a3b8', marginLeft: '4px' }}>
                             (~{forceSpec.linearActuator.recommendedKgf} kgf)
                           </span>
                         </div>
                         <div style={{ fontSize: '8.5px', color: '#94a3b8', marginTop: '2px' }}>
-                          Mín. c/ +50%: {forceSpec.linearActuator.requiredN}N · ~{forceSpec.linearActuator.estimatedAmps12V}A 12V
+                          Mín. c/ +50%: {forceSpec.linearActuator.requiredN}N{eachSuffix} · ~{forceSpec.linearActuator.estimatedAmps12V}A 12V
                         </div>
                       </div>
                     </div>
@@ -897,7 +902,9 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
 
             {/* Dica explicativa */}
             <div style={{ fontSize: '9px', color: '#64748b', lineHeight: 1.3 }}>
-              💡 Barras de ferro de precisão instaladas no interior da caixa guiam o tampo móvel elevado sem folga lateral, enquanto 1 único {selectedBox.liftActuatorType === 'linear_actuator' ? 'atuador linear elétrico 12V central eleva e trava automaticamente na altura desejada' : 'pistão a gás central auxilia a elevação suave para servir de bancada alta, mesa de trabalho ou refeição'}.
+              {selectedBox.liftMechanism === 'telescopic'
+                ? `💡 2 ${selectedBox.liftActuatorType === 'linear_actuator' ? 'atuadores lineares 12V' : 'pistões a gás'} em diagonal elevam o tampo, enquanto 2 barras telescópicas de ferro (tubo 25×25mm encaixado sobre barra 18×18mm) na diagonal oposta garantem sustentação rígida sem jogo lateral, mantendo o centro livre.`
+                : `💡 Braços pantográficos em X guiam o tampo móvel sem folga lateral, enquanto 1 único ${selectedBox.liftActuatorType === 'linear_actuator' ? 'atuador linear elétrico 12V central eleva e trava automaticamente na altura desejada' : 'pistão a gás central auxilia a elevação suave para servir de bancada alta, mesa de trabalho ou refeição'}.`}
             </div>
           </div>
         )}
@@ -1218,7 +1225,7 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
                   <span>Itens Guardados no Baú:</span>
                 </span>
                 <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
-                  Total: {((selectedBox.chestItems || []).reduce((s, it) => s + (it.weightKg * (it.quantity || 1)), 0)).toFixed(1)} kg
+                  Total: {((selectedBox.chestItems || []).filter((it) => it.enabled !== false).reduce((s, it) => s + (it.weightKg * (it.quantity || 1)), 0)).toFixed(1)} kg
                 </span>
               </div>
 
@@ -1284,7 +1291,9 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
               {/* Lista de itens */}
               {(selectedBox.chestItems || []).length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', maxHeight: '110px', overflowY: 'auto' }}>
-                  {(selectedBox.chestItems || []).map((it) => (
+                  {(selectedBox.chestItems || []).map((it) => {
+                    const isEnabled = it.enabled !== false;
+                    return (
                     <div
                       key={it.id}
                       style={{
@@ -1294,13 +1303,30 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
                         padding: '3px 6px',
                         borderRadius: '4px',
                         background: 'rgba(30, 41, 59, 0.7)',
-                        fontSize: '10px'
+                        fontSize: '10px',
+                        opacity: isEnabled ? 1 : 0.48,
                       }}
                     >
-                      <span style={{ color: '#f1f5f9' }}>{it.name}</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span style={{ color: '#38bdf8', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
-                          {(it.weightKg * (it.quantity || 1)).toFixed(1)} kg
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                        <input
+                          type="checkbox"
+                          checked={isEnabled}
+                          onChange={() => {
+                            const nextItems = (selectedBox.chestItems || []).map((x) =>
+                              x.id === it.id ? { ...x, enabled: !isEnabled } : x
+                            );
+                            updateInternalBox(selectedBox.id, { chestItems: nextItems });
+                          }}
+                          title={isEnabled ? 'Desativar item do cálculo de peso' : 'Ativar item no cálculo de peso'}
+                          style={{ margin: 0, cursor: 'pointer', accentColor: '#f59e0b' }}
+                        />
+                        <span style={{ color: '#f1f5f9', textDecoration: isEnabled ? 'none' : 'line-through', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {it.name}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                        <span style={{ color: isEnabled ? '#38bdf8' : '#64748b', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                          {isEnabled ? `${(it.weightKg * (it.quantity || 1)).toFixed(1)} kg` : '0.0 kg'}
                         </span>
                         <button
                           type="button"
@@ -1322,7 +1348,8 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1377,6 +1404,7 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
           <PlannerPortaPottiSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
           <PlannerStoveSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
           <PlannerSinkSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+          <PlannerWaterJugSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
           <PlannerBoxLedSection selectedBox={selectedBox} />
           <PlannerRearTableSection selectedBox={selectedBox} boxWMm={boxWMm} />
           <PlannerUpperCabinetSection selectedBox={selectedBox} />

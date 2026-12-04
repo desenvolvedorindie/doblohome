@@ -70,8 +70,11 @@ export class SolarAssemblyBuilder {
     }
 
     const curBaseY = sys.currentBaseY;
-    const yLevel1 = curBaseY + 0.040;
-    const hasSubLevels = Boolean(sys.level1?.subLevels);
+    const isL1Fixed = !sys.level1?.slideDirection || sys.level1.slideDirection === 'fixed';
+    const isSingleFixedLevel = (sys.stackLevels === 1 && isL1Fixed);
+    // Quando há apenas 1 nível fixo, o topo das placas fica nivelado com o topo da estrutura 40x40 (curBaseY + 0.020)
+    const yLevel1 = isSingleFixedLevel ? (curBaseY + 0.005) : (curBaseY + 0.040);
+    const hasSubLevels = !isSingleFixedLevel && Boolean(sys.level1?.subLevels);
     // Altura de um sub-nível de bandeja (perfil 30x30 + folga livre de deslizamento de 8mm = 38mm)
     const subLevelDeltaY = hasSubLevels ? 0.038 : 0.0;
     sys.Y_LEVEL1_LOWER = yLevel1;
@@ -86,7 +89,15 @@ export class SolarAssemblyBuilder {
     // 1. Dimensões geométricas das bandejas
     const spacingM = (sys.panelSpacingMm ?? 1.0) / 1000;
     const frameGapM = (sys.panelFrameGapMm ?? 1.0) / 1000;
-    const trayDimsL1 = SolarTrayBuilder.calculateTrayDimensions(sys.level1.panels, sys.level1.orientation, sys.PANEL_SPECS, spacingM, frameGapM);
+    const trayDimsL1 = SolarTrayBuilder.calculateTrayDimensions(
+      sys.level1.panels,
+      sys.level1.orientation,
+      sys.PANEL_SPECS,
+      spacingM,
+      frameGapM,
+      isSingleFixedLevel ? 0.040 : 0.030,
+      isSingleFixedLevel ? (0.040 + 2 * frameGapM) : undefined
+    );
     const trayDimsL2 = (sys.stackLevels === 2)
       ? SolarTrayBuilder.calculateTrayDimensions(sys.level2.panels, sys.level2.orientation, sys.PANEL_SPECS, spacingM, frameGapM)
       : trayDimsL1;
@@ -100,11 +111,13 @@ export class SolarAssemblyBuilder {
       : trayDimsL1.trayLength;
 
     // Folga lateral para gavetas e trilhos de correr (24mm de cada lado + folga livre dentro das longarinas)
-    const neededRackW = maxTrayW > 1.30 ? +(maxTrayW + 0.06).toFixed(3) : 1.40;
+    const neededRackW = isSingleFixedLevel
+      ? +(Math.max(1.40, maxTrayW)).toFixed(3)
+      : (maxTrayW > 1.30 ? +(maxTrayW + 0.06).toFixed(3) : 1.40);
 
     // 2. Rack Base
     const rackW = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
-      ? sys.cargoBoxSystem.subchassisWidth
+      ? Math.max(sys.cargoBoxSystem.subchassisWidth, isSingleFixedLevel ? maxTrayW : 0)
       : Math.max(1.40, neededRackW);
     const minRackL = Math.max(1.80, maxTrayL, trayDimsL2?.trayLength ?? 0);
     const rackL = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
@@ -129,7 +142,16 @@ export class SolarAssemblyBuilder {
       rackL,
       false,
       false,
-      sys.rackJointType
+      sys.rackJointType,
+      isSingleFixedLevel
+        ? {
+            cols: trayDimsL1.cols,
+            panelW: trayDimsL1.panelW,
+            trayWidth: trayDimsL1.trayWidth,
+            colGap: trayDimsL1.colGapOverride ?? 0.042,
+            hasOwnStructure: Boolean(sys.PANEL_SPECS?.hasAluminumFrame)
+          }
+        : undefined
     );
 
     // Atualiza o Toldo Retrátil com as dimensões sincronizadas da longarina lateral do rack
@@ -250,6 +272,9 @@ export class SolarAssemblyBuilder {
       ? { ...dimsL2, rackLength: rackL, rackWidth: rackW }
       : { trayLength: rackL, trayWidth: rackW, rackLength: rackL, rackWidth: rackW };
 
+    const isL1Fixed = !sys.level1?.slideDirection || sys.level1.slideDirection === 'fixed';
+    const isSingleFixedLevel = (sys.stackLevels === 1 && isL1Fixed);
+
     // Nível 1
     sys.level1Motion = SolarTrayBuilder.buildLevel(
       1,
@@ -270,7 +295,8 @@ export class SolarAssemblyBuilder {
       sys.steelProfileUnit,
       sys.metalonThickness30,
       sys.slideRailType,
-      sys.rackJointType
+      sys.rackJointType,
+      isSingleFixedLevel
     );
 
     // Nível 2

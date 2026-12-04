@@ -1,5 +1,6 @@
 import {
   ApplianceItem,
+  AirConditionerConfig,
   B2BChargerConfig,
   EnergyStats,
   UsinaChargerConfig,
@@ -98,7 +99,8 @@ export function buildSystemFixedTemplates(
   batteryPreset?: BatteryPreset,
   mpptPreset?: MpptPreset,
   b2bPreset?: B2bPreset,
-  panelPreset?: SolarPanelPreset
+  panelPreset?: SolarPanelPreset,
+  airConditioner?: AirConditionerConfig
 ): ElectricalCatalogTemplate[] {
   const panelCount = Math.max(1, energyStats.panelCount || 1);
 
@@ -268,7 +270,43 @@ export function buildSystemFixedTemplates(
         { id: 'dc_pos', label: '+ DC OUT', polarity: 'pos', side: 'right', direction: 'out', maxAmps: usinaAmps + 30 },
         { id: 'dc_neg', label: '- DC OUT', polarity: 'neg', side: 'right', direction: 'out', maxAmps: usinaAmps + 30 }
       ]
-    }
+    },
+    ...(airConditioner?.enabled !== false
+      ? [
+        {
+          catalogId: 'sys_air_conditioner',
+          label: `Ar Condicionado ${airConditioner?.btu || 12000} BTU 12V`,
+          subtitle: `${airConditioner?.brand || 'Aspligo'} Split · ${airConditioner?.powerWatts || 800}W · ${airConditioner?.currentMinA || 60}–${airConditioner?.currentMaxA || 80}A · Cabo ${airConditioner?.wireGaugeMm2 || 12}mm²`,
+          category: 'system_fixed' as const,
+          kind: 'generic' as const,
+          icon: '❄️',
+          voltage: airConditioner?.voltage || 12.8,
+          watts: airConditioner?.powerWatts || 800,
+          amps: +((airConditioner?.powerWatts || 800) / (airConditioner?.voltage || 12.8)).toFixed(1),
+          isSource: false,
+          ports: [
+            {
+              id: 'ac12_pos',
+              label: '+ 12V DC (12mm²)',
+              polarity: 'pos' as const,
+              side: 'left' as const,
+              direction: 'in' as const,
+              connectorType: 'ring_m8' as const,
+              maxAmps: airConditioner?.currentMaxA || 80
+            },
+            {
+              id: 'ac12_neg',
+              label: '- GND DC (12mm²)',
+              polarity: 'neg' as const,
+              side: 'left' as const,
+              direction: 'in' as const,
+              connectorType: 'ring_m8' as const,
+              maxAmps: airConditioner?.currentMaxA || 80
+            }
+          ]
+        }
+      ]
+      : [])
   ];
 }
 
@@ -307,6 +345,7 @@ export function buildApplianceTemplate(app: ApplianceItem): ElectricalCatalogTem
 
 export function getApplianceIcon(name: string): string {
   const lower = name.toLowerCase();
+  if (lower.includes('ar condicionado') || lower.includes('ar-condicionado') || lower.includes('btu')) return '❄️';
   if (lower.includes('geladeira') || lower.includes('fridge')) return '❄️';
   if (lower.includes('led') || lower.includes('ilumina') || lower.includes('luz')) return '💡';
   if (lower.includes('bomba') || lower.includes('água') || lower.includes('agua')) return '🚿';
@@ -329,7 +368,8 @@ export function templateToNodeData(
     sys_battery: 'battery',
     sys_alternator: 'alternator',
     sys_b2b: 'b2b',
-    sys_usina: 'usina'
+    sys_usina: 'usina',
+    sys_air_conditioner: 'air_conditioner'
   };
 
   return {

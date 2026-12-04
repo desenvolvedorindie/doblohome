@@ -30,7 +30,8 @@ export class TrayLevelBuilder {
     rackJointType: RackJointType = 'welded',
     slideRailType: SlideRailType = 'window_profile',
     motionDirection: 'longitudinal' | 'lateral' = 'longitudinal',
-    directionSign: number = 0
+    directionSign: number = 0,
+    skipCenterLongBar: boolean = false
   ) {
     const mats = MaterialLibrary.materials;
     const tray = new THREE.Group();
@@ -134,7 +135,11 @@ export class TrayLevelBuilder {
     const panelSpacing = (trayDims.panelSpacing !== undefined) ? trayDims.panelSpacing : 0.001;
     const panelFrameGap = (trayDims.panelFrameGap !== undefined) ? trayDims.panelFrameGap : 0.001;
 
-    const gapCol = (cols > 1) ? (hasOwnStructure ? panelSpacing : (panelSpacing > 0 ? panelSpacing : 0.030)) : 0.0;
+    const gapCol = (cols > 1)
+      ? (trayDims.colGapOverride !== undefined
+          ? trayDims.colGapOverride
+          : (hasOwnStructure ? panelSpacing : (panelSpacing > 0 ? panelSpacing : 0.030)))
+      : 0.0;
     const gapRow = (rows > 1) ? (hasOwnStructure ? panelSpacing : (panelSpacing > 0 ? panelSpacing : 0.030)) : 0.0;
     const stepX = pW + gapCol;
     const stepZ = pL + gapRow;
@@ -151,6 +156,9 @@ export class TrayLevelBuilder {
         for (let c = 0; c < cols - 1; c++) {
           const xDiv = startX + c * stepX + (pW / 2) + (gapCol / 2);
           midLongBarPositions.push(xDiv);
+          if (skipCenterLongBar && Math.abs(xDiv - xCenter) < 0.02) {
+            continue;
+          }
           let midLongBar;
           if (isTSlot) {
             midLongBar = AluminumExtrusionFactory.createProfileMesh(divLength, frameMat, { axis: 'z', size: 0.030 });
@@ -262,7 +270,7 @@ export class TrayLevelBuilder {
     const frameGapMmVal = +(panelFrameGap * 1000).toFixed(1);
     const frameGapLabel = Number.isInteger(frameGapMmVal) ? `${Math.round(frameGapMmVal)}mm` : `${frameGapMmVal}mm`;
 
-    if (cols > 1 && panelSpacing > 0) {
+    if (cols > 1 && panelSpacing > 0 && gapCol < 0.030) {
       for (let c = 0; c < cols - 1; c++) {
         for (let r = 0; r < rows; r++) {
           const xSeam = startX + c * stepX + pW / 2 + gapCol / 2;

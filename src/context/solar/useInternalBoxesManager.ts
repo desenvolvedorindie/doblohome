@@ -410,6 +410,18 @@ export function useInternalBoxesManager(
             offsetZ: boxToRemove.portaPottiOffsetZ
           });
         }
+        if (boxToRemove.hasWaterJug) {
+          saveApplianceMemory('waterJug', {
+            presetId: boxToRemove.waterJugPresetId,
+            placement: boxToRemove.waterJugPlacement,
+            alignX: boxToRemove.waterJugAlignX,
+            alignZ: boxToRemove.waterJugAlignZ,
+            offsetX: boxToRemove.waterJugOffsetX,
+            offsetZ: boxToRemove.waterJugOffsetZ,
+            fillPercent: boxToRemove.waterJugFillPercent,
+            hasCap: boxToRemove.waterJugHasCap
+          });
+        }
       }
       const next = prev.filter(b => b.id !== id);
       if (isDbLoaded) {
@@ -459,6 +471,18 @@ export function useInternalBoxesManager(
             alignZ: box.portaPottiAlignZ,
             offsetX: box.portaPottiOffsetX,
             offsetZ: box.portaPottiOffsetZ
+          });
+        }
+        if (box.hasWaterJug) {
+          saveApplianceMemory('waterJug', {
+            presetId: box.waterJugPresetId,
+            placement: box.waterJugPlacement,
+            alignX: box.waterJugAlignX,
+            alignZ: box.waterJugAlignZ,
+            offsetX: box.waterJugOffsetX,
+            offsetZ: box.waterJugOffsetZ,
+            fillPercent: box.waterJugFillPercent,
+            hasCap: box.waterJugHasCap
           });
         }
       });

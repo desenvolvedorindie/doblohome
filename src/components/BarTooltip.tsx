@@ -67,6 +67,9 @@ export const BarTooltip: React.FC = () => {
     } else if (hoveredBar.applianceType === 'fridge') {
       accentColor = '#38bdf8';
       icon = '❄️';
+    } else if (hoveredBar.applianceType === 'water_jug') {
+      accentColor = '#0ea5e9';
+      icon = '💧';
     } else {
       accentColor = '#0284c7';
       icon = '🚽';

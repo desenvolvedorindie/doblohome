@@ -134,6 +134,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setCabinCargoItemsState: cargoAndEquipMgr.setCabinCargoItemsState,
     setWaterTankState: cargoAndEquipMgr.setWaterTankState,
     setAwningState: cargoAndEquipMgr.setAwningState,
+    setAirConditionerState: cargoAndEquipMgr.setAirConditionerState,
     setB2BCharger: cargoAndEquipMgr.setB2BCharger,
     setActivePanelPresetIdState: presetsMgr.setActivePanelPresetIdState,
     setActiveCargoPresetIdState: presetsMgr.setActiveCargoPresetIdState,
@@ -159,6 +160,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setIsTraysVisibleState: viewMgr.setIsTraysVisibleState,
     setIsRailsVisibleState: viewMgr.setIsRailsVisibleState,
     setIsAwningVisibleState: viewMgr.setIsAwningVisibleState,
+    setIsAirConditionerVisibleState: viewMgr.setIsAirConditionerVisibleState,
     setIsCorkVisibleState: viewMgr.setIsCorkVisibleState,
     setVehicleOpacityState: viewMgr.setVehicleOpacity,
     setIsDimensionsVisibleState: viewMgr.setDimensionsVisible,
@@ -213,6 +215,9 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     sceneManager.solarSystem.setCargoBox(cargoAndEquipMgr.cargoBox);
     sceneManager.solarSystem.setWaterTank(cargoAndEquipMgr.waterTank);
     sceneManager.solarSystem.setAwningConfig(cargoAndEquipMgr.awning);
+    if (sceneManager.setAirConditionerConfig) {
+      sceneManager.setAirConditionerConfig(cargoAndEquipMgr.airConditioner);
+    }
     if (presetsMgr.activePanelPreset) {
       sceneManager.solarSystem.setPanelSpecs({
         width: presetsMgr.activePanelPreset.width,
@@ -303,6 +308,9 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (sceneManager.solarSystem?.setAwningVisible) {
       sceneManager.solarSystem.setAwningVisible(viewMgr.isAwningVisible);
     }
+    if (sceneManager.setAirConditionerVisible) {
+      sceneManager.setAirConditionerVisible(viewMgr.isAirConditionerVisible);
+    }
     if (sceneManager.solarSystem?.setCorkVisible) {
       sceneManager.solarSystem.setCorkVisible(viewMgr.isCorkVisible);
     }
@@ -324,6 +332,12 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     sceneManager.solarSystem.setGroupOffsetZ(structureMgr.offsetZ);
     sceneManager.solarSystem.setGroupOffsetY(structureMgr.offsetY);
     sceneManager.setExpansion(structureMgr.expansionProgress);
+    if (sceneManager.setCabinCargoItems) {
+      sceneManager.setCabinCargoItems(cargoAndEquipMgr.cabinCargoItems || []);
+    }
+    if (viewMgr.viewMode !== 'assembled') {
+      sceneManager.setViewMode(viewMgr.viewMode, viewMgr.isVehicleVisible);
+    }
 
     appliancesMgr.updateCalculations();
   }, [sceneManager]);
@@ -383,6 +397,19 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       sceneManager.buildBarsLineup();
     }
   }, [sceneManager, cargoAndEquipMgr.awning]);
+
+  useEffect(() => {
+    if (!sceneManager?.setAirConditionerConfig) return;
+    sceneManager.setAirConditionerConfig(cargoAndEquipMgr.airConditioner);
+    if (sceneManager.viewMode === 'bars_lineup') {
+      sceneManager.buildBarsLineup();
+    }
+  }, [sceneManager, cargoAndEquipMgr.airConditioner]);
+
+  useEffect(() => {
+    if (!sceneManager?.setCabinCargoItems) return;
+    sceneManager.setCabinCargoItems(cargoAndEquipMgr.cabinCargoItems || []);
+  }, [sceneManager, cargoAndEquipMgr.cabinCargoItems]);
 
   const prevBoxesCountRef = useRef<number>(boxesMgr.internalBoxes.length);
 
@@ -454,6 +481,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       cabinCargoItems: overrides?.cabinCargoItems ?? cargoAndEquipMgr.cabinCargoItems,
       waterTank: overrides?.waterTank ?? cargoAndEquipMgr.waterTank,
       awning: overrides?.awning ?? cargoAndEquipMgr.awning,
+      airConditioner: overrides?.airConditioner ?? cargoAndEquipMgr.airConditioner,
       offsetZ: overrides?.offsetZ ?? structureMgr.offsetZ,
       offsetY: overrides?.offsetY ?? structureMgr.offsetY,
       expansionProgress: overrides?.expansionProgress ?? structureMgr.expansionProgress,
@@ -474,6 +502,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       isTraysVisible: overrides?.isTraysVisible ?? viewMgr.isTraysVisible,
       isRailsVisible: overrides?.isRailsVisible ?? viewMgr.isRailsVisible,
       isAwningVisible: overrides?.isAwningVisible ?? viewMgr.isAwningVisible,
+      isAirConditionerVisible: overrides?.isAirConditionerVisible ?? viewMgr.isAirConditionerVisible,
       isCorkVisible: overrides?.isCorkVisible ?? viewMgr.isCorkVisible,
       vehicleOpacity: overrides?.vehicleOpacity ?? viewMgr.vehicleOpacity,
       isDimensionsVisible: overrides?.isDimensionsVisible ?? viewMgr.isDimensionsVisible,
@@ -515,6 +544,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         cargoBox: cargoAndEquipMgr.cargoBox,
         waterTank: cargoAndEquipMgr.waterTank,
         awning: cargoAndEquipMgr.awning,
+        airConditioner: cargoAndEquipMgr.airConditioner,
         b2bCharger: cargoAndEquipMgr.b2bCharger,
         usinaCharger: cargoAndEquipMgr.usinaCharger,
         isVehicleVisible: viewMgr.isVehicleVisible,
@@ -693,6 +723,10 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         updateCabinCargoItem: cargoAndEquipMgr.updateCabinCargoItem,
         removeCabinCargoItem: cargoAndEquipMgr.removeCabinCargoItem,
         clearCabinCargoItems: cargoAndEquipMgr.clearCabinCargoItems,
+        cargoItemCategories: cargoAndEquipMgr.cargoItemCategories,
+        addCargoItemCategory: cargoAndEquipMgr.addCargoItemCategory,
+        updateCargoItemCategory: cargoAndEquipMgr.updateCargoItemCategory,
+        removeCargoItemCategory: cargoAndEquipMgr.removeCargoItemCategory,
         setTiltAngle: cargoAndEquipMgr.setTiltAngle,
         setBoxLidAngle: cargoAndEquipMgr.setBoxLidAngle,
         tiltSolarRack: cargoAndEquipMgr.tiltSolarRack,
@@ -714,6 +748,8 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         setWaterTankOutletFaucetSide: cargoAndEquipMgr.setWaterTankOutletFaucetSide,
         setAwning: cargoAndEquipMgr.setAwning,
         toggleAwningOpen: cargoAndEquipMgr.toggleAwningOpen,
+        setAirConditioner: cargoAndEquipMgr.setAirConditioner,
+        toggleAirConditionerRunning: cargoAndEquipMgr.toggleAirConditionerRunning,
         setB2BEnabled: cargoAndEquipMgr.setB2BEnabled,
         toggleB2BEngine: cargoAndEquipMgr.toggleB2BEngine,
         setB2BEngineHours: cargoAndEquipMgr.setB2BEngineHours,
@@ -749,6 +785,9 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         isAwningVisible: viewMgr.isAwningVisible,
         toggleAwningVisibility: viewMgr.toggleAwningVisibility,
         setAwningVisible: viewMgr.setAwningVisible,
+        isAirConditionerVisible: viewMgr.isAirConditionerVisible,
+        toggleAirConditionerVisibility: viewMgr.toggleAirConditionerVisibility,
+        setAirConditionerVisible: viewMgr.setAirConditionerVisible,
         isCorkVisible: viewMgr.isCorkVisible,
         toggleCorkVisibility: viewMgr.toggleCorkVisibility,
         setCorkVisible: viewMgr.setCorkVisible,

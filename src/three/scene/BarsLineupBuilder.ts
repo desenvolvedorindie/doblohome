@@ -185,13 +185,15 @@ export class BarsLineupBuilder {
       sortedPvcRows,
       sortedAwningRows,
       sortedCorkRows,
+      sortedAcRows,
       metalItems,
       woodItems,
       upholsteryItems,
       awningItems,
       corkItems,
+      acItems,
       totalPvc
-    } = BarsLineupCollector.collect(solarSystem, internalBoxesBuilder);
+    } = BarsLineupCollector.collect(solarSystem, internalBoxesBuilder, caller?.airConditionerSystem?.config);
 
     let activeRows: LineupRowGroup[] = [];
     if (filter === 'wood') {
@@ -206,6 +208,8 @@ export class BarsLineupBuilder {
       activeRows = sortedAwningRows;
     } else if (filter === 'cork') {
       activeRows = sortedCorkRows;
+    } else if (filter === 'air_conditioner') {
+      activeRows = sortedAcRows;
     } else {
       activeRows = [
         ...sortedWoodRows,
@@ -213,7 +217,8 @@ export class BarsLineupBuilder {
         ...sortedMetalRows,
         ...sortedPvcRows,
         ...sortedAwningRows,
-        ...sortedCorkRows
+        ...sortedCorkRows,
+        ...sortedAcRows
       ];
     }
 
@@ -247,7 +252,7 @@ export class BarsLineupBuilder {
       barsLineupGroup.add(new THREE.Line(lineGeo, lineMat));
 
       // Header 3D da Linha
-      const headerColor = row.type === 'upholstery'
+      const headerColor = row.type === 'upholstery' || row.type === 'air_conditioner'
         ? '#38bdf8'
         : row.type === 'cork'
           ? '#f59e0b'
@@ -422,6 +427,31 @@ export class BarsLineupBuilder {
 
             partObj = mesh;
           }
+        } else if (item.type === 'air_conditioner') {
+          const isAcm = Boolean(item.isAcmSheet);
+          const acPartMat = isAcm
+            ? new THREE.MeshStandardMaterial({
+                color: 0x1e242d,
+                roughness: 0.34,
+                metalness: 0.55
+              })
+            : new THREE.MeshStandardMaterial({
+                color: 0xdbe4ee,
+                roughness: 0.24,
+                metalness: 0.86
+              });
+          const geo = new THREE.BoxGeometry(item.width, item.thickness, item.length);
+          const mesh = new THREE.Mesh(geo, acPartMat);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          const edgeGeo = new THREE.EdgesGeometry(geo);
+          const edgeMat = new THREE.LineBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.9
+          });
+          mesh.add(new THREE.LineSegments(edgeGeo, edgeMat));
+          partObj = mesh;
         } else if (item.type === 'cork') {
           const corkMat = new THREE.MeshStandardMaterial({
             color: 0x9b6b43,
@@ -613,6 +643,10 @@ export class BarsLineupBuilder {
               : item.pvcFittingType === 'tee_90'
                 ? 'Conexão Tê 90° central com 3 bolsas reforçadas para unir as metades transversais e elevar o bocal de abastecimento'
                 : 'Cover / Vedação estanque final com ponto rosqueado para inspeção, dreno ou bocal de abastecimento')
+            : item.type === 'air_conditioner'
+              ? (item.isAcmSheet
+                  ? 'Chapa ACM 6 mm para fechamento da janela traseira direita / laterais da caixa do ar condicionado'
+                  : 'Perfil tubular de Metalon Alumínio 10×10 × 1,2 mm da caixa de suporte e alojamento de fios do Ar Condicionado')
             : item.type === 'cork'
               ? 'Filete de cortiça emborrachada 1mm para isolamento galvânico alumínio-metalon, amortecimento veicular e vedação anti-atrito'
             : item.type === 'upholstery'
@@ -664,6 +698,7 @@ export class BarsLineupBuilder {
     barsLineupGroup.userData.woodCount = woodItems.length;
     barsLineupGroup.userData.upholsteryCount = upholsteryItems.length;
     barsLineupGroup.userData.pvcCount = totalPvc;
+    barsLineupGroup.userData.acCount = acItems.length;
 
     return totalRendered;
   }
@@ -735,7 +770,7 @@ export class BarsLineupBuilder {
     lengthM: number,
     widthM: number,
     areaM2: number,
-    type: 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cork',
+    type: 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cork' | 'air_conditioner',
     customLabel?: string,
     isFabric?: boolean
   ): THREE.Sprite {
@@ -777,7 +812,7 @@ export class BarsLineupBuilder {
     ctx.fillStyle = isWood ? '#f59e0b' : isUpholstery ? '#38bdf8' : isPvc ? '#38bdf8' : isAwning ? '#fbbf24' : '#38bdf8';
     ctx.font = 'bold 13.5px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`${isWood ? '🪵' : isUpholstery ? '🛏️' : isPvc ? '💧' : isAwning ? (isFabric ? '🎪' : '⛺') : '🔩'} #${rank}`, 12, 26);
+    ctx.fillText(`${isWood ? '🪵' : isUpholstery ? '🛏️' : isPvc ? '💧' : isAwning ? (isFabric ? '🎪' : '⛺') : type === 'air_conditioner' ? '❄️' : '🔩'} #${rank}`, 12, 26);
 
     ctx.fillStyle = '#f8fafc';
     ctx.font = 'bold 12.5px monospace';

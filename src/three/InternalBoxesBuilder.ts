@@ -4,7 +4,8 @@ import {
   InternalBoxItem,
   InternalBoxesPreviewOptions,
   InternalBoxType,
-  DrawerMode
+  DrawerMode,
+  BoxPanelFaceKey
 } from '../types';
 import {
   PLYWOOD_THICKNESS,
@@ -191,6 +192,7 @@ export class InternalBoxesBuilder {
       'PortaPottiAppliance_',
       'StoveAppliance_',
       'StoveRearShelfUpright_',
+      'WaterJugAppliance_',
       'GasStrutAssembly',
       'LinearActuatorAssembly',
       'VerticalLiftIronBarsMechanism'
@@ -489,6 +491,19 @@ export class InternalBoxesBuilder {
         );
       }
 
+      // --- GARRAFÃO DE ÁGUA MINERAL (10L / 20L) EMBARCADO ---
+      if (box.hasWaterJug) {
+        this.accessoriesBuilder.buildWaterJugAppliance(
+          boxContainer,
+          boxWM,
+          boxLM,
+          boxHM,
+          box,
+          isSelected,
+          isBedOpen
+        );
+      }
+
       // Se estiver em modo de módulo ativo (activeFocusBoxId):
       // Apenas o módulo em foco permanece 100% opaco e interativo; todas as demais caixas tornam-se fantasmas (8% de opacidade).
       if (isGhost) {
@@ -623,21 +638,61 @@ export class InternalBoxesBuilder {
     }
   }
 
-  /** Atualiza o construtor elevatório em tempo real (usado no HMR do Vite sem precisar recarregar a página). */
-  public static hotReloadVerticalLiftBuilder(NewBuilder: typeof VerticalLiftBuilder) {
+  /** Localiza a malha 3D principal de uma face/tampo específico de um módulo (para destaque ao recortar). */
+  public findBoxPanelMesh(boxId: string, face: BoxPanelFaceKey): THREE.Mesh | null {
+    const container = this.boxesGroup.getObjectByName(`BoxContainer_${boxId}`);
+    if (!container) return null;
+    let found: THREE.Mesh | null = null;
+    container.traverse((obj) => {
+      if (found) return;
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const ud = mesh.userData || {};
+      if (!ud.isWoodPart || ud.isDrawerInner) return;
+      if (ud.partType === face || (face === 'top' && ud.partType === 'top_lift')) {
+        found = mesh;
+      }
+    });
+    return found;
+  }
+
+  /** Atualiza construtores em tempo real no HMR do Vite sem precisar recarregar a página. */
+  public static hotReloadBuilder(
+    key: 'verticalLiftBuilder' | 'drawerBuilder' | 'chestBuilder' | 'slatBedBuilder',
+    NewBuilder: new () => any
+  ) {
     InternalBoxesBuilder.activeInstances.forEach((inst) => {
-      inst.verticalLiftBuilder = new NewBuilder();
+      (inst as any)[key] = new NewBuilder();
       if (inst.lastUpdateArgs) {
         inst.update(...inst.lastUpdateArgs);
       }
     });
+  }
+
+  public static hotReloadVerticalLiftBuilder(NewBuilder: typeof VerticalLiftBuilder) {
+    InternalBoxesBuilder.hotReloadBuilder('verticalLiftBuilder', NewBuilder);
   }
 }
 
 if (import.meta.hot) {
   import.meta.hot.accept('./boxes/VerticalLiftBuilder', (newMod) => {
     if (newMod?.VerticalLiftBuilder) {
-      InternalBoxesBuilder.hotReloadVerticalLiftBuilder(newMod.VerticalLiftBuilder);
+      InternalBoxesBuilder.hotReloadBuilder('verticalLiftBuilder', newMod.VerticalLiftBuilder);
+    }
+  });
+  import.meta.hot.accept('./boxes/DrawerBuilder', (newMod) => {
+    if (newMod?.DrawerBuilder) {
+      InternalBoxesBuilder.hotReloadBuilder('drawerBuilder', newMod.DrawerBuilder);
+    }
+  });
+  import.meta.hot.accept('./boxes/ChestBuilder', (newMod) => {
+    if (newMod?.ChestBuilder) {
+      InternalBoxesBuilder.hotReloadBuilder('chestBuilder', newMod.ChestBuilder);
+    }
+  });
+  import.meta.hot.accept('./boxes/SlatBedBuilder', (newMod) => {
+    if (newMod?.SlatBedBuilder) {
+      InternalBoxesBuilder.hotReloadBuilder('slatBedBuilder', newMod.SlatBedBuilder);
     }
   });
 }

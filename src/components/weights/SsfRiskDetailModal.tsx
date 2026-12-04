@@ -246,7 +246,7 @@ export const SsfRiskDetailModal: React.FC<SsfRiskDetailModalProps> = ({
                   {criticalAccelMs2} m/s² ({effectiveSsf}g)
                 </strong>
                 <span style={{ fontSize: '9px', color: '#64748b', display: 'block' }}>
-                  Descolamento de rodas em curvas
+                  Cruzeiro máx: {summary.speedLimits.recommendedCruiseMaxKmh} km/h | Curva R100m: {summary.speedLimits.curveSafetySpeedR100Kmh} km/h
                 </span>
               </div>
             </div>

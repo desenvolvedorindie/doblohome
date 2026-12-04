@@ -15,6 +15,7 @@ import {
   buildHydraulicSystemTemplates,
   hydraulicTemplateToNodeData
 } from '../src/utils/hydraulicCatalog';
+import type { InternalBoxItem } from '../src/types';
 
 describe('Planejador Hidráulico Planar (2D)', () => {
   it('calcula diâmetro ideal, velocidade do fluido e alertas de restrição', () => {
@@ -124,5 +125,82 @@ describe('Planejador Hidráulico Planar (2D)', () => {
     expect(bom.totalPipeMeters).toBe(8.0);
     expect(bom.estimatedPushConnectors).toBe(10); // 5 trechos * 2 engates
     expect(bom.overloadedPipesCount).toBe(0);
+  });
+
+  it('inclui garrafão de água e bomba de garrafão na lista hidráulica e sincroniza presets 3D', () => {
+    const baseTemplates = buildHydraulicSystemTemplates(
+      { enabled: false, lengthMm: 2200, diameterMm: 200, connectionPosition: 'front' },
+      []
+    );
+    const defaultJug = baseTemplates.find((t) => t.catalogId === 'sys_water_jug');
+    const jugPump = baseTemplates.find((t) => t.catalogId === 'sys_water_jug_pump');
+
+    expect(defaultJug).toBeDefined();
+    expect(defaultJug?.capacityLiters).toBe(20);
+    expect(jugPump).toBeDefined();
+    expect(jugPump?.flowLpm).toBe(1.8);
+
+    const mockBoxes = [
+      { id: 'b1', name: 'Cozinha', hasWaterJug: true, waterJugPresetId: 'water-jug-10l' },
+      { id: 'b2', name: 'Lateral', hasWaterJug: true, waterJugPresetId: 'water-jug-20l' }
+    ] as InternalBoxItem[];
+
+    const syncedTemplates = buildHydraulicSystemTemplates(
+      { enabled: false, lengthMm: 2200, diameterMm: 200, connectionPosition: 'front' },
+      [{ id: 'app_jug', name: 'Bomba de Garrafão USB', watts: 4, hours: 0.5, qty: 1, enabled: true }],
+      undefined,
+      mockBoxes
+    );
+
+    const syncedJug = syncedTemplates.find((t) => t.catalogId === 'sys_water_jug')!;
+    const syncedJugPump = syncedTemplates.find((t) => t.catalogId === 'sys_water_jug_pump')!;
+    const seaflo = syncedTemplates.find((t) => t.catalogId === 'sys_seaflo_pump')!;
+
+    expect(syncedJug.capacityLiters).toBe(30);
+    expect(syncedJug.subtitle).toContain('10L+20L');
+    expect(syncedJugPump.subtitle).toContain('(4W)');
+    expect(seaflo.subtitle).toContain('(60W)'); // Garrafão USB não sobrescreve Seaflo
+
+    const jugData = hydraulicTemplateToNodeData(syncedJug);
+    const jugPumpData = hydraulicTemplateToNodeData(syncedJugPump);
+    expect(jugData.systemKey).toBe('water_jug');
+    expect(jugPumpData.systemKey).toBe('water_jug_pump');
+
+    const nodes: Node<HydraulicNodeData>[] = [
+      { id: 'n_jug', type: 'hydraulicSchematic', position: { x: 0, y: 0 }, data: jugData },
+      { id: 'n_jug_pump', type: 'hydraulicSchematic', position: { x: 240, y: 0 }, data: jugPumpData }
+    ];
+    const edges: Edge<HydraulicEdgeData>[] = [
+      {
+        id: 'e_jug_pump',
+        source: 'n_jug',
+        sourceHandle: 'out_jug_pump',
+        target: 'n_jug_pump',
+        targetHandle: 'in_suction',
+        type: 'hydraulicPipe',
+        data: {
+          fluidType: 'cold',
+          color: '#2563eb',
+          material: 'pu_pushfit',
+          lengthMeters: 0.6,
+          flowLpm: 0,
+          pressurePsi: 8,
+          suggestedDiameterMm: 10,
+          diameterMm: 8,
+          isManualDiameter: true,
+          velocityMs: 0,
+          headLossPsi: 0,
+          isOverloaded: false
+        }
+      }
+    ];
+
+    const recalc = recalculateHydraulicEdges(nodes, edges);
+    expect(recalc[0].data?.flowLpm).toBe(1.8);
+    expect(recalc[0].data?.isOverloaded).toBe(false);
+
+    const bom = calculateHydraulicBom(nodes, recalc);
+    expect(bom.components.some((c) => c.label.includes('Garraf'))).toBe(true);
+    expect(bom.components.some((c) => c.label.includes('Bomba de Garraf'))).toBe(true);
   });
 });

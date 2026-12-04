@@ -1163,34 +1163,40 @@ export function extractModuleSummaries(
       });
     }
 
-    // D2. Módulo Extensível para Cima (vertical_lift): 1× Pistão a Gás Central OU 1× Atuador Linear Elétrico 12V
+    // D2. Módulo Extensível para Cima (vertical_lift): 2× em Diagonal (telescopic) OU 1× Central (pantograph)
     if (box.type === 'vertical_lift') {
       const topLiftPiece = woodPieces.find((p) => p.partType === 'top_lift');
       const effWidthMm = topLiftPiece ? Math.min(topLiftPiece.widthMm, topLiftPiece.lengthMm) : boxWidthMm;
       const effLengthMm = topLiftPiece ? Math.max(topLiftPiece.widthMm, topLiftPiece.lengthMm) : boxLengthMm;
       const liftForce = calculateVerticalLiftForce(box, effWidthMm, effLengthMm);
       const isLinear = box.liftActuatorType === 'linear_actuator';
+      const isDiagonal = box.liftMechanism === 'telescopic';
+      const posLabel = isDiagonal ? 'em Diagonal' : 'Central';
 
       if (isLinear) {
         hardware.push({
           key: `${box.id}_vertical_lift_actuator`,
-          label: `Atuador Linear Elétrico 12V DC (${liftForce.linearActuator.recommendedN}N · Curso ${liftForce.strokeMm}mm)`,
+          label: `Atuador Linear Elétrico 12V DC ${posLabel} (${liftForce.linearActuator.recommendedN}N · Curso ${liftForce.strokeMm}mm)`,
           category: '⚡ Atuadores & Automação',
-          spec: `Atuador linear 12V IP65 • Força comercial ${liftForce.linearActuator.recommendedN}N (~${liftForce.linearActuator.recommendedKgf} kgf, mín. ${liftForce.linearActuator.requiredN}N p/ ${liftForce.totalMovingMassKg} kg móveis) • Curso ${liftForce.strokeMm} mm • ~${liftForce.linearActuator.estimatedAmps12V}A c/ fim de curso e 2 suportes garfo U`,
-          qty: 1,
+          spec: `Atuador linear 12V IP65 • Força comercial ${liftForce.linearActuator.recommendedN}N${isDiagonal ? '/un' : ''} (~${liftForce.linearActuator.recommendedKgf} kgf, mín. ${liftForce.linearActuator.requiredN}N p/ ${liftForce.totalMovingMassKg} kg móveis) • Curso ${liftForce.strokeMm} mm • ~${liftForce.linearActuator.estimatedAmps12V}A c/ fim de curso e suportes garfo U`,
+          qty: liftForce.linearActuator.qty,
           icon: '⚡',
-          purpose: 'Elevação motorizada central do tampo elevatório com autotravamento em qualquer altura',
+          purpose: isDiagonal
+            ? 'Elevação motorizada em 2 quinas opostas em diagonal (sem barras de canto) com autotravamento'
+            : 'Elevação motorizada central do tampo elevatório com autotravamento em qualquer altura',
           notes: `Dimensionado com fator de segurança +50% sobre ${liftForce.gravityForceN}N (tampo ${liftForce.lidWoodKg}kg + ferragem ${liftForce.movingHardwareKg}kg${liftForce.topAppliancesKg > 0 ? ` + equip. ${liftForce.topAppliancesKg}kg` : ''} + carga útil ${liftForce.payloadKg}kg)`
         });
       } else {
         hardware.push({
           key: `${box.id}_vertical_lift_gas_strut`,
-          label: `Pistão a Gás Central Industrial (${liftForce.gasStrut.recommendedN}N · Curso ${liftForce.strokeMm}mm)`,
+          label: `Pistão a Gás ${posLabel} Industrial (${liftForce.gasStrut.recommendedN}N · Curso ${liftForce.strokeMm}mm)`,
           category: '🔩 Pistões a Gás & Amortecedores',
-          spec: `Mola a gás DIN 71805 • Força comercial ${liftForce.gasStrut.recommendedN}N (~${liftForce.gasStrut.recommendedKgf} kgf, mín. ${liftForce.gasStrut.requiredN}N p/ ${liftForce.totalMovingMassKg} kg móveis) • Curso ${liftForce.strokeMm} mm • 2 sapatas centrais c/ garfo`,
-          qty: 1,
+          spec: `Mola a gás DIN 71805 • Força comercial ${liftForce.gasStrut.recommendedN}N${isDiagonal ? '/un' : ''} (~${liftForce.gasStrut.recommendedKgf} kgf, mín. ${liftForce.gasStrut.requiredN}N p/ ${liftForce.totalMovingMassKg} kg móveis) • Curso ${liftForce.strokeMm} mm • sapatas c/ garfo`,
+          qty: liftForce.gasStrut.qty,
           icon: '🚀',
-          purpose: 'Assistência vertical central única para elevação suave e sustentação do tampo móvel',
+          purpose: isDiagonal
+            ? 'Par de pistões em quinas opostas em diagonal para elevação suave sem barras de canto'
+            : 'Assistência vertical central única para elevação suave e sustentação do tampo móvel',
           notes: `Dimensionado com margem +20% sobre ${liftForce.gravityForceN}N (tampo ${liftForce.lidWoodKg}kg + ferragem ${liftForce.movingHardwareKg}kg${liftForce.topAppliancesKg > 0 ? ` + equip. ${liftForce.topAppliancesKg}kg` : ''} + carga útil ${liftForce.payloadKg}kg)`
         });
       }

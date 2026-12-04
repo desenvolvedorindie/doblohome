@@ -18,7 +18,7 @@ const QUICK_SUGGESTIONS: QuickSuggestion[] = [
   { name: 'Cinta de Reboque e Manilhas', weightKg: 4.0, category: 'Recuperação', icon: '🪢' },
   { name: 'Galão Reserva Combustível / Água', weightKg: 5.0, category: 'Combustível', icon: '⛽' },
   { name: 'Mochilas de Trilha e Roupas', weightKg: 6.0, category: 'Vestuário', icon: '🎒' },
-  { name: 'Lampião / Farol Recarregável', weightKg: 1.5, category: 'Iluminação', icon: '💡' },
+  { name: 'Lampião / Farol Recarregável', weightKg: 1.5, category: 'Camping', icon: '💡' },
   { name: 'Pá / Machado Tático Dobrável', weightKg: 2.2, category: 'Ferramentas', icon: '🪓' },
 ];
 
@@ -31,7 +31,9 @@ export const CargoBoxItemsModal: React.FC = () => {
     addCargoBoxItem,
     updateCargoBoxItem,
     removeCargoBoxItem,
-    clearCargoBoxItems
+    clearCargoBoxItems,
+    cargoItemCategories,
+    addCargoItemCategory
   } = useSolar();
 
   const [name, setName] = useState('');
@@ -39,12 +41,15 @@ export const CargoBoxItemsModal: React.FC = () => {
   const [quantity, setQuantity] = useState<number>(1);
   const [category, setCategory] = useState('Camping');
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [showNewCategoryInput, setShowNewCategoryInput] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
 
   if (activeModal !== 'cargo-items') return null;
 
   const items: CargoBoxItem[] = cargoBox.items || [];
+  const activeItems = items.filter((it) => it.enabled !== false);
   const maxLoadKg = activeCargoBoxPreset?.maxLoadKg ?? 50;
-  const totalItemsWeight = items.reduce((sum, it) => sum + (it.weightKg * (it.quantity || 1)), 0);
+  const totalItemsWeight = activeItems.reduce((sum, it) => sum + (it.weightKg * (it.quantity || 1)), 0);
   const remainingCapacityKg = +(maxLoadKg - totalItemsWeight).toFixed(1);
   const usagePct = maxLoadKg > 0 ? Math.round((totalItemsWeight / maxLoadKg) * 100) : 0;
   const isOverloaded = totalItemsWeight > maxLoadKg;
@@ -81,7 +86,18 @@ export const CargoBoxItemsModal: React.FC = () => {
     setName(item.name);
     setWeightKg(item.weightKg.toString());
     setQuantity(item.quantity || 1);
-    setCategory(item.category || 'Camping');
+    const validCat = cargoItemCategories.find((c) => c.name === item.category)?.name;
+    setCategory(validCat || cargoItemCategories[0]?.name || 'Camping');
+  };
+
+  const handleQuickAddCategory = () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    if (addCargoItemCategory({ name: trimmed })) {
+      setCategory(trimmed);
+      setNewCategoryName('');
+      setShowNewCategoryInput(false);
+    }
   };
 
   const handleCancelEdit = () => {
@@ -266,31 +282,81 @@ export const CargoBoxItemsModal: React.FC = () => {
             </div>
 
             <div>
-              <label style={{ fontSize: '10.5px', color: '#94a3b8', display: 'block', marginBottom: '3px' }}>
-                Categoria:
+              <label style={{ fontSize: '10.5px', color: '#94a3b8', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+                <span>Categoria:</span>
+                <button
+                  type="button"
+                  onClick={() => setShowNewCategoryInput((v) => !v)}
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: '#38bdf8',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                  title="Cadastrar nova categoria de item"
+                >
+                  {showNewCategoryInput ? '✕ Fechar' : '+ Nova'}
+                </button>
               </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '6px 8px',
-                  borderRadius: '6px',
-                  border: '1px solid rgba(148, 163, 184, 0.3)',
-                  background: 'rgba(30, 41, 59, 0.9)',
-                  color: '#ffffff',
-                  fontSize: '11.5px'
-                }}
-              >
-                <option value="Camping">Camping</option>
-                <option value="Ferramentas">Ferramentas</option>
-                <option value="Cozinha">Cozinha</option>
-                <option value="Vestuário">Vestuário</option>
-                <option value="Recuperação">Recuperação</option>
-                <option value="Esporte">Esporte</option>
-                <option value="Combustível">Combustível</option>
-                <option value="Outros">Outros</option>
-              </select>
+              {showNewCategoryInput ? (
+                <div style={{ display: 'flex', gap: '4px' }}>
+                  <input
+                    type="text"
+                    placeholder="Nova categoria..."
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleQuickAddCategory();
+                      }
+                    }}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      padding: '6px 6px',
+                      borderRadius: '6px',
+                      border: '1px solid rgba(56, 189, 248, 0.5)',
+                      background: 'rgba(30, 41, 59, 0.95)',
+                      color: '#ffffff',
+                      fontSize: '11.5px',
+                    }}
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    className="btn-compact primary"
+                    onClick={handleQuickAddCategory}
+                    style={{ padding: '4px 8px', fontSize: '11px', fontWeight: 700 }}
+                    title="Salvar nova categoria"
+                  >
+                    ✓
+                  </button>
+                </div>
+              ) : (
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '6px 8px',
+                    borderRadius: '6px',
+                    border: '1px solid rgba(148, 163, 184, 0.3)',
+                    background: 'rgba(30, 41, 59, 0.9)',
+                    color: '#ffffff',
+                    fontSize: '11.5px'
+                  }}
+                >
+                  {cargoItemCategories.map((cat) => (
+                    <option key={cat.id} value={cat.name}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div>
@@ -362,7 +428,7 @@ export const CargoBoxItemsModal: React.FC = () => {
         </form>
 
         {/* Tabela de Itens */}
-        <div style={{ background: 'rgba(15, 23, 42, 0.65)', border: '1px solid rgba(56, 189, 248, 0.25)', borderRadius: '8px', overflow: 'hidden' }}>
+        <div style={{ background: 'rgba(15, 23, 42, 0.65)', border: '1px solid rgba(56, 189, 248, 0.25)', borderRadius: '8px', overflow: 'hidden', flexShrink: 0 }}>
           <div style={{
             padding: '10px 14px',
             background: 'rgba(30, 41, 59, 0.8)',
@@ -397,10 +463,11 @@ export const CargoBoxItemsModal: React.FC = () => {
               </p>
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div style={{ overflowX: 'auto', maxHeight: '340px', overflowY: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11.5px', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ background: 'rgba(15, 23, 42, 0.9)', color: '#94a3b8', borderBottom: '1px solid rgba(148, 163, 184, 0.2)' }}>
+                    <th style={{ padding: '8px 10px', textAlign: 'center', width: '54px' }}>Ativo</th>
                     <th style={{ padding: '8px 12px' }}>Item</th>
                     <th style={{ padding: '8px 12px' }}>Categoria</th>
                     <th style={{ padding: '8px 12px', textAlign: 'center' }}>Qtd</th>
@@ -411,17 +478,58 @@ export const CargoBoxItemsModal: React.FC = () => {
                 </thead>
                 <tbody>
                   {items.map((it, idx) => {
+                    const isEnabled = it.enabled !== false;
                     const itemTotal = +(it.weightKg * (it.quantity || 1)).toFixed(2);
                     return (
                       <tr
                         key={it.id}
                         style={{
                           background: idx % 2 === 0 ? 'transparent' : 'rgba(30, 41, 59, 0.3)',
-                          borderBottom: '1px solid rgba(148, 163, 184, 0.1)'
+                          borderBottom: '1px solid rgba(148, 163, 184, 0.1)',
+                          opacity: isEnabled ? 1 : 0.48,
+                          transition: 'opacity 0.15s ease',
                         }}
                       >
-                        <td style={{ padding: '8px 12px', color: '#f8fafc', fontWeight: 600 }}>
+                        <td style={{ padding: '8px 10px', textAlign: 'center' }}>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={isEnabled}
+                            onClick={() => updateCargoBoxItem(it.id, { enabled: !isEnabled })}
+                            title={isEnabled ? 'Desativar item do cálculo de peso e CG' : 'Ativar item no cálculo de peso e CG'}
+                            style={{
+                              width: '34px',
+                              height: '18px',
+                              borderRadius: '999px',
+                              border: `1px solid ${isEnabled ? '#38bdf8' : '#475569'}`,
+                              background: isEnabled ? '#0284c7' : '#1e293b',
+                              position: 'relative',
+                              cursor: 'pointer',
+                              padding: 0,
+                              transition: 'all 0.15s ease',
+                            }}
+                          >
+                            <span
+                              style={{
+                                position: 'absolute',
+                                top: '2px',
+                                left: isEnabled ? '17px' : '2px',
+                                width: '12px',
+                                height: '12px',
+                                borderRadius: '50%',
+                                background: '#ffffff',
+                                transition: 'left 0.15s ease',
+                              }}
+                            />
+                          </button>
+                        </td>
+                        <td style={{ padding: '8px 12px', color: '#f8fafc', fontWeight: 600, textDecoration: isEnabled ? 'none' : 'line-through' }}>
                           {it.name}
+                          {!isEnabled && (
+                            <span style={{ fontSize: '9.5px', color: '#94a3b8', marginLeft: '6px', textDecoration: 'none', display: 'inline-block' }}>
+                              (desativado)
+                            </span>
+                          )}
                         </td>
                         <td style={{ padding: '8px 12px', color: '#94a3b8' }}>
                           <span style={{
@@ -432,7 +540,7 @@ export const CargoBoxItemsModal: React.FC = () => {
                             color: '#38bdf8',
                             border: '1px solid rgba(56, 189, 248, 0.25)'
                           }}>
-                            {it.category || 'Outros'}
+                            {it.category || 'Sem categoria'}
                           </span>
                         </td>
                         <td style={{ padding: '8px 12px', textAlign: 'center', color: '#cbd5e1' }}>
@@ -441,8 +549,8 @@ export const CargoBoxItemsModal: React.FC = () => {
                         <td style={{ padding: '8px 12px', textAlign: 'right', color: '#cbd5e1', fontFamily: 'var(--font-mono)' }}>
                           {it.weightKg} kg
                         </td>
-                        <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 800, color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
-                          {itemTotal} kg
+                        <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 800, color: isEnabled ? '#38bdf8' : '#64748b', fontFamily: 'var(--font-mono)' }}>
+                          {isEnabled ? `${itemTotal} kg` : '0 kg'}
                         </td>
                         <td style={{ padding: '8px 12px', textAlign: 'center' }}>
                           <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
@@ -472,8 +580,8 @@ export const CargoBoxItemsModal: React.FC = () => {
                 </tbody>
                 <tfoot>
                   <tr style={{ background: 'rgba(15, 23, 42, 0.9)', borderTop: '2px solid rgba(56, 189, 248, 0.3)', fontWeight: 800 }}>
-                    <td colSpan={4} style={{ padding: '10px 12px', textAlign: 'right', color: '#cbd5e1' }}>
-                      Subtotal de Carga no Baú ({items.length} {items.length === 1 ? 'item' : 'itens'}):
+                    <td colSpan={5} style={{ padding: '10px 12px', textAlign: 'right', color: '#cbd5e1' }}>
+                      Subtotal de Carga Ativa no Baú ({activeItems.length}/{items.length} {items.length === 1 ? 'item' : 'itens'}):
                     </td>
                     <td style={{ padding: '10px 12px', textAlign: 'right', color: isOverloaded ? '#f87171' : '#38bdf8', fontSize: '13px', fontFamily: 'var(--font-mono)' }}>
                       {totalItemsWeight.toFixed(1)} kg

@@ -2,15 +2,19 @@ import { useState, useRef } from 'react';
 import {
   CargoBoxConfig,
   CargoBoxItem,
+  CargoItemCategory,
   CabinCargoItem,
   WaterTankConfig,
   AwningConfig,
+  AirConditionerConfig,
+  DEFAULT_AIR_CONDITIONER_CONFIG,
   B2BChargerConfig,
   UsinaChargerConfig,
   UsinaModelRating,
   SavedConfig
 } from '../../types';
 import { getSavedConfigSync } from './SolarPersistence';
+import { loadCargoItemCategories, saveCargoItemCategories } from '../../data/cargoItemCategories';
 
 export function useCargoAndEquipmentActions(
   sceneManager: any,
@@ -51,6 +55,13 @@ export function useCargoAndEquipmentActions(
   });
   const cabinCargoItemsRef = useRef<CabinCargoItem[]>(cabinCargoItems);
   cabinCargoItemsRef.current = cabinCargoItems;
+
+  // Categorias Cadastráveis de Itens de Carga (Padrões não podem ser excluídas)
+  const [cargoItemCategories, setCargoItemCategoriesState] = useState<CargoItemCategory[]>(() =>
+    loadCargoItemCategories()
+  );
+  const cargoItemCategoriesRef = useRef<CargoItemCategory[]>(cargoItemCategories);
+  cargoItemCategoriesRef.current = cargoItemCategories;
 
   // Caixa d'Água Lateral
   const [waterTank, setWaterTankState] = useState<WaterTankConfig>(() => {
@@ -98,6 +109,14 @@ export function useCargoAndEquipmentActions(
       isOpen: false,
       fabricColor: '#374151'
     };
+  });
+
+  // Ar Condicionado Split 12V 12000 BTU (Porta Direita Traseira)
+  const [airConditioner, setAirConditionerState] = useState<AirConditionerConfig>(() => {
+    if (initialCfg?.airConditioner) {
+      return { ...DEFAULT_AIR_CONDITIONER_CONFIG, ...initialCfg.airConditioner };
+    }
+    return { ...DEFAULT_AIR_CONDITIONER_CONFIG };
   });
 
   // Carregador Inteligente DC-DC B2B1230
@@ -286,6 +305,83 @@ export function useCargoAndEquipmentActions(
     setCabinCargoItemsState([]);
     saveConfig({ cabinCargoItems: [] });
     flashToast('🗑️ Todos os itens do interior da Doblò foram removidos');
+  };
+
+  const addCargoItemCategory = (cat: Omit<CargoItemCategory, 'id' | 'isDefault'>): boolean => {
+    const trimmed = (cat.name || '').trim();
+    if (!trimmed) return false;
+    if (trimmed.toLowerCase() === 'outros') {
+      flashToast('⚠️ Cadastre uma categoria específica em vez de "Outros"');
+      return false;
+    }
+    const exists = cargoItemCategoriesRef.current.some(
+      (c) => c.name.trim().toLowerCase() === trimmed.toLowerCase()
+    );
+    if (exists) {
+      flashToast(`⚠️ Categoria "${trimmed}" já está cadastrada`);
+      return false;
+    }
+    const newCat: CargoItemCategory = {
+      id: `cat_custom_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      name: trimmed,
+      icon: (cat.icon || '🏷️').trim() || '🏷️',
+      isDefault: false,
+    };
+    const next = saveCargoItemCategories([...cargoItemCategoriesRef.current, newCat]);
+    cargoItemCategoriesRef.current = next;
+    setCargoItemCategoriesState(next);
+    flashToast(`🏷️ Categoria "${trimmed}" cadastrada`);
+    return true;
+  };
+
+  const updateCargoItemCategory = (
+    id: string,
+    updates: Partial<Omit<CargoItemCategory, 'id' | 'isDefault'>>
+  ): boolean => {
+    const current = cargoItemCategoriesRef.current.find((c) => c.id === id);
+    if (!current || current.isDefault) {
+      flashToast('🔒 Categorias padrão do sistema não podem ser alteradas');
+      return false;
+    }
+    const nextName = updates.name !== undefined ? updates.name.trim() : current.name;
+    if (!nextName || nextName.toLowerCase() === 'outros') return false;
+    const duplicate = cargoItemCategoriesRef.current.some(
+      (c) => c.id !== id && c.name.trim().toLowerCase() === nextName.toLowerCase()
+    );
+    if (duplicate) {
+      flashToast(`⚠️ Já existe uma categoria chamada "${nextName}"`);
+      return false;
+    }
+    const updatedList = cargoItemCategoriesRef.current.map((c) =>
+      c.id === id
+        ? {
+            ...c,
+            name: nextName,
+            icon: updates.icon !== undefined ? updates.icon.trim() || '🏷️' : c.icon,
+          }
+        : c
+    );
+    const next = saveCargoItemCategories(updatedList);
+    cargoItemCategoriesRef.current = next;
+    setCargoItemCategoriesState(next);
+    flashToast(`✏️ Categoria atualizada para "${nextName}"`);
+    return true;
+  };
+
+  const removeCargoItemCategory = (id: string): boolean => {
+    const target = cargoItemCategoriesRef.current.find((c) => c.id === id);
+    if (!target) return false;
+    if (target.isDefault) {
+      flashToast('🔒 Categorias padrão do sistema não podem ser excluídas');
+      return false;
+    }
+    const next = saveCargoItemCategories(
+      cargoItemCategoriesRef.current.filter((c) => c.id !== id)
+    );
+    cargoItemCategoriesRef.current = next;
+    setCargoItemCategoriesState(next);
+    flashToast(`🗑️ Categoria "${target.name}" removida`);
+    return true;
   };
 
   const setTiltAngle = (tiltAngle: number) => {
@@ -517,6 +613,38 @@ export function useCargoAndEquipmentActions(
     saveConfig({ awning: next });
   };
 
+  // Ar Condicionado Split 12V 12000 BTU (Porta Direita Traseira)
+  const setAirConditioner = (updates: Partial<AirConditionerConfig>) => {
+    const next: AirConditionerConfig = { ...airConditioner, ...updates };
+    setAirConditionerState(next);
+    if (sceneManager?.setAirConditionerConfig) {
+      sceneManager.setAirConditionerConfig(next);
+    }
+    if (updates.enabled !== undefined) {
+      flashToast(
+        updates.enabled
+          ? '❄️ Ar Condicionado 12V 12000 BTU instalado na porta direita traseira'
+          : '🚫 Ar Condicionado 12V desativado'
+      );
+    }
+    saveConfig({ airConditioner: next });
+  };
+
+  const toggleAirConditionerRunning = () => {
+    const nextRunning = !airConditioner.isRunning;
+    const next: AirConditionerConfig = { ...airConditioner, isRunning: nextRunning };
+    setAirConditionerState(next);
+    if (sceneManager?.setAirConditionerConfig) {
+      sceneManager.setAirConditionerConfig(next);
+    }
+    flashToast(
+      nextRunning
+        ? `❄️ Ar Condicionado LIGADO (${next.targetTempC}°C · 800W / 12V)`
+        : '⏸️ Ar Condicionado em Standby'
+    );
+    saveConfig({ airConditioner: next });
+  };
+
   // B2B
   const setB2BEnabled = (enabled: boolean) => {
     setB2BCharger(prev => ({ ...prev, enabled }));
@@ -618,6 +746,10 @@ export function useCargoAndEquipmentActions(
     updateCabinCargoItem,
     removeCabinCargoItem,
     clearCabinCargoItems,
+    cargoItemCategories,
+    addCargoItemCategory,
+    updateCargoItemCategory,
+    removeCargoItemCategory,
     setTiltAngle,
     setBoxLidAngle,
     tiltSolarRack,
@@ -643,6 +775,10 @@ export function useCargoAndEquipmentActions(
     setAwningState,
     setAwning,
     toggleAwningOpen,
+    airConditioner,
+    setAirConditionerState,
+    setAirConditioner,
+    toggleAirConditionerRunning,
     b2bCharger,
     setB2BCharger,
     setB2BEnabled,

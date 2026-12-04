@@ -16,6 +16,8 @@ export const RightPanelWeightSection: React.FC = () => {
   const {
     isWaterWeightFull,
     setIsWaterWeightFull,
+    isCargoBoxWeightFull,
+    setIsCargoBoxWeightFull,
     showWeightDetails,
     setShowWeightDetails,
     rackWeightStats,
@@ -152,33 +154,63 @@ export const RightPanelWeightSection: React.FC = () => {
                     <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8' }}>kg</span>
                   </div>
                   <div style={{ fontSize: '8.5px', color: '#94a3b8', marginTop: '1px' }}>
-                    {waterTank.enabled
-                      ? (isWaterWeightFull ? 'Tanque cheio' : 'Tanque seco')
-                      : 'Total no teto'}
+                    {waterTank.enabled && cargoBox.enabled
+                      ? `${isWaterWeightFull ? 'Tanque cheio' : 'Tanque seco'} · ${isCargoBoxWeightFull ? 'Baú cheio' : 'Baú vazio'}`
+                      : waterTank.enabled
+                        ? (isWaterWeightFull ? 'Tanque cheio' : 'Tanque seco')
+                        : cargoBox.enabled
+                          ? (isCargoBoxWeightFull ? 'Baú cheio' : 'Baú vazio (tara)')
+                          : 'Total no teto'}
                   </div>
                 </div>
 
-                {/* Alternador de Água compacto */}
-                {waterTank.enabled && (
-                  <div style={{ display: 'flex', gap: '2px', marginTop: '5px' }}>
-                    <button
-                      type="button"
-                      className={`btn-compact ${isWaterWeightFull ? 'active' : ''}`}
-                      onClick={() => setIsWaterWeightFull(true)}
-                      style={{ fontSize: '8.5px', padding: '2px 4px', flex: 1 }}
-                      title="Considera água 100% cheia nos canos em U"
-                    >
-                      💧 Cheio
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn-compact ${!isWaterWeightFull ? 'active accent-amber' : ''}`}
-                      onClick={() => setIsWaterWeightFull(false)}
-                      style={{ fontSize: '8.5px', padding: '2px 4px', flex: 1 }}
-                      title="Considera canos vazios (apenas tubos PVC)"
-                    >
-                      🏜️ Seco
-                    </button>
+                {/* Alternadores de Água e Baú compactos */}
+                {(waterTank.enabled || cargoBox.enabled) && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '5px' }}>
+                    {waterTank.enabled && (
+                      <div style={{ display: 'flex', gap: '2px' }}>
+                        <button
+                          type="button"
+                          className={`btn-compact ${isWaterWeightFull ? 'active' : ''}`}
+                          onClick={() => setIsWaterWeightFull(true)}
+                          style={{ fontSize: '8.5px', padding: '2px 4px', flex: 1 }}
+                          title="Considera água 100% cheia nos canos em U"
+                        >
+                          💧 Cheio
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn-compact ${!isWaterWeightFull ? 'active accent-amber' : ''}`}
+                          onClick={() => setIsWaterWeightFull(false)}
+                          style={{ fontSize: '8.5px', padding: '2px 4px', flex: 1 }}
+                          title="Considera canos vazios (apenas tubos PVC)"
+                        >
+                          🏜️ Seco
+                        </button>
+                      </div>
+                    )}
+                    {cargoBox.enabled && (
+                      <div style={{ display: 'flex', gap: '2px' }}>
+                        <button
+                          type="button"
+                          className={`btn-compact ${isCargoBoxWeightFull ? 'active' : ''}`}
+                          onClick={() => setIsCargoBoxWeightFull(true)}
+                          style={{ fontSize: '8.5px', padding: '2px 4px', flex: 1 }}
+                          title={`Contabiliza tara (${rackWeightStats.cargoBoxTareKg.toFixed(1)} kg) + itens internos do baú (${rackWeightStats.cargoBoxPotentialItemsKg.toFixed(1)} kg)`}
+                        >
+                          🧰 Baú Cheio
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn-compact ${!isCargoBoxWeightFull ? 'active accent-amber' : ''}`}
+                          onClick={() => setIsCargoBoxWeightFull(false)}
+                          style={{ fontSize: '8.5px', padding: '2px 4px', flex: 1 }}
+                          title={`Considera apenas o baú vazio (tara ${rackWeightStats.cargoBoxTareKg.toFixed(1)} kg)`}
+                        >
+                          📭 Vazio
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

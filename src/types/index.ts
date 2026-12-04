@@ -1,5 +1,6 @@
 export * from './structure';
 export * from './awning';
+export * from './airConditioner';
 export * from './internalBoxes';
 export * from './electronics';
 export * from './solar';
@@ -7,6 +8,7 @@ export * from './fridge';
 export * from './portapotti';
 export * from './stove';
 export * from './sink';
+export * from './waterJug';
 export * from './electricalPlanar';
 export * from './hydraulicPlanar';
 export * from './batteryPreset';

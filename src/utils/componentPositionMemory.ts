@@ -39,6 +39,16 @@ export interface AppliancePositionMemory {
     faucetOffsetZ?: number;
     hasCuttingBoard?: boolean;
   };
+  waterJug?: {
+    presetId?: string;
+    placement?: 'inside' | 'top';
+    alignX?: 'left' | 'center' | 'right';
+    alignZ?: 'front' | 'center' | 'back' | 'rear';
+    offsetX?: number;
+    offsetZ?: number;
+    fillPercent?: number;
+    hasCap?: boolean;
+  };
 }
 
 interface ComponentMemoryStore {

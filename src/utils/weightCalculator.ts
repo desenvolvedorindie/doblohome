@@ -7,6 +7,7 @@ import {
   CargoBoxPreset,
   WaterTankConfig,
   AwningConfig,
+  AirConditionerConfig,
   BatteryPreset,
   MpptPreset,
   B2bPreset,
@@ -27,6 +28,7 @@ import {
 import { calculateFurnitureWeightItems } from './furnitureWeightCalculator';
 import { calculateRackWeightItems } from './rackWeightCalculator';
 import { calculateInstalledItemsAndOccupants } from './installedItemsWeightCalculator';
+import { extractAirConditionerCutStats } from './airConditionerCuttingUtils';
 
 export type WeightCategory = 'roof' | 'furniture' | 'electrical' | 'appliances' | 'water' | 'occupants' | 'cabin_cargo';
 
@@ -97,6 +99,24 @@ export interface CenterOfGravityInfo {
   }>;
 }
 
+export interface VehicleSpeedEstimate {
+  /** Velocidade máxima teórica no plano (km/h) considerando massa total + arrasto aerodinâmico do teto (ref. Doblò 1.8 ~130 cv) */
+  theoreticalTopSpeedKmh: number;
+  /** Velocidade máxima sustentável em aclive de serra (6%) na marcha ideal (km/h) */
+  hillClimbSpeedKmh: number;
+  /** Velocidade de cruzeiro máxima recomendada em rodovia (km/h) considerando SSF efetivo, carga no teto e frenagem */
+  recommendedCruiseMaxKmh: number;
+  /** Velocidade máxima segura em curva fechada (R = 100 m, margem de 35% do limite estático de rollover SSF) */
+  curveSafetySpeedR100Kmh: number;
+  /** Acréscimo percentual de arrasto aerodinâmico (Cd×A) no teto relativo à Doblò original */
+  aeroDragPenaltyPct: number;
+  /** Acréscimo percentual de energia cinética / carga de frenagem relativo à Doblò vazia (1250 kg) */
+  brakingDistanceIncreasePct: number;
+  /** Principal fator limitante atual da velocidade */
+  limitingFactor: 'legal_cruise' | 'ssf_stability' | 'roof_load' | 'payload_braking';
+  limitingReason: string;
+}
+
 export interface WeightBalanceSummary {
   items: InstalledWeightItem[];
   totalDryKg: number;
@@ -133,6 +153,9 @@ export interface WeightBalanceSummary {
   floorSharePct: number;
   cg: CenterOfGravityInfo;
 
+  // Estimativa de Velocidade Máxima & Cruzeiro Seguro
+  speedLimits: VehicleSpeedEstimate;
+
   isRoofOverloaded: boolean;
   isVehicleOverloaded: boolean;
 }
@@ -152,6 +175,7 @@ export interface WeightCalculatorParams {
   activeCargoBoxPreset?: CargoBoxPreset | null;
   waterTank: WaterTankConfig;
   awning: AwningConfig;
+  airConditioner?: AirConditionerConfig;
   internalGrid: InternalGridConfig;
   internalBoxes: InternalBoxItem[];
   activeBatteryPreset?: BatteryPreset | null;
@@ -175,6 +199,7 @@ export interface WeightCalculatorParams {
   cabinCargoItems?: CabinCargoItem[];
   isWaterFull?: boolean;
   isPortaPottiFull?: boolean;
+  isCargoBoxFull?: boolean;
 }
 
 export function calculateWeightBalance(params: WeightCalculatorParams): WeightBalanceSummary {
@@ -193,6 +218,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     activeCargoBoxPreset,
     waterTank,
     awning,
+    airConditioner,
     internalGrid,
     internalBoxes,
     activeBatteryPreset,
@@ -216,6 +242,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     cabinCargoItems,
     isWaterFull = true,
     isPortaPottiFull = false,
+    isCargoBoxFull = true,
   } = params;
 
   const items: InstalledWeightItem[] = [];
@@ -239,6 +266,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     waterTank,
     awning,
     isWaterFull,
+    isCargoBoxFull,
   });
 
   items.push(...rackResult.items);
@@ -286,6 +314,103 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
   });
 
   items.push(...installedResult.items);
+
+  // Ar Condicionado Split 12V 12000 BTU fixado na porta direita traseira (lado passageiro = +X na convenção de CG)
+  if (airConditioner?.enabled) {
+    const extKg = +(airConditioner.externalWeightKg || 16.5).toFixed(1);
+    const intKg = +(airConditioner.internalWeightKg || 6.5).toFixed(1);
+    const offsetXM = (airConditioner.offsetXMm || 0) / 1000;
+    const offsetYM = (airConditioner.offsetYMm || 0) / 1000;
+    const acX = +(0.41 + offsetXM).toFixed(3); // +X = direita (passageiro)
+
+    items.push({
+      id: 'ac_external_unit',
+      name: `Ar Condicionado ${airConditioner.brand} ${airConditioner.btu} BTU — Condensadora Externa`,
+      specification: `${airConditioner.externalHeightMm}×${airConditioner.externalWidthMm}×${airConditioner.externalDepthMm} mm · 12V (${airConditioner.powerWatts}W / ${airConditioner.currentMinA}–${airConditioner.currentMaxA}A)`,
+      category: 'appliances',
+      categoryLabel: 'Eletrodomésticos & Climatização',
+      location: 'Porta Direita Traseira (Externa)',
+      quantity: 1,
+      unitWeightKg: extKg,
+      totalWeightKg: extKg,
+      icon: '❄️',
+      notes: `Compressor inverter 12V + suportes metálicos · ${airConditioner.refrigerant} · Cabo ${airConditioner.wireGaugeMm2}mm²`,
+      coords: { x: acX, y: +(1.36 + offsetYM).toFixed(3), z: -2.18 }
+    });
+
+    const acCutStats = extractAirConditionerCutStats(airConditioner);
+    const frameTotalKg = +(acCutStats.metalonWeightKg + acCutStats.hardwareWeightKg).toFixed(2);
+    const acmTotalKg = acCutStats.acmWeightKg;
+    const depthOffsetM = (acCutStats.boxDepthMm / 1000) / 2;
+
+    items.push({
+      id: 'ac_reinforcement_frame',
+      name: `Estrutura Caixa Metalon Alumínio ${acCutStats.profileSizeMm}×${acCutStats.profileSizeMm} mm (Suporte AC · ${acCutStats.boxDepthMm} mm)`,
+      specification: `${acCutStats.frameWidthMm}×${acCutStats.frameHeightMm}×${acCutStats.boxDepthMm} mm · ${acCutStats.totalMetalonPieces} barras Alumínio 6063-T5 (${acCutStats.totalMetalonLinearM.toFixed(2)} m · ${acCutStats.metalonWeightKg.toFixed(2)} kg) + Coxins/Parafusos Inox (${acCutStats.hardwareWeightKg.toFixed(2)} kg)`,
+      category: 'appliances',
+      categoryLabel: 'Eletrodomésticos & Climatização',
+      location: 'Porta Direita Traseira (Entre ACM e Condensadora)',
+      quantity: 1,
+      unitWeightKg: frameTotalKg,
+      totalWeightKg: frameTotalKg,
+      icon: '🔩',
+      notes: `Caixa estrutural em metalon de alumínio ${acCutStats.profileSizeMm}×${acCutStats.profileSizeMm}×${acCutStats.wallThicknessMm.toFixed(1).replace('.', ',')} mm (${acCutStats.metalonKgPerMeter.toFixed(3).replace('.', ',')} kg/m) com profundidade de ${acCutStats.boxDepthMm} mm para alojar fios 12V e mangueiras`,
+      coords: { x: acX, y: +(1.36 + offsetYM).toFixed(3), z: +(-2.06 - depthOffsetM).toFixed(3) }
+    });
+
+    items.push({
+      id: 'ac_acm_panel',
+      name: acCutStats.hasSideAcmPanels
+        ? 'Chapas de ACM 6mm (Janela Direita + Laterais da Caixa)'
+        : 'Chapa de ACM 6mm (Fechamento Janela Direita)',
+      specification: `${acCutStats.totalAcmPieces} peça(s) · ${acCutStats.totalAcmAreaM2.toFixed(3)} m² · ACM 6 mm (~7,3 kg/m²) + Vedação PU + Rebites Inox`,
+      category: 'appliances',
+      categoryLabel: 'Eletrodomésticos & Climatização',
+      location: 'Porta Direita Traseira (No Lugar do Vidro)',
+      quantity: 1,
+      unitWeightKg: acmTotalKg,
+      totalWeightKg: acmTotalKg,
+      icon: '🛡️',
+      notes: 'Substitui o vidro traseiro direito original (e fecha laterais da caixa quando ativado) com passa-muros estanques para mangueiras, fios e dreno',
+      coords: { x: acX, y: 1.41, z: -2.05 }
+    });
+
+    items.push({
+      id: 'ac_internal_unit',
+      name: `Ar Condicionado ${airConditioner.brand} ${airConditioner.btu} BTU — Evaporadora Interna`,
+      specification: `${airConditioner.internalWidthMm}×${airConditioner.internalHeightMm}×${airConditioner.internalDepthMm} mm · 5 Difusores 360° + LED + Mangueiras`,
+      category: 'appliances',
+      categoryLabel: 'Eletrodomésticos & Climatização',
+      location: 'Porta Direita Traseira (Interna)',
+      quantity: 1,
+      unitWeightKg: intKg,
+      totalWeightKg: intKg,
+      icon: '❄️',
+      notes: 'Unidade evaporadora interna, painel digital, controle remoto, mangueiras frigoríficas e dreno',
+      coords: { x: acX, y: +(1.42 + offsetYM).toFixed(3), z: -1.93 }
+    });
+  }
+
+  // Estepe externo na porta esquerda traseira (lado motorista = -X na convenção de CG)
+  if (airConditioner && airConditioner.leftDoorEnabled !== false && airConditioner.spareTireEnabled !== false) {
+    const spareKg = +(airConditioner.spareTireWeightKg || 18.5).toFixed(1);
+    items.push({
+      id: 'rear_left_spare_tire',
+      name: airConditioner.spareTireHasCover
+        ? 'Estepe Externo Doblò Adventure (205/70 R15 c/ Capa)'
+        : 'Estepe Externo Doblò Adventure (Pneu 205/70 R15 + Roda)',
+      specification: 'Ø 650 × 205 mm · Aro 15" + Suporte Metálico na Porta Esquerda (60%)',
+      category: 'cabin_cargo',
+      categoryLabel: 'Acessórios & Estepe Traseiro',
+      location: 'Porta Esquerda Traseira (Externa)',
+      quantity: 1,
+      unitWeightKg: spareKg,
+      totalWeightKg: spareKg,
+      icon: '🛞',
+      notes: 'Fixado na parte inferior da porta esquerda traseira (estilo Adventure); atua como contrapeso lateral ao Ar Condicionado da porta direita',
+      coords: { x: -0.24, y: 0.84, z: -2.21 }
+    });
+  }
 
   // ==========================================
   // TOTAIS E BALANÇO DE CARGA
@@ -562,6 +687,23 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     categoryImpact,
   };
 
+  const speedLimits = calculateVehicleSpeedLimits({
+    totalVehicleMassKg,
+    vehicleBaseMassKg,
+    dobloPayloadLimitKg,
+    governingSsf,
+    isRoofOverloaded,
+    isVehicleOverloaded,
+    roofSharePct,
+    roofTotalKg: totalRoofWithWater,
+    hasRack: stackLevels > 0 || panelCount > 0,
+    hasPanels: stackLevels > 0 && panelCount > 0,
+    hasCargoBox: !!cargoBox.enabled,
+    hasAwning: !!awning.enabled,
+    hasWaterTank: !!waterTank.enabled,
+    hasAc: !!airConditioner?.enabled,
+  });
+
   return {
     items,
     totalDryKg,
@@ -587,8 +729,125 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     roofSharePct,
     floorSharePct,
     cg,
+    speedLimits,
     isRoofOverloaded,
     isVehicleOverloaded,
+  };
+}
+
+function calculateVehicleSpeedLimits(input: {
+  totalVehicleMassKg: number;
+  vehicleBaseMassKg: number;
+  dobloPayloadLimitKg: number;
+  governingSsf: number;
+  isRoofOverloaded: boolean;
+  isVehicleOverloaded: boolean;
+  roofSharePct: number;
+  roofTotalKg: number;
+  hasRack: boolean;
+  hasPanels: boolean;
+  hasCargoBox: boolean;
+  hasAwning: boolean;
+  hasWaterTank: boolean;
+  hasAc: boolean;
+}): VehicleSpeedEstimate {
+  // Referência Fiat Doblò 1.8 E.torQ (~130 cv no volante, ~70 kW efetivos nas rodas)
+  const wheelPowerW = 70000;
+  const airDensityKgM3 = 1.225;
+  const gravityMs2 = 9.81;
+  const rollingCoeff = 0.013;
+  const baseCdAreaM2 = 0.954; // Cd ~0.36 × Área frontal 2.65 m²
+
+  let extraCdAreaM2 = 0;
+  if (input.hasPanels) extraCdAreaM2 += 0.08;
+  else if (input.hasRack) extraCdAreaM2 += 0.04;
+  if (input.hasCargoBox) extraCdAreaM2 += 0.16;
+  if (input.hasAwning) extraCdAreaM2 += 0.05;
+  if (input.hasWaterTank) extraCdAreaM2 += 0.04;
+  if (input.hasAc) extraCdAreaM2 += 0.06;
+
+  const totalCdAreaM2 = baseCdAreaM2 + extraCdAreaM2;
+  const aeroDragPenaltyPct = Math.max(0, Math.round((totalCdAreaM2 / baseCdAreaM2 - 1) * 100));
+  const brakingDistanceIncreasePct = Math.max(
+    0,
+    Math.round((input.totalVehicleMassKg / input.vehicleBaseMassKg - 1) * 100)
+  );
+
+  // Resolve (F_rolamento + F_rampa + F_aero) * v = P_roda por bissecção
+  const solveMaxSpeedKmh = (gradeRatio: number): number => {
+    let low = 2;
+    let high = 65; // 234 km/h
+    const gradeForceN = input.totalVehicleMassKg * gravityMs2 * (rollingCoeff + gradeRatio);
+    for (let i = 0; i < 32; i++) {
+      const mid = (low + high) / 2;
+      const powerNeeded = (gradeForceN + 0.5 * airDensityKgM3 * totalCdAreaM2 * mid * mid) * mid;
+      if (powerNeeded > wheelPowerW) high = mid;
+      else low = mid;
+    }
+    return ((low + high) / 2) * 3.6;
+  };
+
+  const theoreticalTopSpeedKmh = Math.round(solveMaxSpeedKmh(0));
+  const hillClimbSpeedKmh = Math.round(solveMaxSpeedKmh(0.06));
+
+  // Curva fechada de serra R = 100m utilizando margem dinâmica segura de 35% do SSF limite
+  const safeLatAccelMs2 = Math.max(0.5, 0.35 * input.governingSsf * gravityMs2);
+  const curveSafetySpeedR100Kmh = Math.round(3.6 * Math.sqrt(safeLatAccelMs2 * 100));
+
+  // Velocidade máxima recomendada de cruzeiro em rodovia (base utilitário 110 km/h)
+  // Referência de estabilidade: SSF = 1.15 (limiar "Seguro" da Fiat Doblò carregada)
+  const baseHighwayCruiseKmh = 110;
+  const safeSsfThreshold = 1.15;
+  const ssfScaledKmh =
+    input.governingSsf < safeSsfThreshold
+      ? baseHighwayCruiseKmh * Math.sqrt(Math.max(0.5, input.governingSsf) / safeSsfThreshold)
+      : baseHighwayCruiseKmh;
+  const pbtMassKg = input.vehicleBaseMassKg + input.dobloPayloadLimitKg;
+  const brakingScaledKmh =
+    input.totalVehicleMassKg > pbtMassKg
+      ? baseHighwayCruiseKmh * Math.sqrt(pbtMassKg / input.totalVehicleMassKg)
+      : baseHighwayCruiseKmh;
+
+  let roofPenaltyKmh = 0;
+  if (input.isRoofOverloaded) roofPenaltyKmh = 15;
+  else if (input.roofTotalKg > 35 && input.roofSharePct > 35) roofPenaltyKmh = 10;
+  else if (input.roofTotalKg > 35 && input.roofSharePct > 25) roofPenaltyKmh = 5;
+
+  const rawCruiseKmh =
+    Math.min(baseHighwayCruiseKmh, ssfScaledKmh, brakingScaledKmh, theoreticalTopSpeedKmh) -
+    roofPenaltyKmh;
+  const recommendedCruiseMaxKmh = Math.max(60, Math.min(110, Math.round(rawCruiseKmh)));
+
+  let limitingFactor: VehicleSpeedEstimate['limitingFactor'] = 'legal_cruise';
+  let limitingReason =
+    'Configuração dentro dos limites ideais: cruzeiro rodoviário recomendado até 110 km/h.';
+
+  if (input.isRoofOverloaded || (roofPenaltyKmh >= 10 && !input.isVehicleOverloaded)) {
+    limitingFactor = 'roof_load';
+    limitingReason = input.isRoofOverloaded
+      ? 'Carga no teto excede 100 kg: reduza a velocidade para conter inércia e rajadas de vento lateral.'
+      : `Teto concentra ${input.roofSharePct}% da carga ativa (> 35%): mantenha margem contra vento cruzado.`;
+  } else if (input.isVehicleOverloaded) {
+    limitingFactor = 'payload_braking';
+    limitingReason =
+      'PBT acima do homologado (+620 kg útil): maior distância de frenagem e carga nos freios em rodovia.';
+  } else if (input.governingSsf < safeSsfThreshold) {
+    limitingFactor = 'ssf_stability';
+    limitingReason = `SSF efetivo em ${input.governingSsf}: reduza velocidade em serras e mudanças bruscas de faixa.`;
+  } else if (roofPenaltyKmh > 0) {
+    limitingFactor = 'roof_load';
+    limitingReason = `Teto concentra ${input.roofSharePct}% da carga ativa: pequeno ajuste preventivo para estabilidade.`;
+  }
+
+  return {
+    theoreticalTopSpeedKmh,
+    hillClimbSpeedKmh,
+    recommendedCruiseMaxKmh,
+    curveSafetySpeedR100Kmh,
+    aeroDragPenaltyPct,
+    brakingDistanceIncreasePct,
+    limitingFactor,
+    limitingReason,
   };
 }
 

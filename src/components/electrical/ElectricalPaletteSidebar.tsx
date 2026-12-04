@@ -31,6 +31,7 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
     energyStats,
     b2bCharger,
     usinaCharger,
+    airConditioner,
     appliances,
     openModal,
     activePanelPreset,
@@ -55,7 +56,8 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
     activeBatteryPreset,
     activeMpptPreset,
     activeB2bPreset,
-    activePanelPreset
+    activePanelPreset,
+    airConditioner
   );
   const loadTemplates = appliances.map((app) => buildApplianceTemplate(app));
 

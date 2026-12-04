@@ -8,6 +8,7 @@ import {
 } from './accessories/FridgePortaPottiBuilder';
 import { buildStoveApplianceAccessory } from './accessories/StoveApplianceBuilder';
 import { buildSinkApplianceAccessory } from './accessories/SinkApplianceBuilder';
+import { buildWaterJugApplianceAccessory } from './accessories/WaterJugApplianceBuilder';
 import { BoxCornerBracketBuilder } from './accessories/BoxCornerBracketBuilder';
 import { BoxToggleClampBuilder } from './accessories/BoxToggleClampBuilder';
 
@@ -102,5 +103,17 @@ export class BoxAccessoriesBuilder {
     isBedOpen: boolean = false
   ) {
     buildSinkApplianceAccessory(container, w, l, h, box, isSelected, isOpen, isBedOpen);
+  }
+
+  buildWaterJugAppliance(
+    container: THREE.Group,
+    w: number,
+    l: number,
+    h: number,
+    box: InternalBoxItem,
+    isSelected: boolean,
+    isBedOpen: boolean = false
+  ) {
+    buildWaterJugApplianceAccessory(container, w, l, h, box, isSelected, isBedOpen);
   }
 }

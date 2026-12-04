@@ -7,6 +7,7 @@ import {
   getWoodMaterialName,
   createBoxMaterial,
   addPanel,
+  applyPanelEdgeTrim,
   buildHollowBox
 } from './BoxGeometryHelpers';
 import { SlatBedMattressBuilder } from './SlatBedMattressBuilder';
@@ -137,19 +138,20 @@ export class SlatBedBuilder {
 
     // 1. Tampo Fixo Base (Tampo Inteiriço vs Estrado Ripado)
     if (!isSlattedHinged) {
+      const topTr = applyPanelEdgeTrim('top', w, slatT, l, 0, ySlat, 0, box.panelTrims);
       addPanel(
         container,
-        w,
-        slatT,
-        l,
-        0,
-        ySlat,
-        0,
+        topTr.w,
+        topTr.h,
+        topTr.l,
+        topTr.posX,
+        topTr.posY,
+        topTr.posZ,
         slatMat,
         edgeMat,
         box.id,
         container,
-        `${box.name} • Cama Dobradiça - Tampo Fixo Base (${Math.round(w * 1000)}×${Math.round(l * 1000)}×${slatTMm}mm)`,
+        `${box.name} • Cama Dobradiça - Tampo Fixo Base (${Math.round(topTr.w * 1000)}×${Math.round(topTr.l * 1000)}×${slatTMm}mm)`,
         { thicknessMm: slatTMm, woodMaterial: slatWoodMat, moduleName: box.name, partType: 'top', material: `${slatWoodMat} ${slatTMm}mm Impermeabilizado` }
       );
     } else {

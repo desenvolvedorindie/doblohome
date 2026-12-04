@@ -3,6 +3,7 @@ import { useSolar } from '../../context/SolarContext';
 import { CabinCargoItem, CabinCargoZone } from '../../types';
 import { CABIN_CARGO_ZONE_META, resolveCabinCargoCoordsM } from '../../utils/installedItemsWeightCalculator';
 import { getInternalLayoutPlanMm } from '../../utils/furnitureWeightCalculator';
+import { isPopMotorcycleItem, isMotoRampItem, hasCabinCargo3DVisual } from '../../three/CabinCargoVisualizer';
 
 interface CabinQuickSuggestion {
   name: string;
@@ -24,9 +25,9 @@ const CABIN_QUICK_SUGGESTIONS: CabinQuickSuggestion[] = [
     zone: 'center_aisle',
     posXMm: 0,
     posZMm: -600,
-    posYMm: 780,
+    posYMm: 930,
     icon: '🛵',
-    notes: 'Abastecida, no corredor entre armários',
+    notes: 'Abastecida, no corredor entre armários (CG a 450 mm do piso)',
   },
   {
     name: 'Moto Honda Biz 110i / 125',
@@ -82,7 +83,7 @@ const CABIN_QUICK_SUGGESTIONS: CabinQuickSuggestion[] = [
   {
     name: 'Cooler 32L Abastecido',
     weightKg: 12.0,
-    category: 'Cozinha / Alimentos',
+    category: 'Cozinha',
     zone: 'rear_floor',
     posXMm: 0,
     posZMm: -1050,
@@ -138,9 +139,36 @@ export const CabinCargoItemsModal: React.FC = () => {
     updateCabinCargoItem,
     removeCabinCargoItem,
     clearCabinCargoItems,
+    cargoItemCategories,
+    addCargoItemCategory,
     internalGrid,
     internalBoxes,
+    setInternalGrid,
+    setViewMode,
+    sceneManager,
   } = useSolar();
+
+  const handleViewCargoItemIn3D = (item: CabinCargoItem) => {
+    if (item.enabled === false) {
+      updateCabinCargoItem(item.id, { enabled: true });
+    }
+    const isMoto = isPopMotorcycleItem(item);
+    if (isMoto && internalGrid.ceiling?.visibleIn3D !== false) {
+      setInternalGrid((prev) => ({
+        ...prev,
+        ceiling: { ...(prev.ceiling || ({} as any)), visibleIn3D: false },
+      }));
+    }
+    closeModal();
+    setViewMode('internal_boxes');
+    setTimeout(() => {
+      if (isMoto) {
+        sceneManager?.focusOnCabinMoto?.(item.id);
+      } else {
+        sceneManager?.focusOnCabinRamp?.(item.id);
+      }
+    }, 120);
+  };
 
   const furniturePlan = useMemo(
     () => getInternalLayoutPlanMm(internalGrid, internalBoxes),
@@ -157,11 +185,14 @@ export const CabinCargoItemsModal: React.FC = () => {
   const [posYMm, setPosYMm] = useState<number>(780);
   const [notes, setNotes] = useState('');
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [showNewCategoryInput, setShowNewCategoryInput] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
 
   if (activeModal !== 'cabin-items') return null;
 
   const items: CabinCargoItem[] = cabinCargoItems || [];
-  const totalItemsWeight = items.reduce(
+  const activeItems = items.filter((it) => it.enabled !== false);
+  const totalItemsWeight = activeItems.reduce(
     (sum, it) => sum + (Number(it.weightKg) || 0) * Math.max(1, it.quantity || 1),
     0
   );
@@ -212,12 +243,23 @@ export const CabinCargoItemsModal: React.FC = () => {
     setName(item.name);
     setWeightKg(item.weightKg.toString());
     setQuantity(item.quantity || 1);
-    setCategory(item.category || 'Outros');
+    const validCat = cargoItemCategories.find((c) => c.name === item.category)?.name;
+    setCategory(validCat || cargoItemCategories[0]?.name || 'Moto / Bike');
     setZone(item.zone || 'center_aisle');
     setPosXMm(Math.round(resolved.x * 1000));
     setPosZMm(Math.round(resolved.z * 1000));
     setPosYMm(Math.round(resolved.y * 1000));
     setNotes(item.notes || '');
+  };
+
+  const handleQuickAddCategory = () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    if (addCargoItemCategory({ name: trimmed })) {
+      setCategory(trimmed);
+      setNewCategoryName('');
+      setShowNewCategoryInput(false);
+    }
   };
 
   const handleCancelEdit = () => {
@@ -311,7 +353,9 @@ export const CabinCargoItemsModal: React.FC = () => {
                 {totalItemsWeight.toFixed(1)} kg
               </span>
               <span style={{ fontSize: '12px', color: '#94a3b8' }}>
-                ({items.length} {items.length === 1 ? 'item cadastrado' : 'itens cadastrados'})
+                ({activeItems.length === items.length
+                  ? `${items.length} ${items.length === 1 ? 'item ativo' : 'itens ativos'}`
+                  : `${activeItems.length}/${items.length} ativos`})
               </span>
             </div>
           </div>
@@ -435,32 +479,83 @@ export const CabinCargoItemsModal: React.FC = () => {
             </div>
 
             <div>
-              <label style={{ fontSize: '10.5px', color: '#94a3b8', display: 'block', marginBottom: '3px' }}>
-                Categoria:
+              <label style={{ fontSize: '10.5px', color: '#94a3b8', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+                <span>Categoria:</span>
+                <button
+                  type="button"
+                  onClick={() => setShowNewCategoryInput((v) => !v)}
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: '#fb923c',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                  title="Cadastrar nova categoria de item"
+                >
+                  {showNewCategoryInput ? '✕ Fechar' : '+ Nova'}
+                </button>
               </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '6px 8px',
-                  borderRadius: '6px',
-                  border: '1px solid rgba(148, 163, 184, 0.3)',
-                  background: 'rgba(30, 41, 59, 0.9)',
-                  color: '#ffffff',
-                  fontSize: '11.5px',
-                  boxSizing: 'border-box',
-                }}
-              >
-                <option value="Moto / Bike">Moto / Bike</option>
-                <option value="Bagagem">Bagagem</option>
-                <option value="Ferramentas">Ferramentas</option>
-                <option value="Camping">Camping</option>
-                <option value="Cozinha / Alimentos">Cozinha / Alimentos</option>
-                <option value="Combustível">Combustível</option>
-                <option value="Esporte">Esporte</option>
-                <option value="Outros">Outros</option>
-              </select>
+              {showNewCategoryInput ? (
+                <div style={{ display: 'flex', gap: '4px' }}>
+                  <input
+                    type="text"
+                    placeholder="Nova categoria..."
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleQuickAddCategory();
+                      }
+                    }}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      padding: '6px 6px',
+                      borderRadius: '6px',
+                      border: '1px solid rgba(249, 115, 22, 0.5)',
+                      background: 'rgba(30, 41, 59, 0.95)',
+                      color: '#ffffff',
+                      fontSize: '11.5px',
+                      boxSizing: 'border-box',
+                    }}
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    className="btn-compact primary"
+                    onClick={handleQuickAddCategory}
+                    style={{ padding: '4px 8px', fontSize: '11px', fontWeight: 700 }}
+                    title="Salvar nova categoria"
+                  >
+                    ✓
+                  </button>
+                </div>
+              ) : (
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '6px 8px',
+                    borderRadius: '6px',
+                    border: '1px solid rgba(148, 163, 184, 0.3)',
+                    background: 'rgba(30, 41, 59, 0.9)',
+                    color: '#ffffff',
+                    fontSize: '11.5px',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  {cargoItemCategories.map((cat) => (
+                    <option key={cat.id} value={cat.name}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div>
@@ -659,9 +754,9 @@ export const CabinCargoItemsModal: React.FC = () => {
                 <rect x={toMapX(1283) - 12} y="20" width="24" height="8" rx="2" fill="#0f172a" stroke="#94a3b8" strokeWidth="1" />
                 <rect x={toMapX(1283) - 12} y="128" width="24" height="8" rx="2" fill="#0f172a" stroke="#94a3b8" strokeWidth="1" />
 
-                {/* Itens já cadastrados */}
+                {/* Itens já cadastrados (ativos) */}
                 {items
-                  .filter((it) => it.id !== editingItemId)
+                  .filter((it) => it.id !== editingItemId && it.enabled !== false)
                   .map((it) => {
                     const c = resolveCabinCargoCoordsM(it);
                     return (
@@ -790,7 +885,7 @@ export const CabinCargoItemsModal: React.FC = () => {
         </form>
 
         {/* Lista de Itens Cadastrados */}
-        <div style={{ background: 'rgba(15, 23, 42, 0.6)', border: '1px solid #1e293b', borderRadius: '8px', overflow: 'hidden' }}>
+        <div style={{ background: 'rgba(15, 23, 42, 0.6)', border: '1px solid #1e293b', borderRadius: '8px', overflow: 'hidden', flexShrink: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid #1e293b' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, color: '#cbd5e1' }}>
               📋 Itens Cadastrados no Interior ({items.length})
@@ -818,9 +913,11 @@ export const CabinCargoItemsModal: React.FC = () => {
               Nenhum item cadastrado no interior da Doblò ainda. Clique em <strong>Moto Honda Pop 100 / 110i</strong> acima ou cadastre um item personalizado.
             </div>
           ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+            <div style={{ overflowX: 'auto', maxHeight: '340px', overflowY: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid #1e293b', color: '#94a3b8', fontSize: '10.5px', textTransform: 'uppercase' }}>
+                  <th style={{ padding: '8px 10px', textAlign: 'center', width: '54px' }}>Ativo</th>
                   <th style={{ padding: '8px 12px', textAlign: 'left' }}>Item</th>
                   <th style={{ padding: '8px 12px', textAlign: 'left' }}>Coordenadas nos Eixos (mm)</th>
                   <th style={{ padding: '8px 12px', textAlign: 'center' }}>Qtd</th>
@@ -831,6 +928,7 @@ export const CabinCargoItemsModal: React.FC = () => {
               </thead>
               <tbody>
                 {items.map((item) => {
+                  const isEnabled = item.enabled !== false;
                   const qty = Math.max(1, item.quantity || 1);
                   const totalKg = +(item.weightKg * qty).toFixed(1);
                   const c = resolveCabinCargoCoordsM(item);
@@ -838,12 +936,75 @@ export const CabinCargoItemsModal: React.FC = () => {
                   const yMm = Math.round(c.y * 1000);
                   const zMm = Math.round(c.z * 1000);
                   return (
-                    <tr key={item.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                    <tr
+                      key={item.id}
+                      style={{
+                        borderBottom: '1px solid rgba(255,255,255,0.05)',
+                        opacity: isEnabled ? 1 : 0.48,
+                        transition: 'opacity 0.15s ease',
+                      }}
+                    >
+                      <td style={{ padding: '9px 10px', textAlign: 'center' }}>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={isEnabled}
+                          onClick={() => updateCabinCargoItem(item.id, { enabled: !isEnabled })}
+                          title={isEnabled ? 'Desativar item do cálculo de peso e CG' : 'Ativar item no cálculo de peso e CG'}
+                          style={{
+                            width: '34px',
+                            height: '18px',
+                            borderRadius: '999px',
+                            border: `1px solid ${isEnabled ? '#f97316' : '#475569'}`,
+                            background: isEnabled ? '#f97316' : '#1e293b',
+                            position: 'relative',
+                            cursor: 'pointer',
+                            padding: 0,
+                            transition: 'all 0.15s ease',
+                          }}
+                        >
+                          <span
+                            style={{
+                              position: 'absolute',
+                              top: '2px',
+                              left: isEnabled ? '17px' : '2px',
+                              width: '12px',
+                              height: '12px',
+                              borderRadius: '50%',
+                              background: '#ffffff',
+                              transition: 'left 0.15s ease',
+                            }}
+                          />
+                        </button>
+                      </td>
                       <td style={{ padding: '9px 12px' }}>
-                        <div style={{ fontWeight: 700, color: '#f1f5f9' }}>{item.name}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 700, color: '#f1f5f9', textDecoration: isEnabled ? 'none' : 'line-through' }}>
+                            {item.name}
+                          </span>
+                          {hasCabinCargo3DVisual(item) && (
+                            <span
+                              style={{
+                                fontSize: '9.5px',
+                                fontWeight: 800,
+                                padding: '1px 6px',
+                                borderRadius: '999px',
+                                background: isEnabled ? 'rgba(16, 185, 129, 0.2)' : 'rgba(100, 116, 139, 0.2)',
+                                border: `1px solid ${isEnabled ? 'rgba(52, 211, 153, 0.45)' : 'rgba(148, 163, 184, 0.3)'}`,
+                                color: isEnabled ? '#34d399' : '#94a3b8',
+                              }}
+                              title="Desenhado em 3D em escala real nos modos 1. Módulos e 2. Doblò"
+                            >
+                              {isPopMotorcycleItem(item)
+                                ? (isEnabled ? '🛵 3D Ativo' : '🛵 3D Oculto')
+                                : (isEnabled ? '🪜 3D Ativo' : '🪜 3D Oculto')}
+                            </span>
+                          )}
+                        </div>
                         <div style={{ fontSize: '10.5px', color: '#64748b' }}>
-                          {item.category || 'Outros'}
+                          {item.category || 'Sem categoria'}
                           {item.notes ? ` • ${item.notes}` : ''}
+                          {!isEnabled && ' • (Desativado no cálculo)'}
                         </div>
                       </td>
                       <td style={{ padding: '9px 12px', color: '#cbd5e1', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>
@@ -853,10 +1014,29 @@ export const CabinCargoItemsModal: React.FC = () => {
                       <td style={{ padding: '9px 12px', textAlign: 'right', color: '#94a3b8', fontFamily: 'var(--font-mono)' }}>
                         {item.weightKg.toFixed(1)} kg
                       </td>
-                      <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: 800, color: '#fb923c', fontFamily: 'var(--font-mono)' }}>
-                        {totalKg.toFixed(1)} kg
+                      <td style={{ padding: '9px 12px', textAlign: 'right', fontWeight: 800, color: isEnabled ? '#fb923c' : '#64748b', fontFamily: 'var(--font-mono)' }}>
+                        {isEnabled ? `${totalKg.toFixed(1)} kg` : '0.0 kg'}
                       </td>
                       <td style={{ padding: '9px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        {hasCabinCargo3DVisual(item) && (
+                          <button
+                            type="button"
+                            className="btn-compact"
+                            onClick={() => handleViewCargoItemIn3D(item)}
+                            style={{
+                              fontSize: '10.5px',
+                              padding: '3px 7px',
+                              marginRight: '4px',
+                              color: '#34d399',
+                              borderColor: 'rgba(16, 185, 129, 0.45)',
+                              background: 'rgba(16, 185, 129, 0.14)',
+                              fontWeight: 700,
+                            }}
+                            title="Ir direto para o 3D e focar a câmera neste item"
+                          >
+                            👁️ 3D
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn-compact"
@@ -881,11 +1061,56 @@ export const CabinCargoItemsModal: React.FC = () => {
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </div>
 
         {/* Footer */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '14px', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {(() => {
+              const motoItem = items.find((it) => isPopMotorcycleItem(it));
+              const rampItem = items.find((it) => isMotoRampItem(it));
+              return (
+                <>
+                  {motoItem && (
+                    <button
+                      type="button"
+                      className="btn-compact"
+                      onClick={() => handleViewCargoItemIn3D(motoItem)}
+                      style={{
+                        padding: '7px 14px',
+                        fontSize: '12px',
+                        fontWeight: 800,
+                        background: 'rgba(16, 185, 129, 0.18)',
+                        borderColor: 'rgba(52, 211, 153, 0.5)',
+                        color: '#34d399',
+                      }}
+                    >
+                      🛵 Ver {motoItem.name} no 3D
+                    </button>
+                  )}
+                  {rampItem && (
+                    <button
+                      type="button"
+                      className="btn-compact"
+                      onClick={() => handleViewCargoItemIn3D(rampItem)}
+                      style={{
+                        padding: '7px 14px',
+                        fontSize: '12px',
+                        fontWeight: 800,
+                        background: 'rgba(56, 189, 248, 0.16)',
+                        borderColor: 'rgba(56, 189, 248, 0.45)',
+                        color: '#38bdf8',
+                      }}
+                    >
+                      🪜 Ver Rampa no 3D
+                    </button>
+                  )}
+                </>
+              );
+            })()}
+          </div>
           <button
             type="button"
             className="btn-compact primary"

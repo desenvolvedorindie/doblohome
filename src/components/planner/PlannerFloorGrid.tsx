@@ -849,6 +849,7 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                     <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
                       {box.hasBed && box.type !== 'slat_bed' && <span title="Cama / Sofá-Cama Acoplada" style={{ fontSize: '11px' }}>🛏️</span>}
                       {box.hasStove && <span title="Fogareiro Portátil" style={{ fontSize: '11px' }}>🔥</span>}
+                      {box.hasWaterJug && <span title={`Garrafão de Água ${box.waterJugPresetId === 'water-jug-20l' ? '20L' : '10L'}`} style={{ fontSize: '11px' }}>💧</span>}
                       {box.rearFoldShelf && <span title="Mesa Traseira Rebatível" style={{ fontSize: '11px' }}>🪵</span>}
                       {box.topPerforated && <span title="Tampo Vazado CNC" style={{ fontSize: '11px' }}>🕳️</span>}
                       {isIsolated && (

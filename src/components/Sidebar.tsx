@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useSolar } from '../context/SolarContext';
 import { InternalBoxesPlanner, InternalBoxesLeftTab } from './InternalBoxesPlanner';
+import { PlannerActionBar } from './planner/PlannerActionBar';
 import { CuttingPlanSidePanel, CuttingTabId } from './cutting/CuttingPlanSidePanel';
 import { SidebarSolarSection } from './sidebar/SidebarSolarSection';
 import { SidebarStructureSection } from './sidebar/SidebarStructureSection';
@@ -8,6 +9,7 @@ import { SidebarPositionSection } from './sidebar/SidebarPositionSection';
 import { SidebarCargoBoxSection } from './sidebar/SidebarCargoBoxSection';
 import { SidebarWaterTankSection } from './sidebar/SidebarWaterTankSection';
 import { SidebarAwningSection } from './sidebar/SidebarAwningSection';
+import { SidebarAirConditionerSection } from './sidebar/SidebarAirConditionerSection';
 import { SidebarElectricalSection } from './sidebar/SidebarElectricalSection';
 import { SidebarResizer } from './layout/SidebarResizer';
 import {
@@ -27,7 +29,7 @@ import {
 } from './layout/IdeIcons';
 import { ViewMode } from '../types';
 
-type AssembledLeftTab = 'all' | 'solar' | 'structure' | 'accessories' | 'electrical';
+type AssembledLeftTab = 'all' | 'modules' | 'solar' | 'structure' | 'accessories' | 'electrical';
 
 interface SidebarProps {
   isVisible: boolean;
@@ -41,7 +43,8 @@ const DEFAULT_WIDTHS: Record<'internal_boxes' | 'assembled' | 'bars_lineup', num
 };
 
 export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) => {
-  const { viewMode } = useSolar();
+  const { viewMode, internalBoxes } = useSolar();
+  const hasUpperCabinets = internalBoxes.some((b) => b.upperCabinet);
 
   const [widths, setWidths] = useState(DEFAULT_WIDTHS);
   const [boxesTab, setBoxesTab] = useState<InternalBoxesLeftTab>('all');
@@ -84,6 +87,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
     if (mode === 'bars_lineup') {
       return 'PEÇAS & OTIMIZADOR DE CORTE';
     }
+    if (assembledTab === 'modules') return 'MÓDULOS INTERNOS & AÇÕES RÁPIDAS';
     if (assembledTab === 'solar') return 'PAINÉIS SOLARES & ARRANJO';
     if (assembledTab === 'structure') return 'ESTRUTURA METÁLICA & POSIÇÃO';
     if (assembledTab === 'accessories') return 'BAÚ, ÁGUA & TOLDO OVERLAND';
@@ -142,6 +146,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
               title="Todos os Módulos"
             >
               <SlidersIcon />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTabClick('modules', assembledTab, setAssembledTab)}
+              className={`ide-activity-btn left ${isVisible && assembledTab === 'modules' ? 'active' : ''}`}
+              title="Ações Rápidas dos Módulos Internos (Cama, Mesas, Gavetas, LEDs)"
+            >
+              <GridBoxesIcon />
             </button>
             <button
               type="button"
@@ -258,6 +270,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
 
               {viewMode === 'assembled' && (
                 <>
+                  {(assembledTab === 'all' || assembledTab === 'modules') && (
+                    <div className="panel-section">
+                      <div className="section-label">
+                        <span>🛋️ MÓDULOS INTERNOS & AÇÕES RÁPIDAS</span>
+                      </div>
+                      <PlannerActionBar hasUpperCabinets={hasUpperCabinets} />
+                    </div>
+                  )}
                   {(assembledTab === 'all' || assembledTab === 'solar') && <SidebarSolarSection />}
                   {(assembledTab === 'all' || assembledTab === 'structure') && (
                     <>
@@ -271,6 +291,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
                       <SidebarWaterTankSection />
                       <SidebarAwningSection />
                     </>
+                  )}
+                  {(assembledTab === 'all' || assembledTab === 'accessories' || assembledTab === 'electrical') && (
+                    <SidebarAirConditionerSection />
                   )}
                   {(assembledTab === 'all' || assembledTab === 'electrical') && (
                     <SidebarElectricalSection />

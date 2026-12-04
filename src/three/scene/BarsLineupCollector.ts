@@ -3,21 +3,24 @@ import { LineupItem, LineupRowGroup } from './LineupTypes';
 import { InternalBoxesBuilder } from '../InternalBoxesBuilder';
 import { extractPvcCutStats } from '../../utils/pvcUtils';
 import { extractAwningHardwareStats } from '../../utils/awningHardwareUtils';
+import { extractAirConditionerCutStats } from '../../utils/airConditionerCuttingUtils';
 import { sanitizeUpholsteryLabel } from '../../utils/woodUtils';
 
 export class BarsLineupCollector {
-  static collect(solarSystem: any, internalBoxesBuilder: any): {
+  static collect(solarSystem: any, internalBoxesBuilder: any, airConditionerConfig?: any): {
     sortedWoodRows: LineupRowGroup[];
     sortedUpholsteryRows: LineupRowGroup[];
     sortedMetalRows: LineupRowGroup[];
     sortedPvcRows: LineupRowGroup[];
     sortedAwningRows: LineupRowGroup[];
     sortedCorkRows: LineupRowGroup[];
+    sortedAcRows: LineupRowGroup[];
     metalItems: LineupItem[];
     woodItems: LineupItem[];
     upholsteryItems: LineupItem[];
     awningItems: LineupItem[];
     corkItems: LineupItem[];
+    acItems: LineupItem[];
     totalPvc: number;
     metalonCapItems: LineupItem[];
   } {
@@ -799,6 +802,85 @@ export class BarsLineupCollector {
       });
     }
 
+    // ─── 5. COLETA DA ESTRUTURA DO AR CONDICIONADO (CAIXA METALON ALUMÍNIO 10×10 + ACM 4mm) ───
+    const acItems: LineupItem[] = [];
+    const sortedAcRows: LineupRowGroup[] = [];
+    if (airConditionerConfig?.enabled) {
+      const acStats = extractAirConditionerCutStats(airConditionerConfig);
+      const acMetalonLineup: LineupItem[] = [];
+      acStats.metalonItems.forEach((mItem) => {
+        for (let i = 0; i < mItem.qty; i++) {
+          const lenM = mItem.lengthMm / 1000;
+          const pM = acStats.profileSizeMm / 1000;
+          const li: LineupItem = {
+            sourceMesh: null,
+            type: 'air_conditioner',
+            length: lenM,
+            width: pM,
+            thickness: pM,
+            thicknessMm: acStats.profileSizeMm,
+            area: lenM * pM,
+            name: `${mItem.label} #${i + 1}`,
+            profileSpec: mItem.profileSpec,
+            material: mItem.material,
+            colorHex: 0x38bdf8
+          };
+          acMetalonLineup.push(li);
+          acItems.push(li);
+        }
+      });
+
+      if (acMetalonLineup.length > 0) {
+        acMetalonLineup.sort((a, b) => b.length - a.length);
+        sortedAcRows.push({
+          key: `ac_metalon_${acStats.profileSizeMm}x${acStats.profileSizeMm}_row`,
+          type: 'air_conditioner',
+          title: `❄️ CAIXA AR CONDICIONADO • METALON ALUMÍNIO ${acStats.profileSizeMm}×${acStats.profileSizeMm} MM (PROFUNDIDADE ${acStats.boxDepthMm} MM)`,
+          subtitle: `${acStats.totalMetalonPieces} barras • ${acStats.totalMetalonLinearM.toFixed(2)} m lineares • ${acStats.metalonWeightKg.toFixed(2)} kg (Alumínio 6063-T5 · ${acStats.plan6m.length} barra de 6m)`,
+          profileSpec: `Metalon Alumínio ${acStats.profileSizeMm}×${acStats.profileSizeMm} × ${acStats.wallThicknessMm.toFixed(1).replace('.', ',')} mm`,
+          colorHex: 0x38bdf8,
+          items: acMetalonLineup
+        });
+      }
+
+      const acAcmLineup: LineupItem[] = [];
+      acStats.acmItems.forEach((aItem) => {
+        for (let i = 0; i < aItem.qty; i++) {
+          const lenM = Math.max(aItem.lengthMm, aItem.widthMm) / 1000;
+          const widM = Math.min(aItem.lengthMm, aItem.widthMm) / 1000;
+          const thkM = aItem.thicknessMm / 1000;
+          const li: LineupItem = {
+            sourceMesh: null,
+            type: 'air_conditioner',
+            isAcmSheet: true,
+            length: lenM,
+            width: widM,
+            thickness: thkM,
+            thicknessMm: aItem.thicknessMm,
+            area: aItem.areaM2,
+            name: aItem.qty > 1 ? `${aItem.label} #${i + 1}` : aItem.label,
+            profileSpec: `Chapa ACM ${aItem.lengthMm}×${aItem.widthMm}×${aItem.thicknessMm} mm`,
+            material: 'ACM 6 mm Preto/Grafite (Núcleo Polietileno + Dupla Face Alumínio)',
+            colorHex: 0x1e242d
+          };
+          acAcmLineup.push(li);
+          acItems.push(li);
+        }
+      });
+
+      if (acAcmLineup.length > 0) {
+        sortedAcRows.push({
+          key: 'ac_acm_6mm_row',
+          type: 'air_conditioner',
+          title: '🛡️ AR CONDICIONADO • CHAPAS DE ACM 6 MM (PORTA DIREITA)',
+          subtitle: `${acStats.totalAcmPieces} peça(s) • Área: ${acStats.totalAcmAreaM2.toFixed(3)} m² • Peso ACM: ${acStats.acmWeightKg.toFixed(2)} kg`,
+          profileSpec: 'Chapa ACM 6 mm',
+          colorHex: 0x0ea5e9,
+          items: acAcmLineup
+        });
+      }
+    }
+
     return {
       sortedWoodRows,
       sortedUpholsteryRows,
@@ -806,11 +888,13 @@ export class BarsLineupCollector {
       sortedPvcRows,
       sortedAwningRows,
       sortedCorkRows,
+      sortedAcRows,
       metalItems,
       woodItems,
       upholsteryItems,
       awningItems,
       corkItems,
+      acItems,
       totalPvc,
       metalonCapItems
     };

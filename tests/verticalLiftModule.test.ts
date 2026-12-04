@@ -92,7 +92,7 @@ describe('Vertical Lift Module (Extensível para Cima c/ Barras de Ferro)', () =
     expect(labels.some((l) => l.includes('Coluna Guia'))).toBe(false);
   });
 
-  it('supports telescopic-only mechanism mode', () => {
+  it('supports telescopic diagonal-pistons + 2 diagonal telescopic guide bars mechanism mode', () => {
     const builder = new InternalBoxesBuilder();
     const boxes = [{ ...baseBox, liftMechanism: 'telescopic' as const, isOpen: true }];
 
@@ -107,15 +107,26 @@ describe('Vertical Lift Module (Extensível para Cima c/ Barras de Ferro)', () =
       if (obj.userData?.barLabel) labels.push(obj.userData.barLabel);
     });
 
+    // Deve ter as 2 guias telescópicas encaixadas (tubo superior + haste inferior) e zero barras pantográficas
     expect(labels.some((l) => l.includes('Coluna Guia de Ferro') || l.includes('Torre Fixa de Sustentação'))).toBe(true);
     expect(labels.some((l) => l.includes('Barra de Ferro Pantográfica'))).toBe(false);
 
-    // Torre Fixa de Sustentação deve estar montada na parte móvel superior (lidGroup)
-    const upperBars: string[] = [];
-    lidGroup!.traverse((obj: any) => {
-      if (obj.userData?.barLabel) upperBars.push(obj.userData.barLabel);
+    // Deve ter exatamente 2 pistões a gás em uma diagonal e 2 torres guia na diagonal oposta
+    const struts: THREE.Group[] = [];
+    ironMech!.traverse((obj: any) => {
+      if (obj.isGroup && obj.name === 'GasStrutAssembly') struts.push(obj);
     });
-    expect(upperBars.some((l) => l.includes('Torre Fixa de Sustentação'))).toBe(true);
+    const upperGuides: THREE.Mesh[] = [];
+    lidGroup!.traverse((obj: any) => {
+      if (obj.isMesh && obj.userData?.barLabel?.includes('Torre Fixa de Sustentação')) upperGuides.push(obj);
+    });
+
+    expect(struts.length).toBe(2);
+    expect(upperGuides.length).toBe(2);
+    expect(struts[0].position.x).toBeCloseTo(-struts[1].position.x, 4);
+    expect(struts[0].position.z).toBeCloseTo(-struts[1].position.z, 4);
+    expect(upperGuides[0].position.x).toBeCloseTo(-upperGuides[1].position.x, 4);
+    expect(upperGuides[0].position.z).toBeCloseTo(-upperGuides[1].position.z, 4);
   });
 
   it('registers wood parts and cutting groups properly', () => {
@@ -184,7 +195,7 @@ describe('Vertical Lift Module (Extensível para Cima c/ Barras de Ferro)', () =
     expect(deltaY).toBeCloseTo(0.25, 3);
   });
 
-  it('positions iron columns right in the inner corners and builds industrial technical gas struts in telescopic mode', () => {
+  it('positions 2 industrial gas struts in one diagonal and 2 interlocking telescopic bars in the opposite diagonal', () => {
     const builder = new InternalBoxesBuilder();
     const boxes = [{ ...baseBox, liftMechanism: 'telescopic' as const, isOpen: true }];
 
@@ -196,7 +207,7 @@ describe('Vertical Lift Module (Extensível para Cima c/ Barras de Ferro)', () =
     expect(ironMech).toBeDefined();
     expect(lidGroup).toBeDefined();
 
-    // 1. As 4 colunas / torres devem estar bem nas quinas internas e fixadas na parte móvel superior (lidGroup)
+    // 1. Deve haver 2 barras telescópicas encaixadas (tubo 25x25 no tampo + haste 18x18 na base) na diagonal oposta aos pistões
     const cornerColumns: THREE.Mesh[] = [];
     const baseRods: THREE.Mesh[] = [];
     lidGroup!.traverse((obj: any) => {
@@ -210,28 +221,15 @@ describe('Vertical Lift Module (Extensível para Cima c/ Barras de Ferro)', () =
       }
     });
 
-    expect(cornerColumns.length).toBe(4);
-    expect(baseRods.length).toBe(4);
+    expect(cornerColumns.length).toBe(2);
+    expect(baseRods.length).toBe(2);
+    // Cada barra externa e interna estão alinhadas no mesmo X/Z (encaixando uma na outra)
+    expect(cornerColumns[0].position.x).toBeCloseTo(baseRods[0].position.x, 4);
+    expect(cornerColumns[0].position.z).toBeCloseTo(baseRods[0].position.z, 4);
+    expect(cornerColumns[1].position.x).toBeCloseTo(baseRods[1].position.x, 4);
+    expect(cornerColumns[1].position.z).toBeCloseTo(baseRods[1].position.z, 4);
 
-    // As torres superiores acompanham o deslocamento superior da tampa móvel
-    boxGroup.updateMatrixWorld(true);
-    cornerColumns.forEach((col) => {
-      const colX = Math.abs(col.position.x);
-      const colZ = Math.abs(col.position.z);
-      expect(colX).toBeGreaterThan(0.15); // Bem próximo da quina X
-      expect(colZ).toBeGreaterThan(0.16); // Bem próximo da quina Z
-      // Posição Y da torre no mundo deve estar elevada junto com o tampo móvel superior
-      const worldPos = new THREE.Vector3();
-      col.getWorldPosition(worldPos);
-      expect(worldPos.y).toBeGreaterThan(0);
-    });
-
-    // As hastes guias inferiores ficam fixadas na base
-    baseRods.forEach((rod) => {
-      expect(rod.position.y).toBeLessThan(0); // Ancoradas na base inferior
-    });
-
-    // 2. O pistão a gás deve ser 1 único conjunto central técnico (GasStrutAssembly) em X=0, Z=0
+    // 2. Deve haver exatamente 2 pistões a gás na outra diagonal (sem sobrepor as quinas das barras)
     const struts: THREE.Group[] = [];
     ironMech!.traverse((obj: any) => {
       if (obj.isGroup && obj.name === 'GasStrutAssembly') {
@@ -239,12 +237,20 @@ describe('Vertical Lift Module (Extensível para Cima c/ Barras de Ferro)', () =
       }
     });
 
-    expect(struts.length).toBe(1);
-    expect(struts[0].position.x).toBeCloseTo(0, 4);
-    expect(struts[0].position.z).toBeCloseTo(0, 4);
-    expect(struts[0].userData.forceN).toBeGreaterThanOrEqual(60);
-    // Montagem central deve ter cilindro, haste, terminais, garfos e chapas superior/inferior
+    expect(struts.length).toBe(2);
+    expect(Math.abs(struts[0].position.x)).toBeGreaterThan(0.10);
+    expect(Math.abs(struts[0].position.z)).toBeGreaterThan(0.12);
+    expect(struts[0].position.x).toBeCloseTo(-struts[1].position.x, 4);
+    expect(struts[0].position.z).toBeCloseTo(-struts[1].position.z, 4);
+    // Sinais da diagonal dos pistões (x*z > 0) opostos aos sinais das barras guia (x*z < 0)
+    expect(struts[0].position.x * struts[0].position.z).toBeGreaterThan(0);
+    expect(cornerColumns[0].position.x * cornerColumns[0].position.z).toBeLessThan(0);
+
+    const forceSpec = calculateVerticalLiftForce(boxes[0], 400, 425);
+    expect(forceSpec.gasStrut.qty).toBe(2);
+
     struts.forEach((s) => {
+      expect(s.userData.forceN).toBeGreaterThanOrEqual(60);
       expect(s.children.length).toBeGreaterThanOrEqual(8);
     });
   });

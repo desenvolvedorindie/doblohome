@@ -102,7 +102,7 @@ export const RightPanelWeightChips: React.FC<RightPanelWeightChipsProps> = ({
           }}
         >
           <span style={{ fontSize: '9px', color: cargoBox.enabled ? '#fcd34d' : '#64748b' }}>
-            🧰 Baú de Teto Motobul:
+            🧰 Baú ({cargoBox.enabled ? (rackWeightStats.isCargoBoxWeightFull ? (rackWeightStats.cargoBoxItemsKg > 0 ? `Cheio +${rackWeightStats.cargoBoxItemsKg}kg` : 'Cheio') : 'Vazio') : 'Desativado'}):
           </span>
           <span style={{ fontSize: '11px', fontWeight: 800, color: cargoBox.enabled ? '#fbbf24' : '#64748b', fontFamily: 'var(--font-mono)' }}>
             {rackWeightStats.cargoBoxWeight} kg

@@ -95,7 +95,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose, isOpen = true }
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', fontSize: '14px', color: '#e2e8f0', fontWeight: 700 }}>
-            <span>About</span>
+            <span>Sobre</span>
           </div>
           <button
             type="button"
@@ -169,12 +169,12 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose, isOpen = true }
             </span>
           </div>
 
-          {/* Description */}
+          {/* Descrição */}
           <p style={{ margin: 0, color: '#94a3b8', fontSize: '13px' }}>
-            Design and optimize campervan builds and off-grid solar systems for Fiat Doblò. Interactive 3D layout, millimetric precision, solar yield simulation, electrical balancing, and automated cutting plans.
+            Projete e otimize montagens de campervan e sistemas solares off-grid para a Fiat Doblò. Layout 3D interativo, precisão milimétrica, simulação de geração solar, balanço elétrico e planos de corte automáticos.
           </p>
 
-          {/* Version + dev mode easter egg */}
+          {/* Versão + modo desenvolvedor */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '2px' }}>
             <p
               onClick={handleVersionClick}
@@ -188,7 +188,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose, isOpen = true }
               }}
               title="Clique 5 vezes para modo desenvolvedor"
             >
-              Version 1.0.0
+              Versão 1.0.0
             </p>
             {showDevMessage && (
               <span
@@ -199,17 +199,17 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose, isOpen = true }
                   animation: 'pulse 1.5s infinite',
                 }}
               >
-                Developer Mode Enabled!
+                Modo Desenvolvedor Ativado!
               </span>
             )}
             {devMode && !showDevMessage && (
               <span style={{ fontSize: '10px', color: '#10b981', fontWeight: 600, background: 'rgba(16, 185, 129, 0.12)', padding: '1px 6px', borderRadius: '4px' }}>
-                DEV MODE
+                MODO DEV
               </span>
             )}
           </div>
 
-          {/* Footer */}
+          {/* Rodapé */}
           <div
             style={{
               paddingTop: '12px',
@@ -221,7 +221,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose, isOpen = true }
             }}
           >
             <span style={{ color: '#64748b' }}>
-              Created by <span style={{ fontWeight: 600, color: '#cbd5e1' }}>Welsiton Ferreira</span>
+              Criado por <span style={{ fontWeight: 600, color: '#cbd5e1' }}>Welsiton Ferreira</span>
             </span>
             <a
               href="https://github.com/desenvolvedorindie"
