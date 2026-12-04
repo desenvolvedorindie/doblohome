@@ -27,6 +27,30 @@
   margin: 0;
   padding: 0;
   user-select: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.42);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 body,
@@ -193,45 +217,52 @@ canvas {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 14px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
 }
 
 .sidebar-panel::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
 }
 
 .sidebar-panel::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
 }
 
 .panel-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
 }
 
 .panel-section:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
+  padding-bottom: 12px;
 }
 
 .section-label {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.7px;
   color: var(--primary);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  padding-left: 8px;
+  padding-bottom: 8px;
+  border-left: 3px solid var(--primary);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
 }
 
 /* Mode Selection Pills */
@@ -310,29 +341,28 @@ canvas {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px;
+  padding: 12px;
 }
 
 .right-panel::-webkit-scrollbar,
 .expansion-widget::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
 }
 
 .right-panel::-webkit-scrollbar-track,
 .expansion-widget::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.4);
-  border-radius: 4px;
+  background: transparent;
 }
 
 .right-panel::-webkit-scrollbar-thumb,
 .expansion-widget::-webkit-scrollbar-thumb {
-  background: rgba(56, 189, 248, 0.35);
-  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
 }
 
 .right-panel::-webkit-scrollbar-thumb:hover,
 .expansion-widget::-webkit-scrollbar-thumb:hover {
-  background: rgba(56, 189, 248, 0.6);
+  background: rgba(148, 163, 184, 0.42);
 }
 
 .right-panel .custom-slider,
@@ -2799,25 +2829,24 @@ input[type="range"]::-moz-range-thumb:hover {
   gap: 20px;
   box-sizing: border-box;
   scrollbar-width: thin;
-  scrollbar-color: rgba(56, 189, 248, 0.45) rgba(15, 23, 42, 0.6);
+  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
 }
 
 .weights-view-container::-webkit-scrollbar {
-  width: 8px;
+  width: 6px;
 }
 
 .weights-view-container::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
-  border-radius: 4px;
+  background: transparent;
 }
 
 .weights-view-container::-webkit-scrollbar-thumb {
-  background: rgba(56, 189, 248, 0.45);
-  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 999px;
 }
 
 .weights-view-container::-webkit-scrollbar-thumb:hover {
-  background: rgba(56, 189, 248, 0.75);
+  background: rgba(148, 163, 184, 0.45);
 }
 
 /* ── Tabela de Pesos & Cargas ── */
@@ -3293,7 +3322,9 @@ html.light .expansion-widget {
 }
 
 html.light .panel-section {
-  border-bottom-color: rgba(0, 0, 0, 0.07);
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
 }
 
 /* ── Mode cards ── */
@@ -3523,17 +3554,24 @@ html.light input[type="range"] {
   background: #cbd5e1;
 }
 
-/* ── Scrollbar sidebar panel ── */
-html.light .sidebar-panel::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.2);
+/* ── Scrollbar sutil (global + painéis em tema claro) ── */
+html.light * {
+  scrollbar-color: rgba(15, 23, 42, 0.18) transparent;
+}
+html.light *::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.18);
+}
+html.light *::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.34);
+}
+html.light .sidebar-panel::-webkit-scrollbar-thumb,
+html.light .right-panel::-webkit-scrollbar-thumb,
+html.light .expansion-widget::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.18);
 }
 html.light .right-panel::-webkit-scrollbar-track,
 html.light .expansion-widget::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.05);
-}
-html.light .right-panel::-webkit-scrollbar-thumb,
-html.light .expansion-widget::-webkit-scrollbar-thumb {
-  background: rgba(56, 189, 248, 0.4);
+  background: transparent;
 }
 
 
@@ -3612,6 +3650,8 @@ html.light .panel-spec-grid {
 /* ── Títulos e labels de seção ── */
 html.light .section-label {
   color: #0284c7 !important;
+  border-left-color: #0284c7;
+  border-bottom-color: rgba(15, 23, 42, 0.10);
 }
 html.light .config-group-header {
   color: #475569 !important;

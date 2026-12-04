@@ -17,6 +17,7 @@ import { SceneCameraManager } from './scene/SceneCameraManager';
 import { SceneEnvironment } from './scene/SceneEnvironment';
 import { HumanFigureBuilder } from './HumanFigureBuilder';
 import { AirConditionerSystem } from './AirConditionerSystem';
+import { UnderbodyWaterTankSystem } from './UnderbodyWaterTankSystem';
 import { CabinCargoVisualizer } from './CabinCargoVisualizer';
 import { buildTargetHoverPayload } from './scene/raycaster/RaycasterHoverPayloads';
 
@@ -55,8 +56,10 @@ export class SceneManager {
   savedHumanFigureVisible: boolean = true;
   humanFigure: HumanFigureBuilder;
   airConditionerSystem: AirConditionerSystem;
+  underbodyWaterTankSystem: UnderbodyWaterTankSystem;
   cabinCargoVisualizer: CabinCargoVisualizer;
   airConditionerVisible: boolean = true;
+  underbodyWaterTankVisible: boolean = true;
 
   activeExpansionAnim: number | null = null;
   rewindTimeout: any = null;
@@ -135,6 +138,11 @@ export class SceneManager {
     // Ar Condicionado Split 12V 12000 BTU fixado na porta direita traseira da Doblò
     this.airConditionerSystem = new AirConditionerSystem();
     this.scene.add(this.airConditionerSystem.group);
+
+    // Caixa d'Água no espaço do step sob o assoalho traseiro da Doblò Adventure
+    this.underbodyWaterTankSystem = new UnderbodyWaterTankSystem();
+    this.scene.add(this.underbodyWaterTankSystem.group);
+    this.syncUnderbodyWaterTankVisibility();
 
     // Cargas internas desenhadas em 3D (ex.: Honda Pop 110i no corredor central)
     this.cabinCargoVisualizer = new CabinCargoVisualizer();
@@ -961,6 +969,7 @@ export class SceneManager {
 
     if (this.viewMode === 'bars_lineup') {
       this.airConditionerSystem.group.visible = false;
+      this.underbodyWaterTankSystem.group.visible = false;
       this.buildBarsLineup(this.currentLineupFilter);
     }
   }
@@ -987,6 +996,7 @@ export class SceneManager {
       this.internalBoxesBuilder.group.visible = true;
 
       this.syncAirConditionerVisibility();
+      this.syncUnderbodyWaterTankVisibility();
 
       // Câmera isométrica focada no assoalho traseiro da Doblò
       this.animateCameraTo(
@@ -999,6 +1009,7 @@ export class SceneManager {
       this.vehicle.setVisible(false);
       this.internalBoxesBuilder.group.visible = false;
       this.airConditionerSystem.group.visible = false;
+      this.underbodyWaterTankSystem.group.visible = false;
       this.buildBarsLineup(this.currentLineupFilter);
       this.barsLineupGroup.visible = true;
 
@@ -1014,6 +1025,7 @@ export class SceneManager {
       );
     } else if (mode === 'electrical_planar' || mode === 'hydraulic_planar' || mode === 'weights' || mode === 'technical_drawing') {
       this.airConditionerSystem.group.visible = false;
+      this.underbodyWaterTankSystem.group.visible = false;
       this.barsLineupGroup.visible = false;
       this.solarSystem.group.visible = false;
       this.vehicle.setVisible(false);
@@ -1021,6 +1033,7 @@ export class SceneManager {
     } else {
       // assembled
       this.syncAirConditionerVisibility();
+      this.syncUnderbodyWaterTankVisibility();
       this.barsLineupGroup.visible = false;
       this.solarSystem.group.visible = true;
       this.vehicle.setVisible(currentVehicleVisible);
@@ -1103,6 +1116,39 @@ export class SceneManager {
   setAirConditionerVisible(visible: boolean) {
     this.airConditionerVisible = visible;
     this.syncAirConditionerVisibility();
+  }
+
+  syncUnderbodyWaterTankVisibility() {
+    if (!this.underbodyWaterTankSystem) return;
+    const modeAllows = this.viewMode === 'assembled';
+    const hasContent = Boolean(this.underbodyWaterTankSystem.config.enabled);
+    this.underbodyWaterTankSystem.group.visible =
+      modeAllows && this.underbodyWaterTankVisible && hasContent;
+  }
+
+  setUnderbodyWaterTankConfig(cfg: any) {
+    if (!this.underbodyWaterTankSystem) return;
+    this.underbodyWaterTankSystem.setConfig(cfg);
+    this.syncUnderbodyWaterTankVisibility();
+    if (this.isWireframe) this.applyWireframe();
+  }
+
+  setUnderbodyWaterTankVisible(visible: boolean) {
+    this.underbodyWaterTankVisible = visible;
+    this.syncUnderbodyWaterTankVisibility();
+  }
+
+  focusOnUnderbodyWaterTank() {
+    if (!this.underbodyWaterTankSystem || !this.underbodyWaterTankSystem.config.enabled) return;
+    this.underbodyWaterTankSystem.group.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(this.underbodyWaterTankSystem.group);
+    if (box.isEmpty()) return;
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    // Câmera baixa na diagonal traseira para visualizar claramente o vão do step sob o assoalho
+    const camPos = new THREE.Vector3(center.x + 1.15, Math.max(0.28, center.y + 0.06), center.z - 1.55);
+    SceneCameraManager.restoreFreeOrbitControls(this.camera, this.controls);
+    this.animateCameraTo(camPos, center);
   }
 
   setVehicleOpacity(opacity: number) {

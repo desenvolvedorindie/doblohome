@@ -12,6 +12,7 @@ import {
 import { extractAwningHardwareStats } from './awningHardwareUtils';
 import { extractPvcCutStats } from './pvcUtils';
 import type { InstalledWeightItem } from './weightCalculator';
+import { MIN_RACK_WIDTH_M } from '../three/solar/SolarDefaults';
 
 const VAN_ROOF_BASE_Y = 1.92; // Altura base das longarinas do teto da Fiat Doblò em metros
 const PROFILE_40 = 0.04;
@@ -219,24 +220,24 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
   const waterDiamMm = Math.max(80, Math.min(350, Math.round(waterTank?.diameterMm || 200)));
   const pipeRadiusM = waterDiamMm / 2000;
 
-  let subW = 1.40;
+  let subW = MIN_RACK_WIDTH_M;
   let subL = 1.80;
   if (cargoBox?.enabled) {
     if (waterTank?.enabled) {
-      subW = Math.max(1.40, +(boxW + 4 * pipeRadiusM + 2 * PROFILE_40 + 0.030).toFixed(3));
+      subW = Math.max(MIN_RACK_WIDTH_M, +(boxW + 4 * pipeRadiusM + 2 * PROFILE_40 + 0.030).toFixed(3));
       subL = Math.max(1.80, +(boxL * 1.025 + 2 * pipeRadiusM + 2 * PROFILE_40 + 0.035).toFixed(3));
     } else {
-      subW = Math.max(1.40, +(boxW + 2 * PROFILE_40 + 0.06).toFixed(3));
+      subW = Math.max(MIN_RACK_WIDTH_M, +(boxW + 2 * PROFILE_40 + 0.06).toFixed(3));
       subL = Math.max(1.80, +(boxL * 1.025 + 2 * PROFILE_40 + 0.035).toFixed(3));
     }
   }
 
   const neededRackW = isSingleFixedLevel
-    ? +(Math.max(1.40, maxTrayW)).toFixed(3)
-    : (maxTrayW > 1.30 ? +(maxTrayW + 0.06).toFixed(3) : 1.40);
+    ? +(Math.max(MIN_RACK_WIDTH_M, maxTrayW)).toFixed(3)
+    : +(Math.max(MIN_RACK_WIDTH_M, maxTrayW + 0.06)).toFixed(3);
   const rackW = cargoBox?.enabled
-    ? Math.max(subW, isSingleFixedLevel ? maxTrayW : 0)
-    : Math.max(1.40, neededRackW);
+    ? Math.max(subW, neededRackW)
+    : neededRackW;
   const minRackL = Math.max(1.80, maxTrayL);
   const rackL = cargoBox?.enabled ? Math.max(subL, minRackL) : minRackL;
 
@@ -253,8 +254,9 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
   const outerLongX = rackW / 2 - PROFILE_40 / 2;
   const edgeFrameX = dimsL1.panelsNetW / 2 + 0.001 + PROFILE_40 / 2;
   const gapToOuterBar = outerLongX - edgeFrameX;
+  const hasEdgeBars = gapToOuterBar >= PROFILE_40 + 0.005 ? 2 : 0;
   const internalLongarinasCount = isSingleFixedLevel
-    ? (dimsL1.cols <= 1 ? 2 : 1 + (gapToOuterBar >= PROFILE_40 + 0.005 ? 2 : 0))
+    ? (dimsL1.cols <= 1 ? hasEdgeBars : 1 + hasEdgeBars)
     : 0;
   const internalLongarinas40M =
     internalLongarinasCount * Math.max(0.2, rackL - 2 * PROFILE_40);

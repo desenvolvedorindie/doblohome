@@ -3,6 +3,7 @@ import { MaterialLibrary } from './Materials';
 import { AluminumExtrusionFactory } from './AluminumExtrusion';
 import { MetalonTubeFactory } from './MetalonTube';
 import { StructureMaterial, AluminumColor, SteelProfileUnit, getSteelProfileSpec } from '../types';
+import { MIN_RACK_WIDTH_M } from './solar/SolarDefaults';
 
 /**
  * Construtor dos Pilares de Sustentação Vertical e Berço Estrutural do Nível 2
@@ -49,7 +50,7 @@ export class SpacerPostsBuilder {
     const postSize = 0.030; // 30 mm T-Slot
 
     // Longarinas externas do rack base (centros em ±(rackWidth / 2 - 0.04 / 2))
-    const rackWidth = rackWidthInput ?? 1.40;
+    const rackWidth = rackWidthInput ?? MIN_RACK_WIDTH_M;
     const rackOuterX = rackWidth / 2 - 0.04 / 2;
 
     // Longarinas laterais de apoio sob a bandeja L2

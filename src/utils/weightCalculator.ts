@@ -6,6 +6,7 @@ import {
   CargoBoxConfig,
   CargoBoxPreset,
   WaterTankConfig,
+  UnderbodyWaterTankConfig,
   AwningConfig,
   AirConditionerConfig,
   BatteryPreset,
@@ -27,6 +28,7 @@ import {
 } from '../types';
 import { calculateFurnitureWeightItems } from './furnitureWeightCalculator';
 import { calculateRackWeightItems } from './rackWeightCalculator';
+import { calculateUnderbodyWaterTankStats } from './underbodyWaterTankUtils';
 import { calculateInstalledItemsAndOccupants } from './installedItemsWeightCalculator';
 import { extractAirConditionerCutStats } from './airConditionerCuttingUtils';
 
@@ -174,6 +176,7 @@ export interface WeightCalculatorParams {
   cargoBox: CargoBoxConfig;
   activeCargoBoxPreset?: CargoBoxPreset | null;
   waterTank: WaterTankConfig;
+  underbodyWaterTank?: UnderbodyWaterTankConfig;
   awning: AwningConfig;
   airConditioner?: AirConditionerConfig;
   internalGrid: InternalGridConfig;
@@ -217,6 +220,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     cargoBox,
     activeCargoBoxPreset,
     waterTank,
+    underbodyWaterTank,
     awning,
     airConditioner,
     internalGrid,
@@ -412,6 +416,45 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     });
   }
 
+  // Caixa d'Água no Espaço do Step (Sob o Assoalho Traseiro da Doblò Adventure)
+  let underbodyWaterLiters = 0;
+  if (underbodyWaterTank?.enabled) {
+    const ubStats = calculateUnderbodyWaterTankStats(underbodyWaterTank);
+    underbodyWaterLiters = ubStats.usableLiters;
+    const activeUbWaterKg = isWaterFull ? ubStats.usableLiters : 0;
+
+    items.push({
+      id: 'underbody_water_tank_shell',
+      name: `Caixa d'Água do Step — Reservatório (${ubStats.materialLabel})`,
+      specification: `${ubStats.widthMm}×${ubStats.lengthMm}×${ubStats.heightMm} mm · ${ubStats.usableLiters}L úteis + 2× cintas aço inox`,
+      category: 'water',
+      categoryLabel: 'Água & Hidráulica',
+      location: 'Sob o Assoalho Traseiro (Espaço do Step)',
+      quantity: 1,
+      unitWeightKg: ubStats.dryWeightKg,
+      totalWeightKg: ubStats.dryWeightKg,
+      icon: '🛢️',
+      notes: `Montagem sob o chassi (vão livre ${ubStats.groundClearanceMm} mm) — ajuda a baixar o Centro de Gravidade`,
+      coords: { x: 0, y: +ubStats.centerYM.toFixed(3), z: +ubStats.centerZM.toFixed(3) }
+    });
+
+    items.push({
+      id: 'underbody_water_liquid',
+      name: 'Água Potável na Caixa do Step',
+      specification: `${ubStats.usableLiters} Litros (${isWaterFull ? 'Tanque Cheio' : 'Tanque Vazio'})`,
+      category: 'water',
+      categoryLabel: 'Água & Hidráulica',
+      location: 'Interno no Reservatório do Step',
+      quantity: 1,
+      unitWeightKg: activeUbWaterKg,
+      totalWeightKg: activeUbWaterKg,
+      isOptionalOrVariable: true,
+      icon: '💧',
+      notes: isWaterFull ? 'Peso da água cheia sob o assoalho traseiro' : 'Sem água (transporte seco)',
+      coords: { x: 0, y: +ubStats.centerYM.toFixed(3), z: +ubStats.centerZM.toFixed(3) }
+    });
+  }
+
   // ==========================================
   // TOTAIS E BALANÇO DE CARGA
   // ==========================================
@@ -442,6 +485,8 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     // Cálculo Seco vs Cheio
     if (item.id === 'water_liquid') {
       totalFullKg += waterLiters;
+    } else if (item.id === 'underbody_water_liquid') {
+      totalFullKg += underbodyWaterLiters;
     } else if (item.id.startsWith('porta_potti')) {
       // Somado abaixo a partir dos totais consolidados seco/cheio de todos os Porta Pottis instalados
     } else {

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { extractPvcCutStats } from '../../utils/pvcUtils';
+import { SidebarUnderbodyWaterTankBlock } from './SidebarUnderbodyWaterTankBlock';
 
 export const SidebarWaterTankSection: React.FC = () => {
   const {
@@ -65,6 +66,7 @@ export const SidebarWaterTankSection: React.FC = () => {
     : (currentSide === 'left' ? -maxOffsetMm : currentSide === 'right' ? maxOffsetMm : 0);
 
   return (
+    <>
       <div className="panel-section">
         <div className="section-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span>💧 CAIXA D'ÁGUA EM U (2× Joelhos 90° · Ø{pipeDiameterMm}mm)</span>
@@ -653,5 +655,7 @@ export const SidebarWaterTankSection: React.FC = () => {
         )}
       </div>
 
+      <SidebarUnderbodyWaterTankBlock />
+    </>
   );
 };

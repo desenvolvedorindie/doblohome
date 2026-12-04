@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { SolarTrayBuilder } from '../../three/SolarTrayBuilder';
 import { calculateRackWeightItems } from '../../utils/rackWeightCalculator';
+import { MIN_RACK_WIDTH_MM } from '../../three/solar/SolarDefaults';
 
 export function useRackWeightAndHeight() {
   const {
@@ -217,6 +218,9 @@ export function useRackWeightAndHeight() {
   // --- ESTIMATIVA DE LARGURA DO RACK & PLACAS vs LIMITE DA CARROCERIA (FIAT DOBLÒ) ---
   const rackWidthStats = useMemo(() => {
     const pSpecs = activePanelPreset ?? { width: 0.59, length: 0.875, thickness: 0.003 };
+    const l1Dir = (level1 as any)?.slideDirection ?? level1?.direction;
+    const isL1Fixed = !l1Dir || l1Dir === 'fixed';
+    const isSingleFixedLevel = (stackLevels === 1 && isL1Fixed);
     const dimsL1 = SolarTrayBuilder.calculateTrayDimensions(level1.panels, level1.orientation, pSpecs);
     const dimsL2 = stackLevels === 2
       ? SolarTrayBuilder.calculateTrayDimensions(level2.panels, level2.orientation, pSpecs)
@@ -226,9 +230,26 @@ export function useRackWeightAndHeight() {
     const trayWidthL2Mm = stackLevels === 2 ? Math.round(dimsL2.trayWidth * 1000) : 0;
     const maxSolarWidthMm = Math.max(trayWidthL1Mm, trayWidthL2Mm);
 
-    // Folga lateral para gavetas e trilhos de correr (24mm de cada lado + folga interna)
-    const neededRackWidthMm = maxSolarWidthMm > 1300 ? maxSolarWidthMm + 60 : 1400;
-    const rackWidthMm = cargoBox.enabled && cargoBox.width ? cargoBox.width : Math.max(1400, neededRackWidthMm);
+    // Folga lateral para gavetas e trilhos de correr (30mm de cada lado = 60mm) quando não é 1 nível fixo
+    const neededRackWidthMm = isSingleFixedLevel
+      ? Math.max(MIN_RACK_WIDTH_MM, maxSolarWidthMm)
+      : Math.max(MIN_RACK_WIDTH_MM, maxSolarWidthMm + 60);
+
+    // Largura do subchassi (baú de teto + caixa d'água opcional em U)
+    let subchassisWidthMm = MIN_RACK_WIDTH_MM;
+    if (cargoBox.enabled) {
+      const boxWMm = cargoBox.width || activeCargoBoxPreset?.width || 1000;
+      if (waterTank.enabled) {
+        const waterDiamMm = Math.max(80, Math.min(350, Math.round(waterTank.diameterMm || 200)));
+        subchassisWidthMm = Math.max(MIN_RACK_WIDTH_MM, boxWMm + 2 * waterDiamMm + 80 + 30);
+      } else {
+        subchassisWidthMm = Math.max(MIN_RACK_WIDTH_MM, boxWMm + 80 + 60);
+      }
+    }
+
+    const rackWidthMm = cargoBox.enabled
+      ? Math.max(subchassisWidthMm, neededRackWidthMm)
+      : neededRackWidthMm;
 
     const effectiveWidthMm = Math.max(maxSolarWidthMm, rackWidthMm);
     const effectiveWidthM = +(effectiveWidthMm / 1000).toFixed(3);
@@ -271,12 +292,17 @@ export function useRackWeightAndHeight() {
   }, [
     level1.panels,
     level1.orientation,
+    level1.direction,
+    (level1 as any)?.slideDirection,
     level2.panels,
     level2.orientation,
     stackLevels,
     activePanelPreset,
     cargoBox.enabled,
-    cargoBox.width
+    cargoBox.width,
+    activeCargoBoxPreset?.width,
+    waterTank.enabled,
+    waterTank.diameterMm
   ]);
 
   return {

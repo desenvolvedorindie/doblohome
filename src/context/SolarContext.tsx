@@ -133,6 +133,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setCargoBoxState: cargoAndEquipMgr.setCargoBoxState,
     setCabinCargoItemsState: cargoAndEquipMgr.setCabinCargoItemsState,
     setWaterTankState: cargoAndEquipMgr.setWaterTankState,
+    setUnderbodyWaterTankState: cargoAndEquipMgr.setUnderbodyWaterTankState,
     setAwningState: cargoAndEquipMgr.setAwningState,
     setAirConditionerState: cargoAndEquipMgr.setAirConditionerState,
     setB2BCharger: cargoAndEquipMgr.setB2BCharger,
@@ -156,6 +157,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setIsPanelsVisibleState: viewMgr.setIsPanelsVisibleState,
     setIsCargoBoxVisibleState: viewMgr.setIsCargoBoxVisibleState,
     setIsWaterTankVisibleState: viewMgr.setIsWaterTankVisibleState,
+    setIsUnderbodyWaterTankVisibleState: viewMgr.setIsUnderbodyWaterTankVisibleState,
     setIsBaseRackVisibleState: viewMgr.setIsBaseRackVisibleState,
     setIsTraysVisibleState: viewMgr.setIsTraysVisibleState,
     setIsRailsVisibleState: viewMgr.setIsRailsVisibleState,
@@ -217,6 +219,9 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     sceneManager.solarSystem.setAwningConfig(cargoAndEquipMgr.awning);
     if (sceneManager.setAirConditionerConfig) {
       sceneManager.setAirConditionerConfig(cargoAndEquipMgr.airConditioner);
+    }
+    if (sceneManager.setUnderbodyWaterTankConfig) {
+      sceneManager.setUnderbodyWaterTankConfig(cargoAndEquipMgr.underbodyWaterTank);
     }
     if (presetsMgr.activePanelPreset) {
       sceneManager.solarSystem.setPanelSpecs({
@@ -295,6 +300,9 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
     if (sceneManager.solarSystem?.setWaterTankVisible) {
       sceneManager.solarSystem.setWaterTankVisible(viewMgr.isWaterTankVisible);
+    }
+    if (sceneManager.setUnderbodyWaterTankVisible) {
+      sceneManager.setUnderbodyWaterTankVisible(viewMgr.isUnderbodyWaterTankVisible);
     }
     if (sceneManager.solarSystem?.setBaseRackVisible) {
       sceneManager.solarSystem.setBaseRackVisible(viewMgr.isBaseRackVisible);
@@ -480,6 +488,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       cargoBox: overrides?.cargoBox ?? cargoAndEquipMgr.cargoBox,
       cabinCargoItems: overrides?.cabinCargoItems ?? cargoAndEquipMgr.cabinCargoItems,
       waterTank: overrides?.waterTank ?? cargoAndEquipMgr.waterTank,
+      underbodyWaterTank: overrides?.underbodyWaterTank ?? cargoAndEquipMgr.underbodyWaterTank,
       awning: overrides?.awning ?? cargoAndEquipMgr.awning,
       airConditioner: overrides?.airConditioner ?? cargoAndEquipMgr.airConditioner,
       offsetZ: overrides?.offsetZ ?? structureMgr.offsetZ,
@@ -498,6 +507,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       isPanelsVisible: overrides?.isPanelsVisible ?? viewMgr.isPanelsVisible,
       isCargoBoxVisible: overrides?.isCargoBoxVisible ?? viewMgr.isCargoBoxVisible,
       isWaterTankVisible: overrides?.isWaterTankVisible ?? viewMgr.isWaterTankVisible,
+      isUnderbodyWaterTankVisible: overrides?.isUnderbodyWaterTankVisible ?? viewMgr.isUnderbodyWaterTankVisible,
       isBaseRackVisible: overrides?.isBaseRackVisible ?? viewMgr.isBaseRackVisible,
       isTraysVisible: overrides?.isTraysVisible ?? viewMgr.isTraysVisible,
       isRailsVisible: overrides?.isRailsVisible ?? viewMgr.isRailsVisible,
@@ -543,6 +553,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         expansionProgress: structureMgr.expansionProgress,
         cargoBox: cargoAndEquipMgr.cargoBox,
         waterTank: cargoAndEquipMgr.waterTank,
+        underbodyWaterTank: cargoAndEquipMgr.underbodyWaterTank,
         awning: cargoAndEquipMgr.awning,
         airConditioner: cargoAndEquipMgr.airConditioner,
         b2bCharger: cargoAndEquipMgr.b2bCharger,
@@ -746,6 +757,9 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         setWaterTankLateralTeePosition: cargoAndEquipMgr.setWaterTankLateralTeePosition,
         setWaterTankLateralTeeOffset: cargoAndEquipMgr.setWaterTankLateralTeeOffset,
         setWaterTankOutletFaucetSide: cargoAndEquipMgr.setWaterTankOutletFaucetSide,
+        setUnderbodyWaterTank: cargoAndEquipMgr.setUnderbodyWaterTank,
+        setUnderbodyWaterTankEnabled: cargoAndEquipMgr.setUnderbodyWaterTankEnabled,
+        focusOnUnderbodyWaterTank: cargoAndEquipMgr.focusOnUnderbodyWaterTank,
         setAwning: cargoAndEquipMgr.setAwning,
         toggleAwningOpen: cargoAndEquipMgr.toggleAwningOpen,
         setAirConditioner: cargoAndEquipMgr.setAirConditioner,
@@ -773,6 +787,9 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         isWaterTankVisible: viewMgr.isWaterTankVisible,
         toggleWaterTankVisibility: viewMgr.toggleWaterTankVisibility,
         setWaterTankVisible: viewMgr.setWaterTankVisible,
+        isUnderbodyWaterTankVisible: viewMgr.isUnderbodyWaterTankVisible,
+        toggleUnderbodyWaterTankVisibility: viewMgr.toggleUnderbodyWaterTankVisibility,
+        setUnderbodyWaterTankVisible: viewMgr.setUnderbodyWaterTankVisible,
         isBaseRackVisible: viewMgr.isBaseRackVisible,
         toggleBaseRackVisibility: viewMgr.toggleBaseRackVisibility,
         setBaseRackVisible: viewMgr.setBaseRackVisible,

@@ -394,9 +394,81 @@ export function templateToNodeData(
     switchAmps: tpl.switchAmps,
     isManualSwitchAmps: tpl.isManualSwitchAmps,
     connectorType: tpl.connectorType,
+    solarOutputMode: tpl.solarOutputMode,
     ports: tpl.ports.map((p) => ({ ...p })),
     ...extra
   };
+}
+
+/**
+ * Recalcula tensão, potência e corrente individuais de cada saída do nó de placas solares
+ * com base nos totais do arranjo e no modo de saída (individual vs combinado).
+ */
+export function recomputeSolarPanelPorts(data: ElectricalNodeData): ElectricalPort[] {
+  const ports = data.ports || [];
+  if (ports.length === 0) return ports;
+
+  const posCount = ports.filter((p) => p.polarity === 'pos').length;
+  const negCount = ports.filter((p) => p.polarity === 'neg').length;
+  const mode = data.solarOutputMode || (ports.length > 2 ? 'individual' : 'combined');
+  const isSeries = data.solarPanelWiring === 'series';
+
+  if (mode === 'individual' && (posCount > 1 || negCount > 1)) {
+    return ports.map((p) => {
+      const splitCount = p.polarity === 'neg' ? negCount : posCount;
+      if (splitCount <= 1) return p;
+
+      const unitV = +(
+        isSeries && data.voltage > 0
+          ? data.voltage / splitCount
+          : data.voltage > 0
+            ? data.voltage
+            : p.voltage || 18
+      ).toFixed(1);
+      const perWatts = data.watts > 0 ? Math.round(data.watts / splitCount) : p.watts;
+      const perAmps = isSeries
+        ? data.amps > 0
+          ? +data.amps.toFixed(1)
+          : perWatts && unitV > 0
+            ? +(perWatts / unitV).toFixed(1)
+            : p.amps
+        : data.amps > 0
+          ? +(data.amps / splitCount).toFixed(1)
+          : perWatts && unitV > 0
+            ? +(perWatts / unitV).toFixed(1)
+            : p.amps;
+      const maxAmps =
+        p.maxAmps && p.maxAmps > 0
+          ? p.maxAmps
+          : perAmps
+            ? Math.max(15, Math.ceil(perAmps * 1.35))
+            : undefined;
+
+      return {
+        ...p,
+        voltage: unitV,
+        watts: perWatts,
+        amps: perAmps,
+        maxAmps
+      };
+    });
+  }
+
+  const combinedV = +Math.max(1, data.voltage || 18).toFixed(1);
+  const combinedWatts = data.watts > 0 ? Math.round(data.watts) : undefined;
+  const combinedAmps =
+    data.amps > 0
+      ? +data.amps.toFixed(1)
+      : combinedWatts && combinedV > 0
+        ? +(combinedWatts / combinedV).toFixed(1)
+        : undefined;
+
+  return ports.map((p) => ({
+    ...p,
+    voltage: combinedV,
+    watts: combinedWatts,
+    amps: combinedAmps
+  }));
 }
 
 export function buildCustomTemplate(params: {

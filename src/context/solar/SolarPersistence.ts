@@ -66,6 +66,7 @@ export interface RestoreHandlers {
   setCargoBoxState: (val: any) => void;
   setCabinCargoItemsState?: (val: any) => void;
   setWaterTankState: (val: any) => void;
+  setUnderbodyWaterTankState?: (val: any) => void;
   setAwningState: (val: any) => void;
   setAirConditionerState?: (val: any) => void;
   setB2BCharger: (updater: (prev: any) => any) => void;
@@ -89,6 +90,7 @@ export interface RestoreHandlers {
   setIsPanelsVisibleState?: (val: boolean) => void;
   setIsCargoBoxVisibleState?: (val: boolean) => void;
   setIsWaterTankVisibleState?: (val: boolean) => void;
+  setIsUnderbodyWaterTankVisibleState?: (val: boolean) => void;
   setIsBaseRackVisibleState?: (val: boolean) => void;
   setIsTraysVisibleState?: (val: boolean) => void;
   setIsRailsVisibleState?: (val: boolean) => void;
@@ -238,6 +240,12 @@ export class SolarPersistence {
           handlers.sceneManager.setAirConditionerConfig(cfg.airConditioner);
         }
       }
+      if (cfg.underbodyWaterTank && handlers.setUnderbodyWaterTankState) {
+        handlers.setUnderbodyWaterTankState(cfg.underbodyWaterTank);
+        if (handlers.sceneManager?.setUnderbodyWaterTankConfig) {
+          handlers.sceneManager.setUnderbodyWaterTankConfig(cfg.underbodyWaterTank);
+        }
+      }
       if (cfg.b2bEngineHours !== undefined) {
         handlers.setB2BCharger((prev: any) => ({ ...prev, engineHoursPerDay: cfg.b2bEngineHours! }));
       }
@@ -361,6 +369,12 @@ export class SolarPersistence {
         handlers.setIsWaterTankVisibleState(cfg.isWaterTankVisible);
         if (handlers.sceneManager?.solarSystem?.setWaterTankVisible) {
           handlers.sceneManager.solarSystem.setWaterTankVisible(cfg.isWaterTankVisible);
+        }
+      }
+      if (cfg.isUnderbodyWaterTankVisible !== undefined && handlers.setIsUnderbodyWaterTankVisibleState) {
+        handlers.setIsUnderbodyWaterTankVisibleState(cfg.isUnderbodyWaterTankVisible);
+        if (handlers.sceneManager?.setUnderbodyWaterTankVisible) {
+          handlers.sceneManager.setUnderbodyWaterTankVisible(cfg.isUnderbodyWaterTankVisible);
         }
       }
       if (cfg.isBaseRackVisible !== undefined && handlers.setIsBaseRackVisibleState) {
@@ -623,6 +637,12 @@ export class SolarPersistence {
             handlers.sceneManager.setAirConditionerConfig(cfg.airConditioner);
           }
         }
+        if (cfg.underbodyWaterTank && handlers.setUnderbodyWaterTankState) {
+          handlers.setUnderbodyWaterTankState(cfg.underbodyWaterTank);
+          if (handlers.sceneManager?.setUnderbodyWaterTankConfig) {
+            handlers.sceneManager.setUnderbodyWaterTankConfig(cfg.underbodyWaterTank);
+          }
+        }
         if (cfg.b2bEngineHours !== undefined) {
           handlers.setB2BCharger((prev: any) => ({ ...prev, engineHoursPerDay: cfg!.b2bEngineHours! }));
         }
@@ -690,6 +710,12 @@ export class SolarPersistence {
           handlers.setIsWaterTankVisibleState(cfg.isWaterTankVisible);
           if (handlers.sceneManager?.solarSystem?.setWaterTankVisible) {
             handlers.sceneManager.solarSystem.setWaterTankVisible(cfg.isWaterTankVisible);
+          }
+        }
+        if (cfg.isUnderbodyWaterTankVisible !== undefined && handlers.setIsUnderbodyWaterTankVisibleState) {
+          handlers.setIsUnderbodyWaterTankVisibleState(cfg.isUnderbodyWaterTankVisible);
+          if (handlers.sceneManager?.setUnderbodyWaterTankVisible) {
+            handlers.sceneManager.setUnderbodyWaterTankVisible(cfg.isUnderbodyWaterTankVisible);
           }
         }
         if (cfg.isBaseRackVisible !== undefined && handlers.setIsBaseRackVisibleState) {

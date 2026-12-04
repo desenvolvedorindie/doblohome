@@ -127,6 +127,9 @@ export function resolveSceneHoverTarget(
     if (sceneManager.airConditionerSystem?.group) {
       activeRoots.push(sceneManager.airConditionerSystem.group);
     }
+    if (sceneManager.underbodyWaterTankSystem?.group) {
+      activeRoots.push(sceneManager.underbodyWaterTankSystem.group);
+    }
     if (sceneManager.cabinCargoVisualizer?.group) {
       activeRoots.push(sceneManager.cabinCargoVisualizer.group);
     }
@@ -289,6 +292,11 @@ export function resolveSceneHoverTarget(
 
       if (obj.userData && (obj.userData.isCargoBox || obj.userData.isCargoBoxVolume)) {
         target = obj.userData?.cargoBoxRoot || obj;
+        break;
+      }
+
+      if (obj.userData && obj.userData.isUnderbodyWaterTank) {
+        target = obj.userData?.underbodyTankRoot || obj;
         break;
       }
 

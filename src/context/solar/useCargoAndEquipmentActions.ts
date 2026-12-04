@@ -5,6 +5,7 @@ import {
   CargoItemCategory,
   CabinCargoItem,
   WaterTankConfig,
+  UnderbodyWaterTankConfig,
   AwningConfig,
   AirConditionerConfig,
   DEFAULT_AIR_CONDITIONER_CONFIG,
@@ -15,6 +16,8 @@ import {
 } from '../../types';
 import { getSavedConfigSync } from './SolarPersistence';
 import { loadCargoItemCategories, saveCargoItemCategories } from '../../data/cargoItemCategories';
+import { DEFAULT_UNDERBODY_WATER_TANK_CONFIG } from '../../three/solar/SolarDefaults';
+import { calculateUnderbodyWaterTankStats } from '../../utils/underbodyWaterTankUtils';
 
 export function useCargoAndEquipmentActions(
   sceneManager: any,
@@ -94,6 +97,16 @@ export function useCargoAndEquipmentActions(
   });
   const waterTankRef = useRef<WaterTankConfig>(waterTank);
   waterTankRef.current = waterTank;
+
+  // Caixa d'Água no Espaço do Step (Sob o Assoalho Traseiro da Doblò Adventure)
+  const [underbodyWaterTank, setUnderbodyWaterTankState] = useState<UnderbodyWaterTankConfig>(() => {
+    if (initialCfg?.underbodyWaterTank) {
+      return { ...DEFAULT_UNDERBODY_WATER_TANK_CONFIG, ...initialCfg.underbodyWaterTank };
+    }
+    return { ...DEFAULT_UNDERBODY_WATER_TANK_CONFIG };
+  });
+  const underbodyWaterTankRef = useRef<UnderbodyWaterTankConfig>(underbodyWaterTank);
+  underbodyWaterTankRef.current = underbodyWaterTank;
 
   // Toldo Retrátil Overland
   const [awning, setAwningState] = useState<AwningConfig>(() => {
@@ -567,6 +580,46 @@ export function useCargoAndEquipmentActions(
     flashToast(`🚰 Torneira de saída d'água ${labels[side] || side}`);
   };
 
+  // Caixa d'Água do Step (Sob o Assoalho Traseiro)
+  const setUnderbodyWaterTank = (updates: Partial<UnderbodyWaterTankConfig>) => {
+    const merged: UnderbodyWaterTankConfig = {
+      ...underbodyWaterTankRef.current,
+      ...updates,
+    };
+    const stats = calculateUnderbodyWaterTankStats(merged);
+    const next: UnderbodyWaterTankConfig = {
+      ...merged,
+      widthMm: stats.widthMm,
+      lengthMm: stats.lengthMm,
+      heightMm: stats.heightMm,
+      offsetZMm: stats.offsetZMm,
+      capacityLiters: Math.round(stats.usableLiters),
+      material: stats.material,
+    };
+    underbodyWaterTankRef.current = next;
+    setUnderbodyWaterTankState(next);
+    if (sceneManager?.setUnderbodyWaterTankConfig) {
+      sceneManager.setUnderbodyWaterTankConfig(next);
+    }
+    saveConfig({ underbodyWaterTank: next });
+  };
+
+  const setUnderbodyWaterTankEnabled = (enabled: boolean) => {
+    setUnderbodyWaterTank({ enabled });
+    const stats = calculateUnderbodyWaterTankStats(underbodyWaterTankRef.current);
+    flashToast(
+      enabled
+        ? `💧 Caixa d'água do step ativada (${stats.usableLiters} L · ${stats.widthMm}×${stats.lengthMm}×${stats.heightMm}mm)`
+        : `🚫 Caixa d'água do step desativada`
+    );
+  };
+
+  const focusOnUnderbodyWaterTank = () => {
+    if (sceneManager?.focusOnUnderbodyWaterTank) {
+      sceneManager.focusOnUnderbodyWaterTank();
+    }
+  };
+
   // Toldo
   const setAwning = (updates: Partial<AwningConfig>) => {
     let next: AwningConfig = { ...awning, ...updates };
@@ -771,6 +824,11 @@ export function useCargoAndEquipmentActions(
     setWaterTankLateralTeePosition,
     setWaterTankLateralTeeOffset,
     setWaterTankOutletFaucetSide,
+    underbodyWaterTank,
+    setUnderbodyWaterTankState,
+    setUnderbodyWaterTank,
+    setUnderbodyWaterTankEnabled,
+    focusOnUnderbodyWaterTank,
     awning,
     setAwningState,
     setAwning,

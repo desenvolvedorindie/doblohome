@@ -24,8 +24,10 @@ import {
 import {
   buildApplianceTemplate,
   buildSystemFixedTemplates,
+  recomputeSolarPanelPorts,
   templateToNodeData
 } from '../src/utils/electricalCatalog';
+import { normalizeSolarPanelNode } from '../src/components/electrical/planar/planarNodeNormalizers';
 import { DEFAULT_SOLAR_PANEL_PRESETS } from '../src/data/solarPanelPresets';
 
 describe('Planejador Elétrico Planar (2D)', () => {
@@ -967,6 +969,8 @@ describe('Planejador Elétrico Planar (2D)', () => {
     expect(updatedEdges.find((e) => e.id === 'e_brk_mppt_neg')?.data?.voltage).toBe(20.1);
 
     // Todas as 5 placas (5 * 7.5A = 37.5A) somadas tanto no + quanto no -
+    expect(updatedEdges.find((e) => e.id === 'ep1')?.data?.currentAmps).toBe(7.5);
+    expect(updatedEdges.find((e) => e.id === 'en1')?.data?.currentAmps).toBe(7.5);
     expect(updatedEdges.find((e) => e.id === 'e_mc4_brk_pos')?.data?.currentAmps).toBe(37.5);
     expect(updatedEdges.find((e) => e.id === 'e_mc4_brk_neg')?.data?.currentAmps).toBe(37.5);
     expect(updatedEdges.find((e) => e.id === 'e_brk_mppt_pos')?.data?.currentAmps).toBe(37.5);
@@ -979,5 +983,169 @@ describe('Planejador Elétrico Planar (2D)', () => {
     expect(syncedBrk.data.voltage).toBe(20.1);
     expect(syncedBrk.data.measuredAmps).toBe(37.5);
     expect(syncedBrk.data.breakerAmps).toBe(50);
+  });
+
+  it('calcula corrente e potência individuais (~7.5A / 150W) em cada saída de Placas Solares (3x) mesmo sem amps/watts nos pinos ou com valor total legado', () => {
+    const solarborn150 = DEFAULT_SOLAR_PANEL_PRESETS.find((p) => p.id === 'solarborn-150w-slb72m9')!;
+    const sysTemplates = buildSystemFixedTemplates(
+      {
+        nominalPowerW: 450,
+        effectiveWatts: 450,
+        dailyKWh: 2.34,
+        panelCount: 3,
+        efficiencyPercent: 100,
+        systemVoltage: 24,
+        mpptCurrentAmps: 33.1,
+        voc: '47.80',
+        vmp: '40.2',
+        level1Panels: 3,
+        level2Panels: 0,
+        stackLevels: 1
+      },
+      {
+        enabled: true,
+        isEngineRunning: false,
+        engineHoursPerDay: 1,
+        chargingAmps: 30,
+        voltageIn: 14.2,
+        voltageOut: 14.4,
+        watts: 390,
+        bluetoothConnected: false
+      },
+      {
+        enabled: true,
+        isConnectedAC: false,
+        modelRating: 120,
+        chargingAmps: 120,
+        voltageOut: 14.4,
+        watts: 1728,
+        acVoltage: 220,
+        smartConnectActive: true
+      },
+      undefined,
+      undefined,
+      undefined,
+      solarborn150
+    );
+
+    const solarTpl = sysTemplates.find((t) => t.catalogId === 'sys_solar_panels')!;
+    const solarNodeData = templateToNodeData(solarTpl);
+    expect(solarNodeData.solarOutputMode).toBe('individual');
+    expect(solarNodeData.watts).toBe(450);
+    expect(solarNodeData.amps).toBe(22.4);
+
+    // Simula nó legado/corrompido sem amps/watts nos pinos ou com o total (22.4A / 450W) repetido em cada saída
+    const corruptedSolarNode: Node<ElectricalNodeData> = {
+      id: 'n_solar_legacy',
+      type: 'schematic',
+      position: { x: 0, y: 0 },
+      data: {
+        ...solarNodeData,
+        solarOutputMode: undefined,
+        ports: solarNodeData.ports.map((p, idx) =>
+          idx % 2 === 0
+            ? { ...p, watts: undefined, amps: undefined }
+            : { ...p, watts: 450, amps: 22.4 }
+        )
+      }
+    };
+
+    const mc4Tpl = INFRASTRUCTURE_CATALOG.find((t) => t.catalogId === 'mc4_splitter')!;
+    const mc4PosNode: Node<ElectricalNodeData> = {
+      id: 'n_mc4_pos',
+      type: 'schematic',
+      position: { x: 0, y: 120 },
+      data: templateToNodeData(mc4Tpl)
+    };
+    const mc4NegNode: Node<ElectricalNodeData> = {
+      id: 'n_mc4_neg',
+      type: 'schematic',
+      position: { x: 200, y: 120 },
+      data: templateToNodeData(mc4Tpl, {
+        ports: mc4Tpl.ports.map((p) => ({ ...p, polarity: 'neg' as const }))
+      })
+    };
+    const mpptNode: Node<ElectricalNodeData> = {
+      id: 'n_mppt',
+      type: 'schematic',
+      position: { x: 100, y: 240 },
+      data: templateToNodeData(sysTemplates.find((t) => t.catalogId === 'sys_mppt')!)
+    };
+
+    const makeEdge = (
+      id: string,
+      source: string,
+      sourceHandle: string,
+      target: string,
+      targetHandle: string,
+      polarity: 'pos' | 'neg'
+    ): Edge<ElectricalEdgeData> => ({
+      id,
+      source,
+      target,
+      sourceHandle,
+      targetHandle,
+      type: 'wire',
+      data: {
+        polarity,
+        color: polarity === 'pos' ? '#ef4444' : '#1e293b',
+        lengthMeters: 1.5,
+        currentAmps: 0,
+        voltage: 12.8,
+        suggestedGaugeMm2: 2.5,
+        gaugeMm2: 2.5,
+        suggestedProtectionAmps: 5,
+        voltageDropVolts: 0,
+        voltageDropPercent: 0,
+        isOverloaded: false
+      }
+    });
+
+    const edges: Edge<ElectricalEdgeData>[] = [
+      makeEdge('ep1', 'n_solar_legacy', 'pv_pos_1', 'n_mc4_pos', 'in_1', 'pos'),
+      makeEdge('ep2', 'n_solar_legacy', 'pv_pos_2', 'n_mc4_pos', 'in_2', 'pos'),
+      makeEdge('ep3', 'n_solar_legacy', 'pv_pos_3', 'n_mc4_pos', 'in_3', 'pos'),
+      makeEdge('en1', 'n_solar_legacy', 'pv_neg_1', 'n_mc4_neg', 'in_1', 'neg'),
+      makeEdge('en2', 'n_solar_legacy', 'pv_neg_2', 'n_mc4_neg', 'in_2', 'neg'),
+      makeEdge('en3', 'n_solar_legacy', 'pv_neg_3', 'n_mc4_neg', 'in_3', 'neg'),
+      makeEdge('e_out_p', 'n_mc4_pos', 'out_main', 'n_mppt', 'pv_pos', 'pos'),
+      makeEdge('e_out_n', 'n_mc4_neg', 'out_main', 'n_mppt', 'pv_neg', 'neg')
+    ];
+
+    // Mesmo antes de normalizar, cada saída individual não recebe os 22.4A totais
+    const rawEdges = recalculateDiagramEdges(
+      [corruptedSolarNode, mc4PosNode, mc4NegNode, mpptNode],
+      edges
+    );
+    expect(rawEdges.find((e) => e.id === 'ep1')?.data?.currentAmps).toBe(7.5);
+    expect(rawEdges.find((e) => e.id === 'ep2')?.data?.currentAmps).toBe(7.5);
+    expect(rawEdges.find((e) => e.id === 'ep3')?.data?.currentAmps).toBe(7.5);
+    expect(rawEdges.find((e) => e.id === 'en1')?.data?.currentAmps).toBe(7.5);
+    expect(rawEdges.find((e) => e.id === 'en2')?.data?.currentAmps).toBe(7.5);
+    expect(rawEdges.find((e) => e.id === 'en3')?.data?.currentAmps).toBe(7.5);
+    expect(rawEdges.find((e) => e.id === 'e_out_p')?.data?.currentAmps).toBe(22.5);
+    expect(rawEdges.find((e) => e.id === 'e_out_n')?.data?.currentAmps).toBe(22.5);
+
+    // normalizeSolarPanelNode repara todos os pinos para 150W / 7.5A / 20.1V
+    const repairedNode = normalizeSolarPanelNode(corruptedSolarNode);
+    expect(repairedNode.data.solarOutputMode).toBe('individual');
+    for (const p of repairedNode.data.ports) {
+      expect(p.voltage).toBe(20.1);
+      expect(p.watts).toBe(150);
+      expect(p.amps).toBe(7.5);
+    }
+
+    // Edição manual de potência total (ex: 600W @ 20V = 30A) divide proporcionalmente entre as 3 saídas (200W / 10A)
+    const updatedPorts = recomputeSolarPanelPorts({
+      ...repairedNode.data,
+      voltage: 20,
+      watts: 600,
+      amps: 30
+    });
+    for (const p of updatedPorts) {
+      expect(p.voltage).toBe(20);
+      expect(p.watts).toBe(200);
+      expect(p.amps).toBe(10);
+    }
   });
 });

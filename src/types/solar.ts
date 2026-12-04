@@ -104,6 +104,19 @@ export interface WaterTankConfig {
   outletFaucetSide?: WaterTankFaucetSide; // Lado da torneira de saída de água no CAP de extremidade ('left' | 'right' | 'both' | 'none')
 }
 
+export type UnderbodyWaterTankMaterial = 'polyethylene' | 'stainless' | 'aluminum';
+
+export interface UnderbodyWaterTankConfig {
+  enabled: boolean;        // Checkbox: inclui caixa d'água no espaço do step (debaixo da Doblò Adventure)
+  capacityLiters: number;  // Capacidade útil nominal em litros (ex: 45, 60, 75 L)
+  widthMm: number;         // Largura transversal (X) em mm (ex: 500 a 720)
+  lengthMm: number;        // Comprimento longitudinal (Z) em mm (ex: 400 a 600)
+  heightMm: number;        // Altura vertical (Y) em mm (ex: 150 a 220)
+  offsetZMm?: number;      // Ajuste longitudinal fino no vão do step em mm (-80 a +80)
+  material?: UnderbodyWaterTankMaterial; // Material do reservatório
+  fillSide?: 'driver' | 'passenger';     // Lado do bocal de abastecimento
+}
+
 export interface CargoBoxPreset {
   id: string;
   name: string;
@@ -201,6 +214,7 @@ export interface SavedConfig {
   cargoBox?: CargoBoxConfig;
   cabinCargoItems?: CabinCargoItem[];
   waterTank?: WaterTankConfig;
+  underbodyWaterTank?: UnderbodyWaterTankConfig;
   awning?: AwningConfig;
   airConditioner?: AirConditionerConfig;
   offsetZ?: number;
@@ -227,6 +241,7 @@ export interface SavedConfig {
   isPanelsVisible?: boolean;
   isCargoBoxVisible?: boolean;
   isWaterTankVisible?: boolean;
+  isUnderbodyWaterTankVisible?: boolean;
   isBaseRackVisible?: boolean;
   isTraysVisible?: boolean;
   isRailsVisible?: boolean;

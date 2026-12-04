@@ -39,6 +39,9 @@ export function useViewAndInspectionActions(
   const [isWaterTankVisible, setIsWaterTankVisibleState] = useState<boolean>(() => {
     return initialCfg?.isWaterTankVisible !== undefined ? initialCfg.isWaterTankVisible : true;
   });
+  const [isUnderbodyWaterTankVisible, setIsUnderbodyWaterTankVisibleState] = useState<boolean>(() => {
+    return initialCfg?.isUnderbodyWaterTankVisible !== undefined ? initialCfg.isUnderbodyWaterTankVisible : true;
+  });
   const [isBaseRackVisible, setIsBaseRackVisibleState] = useState<boolean>(() => {
     return initialCfg?.isBaseRackVisible !== undefined ? initialCfg.isBaseRackVisible : true;
   });
@@ -281,6 +284,20 @@ export function useViewAndInspectionActions(
     const next = !isWaterTankVisible;
     setWaterTankVisible(next);
     flashToast(next ? '💧 Tubulação PVC e Água visíveis' : '👁️ Tubulação PVC e Água ocultadas');
+  };
+
+  const setUnderbodyWaterTankVisible = (visible: boolean) => {
+    setIsUnderbodyWaterTankVisibleState(visible);
+    if (sceneManager?.setUnderbodyWaterTankVisible) {
+      sceneManager.setUnderbodyWaterTankVisible(visible);
+    }
+    saveConfig?.({ isUnderbodyWaterTankVisible: visible });
+  };
+
+  const toggleUnderbodyWaterTankVisibility = () => {
+    const next = !isUnderbodyWaterTankVisible;
+    setUnderbodyWaterTankVisible(next);
+    flashToast(next ? '💧 Caixa d\'água do step visível' : '👁️ Caixa d\'água do step ocultada');
   };
 
   const setBaseRackVisible = (visible: boolean) => {
@@ -580,6 +597,10 @@ export function useViewAndInspectionActions(
     setIsWaterTankVisibleState,
     setWaterTankVisible,
     toggleWaterTankVisibility,
+    isUnderbodyWaterTankVisible,
+    setIsUnderbodyWaterTankVisibleState,
+    setUnderbodyWaterTankVisible,
+    toggleUnderbodyWaterTankVisibility,
     isBaseRackVisible,
     setIsBaseRackVisibleState,
     setBaseRackVisible,

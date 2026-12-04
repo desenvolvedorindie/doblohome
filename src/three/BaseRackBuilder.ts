@@ -5,6 +5,7 @@ import { MetalonTubeFactory } from './MetalonTube';
 import { StructureMaterial, AluminumColor, SteelProfileUnit, RackJointType, getSteelProfileSpec } from '../types';
 import { UClampBracketBuilder } from './UClampBracket';
 import { WeldBeadBuilder } from './WeldBead';
+import { MIN_RACK_WIDTH_M } from './solar/SolarDefaults';
 
 /**
  * Construtor do Quadro Base (220 x 140 cm) em Perfil 40x40 (T-Slot ou Metalon)
@@ -44,7 +45,7 @@ export class BaseRackBuilder {
 
     const minPillarSpan = (trayDims && trayDims.trayLength) ? trayDims.trayLength : 0;
     const length = Math.max(rackLengthInput ?? 1.80, minPillarSpan);
-    const width = rackWidthInput ?? 1.40;
+    const width = rackWidthInput ?? MIN_RACK_WIDTH_M;
     const profileSize = 0.04;
     const thicknessM = Math.max(0.0005, (metalonThickness || 2.0) / 1000);
     const isTSlot = (structureMaterial === 'aluminum');
@@ -172,11 +173,12 @@ export class BaseRackBuilder {
       const longarinaPositions: Array<{ x: number; label: string }> = [];
 
       if (singleFixedSupportConfig.cols <= 1) {
-        const xPos = gapToOuterBar >= profileSize ? edgeFrameX : Math.max(0.18, +(outerLongX - profileSize).toFixed(3));
-        longarinaPositions.push(
-          { x: -xPos, label: 'Longarina Interna de Apoio das Placas (Esquerda)' },
-          { x: xPos, label: 'Longarina Interna de Apoio das Placas (Direita)' }
-        );
+        if (gapToOuterBar >= profileSize + 0.005) {
+          longarinaPositions.push(
+            { x: -edgeFrameX, label: 'Longarina Interna de Apoio das Placas (Esquerda)' },
+            { x: edgeFrameX, label: 'Longarina Interna de Apoio das Placas (Direita)' }
+          );
+        }
       } else {
         longarinaPositions.push({ x: 0, label: 'Longarina Central de Apoio das Placas' });
         if (gapToOuterBar >= profileSize + 0.005) {

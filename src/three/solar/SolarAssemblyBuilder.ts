@@ -5,6 +5,7 @@ import { SpacerPostsBuilder } from '../SpacerPosts';
 import { PowerStorageBuilder } from '../PowerStorage';
 import { DimensionOverlayBuilder } from '../DimensionOverlay';
 import { RackTechnical2DBuilder, RackTechnicalDims } from './RackTechnical2DBuilder';
+import { MIN_RACK_WIDTH_M } from './SolarDefaults';
 
 export class SolarAssemblyBuilder {
   static build(sys: any) {
@@ -38,36 +39,6 @@ export class SolarAssemblyBuilder {
     sys.intermediateRailsGroup2.position.set(0, 0, 0);
     sys.intermediateRailsGroup3.position.set(0, 0, 0);
     sys.intermediateRailsGroup4.position.set(0, 0, 0);
-
-    // Hierarquia com ou sem baú
-    if (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled) {
-      if (sys.cargoBoxSystem) {
-        sys.cargoBoxSystem.structureMaterial = sys.structureMaterial;
-        sys.cargoBoxSystem.steelProfileUnit = sys.steelProfileUnit;
-        sys.cargoBoxSystem.aluminumColor = sys.aluminumColor;
-        sys.cargoBoxSystem.metalonThickness40 = sys.metalonThickness40;
-        sys.cargoBoxSystem.metalonThickness30 = sys.metalonThickness30;
-        sys.cargoBoxSystem.updateConfig(
-          sys.cargoBoxConfig,
-          sys.BASE_Y,
-          sys.RACK_OFFSET_Z,
-          sys.waterTankConfig.enabled,
-          sys.waterTankConfig.diameterMm,
-          sys.waterTankConfig.connectionPosition || 'front'
-        );
-        sys.cargoBoxSystem.group.visible = true;
-        if (sys.solarSuperstructureGroup.parent !== sys.cargoBoxSystem.tiltingMountGroup) {
-          sys.cargoBoxSystem.tiltingMountGroup.add(sys.solarSuperstructureGroup);
-        }
-      }
-    } else {
-      if (sys.cargoBoxSystem) {
-        sys.cargoBoxSystem.group.visible = false;
-      }
-      if (sys.solarSuperstructureGroup.parent !== sys.group) {
-        sys.group.add(sys.solarSuperstructureGroup);
-      }
-    }
 
     const curBaseY = sys.currentBaseY;
     const isL1Fixed = !sys.level1?.slideDirection || sys.level1.slideDirection === 'fixed';
@@ -112,13 +83,44 @@ export class SolarAssemblyBuilder {
 
     // Folga lateral para gavetas e trilhos de correr (24mm de cada lado + folga livre dentro das longarinas)
     const neededRackW = isSingleFixedLevel
-      ? +(Math.max(1.40, maxTrayW)).toFixed(3)
-      : (maxTrayW > 1.30 ? +(maxTrayW + 0.06).toFixed(3) : 1.40);
+      ? +(Math.max(MIN_RACK_WIDTH_M, maxTrayW)).toFixed(3)
+      : +(Math.max(MIN_RACK_WIDTH_M, maxTrayW + 0.06)).toFixed(3);
+
+    // Hierarquia com ou sem baú
+    if (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled) {
+      if (sys.cargoBoxSystem) {
+        sys.cargoBoxSystem.structureMaterial = sys.structureMaterial;
+        sys.cargoBoxSystem.steelProfileUnit = sys.steelProfileUnit;
+        sys.cargoBoxSystem.aluminumColor = sys.aluminumColor;
+        sys.cargoBoxSystem.metalonThickness40 = sys.metalonThickness40;
+        sys.cargoBoxSystem.metalonThickness30 = sys.metalonThickness30;
+        sys.cargoBoxSystem.updateConfig(
+          sys.cargoBoxConfig,
+          sys.BASE_Y,
+          sys.RACK_OFFSET_Z,
+          sys.waterTankConfig.enabled,
+          sys.waterTankConfig.diameterMm,
+          sys.waterTankConfig.connectionPosition || 'front',
+          neededRackW
+        );
+        sys.cargoBoxSystem.group.visible = true;
+        if (sys.solarSuperstructureGroup.parent !== sys.cargoBoxSystem.tiltingMountGroup) {
+          sys.cargoBoxSystem.tiltingMountGroup.add(sys.solarSuperstructureGroup);
+        }
+      }
+    } else {
+      if (sys.cargoBoxSystem) {
+        sys.cargoBoxSystem.group.visible = false;
+      }
+      if (sys.solarSuperstructureGroup.parent !== sys.group) {
+        sys.group.add(sys.solarSuperstructureGroup);
+      }
+    }
 
     // 2. Rack Base
     const rackW = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
-      ? Math.max(sys.cargoBoxSystem.subchassisWidth, isSingleFixedLevel ? maxTrayW : 0)
-      : Math.max(1.40, neededRackW);
+      ? Math.max(sys.cargoBoxSystem.subchassisWidth, neededRackW)
+      : neededRackW;
     const minRackL = Math.max(1.80, maxTrayL, trayDimsL2?.trayLength ?? 0);
     const rackL = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
       ? Math.max(sys.cargoBoxSystem.subchassisLength, minRackL)
@@ -266,7 +268,7 @@ export class SolarAssemblyBuilder {
     const baseTopY = sys.currentBaseY + sys.BASE_PROFILE_H / 2;
 
     const rackL = sys.awningSystem?.rackLength || Math.max(1.80, dimsL2?.trayLength || 1.80);
-    const rackW = Math.max(1.40, dimsL2?.trayWidth || 1.40);
+    const rackW = sys.awningSystem?.rackWidth || Math.max(MIN_RACK_WIDTH_M, dimsL2?.trayWidth || MIN_RACK_WIDTH_M);
 
     const dimsL2WithRack = dimsL2
       ? { ...dimsL2, rackLength: rackL, rackWidth: rackW }
@@ -324,10 +326,10 @@ export class SolarAssemblyBuilder {
       );
 
       const maxTrayW = Math.max(dimsL2.trayWidth, dimsL1?.trayWidth ?? 0);
-      const neededRackW = maxTrayW > 1.30 ? +(maxTrayW + 0.06).toFixed(3) : 1.40;
+      const neededRackW = +(Math.max(MIN_RACK_WIDTH_M, maxTrayW + 0.06)).toFixed(3);
       const rackW = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
-        ? sys.cargoBoxSystem.subchassisWidth
-        : Math.max(1.40, neededRackW);
+        ? Math.max(sys.cargoBoxSystem.subchassisWidth, neededRackW)
+        : neededRackW;
       const maxTrayL = Math.max(dimsL2.trayLength, dimsL1?.trayLength ?? 0);
       const minRackL = Math.max(1.80, maxTrayL, dimsL2?.trayLength ?? 0);
       const rackL = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)

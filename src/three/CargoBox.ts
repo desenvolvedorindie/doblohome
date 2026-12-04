@@ -4,6 +4,7 @@ import { CargoBoxConfig, StructureMaterial, AluminumColor, SteelProfileUnit } fr
 import { GasStrutRuntime, CargoBoxHardware } from './cargobox/CargoBoxHardware';
 import { CargoBoxSubchassis } from './cargobox/CargoBoxSubchassis';
 import { CargoBoxBody } from './cargobox/CargoBoxBody';
+import { MIN_RACK_WIDTH_M } from './solar/SolarDefaults';
 
 export type { GasStrutRuntime };
 
@@ -34,9 +35,10 @@ export class CargoBoxSystem {
   waterTankDiameterMm: number;
   waterTankConnectionPosition: 'front' | 'rear' = 'front';
 
-  readonly DEFAULT_SUBCHASSIS_WIDTH = 1.40;
+  readonly DEFAULT_SUBCHASSIS_WIDTH = MIN_RACK_WIDTH_M;
   readonly DEFAULT_SUBCHASSIS_LENGTH = 1.80;
-  subchassisWidth: number = 1.40;
+  minSubchassisWidth: number = MIN_RACK_WIDTH_M;
+  subchassisWidth: number = MIN_RACK_WIDTH_M;
   subchassisLength: number = 1.80;
   readonly PROFILE_SIZE = 0.04;
 
@@ -111,10 +113,11 @@ export class CargoBoxSystem {
   }
 
   calculateSubchassisDimensions(boxW: number, boxL: number): { width: number; length: number } {
+    const minRackW = Math.max(this.DEFAULT_SUBCHASSIS_WIDTH, this.minSubchassisWidth || this.DEFAULT_SUBCHASSIS_WIDTH);
     const isWaterTank = this.waterTankEnabled ?? true;
     if (!isWaterTank) {
-      const minW = Math.max(this.DEFAULT_SUBCHASSIS_WIDTH, boxW + 2 * this.PROFILE_SIZE + 0.06);
-      const minL = Math.max(this.DEFAULT_SUBCHASSIS_LENGTH, boxL * 1.025 + 2 * this.PROFILE_SIZE + 0.035);
+      const minW = Math.max(minRackW, +(boxW + 2 * this.PROFILE_SIZE + 0.06).toFixed(3));
+      const minL = Math.max(this.DEFAULT_SUBCHASSIS_LENGTH, +(boxL * 1.025 + 2 * this.PROFILE_SIZE + 0.035).toFixed(3));
       return { width: minW, length: minL };
     }
 
@@ -124,7 +127,7 @@ export class CargoBoxSystem {
     // A estrutura se expande para acomodar o baú em seu tamanho nominal integral (SEM diminuir o baú!)
     // + 2 canos de PVC laterais + folgas de segurança e montagem:
     const requiredWidth = boxW + 4 * pipeRadiusM + 2 * this.PROFILE_SIZE + 0.030;
-    const width = Math.max(this.DEFAULT_SUBCHASSIS_WIDTH, +requiredWidth.toFixed(3));
+    const width = Math.max(minRackW, +requiredWidth.toFixed(3));
 
     // Comprimento da estrutura: se expande caso o baú + cano transversal e joelhos excedam o comprimento padrão
     const requiredLength = boxL * 1.025 + 2 * pipeRadiusM + 2 * this.PROFILE_SIZE + 0.035;
@@ -379,19 +382,21 @@ export class CargoBoxSystem {
     rackOffsetZ?: number,
     waterTankEnabled?: boolean,
     waterTankDiameterMm?: number,
-    waterTankConnectionPosition?: 'front' | 'rear'
+    waterTankConnectionPosition?: 'front' | 'rear',
+    minSubchassisWidth?: number
   ) {
     if (baseY !== undefined) this.baseY = baseY;
     if (rackOffsetZ !== undefined) this.rackOffsetZ = rackOffsetZ;
     if (waterTankEnabled !== undefined) this.waterTankEnabled = waterTankEnabled;
     if (waterTankDiameterMm !== undefined) this.waterTankDiameterMm = waterTankDiameterMm;
     if (waterTankConnectionPosition !== undefined) this.waterTankConnectionPosition = waterTankConnectionPosition;
+    if (minSubchassisWidth !== undefined) this.minSubchassisWidth = minSubchassisWidth;
     this.config = { ...this.config, ...newConfig };
     this.build();
   }
 
   calculateEngineeringSpecs(solarRackWeightKg: number) {
-    const W_rack = (this.SUBCHASSIS_WIDTH || 1.40);
+    const W_rack = (this.SUBCHASSIS_WIDTH || MIN_RACK_WIDTH_M);
     const boxH = (this.config.height || 330) / 1000;
     const boxL = (this.config.length || 1600) / 1000;
     const boxW = (this.config.width || 1000) / 1000;

@@ -13,7 +13,11 @@ import {
   STANDARD_ELECTRICAL_VOLTAGES
 } from '../../../types/electricalPlanar';
 import { COPPER_WIRE_TABLE, suggestConnectorForPort } from '../../../utils/electricalCalculations';
-import { buildSolarPanelDataFromPreset, buildSolarPanelPorts } from '../../../utils/electricalCatalog';
+import {
+  buildSolarPanelDataFromPreset,
+  buildSolarPanelPorts,
+  recomputeSolarPanelPorts
+} from '../../../utils/electricalCatalog';
 import { buildMc4SplitterPorts } from '../../../types/electrical/infrastructureCatalog';
 import { useSolar } from '../../../context/SolarContext';
 import { NodeProtectionConfig } from './NodeProtectionConfig';
@@ -234,10 +238,13 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
       direction: isBusbar ? 'bidirectional' : newPortDir,
       voltage: parsedVoltage && parsedVoltage > 0 ? parsedVoltage : undefined
     };
-    onUpdateNodeData(selectedNode.id, (prev) => ({
-      ...prev,
-      ports: [...prev.ports, port]
-    }));
+    onUpdateNodeData(selectedNode.id, (prev) => {
+      const nextPorts = [...prev.ports, port];
+      return {
+        ...prev,
+        ports: isSolarPanelNode ? recomputeSolarPanelPorts({ ...prev, ports: nextPorts }) : nextPorts
+      };
+    });
     setNewPortLabel('');
     setNewPortVoltage('');
   };
@@ -661,11 +668,14 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
               value={selectedNode.data.voltage}
               onChange={(e) => {
                 const v = Math.max(1, parseFloat(e.target.value) || 12.8);
-                onUpdateNodeData(selectedNode.id, (prev) => ({
-                  ...prev,
-                  voltage: v,
-                  amps: prev.watts > 0 ? +(prev.watts / v).toFixed(1) : prev.amps
-                }));
+                onUpdateNodeData(selectedNode.id, (prev) => {
+                  const next = {
+                    ...prev,
+                    voltage: v,
+                    amps: prev.watts > 0 ? +(prev.watts / v).toFixed(1) : prev.amps
+                  };
+                  return isSolarPanelNode ? { ...next, ports: recomputeSolarPanelPorts(next) } : next;
+                });
               }}
               style={{
                 width: '100%',
@@ -687,11 +697,14 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
               value={selectedNode.data.watts}
               onChange={(e) => {
                 const w = Math.max(0, parseFloat(e.target.value) || 0);
-                onUpdateNodeData(selectedNode.id, (prev) => ({
-                  ...prev,
-                  watts: w,
-                  amps: prev.voltage > 0 ? +(w / prev.voltage).toFixed(1) : prev.amps
-                }));
+                onUpdateNodeData(selectedNode.id, (prev) => {
+                  const next = {
+                    ...prev,
+                    watts: w,
+                    amps: prev.voltage > 0 ? +(w / prev.voltage).toFixed(1) : prev.amps
+                  };
+                  return isSolarPanelNode ? { ...next, ports: recomputeSolarPanelPorts(next) } : next;
+                });
               }}
               style={{
                 width: '100%',
@@ -713,11 +726,14 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
               value={selectedNode.data.amps}
               onChange={(e) => {
                 const a = Math.max(0, parseFloat(e.target.value) || 0);
-                onUpdateNodeData(selectedNode.id, (prev) => ({
-                  ...prev,
-                  amps: a,
-                  watts: prev.voltage > 0 ? +(a * prev.voltage).toFixed(1) : prev.watts
-                }));
+                onUpdateNodeData(selectedNode.id, (prev) => {
+                  const next = {
+                    ...prev,
+                    amps: a,
+                    watts: prev.voltage > 0 ? +(a * prev.voltage).toFixed(1) : prev.watts
+                  };
+                  return isSolarPanelNode ? { ...next, ports: recomputeSolarPanelPorts(next) } : next;
+                });
               }}
               style={{
                 width: '100%',
@@ -1081,6 +1097,21 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                           }}
                         >
                           {port.voltage}V
+                        </span>
+                      )}
+                      {port.amps && port.amps > 0 && (
+                        <span
+                          style={{
+                            color: '#38bdf8',
+                            background: 'rgba(56, 189, 248, 0.14)',
+                            border: '1px solid rgba(56, 189, 248, 0.32)',
+                            borderRadius: '3px',
+                            padding: '0 4px',
+                            fontSize: '8.5px',
+                            fontWeight: 700
+                          }}
+                        >
+                          {port.watts ? `${port.watts}W · ` : ''}{port.amps}A
                         </span>
                       )}
                       {port.connectorType && (

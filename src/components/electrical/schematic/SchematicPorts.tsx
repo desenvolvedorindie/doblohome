@@ -38,6 +38,15 @@ function getHighlightedLabelStyle(
   };
 }
 
+function formatPortTitle(port: ElectricalPort): string {
+  const specs = [
+    port.voltage && port.voltage > 0 ? `${port.voltage}V` : null,
+    port.watts && port.watts > 0 ? `${port.watts}W` : null,
+    port.amps && port.amps > 0 ? `${port.amps}A` : null
+  ].filter(Boolean);
+  return specs.length > 0 ? `${port.label} (${specs.join(' · ')})` : port.label;
+}
+
 export const SchematicTopPorts: React.FC<{
   ports: ElectricalPort[];
   highlightedPortIds?: Set<string>;
@@ -62,9 +71,11 @@ export const SchematicTopPorts: React.FC<{
       {ports.map((port) => {
         const meta = POLARITY_META[port.polarity];
         const portHighlight = highlightedPortIds?.has(port.id) ? highlightColor : undefined;
+        const portTitle = formatPortTitle(port);
         return (
           <div
             key={port.id}
+            title={portTitle}
             style={{
               position: 'relative',
               display: 'flex',
@@ -77,6 +88,7 @@ export const SchematicTopPorts: React.FC<{
               id={port.id}
               type={port.direction === 'in' ? 'target' : 'source'}
               position={Position.Top}
+              title={portTitle}
               style={{
                 ...renderPortDotStyle(port, portHighlight),
                 top: portHighlight ? -11 : -10,

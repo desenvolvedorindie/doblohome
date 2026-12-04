@@ -6,6 +6,7 @@ import {
   INFRASTRUCTURE_CATALOG,
   buildBusbarPorts
 } from '../../../types/electricalPlanar';
+import { recomputeSolarPanelPorts } from '../../../utils/electricalCatalog';
 
 export const STORAGE_KEY_DIAGRAM = 'doblo_electrical_planar_v1';
 export const STORAGE_KEY_CUSTOM_TPL = 'doblo_electrical_custom_templates_v1';
@@ -164,4 +165,58 @@ export function normalizeSwitchNode(
   }
 
   return node;
+}
+
+/**
+ * Normaliza nós salvos de Placas Solares garantindo que cada saída individual carregue
+ * tensão/potência/corrente por placa (e nunca o total consolidado do arranjo).
+ */
+export function normalizeSolarPanelNode(
+  node: Node<ElectricalNodeData>
+): Node<ElectricalNodeData> {
+  const d = node.data;
+  if (d.catalogId !== 'sys_solar_panels' && d.systemKey !== 'solar_panels') {
+    return node;
+  }
+  const ports = d.ports || [];
+  if (ports.length === 0) return node;
+
+  const inferredMode = d.solarOutputMode || (ports.length > 2 ? 'individual' : 'combined');
+  const posCount = ports.filter((p) => p.polarity === 'pos').length;
+  const negCount = ports.filter((p) => p.polarity === 'neg').length;
+  const recomputedPorts = recomputeSolarPanelPorts({ ...d, solarOutputMode: inferredMode });
+
+  const needsRepair =
+    d.solarOutputMode !== inferredMode ||
+    ports.some((p, idx) => {
+      const target = recomputedPorts[idx];
+      if (!target) return false;
+      const splitCount = p.polarity === 'neg' ? negCount : posCount;
+      const missingMetrics = !p.amps || p.amps <= 0 || !p.watts || p.watts <= 0;
+      const looksLikeTotalAmps =
+        inferredMode === 'individual' &&
+        splitCount > 1 &&
+        d.solarPanelWiring !== 'series' &&
+        d.amps > 0 &&
+        p.amps !== undefined &&
+        p.amps >= d.amps * 0.95;
+      const looksLikeTotalWatts =
+        inferredMode === 'individual' &&
+        splitCount > 1 &&
+        d.watts > 0 &&
+        p.watts !== undefined &&
+        p.watts >= d.watts * 0.95;
+      return missingMetrics || looksLikeTotalAmps || looksLikeTotalWatts;
+    });
+
+  if (!needsRepair) return node;
+
+  return {
+    ...node,
+    data: {
+      ...d,
+      solarOutputMode: inferredMode,
+      ports: recomputedPorts
+    }
+  };
 }

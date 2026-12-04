@@ -1,5 +1,6 @@
-import { ApplianceItem, InternalBoxItem, PortaPottiPreset, WaterTankConfig } from '../types';
+import { ApplianceItem, InternalBoxItem, PortaPottiPreset, WaterTankConfig, UnderbodyWaterTankConfig } from '../types';
 import { getWaterJugPresetById } from '../data/waterJugPresets';
+import { calculateUnderbodyWaterTankStats } from './underbodyWaterTankUtils';
 import {
   HydraulicCatalogTemplate,
   HydraulicNodeData,
@@ -11,7 +12,8 @@ export function buildHydraulicSystemTemplates(
   waterTank: WaterTankConfig,
   appliances: ApplianceItem[],
   activePortaPottiPreset?: PortaPottiPreset,
-  internalBoxes?: InternalBoxItem[]
+  internalBoxes?: InternalBoxItem[],
+  underbodyWaterTank?: UnderbodyWaterTankConfig
 ): HydraulicCatalogTemplate[] {
   const pvcStats = extractPvcCutStats(waterTank);
   const pumpApp = appliances.find((a) => {
@@ -69,6 +71,27 @@ export function buildHydraulicSystemTemplates(
         { id: 'out_drain', label: 'Dreno Fundo', fluidType: 'cold', side: 'bottom', direction: 'out', connectionSpec: '1/2"' }
       ]
     },
+    ...(underbodyWaterTank ? [{
+      catalogId: 'sys_water_tank_underbody',
+      label: `Caixa d'Água do Step (${calculateUnderbodyWaterTankStats(underbodyWaterTank).usableLiters}L)`,
+      subtitle: underbodyWaterTank.enabled
+        ? `Sob assoalho traseiro · ${underbodyWaterTank.widthMm}×${underbodyWaterTank.lengthMm}×${underbodyWaterTank.heightMm}mm`
+        : 'Caixa do Step desativada na aba Acessórios',
+      category: 'system_fixed' as const,
+      kind: 'tank' as const,
+      icon: '🛢️',
+      flowLpm: 0,
+      pressurePsi: 0,
+      capacityLiters: calculateUnderbodyWaterTankStats(underbodyWaterTank).usableLiters,
+      defaultDiameterMm: 20,
+      isSource: true,
+      ports: [
+        { id: 'in_fill', label: 'Bocal Abast.', fluidType: 'cold' as const, side: 'top' as const, direction: 'in' as const, connectionSpec: 'Ø38mm' },
+        { id: 'out_supply', label: 'Saída Bomba', fluidType: 'cold' as const, side: 'right' as const, direction: 'out' as const, connectionSpec: '1/2"' },
+        { id: 'out_vent', label: 'Respiro', fluidType: 'vent' as const, side: 'top' as const, direction: 'out' as const, connectionSpec: '10mm' },
+        { id: 'out_drain', label: 'Dreno Fundo', fluidType: 'cold' as const, side: 'bottom' as const, direction: 'out' as const, connectionSpec: '1/2"' }
+      ]
+    }] : []),
     {
       catalogId: 'sys_internal_clean_tank',
       label: 'Reservatório Água Limpa Interno',

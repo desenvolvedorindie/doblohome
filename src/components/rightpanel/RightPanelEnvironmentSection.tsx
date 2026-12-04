@@ -34,7 +34,6 @@ export const RightPanelEnvironmentSection: React.FC = () => {
     toggleSound,
     activeCameraPreset,
     setCameraPreset,
-    isQuadView,
     setQuadView,
     isWireframe,
     toggleWireframe,
@@ -248,40 +247,6 @@ export const RightPanelEnvironmentSection: React.FC = () => {
       <div className="expansion-widget-divider"></div>
 
       <div className="expansion-widget-subheader">🎥 CÂMERAS & VISÕES CAD</div>
-
-      {/* Alternador de Modo de Viewport: Perspectiva Única vs Grid de 4 Visões */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginBottom: '8px' }}>
-        <button
-          type="button"
-          className={`cam-btn ${!isQuadView ? 'active' : ''}`}
-          onClick={() => setQuadView(false)}
-          style={{
-            fontSize: '11px',
-            padding: '6px',
-            background: !isQuadView ? 'linear-gradient(135deg, #0ea5e9, #0284c7)' : undefined,
-            color: !isQuadView ? '#ffffff' : undefined,
-            fontWeight: !isQuadView ? 800 : 600
-          }}
-          title="Exibir apenas uma visão perspectiva em tela cheia"
-        >
-          🎥 Perspectiva
-        </button>
-        <button
-          type="button"
-          className={`cam-btn ${isQuadView ? 'active' : ''}`}
-          onClick={() => setQuadView(true)}
-          style={{
-            fontSize: '11px',
-            padding: '6px',
-            background: isQuadView ? 'linear-gradient(135deg, #0ea5e9, #0284c7)' : undefined,
-            color: isQuadView ? '#ffffff' : undefined,
-            fontWeight: isQuadView ? 800 : 600
-          }}
-          title="Subdividir em Grid de 4 Visões (Perspectiva, Planta, Elevação e Perfil)"
-        >
-          🔲 4 Visões (Grid)
-        </button>
-      </div>
 
       <div className="cam-grid">
         <button

@@ -35,6 +35,7 @@ import {
   STORAGE_KEY_DIAGRAM,
   SavedDiagramState,
   normalizeBusbarNode,
+  normalizeSolarPanelNode,
   normalizeSwitchNode,
   normalizeUsinaNode
 } from './planarNodeNormalizers';
@@ -87,7 +88,9 @@ export function useElectricalPlanarState() {
             data: { ...(e.data as ElectricalEdgeData), edgeStyle: style }
           }));
           const normalizedNodes = saved.nodes.map((n) =>
-            normalizeSwitchNode(normalizeUsinaNode(normalizeBusbarNode(n, styledEdges)))
+            normalizeSolarPanelNode(
+              normalizeSwitchNode(normalizeUsinaNode(normalizeBusbarNode(n, styledEdges)))
+            )
           );
           const recalc = recalculateDiagramEdges(normalizedNodes, styledEdges);
           const syncedNodes = syncElectricalProtectionNodes(normalizedNodes, recalc);

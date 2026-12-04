@@ -23,6 +23,7 @@ import {
   CargoItemCategory,
   CabinCargoItem,
   WaterTankConfig,
+  UnderbodyWaterTankConfig,
   AwningConfig,
   AirConditionerConfig,
   SolarPanelPreset,
@@ -102,6 +103,9 @@ export interface SolarContextType {
   // Caixa d'Água Lateral (2× Canos PVC 200mm — 1 de cada lado)
   waterTank: WaterTankConfig;
 
+  // Caixa d'Água do Step (Sob o Assoalho Traseiro da Doblò Adventure)
+  underbodyWaterTank: UnderbodyWaterTankConfig;
+
   // Toldo Retrátil Overland (Traseiro ou Asa de Morcego 270°)
   awning: AwningConfig;
   setAwning: (updates: Partial<AwningConfig>) => void;
@@ -122,6 +126,7 @@ export interface SolarContextType {
   isPanelsVisible: boolean;
   isCargoBoxVisible: boolean;
   isWaterTankVisible: boolean;
+  isUnderbodyWaterTankVisible: boolean;
   isBaseRackVisible: boolean;
   isTraysVisible: boolean;
   isRailsVisible: boolean;
@@ -282,6 +287,11 @@ export interface SolarContextType {
   setWaterTankLateralTeeOffset: (offsetMm: number) => void;
   setWaterTankOutletFaucetSide: (side: 'left' | 'right' | 'both' | 'none') => void;
 
+  // Ações da Caixa d'Água do Step (Sob o Assoalho)
+  setUnderbodyWaterTank: (updates: Partial<UnderbodyWaterTankConfig>) => void;
+  setUnderbodyWaterTankEnabled: (enabled: boolean) => void;
+  focusOnUnderbodyWaterTank: () => void;
+
   // Ações do Carregador Inteligente DC-DC B2B1230
   setB2BEnabled: (enabled: boolean) => void;
   toggleB2BEngine: () => void;
@@ -310,6 +320,8 @@ export interface SolarContextType {
   setCargoBoxVisible: (visible: boolean) => void;
   toggleWaterTankVisibility: () => void;
   setWaterTankVisible: (visible: boolean) => void;
+  toggleUnderbodyWaterTankVisibility: () => void;
+  setUnderbodyWaterTankVisible: (visible: boolean) => void;
   toggleBaseRackVisibility: () => void;
   setBaseRackVisible: (visible: boolean) => void;
   toggleTraysVisibility: () => void;

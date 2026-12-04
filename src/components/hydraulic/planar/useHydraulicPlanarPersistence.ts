@@ -43,6 +43,7 @@ export function useHydraulicPlanarPersistence({
 }: UseHydraulicPlanarPersistenceParams) {
   const {
     waterTank,
+    underbodyWaterTank,
     appliances,
     activePortaPottiPreset,
     internalBoxes
@@ -111,7 +112,8 @@ export function useHydraulicPlanarPersistence({
         waterTank,
         appliances,
         activePortaPottiPreset,
-        internalBoxes
+        internalBoxes,
+        underbodyWaterTank
       );
       const sysMap = new Map(sysTemplates.map((t) => [t.catalogId, t]));
 
@@ -144,7 +146,7 @@ export function useHydraulicPlanarPersistence({
       setEdges((prevEdges) => recalculateHydraulicEdges(nextNodes, prevEdges));
       return nextNodes;
     });
-  }, [waterTank, appliances, activePortaPottiPreset, internalBoxes, isLoaded, setNodes, setEdges]);
+  }, [waterTank, underbodyWaterTank, appliances, activePortaPottiPreset, internalBoxes, isLoaded, setNodes, setEdges]);
 
   // Atalho Ctrl+A / Cmd+A para selecionar todos os nós e conexões do canvas
   useEffect(() => {

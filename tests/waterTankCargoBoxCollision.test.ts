@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { CargoBoxSystem } from '../src/three/CargoBox';
 import { PowerStorageBuilder } from '../src/three/PowerStorage';
+import { BaseRackBuilder } from '../src/three/BaseRackBuilder';
 
 describe('Reorganização Estrutural e Prevenção de Colisão entre Canos d\'Água e Baú de Teto', () => {
   const defaultCargoBoxConfig = {
@@ -275,7 +276,7 @@ describe('Reorganização Estrutural e Prevenção de Colisão entre Canos d\'Á
       // Longarina esquerda da base do rack com a largura sincronizada do subchassi
       const subW = cargoBox.subchassisWidth;
       const subL = cargoBox.subchassisLength;
-      expect(subW).toBeGreaterThanOrEqual(1.40);
+      expect(subW).toBeGreaterThanOrEqual(1.14);
       expect(subL).toBeGreaterThanOrEqual(1.80);
 
       // 1. Testa em repouso (0°)
@@ -424,5 +425,75 @@ describe('Reorganização Estrutural e Prevenção de Colisão entre Canos d\'Á
         });
       });
     });
+  });
+
+  it('7. Ao remover a caixa d\'água, o subchassi reajusta para a menor largura possível (1.14m nas longarinas da Doblò)', () => {
+    const cargoBox = new CargoBoxSystem(
+      defaultCargoBoxConfig,
+      2.06,
+      0.40,
+      'aluminum',
+      'silver',
+      'mm',
+      true, // waterTankEnabled inicialmente ativo
+      200,
+      2.0,
+      1.5,
+      'front'
+    );
+
+    // Com caixa d'água Ø200mm e baú de 1000mm: 1.51m
+    expect(cargoBox.subchassisWidth).toBeCloseTo(1.51, 3);
+
+    // Ao desativar a caixa d'água, deve encolher para 1.14m (1000mm baú + 80mm perfis + 60mm folga = 1140mm)
+    cargoBox.updateConfig(defaultCargoBoxConfig, 2.06, 0.40, false, 200, 'front');
+    expect(cargoBox.subchassisWidth).toBeCloseTo(1.14, 3);
+
+    // Mesmo com baú estreito (850mm), respeita a largura mínima das longarinas do teto da Doblò (1.14m)
+    cargoBox.updateConfig({ ...defaultCargoBoxConfig, width: 850 }, 2.06, 0.40, false, 200, 'front');
+    expect(cargoBox.subchassisWidth).toBeCloseTo(1.14, 3);
+  });
+
+  it('8. Não deve duplicar longarinas internas sobre o painel quando a barra externa já está rente (1 nível fixo, 1 coluna)', () => {
+    const targetGroup = new THREE.Group();
+    const rackMeshes: THREE.Mesh[] = [];
+    const bracketsGroup = new THREE.Group();
+    const weldsGroup = new THREE.Group();
+
+    const panelW = 1.115; // ex: Ztroon 150W na transversal
+    const trayWidth = +(panelW + 0.082).toFixed(4); // 1.197m
+
+    BaseRackBuilder.buildBaseRack(
+      targetGroup,
+      rackMeshes,
+      bracketsGroup,
+      weldsGroup,
+      { trayLength: 2.09, trayWidth },
+      0.40,
+      2.46,
+      'aluminum',
+      'silver',
+      true,
+      2.06,
+      'mm',
+      2.0,
+      trayWidth,
+      2.09,
+      false,
+      false,
+      'welded',
+      {
+        cols: 1,
+        panelW,
+        trayWidth,
+        colGap: 0.042,
+        hasOwnStructure: true
+      }
+    );
+
+    const internalLongarinas = rackMeshes.filter((m) =>
+      String(m.userData?.barLabel || '').includes('Longarina Interna de Apoio das Placas')
+    );
+    expect(internalLongarinas).toHaveLength(0);
   });
 });

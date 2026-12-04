@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MaterialLibrary } from '../Materials';
 import { TextureGenerator } from '../Textures';
+import { MIN_RACK_WIDTH_M } from '../solar/SolarDefaults';
 
 /**
  * Curva paramétrica para o joelho PVC 90°
@@ -93,7 +94,7 @@ export class WaterTankPipesBuilder {
     });
 
     // A estrutura se expande para manter o baú em seu tamanho nominal integral + canos de PVC laterais + folgas
-    const defaultSubchassisW = 1.40;
+    const defaultSubchassisW = MIN_RACK_WIDTH_M;
     const defaultSubchassisL = 1.80;
     const subchassisW = subchassisWidthInput ?? (cargoBoxEnabled ? Math.max(defaultSubchassisW, (cargoBoxWidthM || 1.00) + 4 * radiusM + 0.08 + 0.030) : defaultSubchassisW);
     const subchassisL = subchassisLengthInput ?? (cargoBoxEnabled ? Math.max(defaultSubchassisL, (cargoBoxLengthM || 1.60) * 1.025 + 2 * radiusM + 0.08 + 0.035) : defaultSubchassisL);

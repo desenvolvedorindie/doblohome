@@ -3,6 +3,7 @@ import { TelescopicRailsBuilder } from '../TelescopicRails';
 import { StructureMaterial, AluminumColor, SteelProfileUnit, PanelOrientation, SlideRailType, RackJointType } from '../../types';
 import { TrayDimensions, MotionPlan } from './TrayTypes';
 import { TrayLevelBuilder } from './TrayLevelBuilder';
+import { MIN_RACK_WIDTH_M } from '../solar/SolarDefaults';
 
 export interface LevelConfigParam {
   panels: number;
@@ -312,7 +313,7 @@ export class TrayMotionHandler {
       const coverHalfWidth = (refL2Dims && refL2Dims.trayWidth)
         ? (refL2Dims.trayWidth / 2)
         : (leftDims.trayWidth / 2);
-      const rackWidth = (refL2Dims && refL2Dims.rackWidth) ? refL2Dims.rackWidth : Math.max(1.40, coverHalfWidth * 2);
+      const rackWidth = (refL2Dims && refL2Dims.rackWidth) ? refL2Dims.rackWidth : Math.max(MIN_RACK_WIDTH_M, coverHalfWidth * 2);
 
       if (hasSubLevels) {
         // Ao abrir a partir da posição recolhida sobreposta central, a gaveta percorre sua própria largura até expor totalmente
@@ -406,7 +407,7 @@ export class TrayMotionHandler {
       const coverHalfWidth = (refL2Dims && refL2Dims.trayWidth)
         ? (refL2Dims.trayWidth / 2)
         : (leftDims.trayWidth / 2);
-      const rackWidth = (refL2Dims && refL2Dims.rackWidth) ? refL2Dims.rackWidth : Math.max(1.40, coverHalfWidth * 2);
+      const rackWidth = (refL2Dims && refL2Dims.rackWidth) ? refL2Dims.rackWidth : Math.max(MIN_RACK_WIDTH_M, coverHalfWidth * 2);
       travelLeft = Math.max(0.20, +(coverHalfWidth + clearanceMargin).toFixed(4));
 
       TrayLevelBuilder.buildTrayLevel(
@@ -452,7 +453,7 @@ export class TrayMotionHandler {
       const coverHalfWidth = (refL2Dims && refL2Dims.trayWidth)
         ? (refL2Dims.trayWidth / 2)
         : (rightDims.trayWidth / 2);
-      const rackWidth = (refL2Dims && refL2Dims.rackWidth) ? refL2Dims.rackWidth : Math.max(1.40, coverHalfWidth * 2);
+      const rackWidth = (refL2Dims && refL2Dims.rackWidth) ? refL2Dims.rackWidth : Math.max(MIN_RACK_WIDTH_M, coverHalfWidth * 2);
       travelRight = Math.max(0.20, +(coverHalfWidth + clearanceMargin).toFixed(4));
 
       TrayLevelBuilder.buildTrayLevel(

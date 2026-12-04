@@ -207,6 +207,16 @@ export function buildTargetHoverPayload(target: THREE.Object3D): BarMeasurementD
       purpose: d.purpose || 'Bagageiro de teto aerodinâmico para transporte seguro de bagagens e equipamentos off-road sobre a Fiat Doblò'
     };
   }
+  if (d.isUnderbodyWaterTank) {
+    return {
+      name: d.name || 'Caixa d\'Água do Step',
+      category: d.category || '💧 Hidráulica • Espaço do Step',
+      barProfile: d.barProfile,
+      capacity: d.capacity,
+      material: d.material,
+      purpose: d.purpose || 'Reservatório de água limpa instalado no vão livre do estepe sob o assoalho traseiro.'
+    };
+  }
   if (d.isCorkGasket) {
     return {
       name: d.barLabel || 'Filete de Cortiça 1mm',

@@ -196,6 +196,73 @@ export function recalculateDiagramEdges(
   // Armazena corrente calculada por edge id
   const edgeCurrentMap = new Map<string, number>();
 
+  const resolveTerminalPortAmps = (
+    node: Node<ElectricalNodeData>,
+    port: ElectricalPort | undefined,
+    edge: Edge<ElectricalEdgeData>,
+    polarity: ReturnType<typeof getEdgePolarity>
+  ): number => {
+    const d = node.data;
+    // Caso especial: Usina tem lado AC (bivolt 127V/220V) e lado DC (12V)
+    if (d.systemKey === 'usina' && (polarity === 'ac_phase' || polarity === 'ac_neutral')) {
+      const dcWatts = d.watts || d.amps * 14.4;
+      const acV = acEdgeVoltageMap.get(edge.id) || d.acInputVoltage || 220;
+      return +(dcWatts / acV).toFixed(1);
+    }
+    if (d.systemKey === 'mppt' && port?.id.startsWith('pv_')) {
+      // Lado solar do MPPT espera a corrente das placas; se não houver placas, 0
+      return 0;
+    }
+
+    const isSolarPanels = d.systemKey === 'solar_panels' || d.catalogId === 'sys_solar_panels';
+    if (isSolarPanels) {
+      if (d.isEnabled === false) return 0;
+      const targetPolarity = port?.polarity || (polarity === 'neg' ? 'neg' : 'pos');
+      const samePolarityCount = d.ports.filter((p) => p.polarity === targetPolarity).length;
+      const isIndividual = d.solarOutputMode === 'individual' || samePolarityCount > 1;
+      const splitCount = isIndividual
+        ? Math.max(samePolarityCount, d.solarPanelQty || 1)
+        : 1;
+
+      if (splitCount > 1) {
+        const isParallel = d.solarPanelWiring !== 'series';
+        const looksLikeTotalAmps =
+          isParallel && d.amps > 0 && port?.amps !== undefined && port.amps >= d.amps * 0.95;
+        if (port?.amps && port.amps > 0 && !looksLikeTotalAmps) {
+          return port.amps;
+        }
+        const looksLikeTotalWatts =
+          d.watts > 0 && port?.watts !== undefined && port.watts >= d.watts * 0.95;
+        const unitV = port?.voltage && port.voltage > 0
+          ? port.voltage
+          : d.solarPanelWiring === 'series' && d.voltage > 0
+            ? d.voltage / splitCount
+            : d.voltage > 0
+              ? d.voltage
+              : 18;
+        if (port?.watts && port.watts > 0 && !looksLikeTotalWatts && unitV > 0) {
+          return +(port.watts / unitV).toFixed(1);
+        }
+        if (d.watts > 0 && unitV > 0) {
+          return +(d.watts / splitCount / unitV).toFixed(1);
+        }
+        const nominal = getNodeNominalCurrent(node);
+        return isParallel ? +(nominal / splitCount).toFixed(1) : nominal;
+      }
+    }
+
+    if (port?.amps && port.amps > 0) {
+      return port.amps;
+    }
+    if (port?.watts && port.watts > 0 && (port.voltage || d.voltage) > 0) {
+      return +(port.watts / (port.voltage || d.voltage)).toFixed(1);
+    }
+    if (port?.voltage && port.voltage > 0 && d.watts > 0 && d.isEnabled !== false) {
+      return +(d.watts / port.voltage).toFixed(1);
+    }
+    return getNodeNominalCurrent(node);
+  };
+
   // Passo 1: Inicializar arestas ligadas diretamente a fontes/cargas terminais ou manuais
   for (const edge of edges) {
     if (edge.data?.isManualAmps) {
@@ -221,42 +288,11 @@ export function recalculateDiagramEdges(
     const tIsTerminal = tNode && !isPassThroughNode(tNode) && !isConverterNode(tNode) && tNode.data.systemKey !== 'battery';
 
     if (sIsTerminal && sNode) {
-      // Caso especial: Usina tem lado AC (bivolt 127V/220V) e lado DC (12V)
-      if (sNode.data.systemKey === 'usina' && (polarity === 'ac_phase' || polarity === 'ac_neutral')) {
-        const dcWatts = sNode.data.watts || (sNode.data.amps * 14.4);
-        const acV = acEdgeVoltageMap.get(edge.id) || sNode.data.acInputVoltage || 220;
-        initialAmps = +(dcWatts / acV).toFixed(1);
-      } else if (sNode.data.systemKey === 'mppt' && sPort?.id.startsWith('pv_')) {
-        // Lado solar do MPPT espera a corrente das placas; se não houver placas, 0
-        initialAmps = 0;
-      } else if (sPort?.amps && sPort.amps > 0) {
-        initialAmps = sPort.amps;
-      } else if (sPort?.watts && sPort.watts > 0 && (sPort.voltage || sNode.data.voltage) > 0) {
-        initialAmps = +(sPort.watts / (sPort.voltage || sNode.data.voltage)).toFixed(1);
-      } else if (sPort?.voltage && sPort.voltage > 0 && sNode.data.watts > 0 && sNode.data.isEnabled !== false) {
-        initialAmps = +(sNode.data.watts / sPort.voltage).toFixed(1);
-      } else {
-        initialAmps = getNodeNominalCurrent(sNode);
-      }
+      initialAmps = resolveTerminalPortAmps(sNode, sPort, edge, polarity);
     }
 
     if (tIsTerminal && tNode) {
-      let tAmps = 0;
-      if (tNode.data.systemKey === 'usina' && (polarity === 'ac_phase' || polarity === 'ac_neutral')) {
-        const dcWatts = tNode.data.watts || (tNode.data.amps * 14.4);
-        const acV = acEdgeVoltageMap.get(edge.id) || tNode.data.acInputVoltage || 220;
-        tAmps = +(dcWatts / acV).toFixed(1);
-      } else if (tNode.data.systemKey === 'mppt' && tPort?.id.startsWith('pv_')) {
-        tAmps = 0;
-      } else if (tPort?.amps && tPort.amps > 0) {
-        tAmps = tPort.amps;
-      } else if (tPort?.watts && tPort.watts > 0 && (tPort.voltage || tNode.data.voltage) > 0) {
-        tAmps = +(tPort.watts / (tPort.voltage || tNode.data.voltage)).toFixed(1);
-      } else if (tPort?.voltage && tPort.voltage > 0 && tNode.data.watts > 0 && tNode.data.isEnabled !== false) {
-        tAmps = +(tNode.data.watts / tPort.voltage).toFixed(1);
-      } else {
-        tAmps = getNodeNominalCurrent(tNode);
-      }
+      const tAmps = resolveTerminalPortAmps(tNode, tPort, edge, polarity);
       initialAmps = Math.max(initialAmps, tAmps);
     }
 

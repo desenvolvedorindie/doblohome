@@ -24,7 +24,8 @@ import {
   DEFAULT_WATER_TANK_CONFIG,
   DEFAULT_AWNING_CONFIG,
   DEFAULT_LEVEL1_CONFIG,
-  DEFAULT_LEVEL2_CONFIG
+  DEFAULT_LEVEL2_CONFIG,
+  MIN_RACK_WIDTH_M
 } from './solar/SolarDefaults';
 import { SolarKinematics } from './solar/SolarKinematics';
 import { SolarEnergyCalculator } from './solar/SolarEnergyCalculator';
@@ -179,7 +180,7 @@ export class SolarSystem {
 
     const initialRackW = (this.cargoBoxConfig && this.cargoBoxConfig.enabled && this.cargoBoxSystem)
       ? this.cargoBoxSystem.subchassisWidth
-      : 1.40;
+      : MIN_RACK_WIDTH_M;
     const initialRackL = (this.cargoBoxConfig && this.cargoBoxConfig.enabled && this.cargoBoxSystem)
       ? this.cargoBoxSystem.subchassisLength
       : 1.955;
@@ -619,7 +620,7 @@ export class SolarSystem {
     if (this.awningSystem) {
       const rackW = (this.cargoBoxConfig && this.cargoBoxConfig.enabled && this.cargoBoxSystem)
         ? this.cargoBoxSystem.subchassisWidth
-        : 1.40;
+        : MIN_RACK_WIDTH_M;
       const rackL = (this.cargoBoxConfig && this.cargoBoxConfig.enabled && this.cargoBoxSystem)
         ? this.cargoBoxSystem.subchassisLength
         : 1.80;
