@@ -57,6 +57,9 @@ export function useViewAndInspectionActions(
   const [isAirConditionerVisible, setIsAirConditionerVisibleState] = useState<boolean>(() => {
     return initialCfg?.isAirConditionerVisible !== undefined ? initialCfg.isAirConditionerVisible : true;
   });
+  const [isAirConditionerStructureVisible, setIsAirConditionerStructureVisibleState] = useState<boolean>(() => {
+    return initialCfg?.isAirConditionerStructureVisible !== undefined ? initialCfg.isAirConditionerStructureVisible : true;
+  });
   const [isCorkVisible, setIsCorkVisibleState] = useState<boolean>(() => {
     return initialCfg?.isCorkVisible !== undefined ? initialCfg.isCorkVisible : true;
   });
@@ -356,6 +359,20 @@ export function useViewAndInspectionActions(
     flashToast(next ? '❄️ Ar Condicionado 12V visível' : '👁️ Ar Condicionado 12V ocultado');
   };
 
+  const setAirConditionerStructureVisible = (visible: boolean) => {
+    setIsAirConditionerStructureVisibleState(visible);
+    if (sceneManager?.setAirConditionerStructureVisible) {
+      sceneManager.setAirConditionerStructureVisible(visible);
+    }
+    saveConfig?.({ isAirConditionerStructureVisible: visible });
+  };
+
+  const toggleAirConditionerStructureVisibility = () => {
+    const next = !isAirConditionerStructureVisible;
+    setAirConditionerStructureVisible(next);
+    flashToast(next ? '🔩 Estrutura do Ar Condicionado visível' : '👁️ Estrutura do Ar Condicionado ocultada');
+  };
+
   const setCorkVisible = (visible: boolean) => {
     setIsCorkVisibleState(visible);
     if (sceneManager?.solarSystem?.setCorkVisible) {
@@ -621,6 +638,10 @@ export function useViewAndInspectionActions(
     setIsAirConditionerVisibleState,
     setAirConditionerVisible,
     toggleAirConditionerVisibility,
+    isAirConditionerStructureVisible,
+    setIsAirConditionerStructureVisibleState,
+    setAirConditionerStructureVisible,
+    toggleAirConditionerStructureVisibility,
     isCorkVisible,
     setIsCorkVisibleState,
     setCorkVisible,

@@ -12,7 +12,7 @@ export const DEFAULT_CEILING_CONFIG: CeilingConfig = {
   slatDirection: 'longitudinal',
   acousticFeltBacking: true,
   sheetMaterial: 'white_mdf',
-  thicknessMm: 9,
+  thicknessMm: 10,
   sheetPanels: 'single',
   lengthMm: 1700,
   widthMm: 1200,

@@ -29,6 +29,9 @@ export const StatusBar: React.FC = () => {
     openModal,
     activeBatteryPreset,
     activeB2bPreset,
+    airConditioner,
+    setAirConditioner,
+    toggleAirConditionerRunning,
   } = useSolar();
 
   const { rackWeightStats } = useRackWeightAndHeight();
@@ -101,6 +104,108 @@ export const StatusBar: React.FC = () => {
         >
           <span>{b2bCharger.isEngineRunning ? `🚗⚡ Motor Ligado (+${activeB2bPreset.chargingAmps}A)` : '🚗 Motor Desligado'}</span>
         </button>
+
+        <div className="ide-statusbar-divider" />
+
+        {airConditioner.enabled ? (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+            <button
+              type="button"
+              className="ide-statusbar-btn"
+              onClick={toggleAirConditionerRunning}
+              style={{
+                background: airConditioner.isRunning ? 'rgba(14, 165, 233, 0.22)' : 'rgba(100, 116, 139, 0.16)',
+                borderColor: airConditioner.isRunning ? 'rgba(56, 189, 248, 0.55)' : 'rgba(148, 163, 184, 0.28)',
+                color: airConditioner.isRunning ? '#7dd3fc' : '#94a3b8',
+              }}
+              title={
+                airConditioner.isRunning
+                  ? `Desligar Ar Condicionado 12V (${airConditioner.powerWatts}W · ${airConditioner.currentMinA}–${airConditioner.currentMaxA}A)`
+                  : `Ligar Ar Condicionado 12V (${airConditioner.powerWatts}W · ${airConditioner.currentMinA}–${airConditioner.currentMaxA}A)`
+              }
+            >
+              <span>
+                {airConditioner.isRunning
+                  ? `❄️ AC Ligado (${airConditioner.currentMinA}–${airConditioner.currentMaxA}A)`
+                  : '⏸️ AC Standby'}
+              </span>
+            </button>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '2px',
+                background: 'rgba(15, 23, 42, 0.8)',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
+                borderRadius: '4px',
+                padding: '0 4px',
+                height: '20px',
+              }}
+              title="Ajustar temperatura alvo do Ar Condicionado (16°C a 28°C)"
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  setAirConditioner({ targetTempC: Math.max(16, (airConditioner.targetTempC || 18) - 1) })
+                }
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#38bdf8',
+                  cursor: 'pointer',
+                  fontWeight: 900,
+                  fontSize: '12px',
+                  lineHeight: 1,
+                  padding: '0 3px',
+                }}
+                title="Diminuir temperatura"
+              >
+                −
+              </button>
+              <span
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '10.5px',
+                  fontWeight: 800,
+                  color: airConditioner.isRunning ? '#e0f2fe' : '#94a3b8',
+                  minWidth: '28px',
+                  textAlign: 'center',
+                }}
+              >
+                {airConditioner.targetTempC || 18}°C
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setAirConditioner({ targetTempC: Math.min(28, (airConditioner.targetTempC || 18) + 1) })
+                }
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#38bdf8',
+                  cursor: 'pointer',
+                  fontWeight: 900,
+                  fontSize: '12px',
+                  lineHeight: 1,
+                  padding: '0 3px',
+                }}
+                title="Aumentar temperatura"
+              >
+                +
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="ide-statusbar-btn"
+            onClick={() => setAirConditioner({ enabled: true })}
+            style={{ color: '#94a3b8' }}
+            title="Ativar Ar Condicionado 12V na porta direita traseira"
+          >
+            <span>❄️ AC Desativado</span>
+          </button>
+        )}
 
         <div className="ide-statusbar-divider" />
 

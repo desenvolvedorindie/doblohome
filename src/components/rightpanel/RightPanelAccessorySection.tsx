@@ -294,60 +294,156 @@ export const RightPanelAccessorySection: React.FC = () => {
           )}
 
 
-      {(airConditioner.enabled || airConditioner.leftDoorEnabled !== false) && (
+      <div
+        style={{
+          marginTop: '10px',
+          background:
+            (airConditioner.doorOpenAngleDeg || 0) > 0 || (airConditioner.leftDoorOpenAngleDeg || 0) > 0
+              ? 'rgba(245, 158, 11, 0.12)'
+              : 'rgba(15, 23, 42, 0.75)',
+          border: `1px solid ${
+            (airConditioner.doorOpenAngleDeg || 0) > 0 || (airConditioner.leftDoorOpenAngleDeg || 0) > 0
+              ? 'rgba(245, 158, 11, 0.45)'
+              : 'rgba(56, 189, 248, 0.35)'
+          }`,
+          borderRadius: '8px',
+          padding: '10px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px'
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ color: '#38bdf8', fontSize: '11px', fontWeight: 800 }}>
+            🚪 PORTAS TRASEIRAS (AR COND. &amp; ESTEPE)
+          </span>
+        </div>
+
+        {airConditioner.enabled && (
+          <div
+            style={{
+              background: (airConditioner.doorOpenAngleDeg || 0) > 0 ? 'rgba(245, 158, 11, 0.12)' : 'rgba(15, 23, 42, 0.55)',
+              border: `1px solid ${(airConditioner.doorOpenAngleDeg || 0) > 0 ? 'rgba(245, 158, 11, 0.45)' : 'rgba(56, 189, 248, 0.28)'}`,
+              borderRadius: '7px',
+              padding: '8px 9px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
+              <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
+                🚪 Porta Direita Traseira
+              </span>
+              <span
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontWeight: 800,
+                  color: (airConditioner.doorOpenAngleDeg || 0) > 0 ? '#fbbf24' : '#94a3b8',
+                }}
+              >
+                {Math.round(airConditioner.doorOpenAngleDeg || 0)}°
+                {(airConditioner.doorOpenAngleDeg || 0) === 0
+                  ? ' (Fechada)'
+                  : (airConditioner.doorOpenAngleDeg || 0) === 90
+                    ? ' (De Lado)'
+                    : ' (Aberta)'}
+              </span>
+            </div>
+
+            <input
+              type="range"
+              className="custom-slider"
+              min="0"
+              max="90"
+              step="5"
+              value={Math.min(90, airConditioner.doorOpenAngleDeg || 0)}
+              onChange={(e) => setAirConditioner({ doorOpenAngleDeg: parseInt(e.target.value, 10) })}
+              title="Girar a porta direita traseira até 90° para posicionar o ar condicionado de lado"
+            />
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+              <button
+                type="button"
+                className={`btn-compact ${(airConditioner.doorOpenAngleDeg || 0) === 0 ? 'active' : ''}`}
+                onClick={() => setAirConditioner({ doorOpenAngleDeg: 0 })}
+                style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+              >
+                🔒 Fechada (0°)
+              </button>
+              <button
+                type="button"
+                className={`btn-compact ${(airConditioner.doorOpenAngleDeg || 0) >= 90 ? 'active accent-amber' : ''}`}
+                onClick={() => setAirConditioner({ doorOpenAngleDeg: 90 })}
+                style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+                title="Abre a porta direita em 90° deixando o ar condicionado de lado e o porta-malas livre"
+              >
+                🚪 De Lado (90°)
+              </button>
+            </div>
+          </div>
+        )}
+
         <div
           style={{
-            marginTop: '10px',
-            background:
-              (airConditioner.doorOpenAngleDeg || 0) > 0 || (airConditioner.leftDoorOpenAngleDeg || 0) > 0
-                ? 'rgba(245, 158, 11, 0.12)'
-                : 'rgba(15, 23, 42, 0.75)',
-            border: `1px solid ${
-              (airConditioner.doorOpenAngleDeg || 0) > 0 || (airConditioner.leftDoorOpenAngleDeg || 0) > 0
-                ? 'rgba(245, 158, 11, 0.45)'
-                : 'rgba(56, 189, 248, 0.35)'
-            }`,
-            borderRadius: '8px',
-            padding: '10px',
+            background: (airConditioner.leftDoorOpenAngleDeg || 0) > 0 ? 'rgba(245, 158, 11, 0.12)' : 'rgba(15, 23, 42, 0.55)',
+            border: `1px solid ${(airConditioner.leftDoorOpenAngleDeg || 0) > 0 ? 'rgba(245, 158, 11, 0.45)' : 'rgba(148, 163, 184, 0.28)'}`,
+            borderRadius: '7px',
+            padding: '8px 9px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px'
+            gap: '6px',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ color: '#38bdf8', fontSize: '11px', fontWeight: 800 }}>
-              🚪 PORTAS TRASEIRAS (AR COND. &amp; ESTEPE)
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
+            <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
+              🛞 Porta Esquerda (60%) &amp; Estepe
+            </span>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 800,
+                color: (airConditioner.leftDoorOpenAngleDeg || 0) > 0 ? '#fbbf24' : '#94a3b8',
+              }}
+            >
+              {Math.round(airConditioner.leftDoorOpenAngleDeg || 0)}°
             </span>
           </div>
 
-          {airConditioner.enabled && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#cbd5e1' }}>
-                <span>❄️ Porta Direita (Ar Cond.):</span>
-                <strong style={{ fontFamily: 'var(--font-mono)', color: (airConditioner.doorOpenAngleDeg || 0) > 0 ? '#fbbf24' : '#94a3b8' }}>
-                  {Math.round(airConditioner.doorOpenAngleDeg || 0)}°
-                </strong>
-              </div>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: '#cbd5e1', cursor: 'pointer' }}>
               <input
-                type="range"
-                className="custom-slider"
-                min="0"
-                max="90"
-                step="5"
-                value={Math.min(90, airConditioner.doorOpenAngleDeg || 0)}
-                onChange={(e) => setAirConditioner({ doorOpenAngleDeg: parseInt(e.target.value, 10) })}
+                type="checkbox"
+                checked={airConditioner.leftDoorEnabled !== false}
+                onChange={(e) => setAirConditioner({ leftDoorEnabled: e.target.checked })}
+                style={{ accentColor: '#38bdf8' }}
               />
-            </div>
-          )}
+              <span>Porta Esq.</span>
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: '#cbd5e1', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={airConditioner.spareTireEnabled !== false}
+                onChange={(e) => setAirConditioner({ spareTireEnabled: e.target.checked })}
+                style={{ accentColor: '#38bdf8' }}
+              />
+              <span>Estepe ({airConditioner.spareTireWeightKg || 18.5} kg)</span>
+            </label>
+            {airConditioner.spareTireEnabled !== false && (
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: '#cbd5e1', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(airConditioner.spareTireHasCover)}
+                  onChange={(e) => setAirConditioner({ spareTireHasCover: e.target.checked })}
+                  style={{ accentColor: '#f59e0b' }}
+                />
+                <span>Capa Adventure</span>
+              </label>
+            )}
+          </div>
 
           {airConditioner.leftDoorEnabled !== false && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#cbd5e1' }}>
-                <span>🛞 Porta Esquerda (Estepe):</span>
-                <strong style={{ fontFamily: 'var(--font-mono)', color: (airConditioner.leftDoorOpenAngleDeg || 0) > 0 ? '#fbbf24' : '#94a3b8' }}>
-                  {Math.round(airConditioner.leftDoorOpenAngleDeg || 0)}°
-                </strong>
-              </div>
+            <>
               <input
                 type="range"
                 className="custom-slider"
@@ -356,46 +452,52 @@ export const RightPanelAccessorySection: React.FC = () => {
                 step="5"
                 value={Math.min(90, airConditioner.leftDoorOpenAngleDeg || 0)}
                 onChange={(e) => setAirConditioner({ leftDoorOpenAngleDeg: parseInt(e.target.value, 10) })}
+                title="Girar a porta esquerda traseira até 90° com o estepe"
               />
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                <button
+                  type="button"
+                  className={`btn-compact ${(airConditioner.leftDoorOpenAngleDeg || 0) === 0 ? 'active' : ''}`}
+                  onClick={() => setAirConditioner({ leftDoorOpenAngleDeg: 0 })}
+                  style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+                >
+                  🔒 Fechada (0°)
+                </button>
+                <button
+                  type="button"
+                  className={`btn-compact ${(airConditioner.leftDoorOpenAngleDeg || 0) >= 90 ? 'active accent-amber' : ''}`}
+                  onClick={() => setAirConditioner({ leftDoorOpenAngleDeg: 90 })}
+                  style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+                >
+                  🚪 De Lado (90°)
+                </button>
+              </div>
+            </>
+          )}
+
+          {(airConditioner.enabled || airConditioner.leftDoorEnabled !== false) && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', marginTop: '2px' }}>
+              <button
+                type="button"
+                className={`btn-compact ${(airConditioner.doorOpenAngleDeg || 0) === 0 && (airConditioner.leftDoorOpenAngleDeg || 0) === 0 ? 'active' : ''}`}
+                onClick={() => setAirConditioner({ doorOpenAngleDeg: 0, leftDoorOpenAngleDeg: 0 })}
+                style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+              >
+                🔒 Fechar Ambas
+              </button>
+              <button
+                type="button"
+                className={`btn-compact ${(airConditioner.doorOpenAngleDeg || 0) >= 90 && (airConditioner.leftDoorOpenAngleDeg || 0) >= 90 ? 'active accent-amber' : 'primary'}`}
+                onClick={() => setAirConditioner({ doorOpenAngleDeg: 90, leftDoorOpenAngleDeg: 90 })}
+                style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+              >
+                🔓 Abrir Ambas (90°)
+              </button>
             </div>
           )}
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-            <button
-              type="button"
-              className={`btn-compact ${(airConditioner.doorOpenAngleDeg || 0) === 0 && (airConditioner.leftDoorOpenAngleDeg || 0) === 0 ? 'active' : ''}`}
-              onClick={() => setAirConditioner({ doorOpenAngleDeg: 0, leftDoorOpenAngleDeg: 0 })}
-              style={{ fontSize: '10.5px', fontWeight: 700 }}
-            >
-              🔒 Fechar Ambas
-            </button>
-            <button
-              type="button"
-              className={`btn-compact ${(airConditioner.doorOpenAngleDeg || 0) >= 90 && (airConditioner.leftDoorOpenAngleDeg || 0) >= 90 ? 'active accent-amber' : ''}`}
-              onClick={() =>
-                setAirConditioner({
-                  doorOpenAngleDeg: (airConditioner.doorOpenAngleDeg || 0) >= 90 ? 0 : 90,
-                  leftDoorOpenAngleDeg: (airConditioner.leftDoorOpenAngleDeg || 0) >= 90 ? 0 : 90,
-                })
-              }
-              style={{ fontSize: '10.5px', fontWeight: 700 }}
-            >
-              🔓 Abrir Ambas (90°)
-            </button>
-          </div>
-
-          {airConditioner.leftDoorEnabled !== false && airConditioner.spareTireEnabled !== false && (
-            <button
-              type="button"
-              className={`btn-compact ${airConditioner.spareTireHasCover ? 'active' : ''}`}
-              onClick={() => setAirConditioner({ spareTireHasCover: !airConditioner.spareTireHasCover })}
-              style={{ fontSize: '10px', padding: '4px 8px', fontWeight: 700 }}
-            >
-              {airConditioner.spareTireHasCover ? '🛞 Estepe: Com Capa Adventure (Alternar p/ Pneu)' : '🛞 Estepe: Pneu Exposto (Colocar Capa)'}
-            </button>
-          )}
         </div>
-      )}
+      </div>
 
       <div className="expansion-widget-divider"></div>
     </>

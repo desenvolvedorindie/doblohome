@@ -7,7 +7,8 @@ import {
   BatteryPreset,
   MpptPreset,
   B2bPreset,
-  SolarPanelPreset
+  SolarPanelPreset,
+  WaterPumpPreset
 } from '../types';
 import {
   ElectricalCatalogTemplate,
@@ -100,7 +101,8 @@ export function buildSystemFixedTemplates(
   mpptPreset?: MpptPreset,
   b2bPreset?: B2bPreset,
   panelPreset?: SolarPanelPreset,
-  airConditioner?: AirConditionerConfig
+  airConditioner?: AirConditionerConfig,
+  waterPumpPreset?: WaterPumpPreset
 ): ElectricalCatalogTemplate[] {
   const panelCount = Math.max(1, energyStats.panelCount || 1);
 
@@ -212,8 +214,8 @@ export function buildSystemFixedTemplates(
       amps: batBms,
       isSource: true,
       ports: [
-        { id: 'bat_pos', label: '+ Borne Positivo', polarity: 'pos', side: 'right', direction: 'bidirectional', maxAmps: Math.max(250, batBms + 50) },
-        { id: 'bat_neg', label: '- Borne Negativo', polarity: 'neg', side: 'right', direction: 'bidirectional', maxAmps: Math.max(250, batBms + 50) }
+        { id: 'bat_pos', label: '+ Borne Positivo', polarity: 'pos', side: 'right', direction: 'bidirectional', maxAmps: batBms },
+        { id: 'bat_neg', label: '- Borne Negativo', polarity: 'neg', side: 'right', direction: 'bidirectional', maxAmps: batBms }
       ]
     },
     {
@@ -245,11 +247,16 @@ export function buildSystemFixedTemplates(
       amps: b2bAmps,
       isSource: true,
       ports: [
-        { id: 'in_pos', label: '+ Alt IN', polarity: 'pos', side: 'left', direction: 'in', maxAmps: Math.max(45, b2bAmps + 15) },
-        { id: 'in_neg', label: '- GND IN', polarity: 'neg', side: 'left', direction: 'in', maxAmps: Math.max(45, b2bAmps + 15) },
-        { id: 'in_dplus', label: 'Sinal D+', polarity: 'signal', side: 'bottom', direction: 'in' },
-        { id: 'out_pos', label: '+ Casa OUT', polarity: 'pos', side: 'right', direction: 'out', maxAmps: Math.max(45, b2bAmps + 15) },
-        { id: 'out_neg', label: '- Casa OUT', polarity: 'neg', side: 'right', direction: 'out', maxAmps: Math.max(45, b2bAmps + 15) }
+        { id: 'in_pos', label: '+ START II', polarity: 'pos', side: 'left', direction: 'in', maxAmps: Math.max(45, b2bAmps + 15) },
+        { id: 'in_neg', label: '- COM (GND)', polarity: 'neg', side: 'left', direction: 'bidirectional', maxAmps: Math.max(45, b2bAmps + 15) },
+        { id: 'out_pos', label: '+ BOARD I', polarity: 'pos', side: 'right', direction: 'out', maxAmps: Math.max(45, b2bAmps + 15) },
+        { id: 'out_neg', label: '- COM (Casa)', polarity: 'neg', side: 'right', direction: 'out', maxAmps: Math.max(45, b2bAmps + 15) },
+        { id: 'temp_1', label: 'T', polarity: 'signal', side: 'bottom', direction: 'in' },
+        { id: 'temp_2', label: 'T', polarity: 'signal', side: 'bottom', direction: 'in' },
+        { id: 'ss_neg', label: 'Ss-', polarity: 'neg', side: 'bottom', direction: 'in' },
+        { id: 'ss_pos', label: 'Ss+', polarity: 'pos', side: 'bottom', direction: 'in' },
+        { id: 'tr_ok', label: 'TR', polarity: 'signal', side: 'bottom', direction: 'out' },
+        { id: 'in_dplus', label: 'D+', polarity: 'signal', side: 'bottom', direction: 'in' }
       ]
     },
     {
@@ -306,7 +313,25 @@ export function buildSystemFixedTemplates(
           ]
         }
       ]
-      : [])
+      : []),
+    {
+      catalogId: 'sys_seaflo_pump',
+      label: waterPumpPreset?.name || 'Bomba Seaflo 3.0 GPM (12V)',
+      subtitle: waterPumpPreset
+        ? `${waterPumpPreset.model} · ${waterPumpPreset.watts}W (${waterPumpPreset.nominalAmps}A nom / ${waterPumpPreset.maxAmps}A máx) · ${waterPumpPreset.pressurePsi} PSI`
+        : 'SFDP1-030-055-42 · 45W (3.5A nom / 7.5A máx) · 55 PSI',
+      category: 'system_fixed',
+      kind: 'generic',
+      icon: '⚙️',
+      voltage: waterPumpPreset?.voltage || 12.8,
+      watts: waterPumpPreset?.watts || 45,
+      amps: waterPumpPreset?.nominalAmps || 3.5,
+      isSource: false,
+      ports: [
+        { id: 'in_pos', label: '+ 12V DC', polarity: 'pos', side: 'left', direction: 'in', connectorType: 'spade', maxAmps: Math.max(10, Math.ceil((waterPumpPreset?.maxAmps || 7.5) * 1.35)) },
+        { id: 'in_neg', label: '- GND DC', polarity: 'neg', side: 'left', direction: 'in', connectorType: 'spade', maxAmps: Math.max(10, Math.ceil((waterPumpPreset?.maxAmps || 7.5) * 1.35)) }
+      ]
+    }
   ];
 }
 
@@ -389,6 +414,7 @@ export function templateToNodeData(
     busbarPolarity: tpl.busbarPolarity,
     busbarTermCount: tpl.busbarTermCount,
     breakerAmps: tpl.breakerAmps,
+    inlineFuseType: tpl.inlineFuseType,
     breakerPoles: tpl.breakerPoles,
     isManualBreaker: tpl.isManualBreaker,
     switchAmps: tpl.switchAmps,

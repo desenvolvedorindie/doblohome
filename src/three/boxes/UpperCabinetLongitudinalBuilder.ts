@@ -470,12 +470,17 @@ export class UpperCabinetLongitudinalBuilder {
     } else {
       const lipH = 0.025;
       const lipY = interiorBottomY + lipH / 2;
-      const lipX = frontX + (side === 'left' ? t / 2 : -t / 2);
+      const lipX = frontX + (side === 'left' ? doorT / 2 : -doorT / 2);
+      const lipUserData = {
+        ...cabinetUserData,
+        thicknessMm: doorTMm,
+        material: `${woodMat} ${doorTMm}mm Impermeabilizado`
+      };
 
       // Friso anti-queda na base inferior do nicho aberto
       addPanel(
         upperGroup,
-        t,
+        doorT,
         lipH,
         innerL,
         lipX,
@@ -485,8 +490,8 @@ export class UpperCabinetLongitudinalBuilder {
         edgeMat,
         box.id,
         container,
-        `${box.name} • Armário Aéreo (${side}) Friso Anti-Queda Base (25mm)`,
-        cabinetUserData
+        `${box.name} • Armário Aéreo (${side}) Friso Anti-Queda Base (25×${doorTMm}mm)`,
+        lipUserData
       );
 
       // Friso anti-queda (beradinha) em TODAS as prateleiras do nicho aberto
@@ -497,7 +502,7 @@ export class UpperCabinetLongitudinalBuilder {
           const shelfLipY = shelfY + t / 2 + lipH / 2;
           addPanel(
             upperGroup,
-            t,
+            doorT,
             lipH,
             innerL,
             lipX,
@@ -507,9 +512,9 @@ export class UpperCabinetLongitudinalBuilder {
             edgeMat,
             box.id,
             container,
-            `${box.name} • Armário Aéreo (${side}) Friso Anti-Queda Prateleira #${s} (25mm)`,
+            `${box.name} • Armário Aéreo (${side}) Friso Anti-Queda Prateleira #${s} (25×${doorTMm}mm)`,
             {
-              ...cabinetUserData,
+              ...lipUserData,
               isUpperCabinetShelfLip: true,
               shelfIndex: s
             }

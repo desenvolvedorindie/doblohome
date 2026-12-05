@@ -17,6 +17,7 @@ import { extractAirConditionerCutStats } from '../utils/airConditionerCuttingUti
 export class AirConditionerSystem {
   group: THREE.Group;
   config: AirConditionerConfig;
+  onDoorClosed?: (side: 'right' | 'left') => void;
 
   private contentGroup: THREE.Group;
   private doorPivotGroup: THREE.Group | null = null;
@@ -28,6 +29,10 @@ export class AirConditionerSystem {
   private targetLeftDoorAngleDeg: number = 0;
   private fanBladesGroup: THREE.Group | null = null;
   private airFlowMeshes: THREE.Mesh[] = [];
+  private acUnitGroups: THREE.Group[] = [];
+  private acStructureGroup: THREE.Group | null = null;
+  private acUnitsVisible: boolean = true;
+  private acStructureVisible: boolean = true;
   private flowClock: number = 0;
   private ledCanvasTexture: THREE.CanvasTexture | null = null;
 
@@ -193,6 +198,8 @@ export class AirConditionerSystem {
     this.leftDoorPivotGroup = null;
     this.fanBladesGroup = null;
     this.airFlowMeshes = [];
+    this.acUnitGroups = [];
+    this.acStructureGroup = null;
     if (this.ledCanvasTexture) {
       this.ledCanvasTexture.dispose();
       this.ledCanvasTexture = null;
@@ -697,6 +704,8 @@ export class AirConditionerSystem {
       frameGroup.add(cBolt);
     });
 
+    frameGroup.visible = this.acStructureVisible;
+    this.acStructureGroup = frameGroup;
     doorPivot.add(frameGroup);
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -1175,7 +1184,25 @@ export class AirConditionerSystem {
     drainDownMesh.name = 'AC_DrainHoseExterior';
     hosesGroup.add(drainDownMesh);
 
+    this.acUnitGroups = [extGroup, intGroup, hosesGroup];
+    this.acUnitGroups.forEach((g) => {
+      g.visible = this.acUnitsVisible;
+    });
     doorPivot.add(hosesGroup);
+  }
+
+  setAcUnitsVisible(visible: boolean) {
+    this.acUnitsVisible = visible;
+    this.acUnitGroups.forEach((g) => {
+      g.visible = visible;
+    });
+  }
+
+  setAcStructureVisible(visible: boolean) {
+    this.acStructureVisible = visible;
+    if (this.acStructureGroup) {
+      this.acStructureGroup.visible = visible;
+    }
   }
 
   /**
@@ -1468,29 +1495,42 @@ export class AirConditionerSystem {
     }
   }
 
+  private stepDoorAngle(current: number, target: number, delta: number): number {
+    if (target === 0 && current > 0) {
+      // Fechada seca: acelera em direção ao batente sem desacelerar no final
+      const progress = 1 - Math.min(1, current / 90);
+      const degPerSec = 240 + progress * 340;
+      return Math.max(0, current - degPerSec * delta);
+    }
+    const speed = Math.min(1, delta * (target < current ? 12.0 : 7.5));
+    const next = current + (target - current) * speed;
+    return Math.abs(target - next) <= 0.1 ? target : next;
+  }
+
   /**
-   * Atualiza a animação suave das duas portas traseiras, da ventoinha externa e do fluxo de ar frio interno
+   * Atualiza a animação das duas portas traseiras, da ventoinha externa e do fluxo de ar frio interno
    */
   updateAnimation(delta: number) {
     if (!this.group.visible) return;
-    const speed = Math.min(1, delta * 7.5);
 
-    // Animação suave da abertura da porta direita traseira (+Y)
+    // Animação da abertura/fechamento da porta direita traseira (+Y)
     if (this.doorPivotGroup && Math.abs(this.targetDoorAngleDeg - this.currentDoorAngleDeg) > 0.05) {
-      this.currentDoorAngleDeg += (this.targetDoorAngleDeg - this.currentDoorAngleDeg) * speed;
-      if (Math.abs(this.targetDoorAngleDeg - this.currentDoorAngleDeg) <= 0.1) {
-        this.currentDoorAngleDeg = this.targetDoorAngleDeg;
-      }
+      const prevAngle = this.currentDoorAngleDeg;
+      this.currentDoorAngleDeg = this.stepDoorAngle(this.currentDoorAngleDeg, this.targetDoorAngleDeg, delta);
       this.doorPivotGroup.rotation.y = THREE.MathUtils.degToRad(this.currentDoorAngleDeg);
+      if (this.targetDoorAngleDeg === 0 && prevAngle > 0 && this.currentDoorAngleDeg === 0) {
+        this.onDoorClosed?.('right');
+      }
     }
 
-    // Animação suave da abertura da porta esquerda traseira (-Y)
+    // Animação da abertura/fechamento da porta esquerda traseira (-Y)
     if (this.leftDoorPivotGroup && Math.abs(this.targetLeftDoorAngleDeg - this.currentLeftDoorAngleDeg) > 0.05) {
-      this.currentLeftDoorAngleDeg += (this.targetLeftDoorAngleDeg - this.currentLeftDoorAngleDeg) * speed;
-      if (Math.abs(this.targetLeftDoorAngleDeg - this.currentLeftDoorAngleDeg) <= 0.1) {
-        this.currentLeftDoorAngleDeg = this.targetLeftDoorAngleDeg;
-      }
+      const prevLeftAngle = this.currentLeftDoorAngleDeg;
+      this.currentLeftDoorAngleDeg = this.stepDoorAngle(this.currentLeftDoorAngleDeg, this.targetLeftDoorAngleDeg, delta);
       this.leftDoorPivotGroup.rotation.y = -THREE.MathUtils.degToRad(this.currentLeftDoorAngleDeg);
+      if (this.targetLeftDoorAngleDeg === 0 && prevLeftAngle > 0 && this.currentLeftDoorAngleDeg === 0) {
+        this.onDoorClosed?.('left');
+      }
     }
 
     if (!this.config.enabled || !this.config.isRunning) return;

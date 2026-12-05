@@ -227,88 +227,6 @@ export const CanvasViewport: React.FC = () => {
         </div>
       )}
 
-      {/* ── Barra Flutuante da Visão Fixa do Motorista ── */}
-      {!isQuadView && activeCameraPreset === 'driver' && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '18px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 40,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            background: 'rgba(15, 23, 42, 0.94)',
-            backdropFilter: 'blur(10px)',
-            border: '1px solid rgba(245, 158, 11, 0.55)',
-            borderRadius: '12px',
-            padding: '7px 12px',
-            boxShadow: '0 8px 28px rgba(0, 0, 0, 0.55), 0 0 16px rgba(245, 158, 11, 0.18)'
-          }}
-        >
-          <span style={{ fontSize: '11px', fontWeight: 800, color: '#fde68a', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-            <span>🪑</span> Visão Fixa do Motorista
-          </span>
-          <span style={{ fontSize: '10px', color: '#94a3b8' }}>
-            (arraste para girar a cabeça)
-          </span>
-          <button
-            type="button"
-            onClick={() => sceneManager?.setDriverLookDirection?.('rear')}
-            style={{
-              background: 'rgba(56, 189, 248, 0.16)',
-              border: '1px solid rgba(56, 189, 248, 0.45)',
-              color: '#7dd3fc',
-              borderRadius: '7px',
-              padding: '4px 9px',
-              fontSize: '10.5px',
-              fontWeight: 800,
-              cursor: 'pointer'
-            }}
-            title="Olhar para trás: retrovisor, módulos internos e portas traseiras"
-          >
-            🪞 Olhar p/ Trás
-          </button>
-          <button
-            type="button"
-            onClick={() => sceneManager?.setDriverLookDirection?.('front')}
-            style={{
-              background: 'rgba(56, 189, 248, 0.16)',
-              border: '1px solid rgba(56, 189, 248, 0.45)',
-              color: '#7dd3fc',
-              borderRadius: '7px',
-              padding: '4px 9px',
-              fontSize: '10.5px',
-              fontWeight: 800,
-              cursor: 'pointer'
-            }}
-            title="Olhar para frente: para-brisa e estrada"
-          >
-            🛣️ Olhar p/ Frente
-          </button>
-          <button
-            type="button"
-            onClick={() => setCameraPreset('iso')}
-            style={{
-              background: 'rgba(239, 68, 68, 0.16)',
-              border: '1px solid rgba(248, 113, 113, 0.45)',
-              color: '#fca5a5',
-              borderRadius: '7px',
-              padding: '4px 9px',
-              fontSize: '10.5px',
-              fontWeight: 800,
-              cursor: 'pointer'
-            }}
-            title="Voltar para a câmera 3D livre (Esc)"
-          >
-            ↩️ Sair (Livre)
-          </button>
-        </div>
-      )}
-
       {isolatedBoxId && activeModuleBox && (
         <div
           style={{
@@ -446,7 +364,102 @@ export const CanvasViewport: React.FC = () => {
         </div>
       )}
 
-      <InternalRulerHUD />
+      {/* ── Grupo Inferior Centralizado: Visão do Motorista + Régua 3D ── */}
+      <div
+        style={{
+          position: 'absolute',
+          bottom: '16px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 45,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'flex-end',
+          justifyContent: 'center',
+          gap: '10px',
+          maxWidth: 'calc(100% - 24px)',
+          pointerEvents: 'none',
+        }}
+      >
+        {!isQuadView && activeCameraPreset === 'driver' && (
+          <div
+            style={{
+              pointerEvents: 'auto',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              background: 'rgba(15, 23, 42, 0.94)',
+              backdropFilter: 'blur(10px)',
+              border: '1px solid rgba(245, 158, 11, 0.55)',
+              borderRadius: '12px',
+              padding: '7px 12px',
+              boxShadow: '0 8px 28px rgba(0, 0, 0, 0.55), 0 0 16px rgba(245, 158, 11, 0.18)',
+            }}
+          >
+            <span style={{ fontSize: '11px', fontWeight: 800, color: '#fde68a', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+              <span>🪑</span> Visão Fixa do Motorista
+            </span>
+            <span style={{ fontSize: '10px', color: '#94a3b8' }}>
+              (arraste para girar a cabeça)
+            </span>
+            <button
+              type="button"
+              onClick={() => sceneManager?.setDriverLookDirection?.('rear')}
+              style={{
+                background: 'rgba(56, 189, 248, 0.16)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                color: '#7dd3fc',
+                borderRadius: '7px',
+                padding: '4px 9px',
+                fontSize: '10.5px',
+                fontWeight: 800,
+                cursor: 'pointer'
+              }}
+              title="Olhar para trás: retrovisor, módulos internos e portas traseiras"
+            >
+              🪞 Olhar p/ Trás
+            </button>
+            <button
+              type="button"
+              onClick={() => sceneManager?.setDriverLookDirection?.('front')}
+              style={{
+                background: 'rgba(56, 189, 248, 0.16)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                color: '#7dd3fc',
+                borderRadius: '7px',
+                padding: '4px 9px',
+                fontSize: '10.5px',
+                fontWeight: 800,
+                cursor: 'pointer'
+              }}
+              title="Olhar para frente: para-brisa e estrada"
+            >
+              🛣️ Olhar p/ Frente
+            </button>
+            <button
+              type="button"
+              onClick={() => setCameraPreset('iso')}
+              style={{
+                background: 'rgba(239, 68, 68, 0.16)',
+                border: '1px solid rgba(248, 113, 113, 0.45)',
+                color: '#fca5a5',
+                borderRadius: '7px',
+                padding: '4px 9px',
+                fontSize: '10.5px',
+                fontWeight: 800,
+                cursor: 'pointer'
+              }}
+              title="Voltar para a câmera 3D livre (Esc)"
+            >
+              ↩️ Sair (Livre)
+            </button>
+          </div>
+        )}
+
+        <InternalRulerHUD embedded />
+      </div>
     </div>
   );
 };

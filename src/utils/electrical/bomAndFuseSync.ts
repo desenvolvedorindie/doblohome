@@ -5,6 +5,7 @@ import {
   ElectricalEdgeData,
   ElectricalNodeData,
   ElectricalPortPolarity,
+  INLINE_FUSE_META,
   POLARITY_META,
   getFuseColorSpec,
   suggestBladeFuseAmps
@@ -13,10 +14,13 @@ import {
   computeSwitchOrBreakerCurrent,
   isBatteryDisconnectNode,
   isBreakerNode,
+  isInlineFuseNode,
   isSwitchNode,
-  isTransferSwitchNode
+  isTransferSwitchNode,
+  suggestInlineFuseRating
 } from './graphHelpers';
 import {
+  calculateWireSpecs,
   suggestBreakerRating,
   suggestSwitchRating,
   suggestTransferSwitchRating
@@ -99,13 +103,56 @@ export function syncFuseBoxNodePorts(
       };
     });
 
-    if (!portsChanged) return node;
+    const connectedToBox = edges.filter((e) => e.source === node.id || e.target === node.id);
+    const posLoadAmps = connectedToBox
+      .filter((e) => {
+        const portId = e.source === node.id ? e.sourceHandle : e.targetHandle;
+        return portId?.startsWith('fuse_');
+      })
+      .reduce((s, e) => s + (e.data?.currentAmps || 0), 0);
+    const negLoadAmps = connectedToBox
+      .filter((e) => {
+        const portId = e.source === node.id ? e.sourceHandle : e.targetHandle;
+        return portId?.startsWith('neg_');
+      })
+      .reduce((s, e) => s + (e.data?.currentAmps || 0), 0);
+    const totalLoadAmps = +Math.max(posLoadAmps, negLoadAmps).toFixed(1);
+    const totalFuseAmps = +nextPorts
+      .reduce((s, p) => s + (p.id.startsWith('fuse_') ? (p.fuseAmps || 0) : 0), 0)
+      .toFixed(1);
+    const inPosEdge = connectedToBox.find((e) => {
+      const portId = e.source === node.id ? e.sourceHandle : e.targetHandle;
+      return portId === 'in_pos';
+    });
+    const suggestedInputGaugeMm2 =
+      totalLoadAmps > 0
+        ? calculateWireSpecs({
+            currentAmps: totalLoadAmps,
+            voltage: node.data.voltage || 12.8,
+            lengthMeters: inPosEdge?.data?.lengthMeters ?? 1.5,
+            polarity: 'pos'
+          }).suggestedGaugeMm2
+        : undefined;
+
+    if (
+      !portsChanged &&
+      node.data.measuredAmps === totalLoadAmps &&
+      node.data.amps === totalLoadAmps &&
+      node.data.fuseTotalAmps === totalFuseAmps &&
+      node.data.suggestedInputGaugeMm2 === suggestedInputGaugeMm2
+    ) {
+      return node;
+    }
     anyNodeChanged = true;
     return {
       ...node,
       data: {
         ...node.data,
-        ports: nextPorts
+        measuredAmps: totalLoadAmps,
+        amps: totalLoadAmps,
+        fuseTotalAmps: totalFuseAmps,
+        suggestedInputGaugeMm2,
+        ports: portsChanged ? nextPorts : node.data.ports
       }
     };
   });
@@ -153,7 +200,8 @@ export function syncSwitchAndBreakerNodes(
     const isSwitch = isSwitchNode(d);
     const isTransfer = isTransferSwitchNode(d);
     const isBreaker = isBreakerNode(d);
-    if (!isSwitch && !isTransfer && !isBreaker) return node;
+    const isInlineFuse = isInlineFuseNode(d);
+    if (!isSwitch && !isTransfer && !isBreaker && !isInlineFuse) return node;
 
     const measuredAmps = computeSwitchOrBreakerCurrent(
       node,
@@ -218,6 +266,52 @@ export function syncSwitchAndBreakerNodes(
           measuredAmps,
           switchAmps: targetAmps,
           isManualSwitchAmps: isManual,
+          ports: portsChanged ? nextPorts : d.ports
+        }
+      };
+    }
+
+    if (isInlineFuse) {
+      const fuseType = d.inlineFuseType || 'midi';
+      const fuseMeta = INLINE_FUSE_META[fuseType] || INLINE_FUSE_META.midi;
+      const isManual = Boolean(d.isManualBreaker && d.breakerAmps && d.breakerAmps > 0);
+      const targetAmps = isManual
+        ? d.breakerAmps
+        : measuredAmps > 0
+          ? suggestInlineFuseRating(measuredAmps, fuseType)
+          : undefined;
+      const targetVoltage =
+        circuitVoltage && circuitVoltage > 0 ? +circuitVoltage.toFixed(1) : d.voltage;
+      const expectedSubtitle = `${fuseMeta.label} (${fuseType === 'blade' ? 'ATO/ATC' : fuseType === 'anl' ? 'Alta Corrente' : 'Parafusado'}) · ${isManual ? 'Manual' : 'Auto'}`;
+
+      let portsChanged = false;
+      const nextPorts = d.ports.map((p) => {
+        if (p.maxAmps === targetAmps) return p;
+        portsChanged = true;
+        return { ...p, maxAmps: targetAmps };
+      });
+
+      if (
+        !portsChanged &&
+        d.measuredAmps === measuredAmps &&
+        d.breakerAmps === targetAmps &&
+        Boolean(d.isManualBreaker) === isManual &&
+        d.voltage === targetVoltage &&
+        d.subtitle === expectedSubtitle
+      ) {
+        return node;
+      }
+
+      anyNodeChanged = true;
+      return {
+        ...node,
+        data: {
+          ...d,
+          subtitle: expectedSubtitle,
+          voltage: targetVoltage,
+          measuredAmps,
+          breakerAmps: targetAmps,
+          isManualBreaker: isManual,
           ports: portsChanged ? nextPorts : d.ports
         }
       };
@@ -463,9 +557,10 @@ export function calculateElectricalBom(
     const isSwitch = isSwitchNode(d);
     const isTransfer = isTransferSwitchNode(d);
     const isBreaker = isBreakerNode(d);
+    const isInlineFuse = isInlineFuseNode(d);
 
     let resolvedRatedAmps: number | undefined;
-    if (isSwitch || isTransfer || isBreaker) {
+    if (isSwitch || isTransfer || isBreaker || isInlineFuse) {
       const measuredAmps = computeSwitchOrBreakerCurrent(
         node,
         edges,
@@ -474,7 +569,15 @@ export function calculateElectricalBom(
       );
       let isManual = false;
       let poles: 1 | 2 | undefined;
-      if (isBreaker) {
+      if (isInlineFuse) {
+        const fuseType = d.inlineFuseType || 'midi';
+        isManual = Boolean(d.isManualBreaker && d.breakerAmps && d.breakerAmps > 0);
+        resolvedRatedAmps = isManual
+          ? d.breakerAmps
+          : measuredAmps > 0
+            ? suggestInlineFuseRating(measuredAmps, fuseType)
+            : undefined;
+      } else if (isBreaker) {
         const isAc =
           d.catalogId === 'breaker_ac' ||
           d.ports.some((p) => p.polarity === 'ac_phase' || p.polarity === 'ac_neutral');
@@ -504,7 +607,11 @@ export function calculateElectricalBom(
         : isTransfer
           ? 'transfer_switch'
           : 'switch';
-      const sbKey = `${d.catalogId}_${d.label}_${resolvedRatedAmps ?? 'auto'}_${poles ?? ''}_${isManual ? 'm' : 'a'}`;
+      const fuseMeta = isInlineFuse ? INLINE_FUSE_META[d.inlineFuseType || 'midi'] : undefined;
+      const sbLabel = isInlineFuse
+        ? `Fusível ${fuseMeta?.label || 'MIDI'} + Porta-Fusível`
+        : d.label;
+      const sbKey = `${d.catalogId}_${sbLabel}_${resolvedRatedAmps ?? 'auto'}_${poles ?? ''}_${isManual ? 'm' : 'a'}`;
       totalSwitchesAndBreakers++;
       const existingSb = switchBreakerMap.get(sbKey);
       if (existingSb) {
@@ -515,7 +622,7 @@ export function calculateElectricalBom(
         switchBreakerMap.set(sbKey, {
           key: sbKey,
           kind: sbKind,
-          label: d.label,
+          label: sbLabel,
           icon: d.icon,
           ratedAmps: resolvedRatedAmps,
           measuredAmps,
@@ -533,7 +640,9 @@ export function calculateElectricalBom(
         ? `${d.fuseWayCount || 12} Vias`
         : d.kind === 'busbar'
           ? `${d.busbarTermCount || 8} Terminais`
-          : isBreaker
+          : isInlineFuse
+            ? `${INLINE_FUSE_META[d.inlineFuseType || 'midi'].label} · ${resolvedRatedAmps ? `${resolvedRatedAmps}A` : 'Auto'}`
+            : isBreaker
             ? resolvedRatedAmps
               ? `${resolvedRatedAmps}A (${d.breakerPoles || 2}P)`
               : `Auto (${d.breakerPoles || 2}P)`

@@ -24,6 +24,8 @@ export const RightPanelEnvironmentSection: React.FC = () => {
     toggleAwningVisibility,
     isAirConditionerVisible,
     toggleAirConditionerVisibility,
+    isAirConditionerStructureVisible,
+    toggleAirConditionerStructureVisibility,
     isCorkVisible,
     toggleCorkVisibility,
     isDimensionsVisible,
@@ -161,9 +163,18 @@ export const RightPanelEnvironmentSection: React.FC = () => {
           className={`toggle-btn ${isAirConditionerVisible ? 'active' : ''}`}
           id="toggle-air-conditioner"
           onClick={toggleAirConditionerVisibility}
-          title="Exibir ou ocultar o Ar Condicionado 12V 12000 BTU na porta direita traseira"
+          title="Exibir ou ocultar apenas as unidades do Ar Condicionado 12V (sem ocultar portas ou estrutura)"
         >
           <span>❄️ Ar Condic.</span>
+          <div className="toggle-indicator"></div>
+        </button>
+        <button
+          className={`toggle-btn ${isAirConditionerStructureVisible ? 'active' : ''}`}
+          id="toggle-air-conditioner-structure"
+          onClick={toggleAirConditionerStructureVisibility}
+          title="Exibir ou ocultar a estrutura de metalon alumínio do Ar Condicionado"
+        >
+          <span>🔩 Estrut. AC</span>
           <div className="toggle-indicator"></div>
         </button>
         <button

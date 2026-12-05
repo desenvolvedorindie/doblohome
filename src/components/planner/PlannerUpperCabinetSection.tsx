@@ -209,6 +209,37 @@ export const PlannerUpperCabinetSection: React.FC<PlannerUpperCabinetProps> = ({
               </div>
             </div>
 
+            {/* Espessura dos Frisos, Portas de Correr e Porta Basculante */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <div>
+                <span style={{ fontSize: '10px', color: '#94a3b8' }}>
+                  Espessura (Frisos / Correr / Abertura):
+                </span>
+                <span style={{ fontSize: '9px', color: '#38bdf8', marginLeft: '6px', fontWeight: 700 }}>
+                  {selectedBox.upperCabinetDoorThicknessMm ?? selectedBox.panelThickness?.door ?? 6} mm
+                  {selectedBox.upperCabinetDoorThicknessMm === undefined ? ' (padrão)' : ''}
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexWrap: 'wrap' }}>
+                {[4, 6, 10, 15, 18].map((mm) => {
+                  const currentMm = selectedBox.upperCabinetDoorThicknessMm ?? selectedBox.panelThickness?.door ?? 6;
+                  const isActive = currentMm === mm;
+                  return (
+                    <button
+                      key={mm}
+                      type="button"
+                      className={`btn-compact ${isActive ? 'active' : ''}`}
+                      onClick={() => updateInternalBox(selectedBox.id, { upperCabinetDoorThicknessMm: mm })}
+                      style={{ fontSize: '9px', padding: '2px 7px', fontWeight: isActive ? 800 : 600 }}
+                      title={`Definir espessura de ${mm}mm para frisos, portas de correr e porta basculante do armário aéreo`}
+                    >
+                      {mm}mm
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Fechamento Inferior: 5 Faces (com base) vs 4 Faces (sem base) */}
             <div
               style={{

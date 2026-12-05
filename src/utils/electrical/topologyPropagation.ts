@@ -23,7 +23,9 @@ import {
   isAcPolarity,
   isBatteryDisconnectNode,
   isBreakerNode,
+  isInlineFuseNode,
   isConverterNode,
+  suggestInlineFuseRating,
   isPassThroughNode,
   isSwitchNode,
   isTransferSwitchNode,
@@ -353,11 +355,11 @@ export function recalculateDiagramEdges(
           const portId = e.source === node.id ? e.sourceHandle : e.targetHandle;
           return portId?.startsWith('neg_');
         });
-        const inPosEdge = connectedEdges.find((e) => {
+        const inPosEdges = connectedEdges.filter((e) => {
           const portId = e.source === node.id ? e.sourceHandle : e.targetHandle;
           return portId === 'in_pos';
         });
-        const inNegEdge = connectedEdges.find((e) => {
+        const inNegEdges = connectedEdges.filter((e) => {
           const portId = e.source === node.id ? e.sourceHandle : e.targetHandle;
           return portId === 'in_neg';
         });
@@ -365,22 +367,29 @@ export function recalculateDiagramEdges(
         const totalPosOut = posOutEdges.reduce((s, e) => s + (edgeCurrentMap.get(e.id) || 0), 0);
         const totalNegOut = negOutEdges.reduce((s, e) => s + (edgeCurrentMap.get(e.id) || 0), 0);
 
-        if (inPosEdge && !inPosEdge.data?.isManualAmps) {
-          edgeCurrentMap.set(inPosEdge.id, +totalPosOut.toFixed(1));
-        }
-        if (inNegEdge && !inNegEdge.data?.isManualAmps) {
-          edgeCurrentMap.set(inNegEdge.id, +(totalNegOut > 0 ? totalNegOut : totalPosOut).toFixed(1));
-        }
+        inPosEdges.forEach((inPosEdge) => {
+          if (!inPosEdge.data?.isManualAmps) {
+            edgeCurrentMap.set(inPosEdge.id, +totalPosOut.toFixed(1));
+          }
+        });
+        inNegEdges.forEach((inNegEdge) => {
+          if (!inNegEdge.data?.isManualAmps) {
+            edgeCurrentMap.set(inNegEdge.id, +(totalNegOut > 0 ? totalNegOut : totalPosOut).toFixed(1));
+          }
+        });
         continue;
       }
 
       // C) Disjuntores, Interruptores, Chave Geral, Shunt, Chave Comutadora, Conectores (agrupado por polaridade)
       if (
         isBreakerNode(node.data) ||
+        isInlineFuseNode(node.data) ||
         isSwitchNode(node.data) ||
         isTransferSwitchNode(node.data) ||
         node.data.kind === 'connector' ||
-        node.data.catalogId === 'shunt_monitor'
+        node.data.catalogId === 'shunt_monitor' ||
+        node.data.catalogId === 'outlet_12v_usb' ||
+        node.data.catalogId === 'outlet_usb'
       ) {
         const isTransfer = isTransferSwitchNode(node.data);
         const isSwitch = isSwitchNode(node.data);
@@ -513,19 +522,121 @@ export function recalculateDiagramEdges(
             });
 
           if (trunkEdge && !trunkEdge.data?.isManualAmps) {
+            const resolveBranchSourceType = (
+              startNode: Node<ElectricalNodeData> | undefined,
+              viaEdgeId: string
+            ): 'shore' | 'solar_b2b' | 'load' => {
+              if (!startNode) return 'load';
+              const isSourceNode = (n: Node<ElectricalNodeData>) =>
+                (n.data.isSource ||
+                  n.data.systemKey === 'usina' ||
+                  n.data.systemKey === 'mppt' ||
+                  n.data.systemKey === 'b2b' ||
+                  n.data.systemKey === 'alternator' ||
+                  n.data.systemKey === 'solar_panels') &&
+                n.data.systemKey !== 'battery' &&
+                !isConverterNode(n);
+
+              const classifySource = (n: Node<ElectricalNodeData>): 'shore' | 'solar_b2b' =>
+                n.data.systemKey === 'usina' || n.data.catalogId === 'sys_usina'
+                  ? 'shore'
+                  : 'solar_b2b';
+
+              if (isSourceNode(startNode)) {
+                return classifySource(startNode);
+              }
+
+              // Percorre até 5 saltos por proteções/chaves/shunt entre a fonte e o barramento
+              const visited = new Set<string>([node.id]);
+              const queue: Array<{ cur: Node<ElectricalNodeData>; fromEdgeId: string; depth: number }> = [
+                { cur: startNode, fromEdgeId: viaEdgeId, depth: 0 }
+              ];
+              while (queue.length > 0) {
+                const { cur, fromEdgeId, depth } = queue.shift()!;
+                if (visited.has(cur.id) || depth >= 5) continue;
+                visited.add(cur.id);
+                if (
+                  !isPassThroughNode(cur) ||
+                  cur.data.kind === 'busbar' ||
+                  cur.data.kind === 'fuse_box'
+                ) {
+                  continue;
+                }
+                const otherEdges = edges.filter(
+                  (oe) => oe.id !== fromEdgeId && (oe.source === cur.id || oe.target === cur.id)
+                );
+                if (otherEdges.length !== 1) continue;
+                const nextId =
+                  otherEdges[0].source === cur.id ? otherEdges[0].target : otherEdges[0].source;
+                const nextNode = nodeMap.get(nextId);
+                if (!nextNode) continue;
+                if (isSourceNode(nextNode)) {
+                  return classifySource(nextNode);
+                }
+                queue.push({ cur: nextNode, fromEdgeId: otherEdges[0].id, depth: depth + 1 });
+              }
+              return 'load';
+            };
+
             let loadSum = 0;
-            let sourceSum = 0;
+            let loadBranchCount = 0;
+            let maxSingleLoad = 0;
+            let shoreSourceSum = 0; // Usina (rede AC / camping)
+            let solarB2bSourceSum = 0; // Placas Solares (MPPT) + Alternador (B2B)
             grpEdges.forEach((e) => {
               if (e.id === trunkEdge.id) return;
               const other = nodeMap.get(e.source === node.id ? e.target : e.source);
               const val = edgeCurrentMap.get(e.id) || 0;
-              if (other?.data.isSource && !isConverterNode(other)) {
-                sourceSum += val;
+              const branchKind = resolveBranchSourceType(other, e.id);
+              if (branchKind === 'shore') {
+                shoreSourceSum += val;
+              } else if (branchKind === 'solar_b2b') {
+                solarB2bSourceSum += val;
               } else {
                 loadSum += val;
+                if (val > 0) {
+                  loadBranchCount += 1;
+                  if (val > maxSingleLoad) maxSingleLoad = val;
+                }
               }
             });
-            const trunkAmps = Math.max(loadSum, sourceSum);
+            const simultaneityFactor =
+              Math.max(20, Math.min(100, node.data.busbarSimultaneityPct ?? 75)) / 100;
+            const effectiveLoadSum =
+              loadBranchCount > 1
+                ? Math.max(maxSingleLoad, loadSum * simultaneityFactor)
+                : loadSum;
+            // Fontes exclusivas (Usina OU Solar+B2B) nunca somam entre si
+            const effectiveSourceSum = Math.max(shoreSourceSum, solarB2bSourceSum);
+            let trunkAmps = Math.max(effectiveLoadSum, effectiveSourceSum);
+
+            // A corrente contínua fornecida pela bateria é limitada pela sua BMS (ex: 200A),
+            // exceto se uma única carga ou fonte isolada já ultrapassar a BMS.
+            const findTrunkBattery = (): Node<ElectricalNodeData> | undefined => {
+              const directOther = nodeMap.get(
+                trunkEdge.source === node.id ? trunkEdge.target : trunkEdge.source
+              );
+              if (!directOther) return undefined;
+              if (directOther.data.systemKey === 'battery') return directOther;
+              if (isPassThroughNode(directOther) && directOther.data.kind !== 'busbar') {
+                const viaEdges = edges.filter(
+                  (oe) => oe.id !== trunkEdge.id && (oe.source === directOther.id || oe.target === directOther.id)
+                );
+                for (const ve of viaEdges) {
+                  const next = nodeMap.get(ve.source === directOther.id ? ve.target : ve.source);
+                  if (next?.data.systemKey === 'battery') return next;
+                }
+              }
+              return undefined;
+            };
+            const trunkBattery = findTrunkBattery();
+            if (trunkBattery) {
+              const bmsAmps = trunkBattery.data.amps || getNodeNominalCurrent(trunkBattery);
+              if (bmsAmps > 0 && maxSingleLoad <= bmsAmps && effectiveSourceSum <= bmsAmps) {
+                trunkAmps = Math.min(trunkAmps, bmsAmps);
+              }
+            }
+
             if (trunkAmps > 0) {
               edgeCurrentMap.set(trunkEdge.id, +trunkAmps.toFixed(1));
             }
@@ -583,6 +694,21 @@ export function recalculateDiagramEdges(
       );
       if (circuitAmps > 0) {
         return { maxAmps: suggestTransferSwitchRating(circuitAmps) };
+      }
+      return {};
+    }
+    if (isInlineFuseNode(node.data)) {
+      if (node.data.isManualBreaker && node.data.breakerAmps && node.data.breakerAmps > 0) {
+        return { maxAmps: node.data.breakerAmps };
+      }
+      const circuitAmps = computeSwitchOrBreakerCurrent(
+        node,
+        edges,
+        (e) => edgeCurrentMap.get(e.id) ?? 0,
+        nodeMap
+      );
+      if (circuitAmps > 0) {
+        return { maxAmps: suggestInlineFuseRating(circuitAmps, node.data.inlineFuseType || 'midi') };
       }
       return {};
     }
@@ -668,6 +794,19 @@ export function recalculateDiagramEdges(
         ? edge.data.targetConnector
         : suggestConnectorForPort(tNode, tPort);
 
+    const isBatteryTrunk =
+      sNode?.data.systemKey === 'battery' || tNode?.data.systemKey === 'battery';
+    const batteryBmsAmps =
+      sNode?.data.systemKey === 'battery'
+        ? sNode.data.amps
+        : tNode?.data.systemKey === 'battery'
+          ? tNode.data.amps
+          : undefined;
+    const suggestedProtectionAmps =
+      isBatteryTrunk && batteryBmsAmps && batteryBmsAmps > 0
+        ? Math.min(calc.suggestedProtectionAmps, batteryBmsAmps)
+        : calc.suggestedProtectionAmps;
+
     const newData: ElectricalEdgeData = {
       ...edge.data,
       polarity,
@@ -680,7 +819,7 @@ export function recalculateDiagramEdges(
       gaugeMm2: calc.gaugeMm2,
       isManualGauge: edge.data?.isManualGauge ?? false,
       isManualAmps: edge.data?.isManualAmps ?? false,
-      suggestedProtectionAmps: calc.suggestedProtectionAmps,
+      suggestedProtectionAmps,
       voltageDropVolts: calc.voltageDropVolts,
       voltageDropPercent: calc.voltageDropPercent,
       isOverloaded,

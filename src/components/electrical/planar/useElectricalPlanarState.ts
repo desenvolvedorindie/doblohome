@@ -37,7 +37,8 @@ import {
   normalizeBusbarNode,
   normalizeSolarPanelNode,
   normalizeSwitchNode,
-  normalizeUsinaNode
+  normalizeUsinaNode,
+  normalizeB2bNode
 } from './planarNodeNormalizers';
 import { useDiagramHistoryAndClipboard } from '../../../hooks/useDiagramHistoryAndClipboard';
 
@@ -53,6 +54,7 @@ export function useElectricalPlanarState() {
     activeBatteryPreset,
     activeMpptPreset,
     activeB2bPreset,
+    activeWaterPumpPreset,
     flashToast
   } = useSolar();
 
@@ -89,7 +91,7 @@ export function useElectricalPlanarState() {
           }));
           const normalizedNodes = saved.nodes.map((n) =>
             normalizeSolarPanelNode(
-              normalizeSwitchNode(normalizeUsinaNode(normalizeBusbarNode(n, styledEdges)))
+              normalizeSwitchNode(normalizeB2bNode(normalizeUsinaNode(normalizeBusbarNode(n, styledEdges))))
             )
           );
           const recalc = recalculateDiagramEdges(normalizedNodes, styledEdges);
@@ -150,7 +152,8 @@ export function useElectricalPlanarState() {
         activeMpptPreset,
         activeB2bPreset,
         activePanelPreset,
-        airConditioner
+        airConditioner,
+        activeWaterPumpPreset
       );
       const sysMap = new Map(sysTemplates.map((t) => [t.catalogId, t]));
       const appMap = new Map(appliances.map((a) => [`load_${a.id}`, a]));
@@ -266,15 +269,24 @@ export function useElectricalPlanarState() {
             }
             return node;
           }
-          const normalizedNode = normalizeUsinaNode(node);
-          const portsChanged = normalizedNode !== node;
+          const normalizedNode = normalizeB2bNode(normalizeUsinaNode(node));
+          let portsChanged = normalizedNode !== node;
+          let nextPorts = normalizedNode.data.ports;
+          if (d.catalogId === 'sys_battery' && tpl.amps > 0) {
+            const needsBatMaxSync = nextPorts.some((p) => p.maxAmps !== tpl.amps);
+            if (needsBatMaxSync) {
+              nextPorts = nextPorts.map((p) => ({ ...p, maxAmps: tpl.amps }));
+              portsChanged = true;
+            }
+          }
           if (
             portsChanged ||
             d.label !== tpl.label ||
             d.subtitle !== tpl.subtitle ||
             d.watts !== tpl.watts ||
             d.amps !== tpl.amps ||
-            d.voltage !== tpl.voltage
+            d.voltage !== tpl.voltage ||
+            Boolean(d.isSource) !== Boolean(tpl.isSource)
           ) {
             changed = true;
             return {
@@ -285,7 +297,9 @@ export function useElectricalPlanarState() {
                 subtitle: tpl.subtitle,
                 voltage: tpl.voltage,
                 watts: tpl.watts,
-                amps: tpl.amps
+                amps: tpl.amps,
+                isSource: tpl.isSource ?? normalizedNode.data.isSource,
+                ports: nextPorts
               }
             };
           }

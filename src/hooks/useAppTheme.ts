@@ -39,3 +39,19 @@ export function useAppTheme() {
 
   return { theme, setTheme, effectiveTheme };
 }
+
+export function useIsLightTheme(): boolean {
+  const [isLight, setIsLight] = useState<boolean>(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('light')
+  );
+
+  useEffect(() => {
+    const check = () => setIsLight(document.documentElement.classList.contains('light'));
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
+  return isLight;
+}

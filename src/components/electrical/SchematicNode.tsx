@@ -1,8 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { type NodeProps, type Node } from '@xyflow/react';
-import { CONNECTOR_META, ElectricalNodeData } from '../../types/electricalPlanar';
+import { CONNECTOR_META, ElectricalNodeData, INLINE_FUSE_META, POLARITY_META } from '../../types/electricalPlanar';
 import {
   isBreakerNode,
+  isInlineFuseNode,
   isSwitchNode,
   isTransferSwitchNode
 } from '../../utils/electricalCalculations';
@@ -33,22 +34,48 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
   selected
 }) => {
   const iconScale = useElectricalIconScale();
-  const { activeEdge } = usePlanarEdgeHover();
+  const { activeEdge, hoveredPort, setHoveredPort, clearHoveredPort } = usePlanarEdgeHover();
   const theme = CATEGORY_THEME[data.category] || CATEGORY_THEME.custom;
   const ports = data.ports || [];
 
   const isEdgeHighlighted = isNodeHighlightedByEdge(activeEdge, id);
-  const edgeAccent = isEdgeHighlighted ? activeEdge?.accentColor : undefined;
+  const localHoveredPort = hoveredPort?.nodeId === id ? ports.find((p) => p.id === hoveredPort.portId) : undefined;
+  const edgeAccent = isEdgeHighlighted
+    ? activeEdge?.accentColor
+    : localHoveredPort
+      ? POLARITY_META[localHoveredPort.polarity]?.handleBorder || '#38bdf8'
+      : undefined;
   const highlightedPortIds = useMemo(() => {
-    if (!isEdgeHighlighted || !activeEdge) return undefined;
     const matched = new Set<string>();
-    for (const port of ports) {
-      if (isPortHighlightedForNode(activeEdge, id, port.id, ports.length)) {
-        matched.add(port.id);
+    if (isEdgeHighlighted && activeEdge) {
+      for (const port of ports) {
+        if (isPortHighlightedForNode(activeEdge, id, port.id, ports.length)) {
+          matched.add(port.id);
+        }
       }
     }
+    if (hoveredPort?.nodeId === id) {
+      matched.add(hoveredPort.portId);
+    }
     return matched.size > 0 ? matched : undefined;
-  }, [isEdgeHighlighted, activeEdge, id, ports]);
+  }, [isEdgeHighlighted, activeEdge, hoveredPort, id, ports]);
+
+  const handlePortHover = useCallback(
+    (portId: string | null) => {
+      if (portId) {
+        setHoveredPort({ nodeId: id, portId, totalPorts: ports.length });
+      } else {
+        clearHoveredPort(id);
+      }
+    },
+    [id, ports.length, setHoveredPort, clearHoveredPort]
+  );
+
+  useEffect(() => {
+    return () => {
+      clearHoveredPort(id);
+    };
+  }, [id, clearHoveredPort]);
 
   const isBusbar = data.kind === 'busbar';
   const topPorts = ports.filter((p) => p.side === 'top');
@@ -62,9 +89,10 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
   const isSwitch = isSwitchNode(data);
   const isTransfer = isTransferSwitchNode(data);
   const isBreaker = isBreakerNode(data);
+  const isInlineFuse = isInlineFuseNode(data);
   const measuredAmps = data.measuredAmps ?? 0;
-  const ratedAmps = isBreaker ? data.breakerAmps : isSwitch || isTransfer ? data.switchAmps : undefined;
-  const isManualRating = isBreaker ? Boolean(data.isManualBreaker) : Boolean(data.isManualSwitchAmps);
+  const ratedAmps = isBreaker || isInlineFuse ? data.breakerAmps : isSwitch || isTransfer ? data.switchAmps : undefined;
+  const isManualRating = isBreaker || isInlineFuse ? Boolean(data.isManualBreaker) : Boolean(data.isManualSwitchAmps);
   const isRatingOverloaded = Boolean(ratedAmps && ratedAmps > 0 && measuredAmps > ratedAmps);
   const isDisabled = data.isEnabled === false;
   const minWidth = getSchematicNodeMinWidth(data, topPorts.length, bottomPorts.length);
@@ -98,6 +126,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
         ports={topPorts}
         highlightedPortIds={highlightedPortIds}
         highlightColor={edgeAccent}
+        onPortHover={handlePortHover}
       />
 
       {/* Cabeçalho Esquemático */}
@@ -150,6 +179,41 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
             )}
           </div>
         </div>
+        {data.kind === 'fuse_box' && (
+          <span
+            style={{
+              fontSize: '10px',
+              fontWeight: 800,
+              fontFamily: 'var(--font-mono)',
+              background: measuredAmps > 100
+                ? 'rgba(239, 68, 68, 0.35)'
+                : measuredAmps > 0
+                  ? 'rgba(16, 185, 129, 0.22)'
+                  : 'rgba(148, 163, 184, 0.16)',
+              border: measuredAmps > 100
+                ? '1.5px solid #ef4444'
+                : measuredAmps > 0
+                  ? '1px solid rgba(52, 211, 153, 0.55)'
+                  : '1px solid rgba(148, 163, 184, 0.3)',
+              color: measuredAmps > 100
+                ? '#fecaca'
+                : measuredAmps > 0
+                  ? '#6ee7b7'
+                  : '#94a3b8',
+              padding: '2px 6px',
+              borderRadius: '5px',
+              whiteSpace: 'nowrap'
+            }}
+            title={
+              measuredAmps > 100
+                ? `Sobrecarga: soma das cargas (${measuredAmps}A) excede o limite de 100A da caixa`
+                : `Amperagem total das cargas conectadas: ${measuredAmps}A (fio de entrada + Geral / - Barra Neg)`
+            }
+          >
+            {measuredAmps > 100 ? '⚠️ ' : '⚡ '}
+            {measuredAmps}A Total
+          </span>
+        )}
         {isBreaker && (
           <span
             style={{
@@ -187,6 +251,41 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
           >
             {isRatingOverloaded ? '⚠️ ' : !isManualRating ? '⚡ ' : ''}
             {ratedAmps ? `${ratedAmps}A` : 'Auto'} · {data.breakerPoles || 2}P
+          </span>
+        )}
+        {isInlineFuse && (
+          <span
+            style={{
+              fontSize: '10px',
+              fontWeight: 800,
+              fontFamily: 'var(--font-mono)',
+              background: isRatingOverloaded
+                ? 'rgba(239, 68, 68, 0.35)'
+                : isManualRating
+                  ? 'rgba(245, 158, 11, 0.22)'
+                  : 'rgba(16, 185, 129, 0.22)',
+              border: isRatingOverloaded
+                ? '1.5px solid #ef4444'
+                : isManualRating
+                  ? '1px solid rgba(245, 158, 11, 0.5)'
+                  : '1px solid rgba(52, 211, 153, 0.55)',
+              color: isRatingOverloaded
+                ? '#fecaca'
+                : isManualRating
+                  ? '#fde68a'
+                  : '#6ee7b7',
+              padding: '2px 6px',
+              borderRadius: '5px',
+              whiteSpace: 'nowrap'
+            }}
+            title={
+              isRatingOverloaded
+                ? `Sobrecarga: circuito de ${measuredAmps}A excede fusível de ${ratedAmps}A`
+                : `Fusível ${INLINE_FUSE_META[data.inlineFuseType || 'midi']?.label || 'MIDI'} ${ratedAmps ? `${ratedAmps}A` : 'Auto'}`
+            }
+          >
+            {isRatingOverloaded ? '⚠️ ' : !isManualRating ? '⚡ ' : ''}
+            {ratedAmps ? `${ratedAmps}A` : 'Auto'} · {INLINE_FUSE_META[data.inlineFuseType || 'midi']?.label || 'MIDI'}
           </span>
         )}
         {(isSwitch || isTransfer) && (
@@ -343,6 +442,38 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
               Carga: {measuredAmps}A
             </span>
           )}
+          {data.kind === 'fuse_box' && typeof data.fuseTotalAmps === 'number' && data.fuseTotalAmps > 0 && (
+            <span
+              style={{
+                fontSize: '9.5px',
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 700,
+                color: '#fde68a',
+                background: 'rgba(245, 158, 11, 0.16)',
+                padding: '1px 5px',
+                borderRadius: '4px'
+              }}
+              title="Soma dos fusíveis instalados nas vias F1..FN"
+            >
+              Fusíveis: {data.fuseTotalAmps}A
+            </span>
+          )}
+          {data.kind === 'fuse_box' && typeof data.suggestedInputGaugeMm2 === 'number' && data.suggestedInputGaugeMm2 > 0 && (
+            <span
+              style={{
+                fontSize: '9.5px',
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 700,
+                color: '#7dd3fc',
+                background: 'rgba(56, 189, 248, 0.16)',
+                padding: '1px 5px',
+                borderRadius: '4px'
+              }}
+              title={`Bitola mínima sugerida para o fio de entrada (+ Geral / - Barra Neg) para ${measuredAmps}A`}
+            >
+              Entrada: {data.suggestedInputGaugeMm2}mm²
+            </span>
+          )}
           {isDisabled && (
             <span
               style={{
@@ -367,6 +498,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
             ports={leftPorts}
             highlightedPortIds={highlightedPortIds}
             highlightColor={edgeAccent}
+            onPortHover={handlePortHover}
           />
           {data.subtitle && (
             <div
@@ -388,6 +520,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
           rightPorts={rightPorts}
           highlightedPortIds={highlightedPortIds}
           highlightColor={edgeAccent}
+          onPortHover={handlePortHover}
         />
       )}
 
@@ -396,6 +529,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
         ports={bottomPorts}
         highlightedPortIds={highlightedPortIds}
         highlightColor={edgeAccent}
+        onPortHover={handlePortHover}
       />
     </div>
   );

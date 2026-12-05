@@ -23,6 +23,7 @@ import { DEFAULT_PORTAPOTTI_PRESETS } from '../data/portaPottiPresets';
 import { DEFAULT_STOVE_PRESETS } from '../data/stovePresets';
 import { DEFAULT_BATTERY_PRESETS } from '../data/batteryPresets';
 import { DEFAULT_MPPT_PRESETS } from '../data/mpptPresets';
+import { loadWaterPumpPresets, loadActiveWaterPumpPresetId } from '../data/waterPumpPresets';
 import { DEFAULT_B2B_PRESETS } from '../data/b2bPresets';
 import { getWaterJugPresetById } from '../data/waterJugPresets';
 import type { InstalledWeightItem } from './weightCalculator';
@@ -227,6 +228,7 @@ export function calculateInstalledItemsAndOccupants(
     mppt: 0,
     b2b: 0,
     usina: 0,
+    seaflo_pump: 0,
   };
   let primaryElecCoords: { x: number; y: number; z: number } | null = null;
   let totalLedMeters = 0;
@@ -308,6 +310,29 @@ export function calculateInstalledItemsAndOccupants(
           unitWeightKg: kg,
           totalWeightKg: kg,
           icon: '🔄',
+          coords: itemCoords,
+        });
+      } else if (el.id === 'seaflo_pump') {
+        const allPumpPresets = loadWaterPumpPresets();
+        const activePumpId = loadActiveWaterPumpPresetId();
+        const preset =
+          (el.presetId ? allPumpPresets.find((p) => p.id === el.presetId) : undefined) ||
+          allPumpPresets.find((p) => p.id === activePumpId) ||
+          allPumpPresets[0];
+        const kg = preset?.weightKg ?? ELECTRONIC_COMPONENTS_CATALOG.seaflo_pump.weightKg;
+        items.push({
+          id: countIdx === 1 ? 'seaflo_pump' : `seaflo_pump_${box.id}_${idx}`,
+          name: preset ? preset.name : 'Bomba Seaflo 3.0 GPM',
+          specification: preset
+            ? `${preset.model} · ${preset.flowLpm} L/min · ${preset.pressurePsi} PSI · ${preset.nominalAmps}A`
+            : 'SFDP1-030-055-42 · 11.3 L/min · 55 PSI',
+          category: 'water',
+          categoryLabel: 'Hidráulica & Água',
+          location: `Módulo: ${box.name}`,
+          quantity: 1,
+          unitWeightKg: kg,
+          totalWeightKg: kg,
+          icon: '⚙️',
           coords: itemCoords,
         });
       } else if (el.id === 'usina') {

@@ -10,6 +10,8 @@ export const SidebarAirConditionerSection: React.FC = () => {
     toggleAirConditionerRunning,
     isAirConditionerVisible,
     toggleAirConditionerVisibility,
+    isAirConditionerStructureVisible,
+    toggleAirConditionerStructureVisibility,
     appliances,
     addAppliance,
     updateAppliance,
@@ -28,6 +30,8 @@ export const SidebarAirConditionerSection: React.FC = () => {
 
   const dailyWh = Math.round((airConditioner.powerWatts || 800) * (airConditioner.dailyHours || 4));
   const dailyAh = +(dailyWh / (airConditioner.voltage || 12.8)).toFixed(1);
+  const nominalAmps = +((airConditioner.powerWatts || 800) / (airConditioner.voltage || 12.8)).toFixed(1);
+  const ampsRangeText = `${airConditioner.currentMinA}–${airConditioner.currentMaxA}A`;
   const acCutStats = extractAirConditionerCutStats(airConditioner);
   const totalWeightKg = +(
     (airConditioner.externalWeightKg || 16.5) +
@@ -45,10 +49,10 @@ export const SidebarAirConditionerSection: React.FC = () => {
         qty: 1,
         enabled: true,
       });
-      flashToast(`⚡ Carga do Ar Condicionado atualizada (${airConditioner.powerWatts}W · ${airConditioner.dailyHours}h/dia)`);
+      flashToast(`⚡ Carga do Ar Condicionado atualizada (${airConditioner.powerWatts}W · ${nominalAmps}A · ${airConditioner.dailyHours}h/dia)`);
     } else {
       addAppliance(loadName, airConditioner.powerWatts, airConditioner.dailyHours, 1);
-      flashToast(`❄️ Ar Condicionado adicionado às Cargas Elétricas (${dailyWh} Wh/dia)`);
+      flashToast(`❄️ Ar Condicionado adicionado às Cargas Elétricas (${dailyWh} Wh/dia · ${nominalAmps}A)`);
     }
   };
 
@@ -69,15 +73,26 @@ export const SidebarAirConditionerSection: React.FC = () => {
         <span>❄️ AR CONDICIONADO 12V · 12.000 BTU</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           {airConditioner.enabled && (
-            <button
-              type="button"
-              className={`btn-compact ${isAirConditionerVisible ? 'secondary' : 'warning'}`}
-              onClick={toggleAirConditionerVisibility}
-              style={{ fontSize: '10px', padding: '2px 6px' }}
-              title={isAirConditionerVisible ? 'Ocultar ar condicionado no 3D' : 'Exibir ar condicionado no 3D'}
-            >
-              {isAirConditionerVisible ? '👁️ Ocultar' : '👁️ Exibir'}
-            </button>
+            <>
+              <button
+                type="button"
+                className={`btn-compact ${isAirConditionerVisible ? 'secondary' : 'warning'}`}
+                onClick={toggleAirConditionerVisibility}
+                style={{ fontSize: '10px', padding: '2px 6px' }}
+                title={isAirConditionerVisible ? 'Ocultar unidades do ar condicionado no 3D' : 'Exibir unidades do ar condicionado no 3D'}
+              >
+                {isAirConditionerVisible ? '👁️ Ocultar AC' : '👁️ Exibir AC'}
+              </button>
+              <button
+                type="button"
+                className={`btn-compact ${isAirConditionerStructureVisible ? 'secondary' : 'warning'}`}
+                onClick={toggleAirConditionerStructureVisibility}
+                style={{ fontSize: '10px', padding: '2px 6px' }}
+                title={isAirConditionerStructureVisible ? 'Ocultar estrutura metalon do ar condicionado no 3D' : 'Exibir estrutura metalon do ar condicionado no 3D'}
+              >
+                {isAirConditionerStructureVisible ? '🔩 Ocultar Estrut.' : '🔩 Exibir Estrut.'}
+              </button>
+            </>
           )}
           <span
             style={{
@@ -87,7 +102,7 @@ export const SidebarAirConditionerSection: React.FC = () => {
               color: airConditioner.enabled ? '#38bdf8' : 'var(--text-muted)',
             }}
           >
-            {airConditioner.enabled ? `${airConditioner.powerWatts}W` : 'Desativado'}
+            {airConditioner.enabled ? `${airConditioner.powerWatts}W · ${ampsRangeText}` : 'Desativado'}
           </span>
         </div>
       </div>
@@ -119,190 +134,13 @@ export const SidebarAirConditionerSection: React.FC = () => {
             ❄️ {airConditioner.brand} 12000 BTU · Porta Direita Traseira
           </span>
           <small style={{ fontSize: '9.8px', color: 'var(--text-muted)' }}>
-            Split 12V CC · Condensadora externa + Evaporadora interna presas na porta
+            Split 12V CC · {ampsRangeText} ({airConditioner.powerWatts}W) · Condensadora + Evaporadora na porta
           </small>
         </div>
       </label>
 
       {airConditioner.enabled && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
-          {/* Abertura da Porta Direita Traseira (Ar Condicionado de Lado) */}
-          <div
-            style={{
-              background: (airConditioner.doorOpenAngleDeg || 0) > 0 ? 'rgba(245, 158, 11, 0.12)' : 'rgba(15, 23, 42, 0.55)',
-              border: `1px solid ${(airConditioner.doorOpenAngleDeg || 0) > 0 ? 'rgba(245, 158, 11, 0.45)' : 'rgba(56, 189, 248, 0.28)'}`,
-              borderRadius: '7px',
-              padding: '8px 9px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '6px',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
-              <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
-                🚪 Porta Direita Traseira
-              </span>
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontWeight: 800,
-                  color: (airConditioner.doorOpenAngleDeg || 0) > 0 ? '#fbbf24' : '#94a3b8',
-                }}
-              >
-                {Math.round(airConditioner.doorOpenAngleDeg || 0)}°
-                {(airConditioner.doorOpenAngleDeg || 0) === 0
-                  ? ' (Fechada)'
-                  : (airConditioner.doorOpenAngleDeg || 0) === 90
-                    ? ' (De Lado)'
-                    : ' (Aberta)'}
-              </span>
-            </div>
-
-            <input
-              type="range"
-              className="custom-slider"
-              min="0"
-              max="90"
-              step="5"
-              value={Math.min(90, airConditioner.doorOpenAngleDeg || 0)}
-              onChange={(e) => setAirConditioner({ doorOpenAngleDeg: parseInt(e.target.value, 10) })}
-              title="Girar a porta direita traseira até 90° para posicionar o ar condicionado de lado"
-            />
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
-              <button
-                type="button"
-                className={`btn-compact ${(airConditioner.doorOpenAngleDeg || 0) === 0 ? 'active' : ''}`}
-                onClick={() => setAirConditioner({ doorOpenAngleDeg: 0 })}
-                style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
-              >
-                🔒 Fechada (0°)
-              </button>
-              <button
-                type="button"
-                className={`btn-compact ${(airConditioner.doorOpenAngleDeg || 0) >= 90 ? 'active accent-amber' : ''}`}
-                onClick={() => setAirConditioner({ doorOpenAngleDeg: 90 })}
-                style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
-                title="Abre a porta direita em 90° deixando o ar condicionado de lado e o porta-malas livre"
-              >
-                🚪 De Lado (90°)
-              </button>
-            </div>
-          </div>
-
-          {/* Porta Esquerda Traseira (60%) & Estepe Externo */}
-          <div
-            style={{
-              background: (airConditioner.leftDoorOpenAngleDeg || 0) > 0 ? 'rgba(245, 158, 11, 0.12)' : 'rgba(15, 23, 42, 0.55)',
-              border: `1px solid ${(airConditioner.leftDoorOpenAngleDeg || 0) > 0 ? 'rgba(245, 158, 11, 0.45)' : 'rgba(148, 163, 184, 0.28)'}`,
-              borderRadius: '7px',
-              padding: '8px 9px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '6px',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
-              <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
-                🛞 Porta Esquerda (60%) & Estepe
-              </span>
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontWeight: 800,
-                  color: (airConditioner.leftDoorOpenAngleDeg || 0) > 0 ? '#fbbf24' : '#94a3b8',
-                }}
-              >
-                {Math.round(airConditioner.leftDoorOpenAngleDeg || 0)}°
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: '#cbd5e1', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={airConditioner.leftDoorEnabled !== false}
-                  onChange={(e) => setAirConditioner({ leftDoorEnabled: e.target.checked })}
-                  style={{ accentColor: '#38bdf8' }}
-                />
-                <span>Porta Esq.</span>
-              </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: '#cbd5e1', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={airConditioner.spareTireEnabled !== false}
-                  onChange={(e) => setAirConditioner({ spareTireEnabled: e.target.checked })}
-                  style={{ accentColor: '#38bdf8' }}
-                />
-                <span>Estepe ({airConditioner.spareTireWeightKg || 18.5} kg)</span>
-              </label>
-              {airConditioner.spareTireEnabled !== false && (
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: '#cbd5e1', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(airConditioner.spareTireHasCover)}
-                    onChange={(e) => setAirConditioner({ spareTireHasCover: e.target.checked })}
-                    style={{ accentColor: '#f59e0b' }}
-                  />
-                  <span>Capa Adventure</span>
-                </label>
-              )}
-            </div>
-
-            {airConditioner.leftDoorEnabled !== false && (
-              <>
-                <input
-                  type="range"
-                  className="custom-slider"
-                  min="0"
-                  max="90"
-                  step="5"
-                  value={Math.min(90, airConditioner.leftDoorOpenAngleDeg || 0)}
-                  onChange={(e) => setAirConditioner({ leftDoorOpenAngleDeg: parseInt(e.target.value, 10) })}
-                  title="Girar a porta esquerda traseira até 90° com o estepe"
-                />
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
-                  <button
-                    type="button"
-                    className={`btn-compact ${(airConditioner.leftDoorOpenAngleDeg || 0) === 0 ? 'active' : ''}`}
-                    onClick={() => setAirConditioner({ leftDoorOpenAngleDeg: 0 })}
-                    style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
-                  >
-                    🔒 Fechada (0°)
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn-compact ${(airConditioner.leftDoorOpenAngleDeg || 0) >= 90 ? 'active accent-amber' : ''}`}
-                    onClick={() => setAirConditioner({ leftDoorOpenAngleDeg: 90 })}
-                    style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
-                  >
-                    🚪 De Lado (90°)
-                  </button>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', marginTop: '2px' }}>
-                  <button
-                    type="button"
-                    className="btn-compact"
-                    onClick={() => setAirConditioner({ doorOpenAngleDeg: 0, leftDoorOpenAngleDeg: 0 })}
-                    style={{ fontSize: '9.8px', padding: '4px', fontWeight: 700 }}
-                  >
-                    🔒 Fechar Ambas
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-compact primary"
-                    onClick={() => setAirConditioner({ doorOpenAngleDeg: 90, leftDoorOpenAngleDeg: 90 })}
-                    style={{ fontSize: '9.8px', padding: '4px', fontWeight: 700 }}
-                  >
-                    🔓 Abrir Ambas (90°)
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-
           {/* Controle Operacional (Ventoinha + LED + Temperatura) */}
           <div
             style={{
@@ -327,7 +165,7 @@ export const SidebarAirConditionerSection: React.FC = () => {
                   padding: '5px 8px',
                 }}
               >
-                {airConditioner.isRunning ? '❄️ Ligado (Resfriando)' : '⏸️ Standby (Desligado)'}
+                {airConditioner.isRunning ? `❄️ Ligado (${ampsRangeText})` : '⏸️ Standby (Desligado)'}
               </button>
 
               <div
@@ -391,7 +229,9 @@ export const SidebarAirConditionerSection: React.FC = () => {
                 style={{ fontSize: '10px', padding: '5px 7px', fontWeight: 700 }}
                 title="Incluir ou atualizar o consumo do Ar Condicionado na Calculadora de Cargas Elétricas"
               >
-                {existingAcLoad ? '🔄 Atualizar nas Cargas (800W)' : '➕ Adicionar às Cargas (800W)'}
+                {existingAcLoad
+                  ? `🔄 Atualizar nas Cargas (${airConditioner.powerWatts}W · ${nominalAmps}A)`
+                  : `➕ Adicionar às Cargas (${airConditioner.powerWatts}W · ${nominalAmps}A)`}
               </button>
               {existingAcLoad && (
                 <button
@@ -568,7 +408,7 @@ export const SidebarAirConditionerSection: React.FC = () => {
               📋 ESPECIFICAÇÕES TÉCNICAS (12V CC)
             </div>
             <div>• <strong>Refrigeração:</strong> {airConditioner.btu} BTU ({airConditioner.coolingPowerMinW}–{airConditioner.coolingPowerMaxW}W)</div>
-            <div>• <strong>Elétrica:</strong> {airConditioner.powerWatts}W · {airConditioner.currentMinA}–{airConditioner.currentMaxA}A · Cabo {airConditioner.wireGaugeMm2} mm² cobre</div>
+            <div>• <strong>Elétrica:</strong> {airConditioner.powerWatts}W · {ampsRangeText} (nominal ~{nominalAmps}A @ {airConditioner.voltage}V) · Cabo {airConditioner.wireGaugeMm2} mm² cobre</div>
             <div>• <strong>Proteção:</strong> Baixa tensão c/ partida suave + Controle remoto</div>
             <div>• <strong>Externa:</strong> {airConditioner.externalHeightMm} × {airConditioner.externalWidthMm} × {airConditioner.externalDepthMm} mm ({airConditioner.externalWeightKg} kg)</div>
             <div>• <strong>Interna:</strong> {airConditioner.internalWidthMm} × {airConditioner.internalHeightMm} × {airConditioner.internalDepthMm} mm ({airConditioner.internalWeightKg} kg)</div>

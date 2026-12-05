@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SolarPanelPreset, CargoBoxPreset, FridgePreset, PortaPottiPreset, StovePreset, SinkPreset, BatteryPreset, MpptPreset, B2bPreset } from '../../types';
+import { SolarPanelPreset, CargoBoxPreset, FridgePreset, PortaPottiPreset, StovePreset, SinkPreset, BatteryPreset, MpptPreset, B2bPreset, WaterPumpPreset } from '../../types';
 import {
   loadPanelPresets,
   savePanelPresets,
@@ -62,6 +62,13 @@ import {
   saveActiveB2bPresetId,
   resetB2bPresets
 } from '../../data/b2bPresets';
+import {
+  loadWaterPumpPresets,
+  saveWaterPumpPresets,
+  loadActiveWaterPumpPresetId,
+  saveActiveWaterPumpPresetId,
+  resetWaterPumpPresets
+} from '../../data/waterPumpPresets';
 
 export function usePresetsManager(
   flashToast: (msg: string) => void,
@@ -116,6 +123,11 @@ export function usePresetsManager(
   const [b2bPresets, setB2bPresetsState] = useState<B2bPreset[]>(() => loadB2bPresets());
   const [activeB2bPresetId, setActiveB2bPresetIdState] = useState<string>(() => loadActiveB2bPresetId());
   const activeB2bPreset = b2bPresets.find(p => p.id === activeB2bPresetId) || b2bPresets[0];
+
+  // Presets de Bomba de Pressurização (Seaflo / 12V)
+  const [waterPumpPresets, setWaterPumpPresetsState] = useState<WaterPumpPreset[]>(() => loadWaterPumpPresets());
+  const [activeWaterPumpPresetId, setActiveWaterPumpPresetIdState] = useState<string>(() => loadActiveWaterPumpPresetId());
+  const activeWaterPumpPreset = waterPumpPresets.find(p => p.id === activeWaterPumpPresetId) || waterPumpPresets[0];
 
   const selectPanelPreset = (id: string) => {
     const found = panelPresets.find(p => p.id === id);
@@ -730,6 +742,64 @@ export function usePresetsManager(
     flashToast('🔄 Presets de B2B restaurados para os padrões originais');
   };
 
+  // --- BOMBA DE PRESSURIZAÇÃO (SEAFLO / 12V) ---
+  const selectWaterPumpPreset = (id: string) => {
+    const found = waterPumpPresets.find(p => p.id === id);
+    if (!found) return;
+    setActiveWaterPumpPresetIdState(id);
+    saveActiveWaterPumpPresetId(id);
+    saveConfig?.({ waterPumpPresetId: id });
+    if (sceneManager) {
+      sceneManager.internalBoxesBuilder?.buildFromData?.();
+    }
+    flashToast(`⚙️ Bomba selecionada: ${found.name} (${found.flowLpm} L/min · ${found.nominalAmps}A)`);
+  };
+
+  const addWaterPumpPreset = (presetData: Omit<WaterPumpPreset, 'id' | 'isDefault'>) => {
+    const newPreset: WaterPumpPreset = {
+      ...presetData,
+      id: 'pump_' + Date.now(),
+      isDefault: false
+    };
+    const next = [...waterPumpPresets, newPreset];
+    setWaterPumpPresetsState(next);
+    saveWaterPumpPresets(next);
+    selectWaterPumpPreset(newPreset.id);
+    flashToast(`✅ Nova bomba cadastrada: ${newPreset.name}`);
+  };
+
+  const updateWaterPumpPreset = (id: string, updates: Partial<WaterPumpPreset>) => {
+    const next = waterPumpPresets.map(p => (p.id === id ? { ...p, ...updates } : p));
+    setWaterPumpPresetsState(next);
+    saveWaterPumpPresets(next);
+    if (activeWaterPumpPresetId === id && sceneManager) {
+      sceneManager.internalBoxesBuilder?.buildFromData?.();
+    }
+    flashToast('✏️ Bomba atualizada!');
+  };
+
+  const removeWaterPumpPreset = (id: string) => {
+    const target = waterPumpPresets.find(p => p.id === id);
+    if (!target || target.isDefault) {
+      flashToast('⚠️ Não é permitido excluir os modelos padrão de fábrica.');
+      return;
+    }
+    const next = waterPumpPresets.filter(p => p.id !== id);
+    setWaterPumpPresetsState(next);
+    saveWaterPumpPresets(next);
+    if (activeWaterPumpPresetId === id && next.length > 0) {
+      selectWaterPumpPreset(next[0].id);
+    }
+    flashToast('🗑️ Bomba removida da lista');
+  };
+
+  const resetWaterPumpPresetsToDefault = () => {
+    const defaults = resetWaterPumpPresets();
+    setWaterPumpPresetsState(defaults);
+    selectWaterPumpPreset(defaults[0].id);
+    flashToast('🔄 Presets de bombas restaurados para os padrões originais');
+  };
+
   return {
     panelPresets,
     setPanelPresetsState,
@@ -819,6 +889,16 @@ export function usePresetsManager(
     addB2bPreset,
     updateB2bPreset,
     removeB2bPreset,
-    resetB2bPresetsToDefault
+    resetB2bPresetsToDefault,
+    waterPumpPresets,
+    setWaterPumpPresetsState,
+    activeWaterPumpPresetId,
+    setActiveWaterPumpPresetIdState,
+    activeWaterPumpPreset,
+    selectWaterPumpPreset,
+    addWaterPumpPreset,
+    updateWaterPumpPreset,
+    removeWaterPumpPreset,
+    resetWaterPumpPresetsToDefault
   };
 }

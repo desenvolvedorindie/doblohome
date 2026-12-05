@@ -6,6 +6,8 @@ import {
   ElectricalEdgeData,
   ElectricalNodeData,
   FUSE_COLOR_TABLE,
+  INLINE_FUSE_META,
+  InlineFuseType,
   buildBreakerPorts,
   buildBusbarPorts,
   buildFuseBoxPorts,
@@ -21,9 +23,11 @@ import {
   computeSwitchOrBreakerCurrent,
   isBatteryDisconnectNode,
   isBreakerNode,
+  isInlineFuseNode,
   isSwitchNode,
   isTransferSwitchNode,
   suggestBreakerRating,
+  suggestInlineFuseRating,
   suggestSwitchRating,
   suggestTransferSwitchRating
 } from '../../../utils/electricalCalculations';
@@ -46,6 +50,7 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
   const isSwitch = isSwitchNode(selectedNode.data);
   const isTransfer = isTransferSwitchNode(selectedNode.data);
   const isBreaker = isBreakerNode(selectedNode.data);
+  const isInlineFuse = isInlineFuseNode(selectedNode.data);
   const isBatteryDisconnect = isBatteryDisconnectNode(selectedNode.data);
   const isAcBreaker =
     isBreaker &&
@@ -55,7 +60,7 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
       ));
 
   const circuitAmps =
-    isSwitch || isTransfer || isBreaker
+    isSwitch || isTransfer || isBreaker || isInlineFuse
       ? computeSwitchOrBreakerCurrent(
           selectedNode,
           edges,
@@ -444,6 +449,215 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
         </div>
       )}
 
+      {/* Config específica: Fusível Avulso (MIDI / ANL / Lâmina) */}
+      {isInlineFuse && (() => {
+        const fuseType: InlineFuseType = selectedNode.data.inlineFuseType || 'midi';
+        const fuseMeta = INLINE_FUSE_META[fuseType] || INLINE_FUSE_META.midi;
+        const suggestedInlineAmps = suggestInlineFuseRating(circuitAmps, fuseType);
+        const activeInlineAmps =
+          selectedNode.data.isManualBreaker && selectedNode.data.breakerAmps
+            ? selectedNode.data.breakerAmps
+            : circuitAmps > 0
+              ? suggestedInlineAmps
+              : undefined;
+        const isInlineOverloaded = Boolean(
+          activeInlineAmps && activeInlineAmps > 0 && circuitAmps > activeInlineAmps
+        );
+
+        return (
+          <div
+            style={{
+              padding: '8px',
+              borderRadius: '6px',
+              background: 'rgba(2, 6, 23, 0.5)',
+              border: isInlineOverloaded
+                ? '1px solid rgba(239, 68, 68, 0.65)'
+                : '1px solid rgba(245, 158, 11, 0.4)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '7px'
+            }}
+          >
+            <div style={{ fontSize: '10px', fontWeight: 800, color: isInlineOverloaded ? '#f87171' : '#fbbf24' }}>
+              🧨 Fusível Avulso (MIDI / ANL / Lâmina)
+            </div>
+
+            <div>
+              <div style={{ fontSize: '9.5px', color: '#94a3b8', marginBottom: '4px' }}>
+                Tipo do Fusível:
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px' }}>
+                {(['midi', 'anl', 'blade'] as InlineFuseType[]).map((ft) => {
+                  const meta = INLINE_FUSE_META[ft];
+                  const isActive = fuseType === ft;
+                  return (
+                    <button
+                      key={ft}
+                      type="button"
+                      onClick={() =>
+                        onUpdateNodeData(selectedNode.id, (prev) => {
+                          const nextRatings = meta.ratings;
+                          const nextAuto = circuitAmps > 0 ? suggestInlineFuseRating(circuitAmps, ft) : undefined;
+                          const nextManual =
+                            prev.isManualBreaker && prev.breakerAmps && nextRatings.includes(prev.breakerAmps)
+                              ? prev.breakerAmps
+                              : undefined;
+                          const nextAmps = nextManual ?? nextAuto;
+                          return {
+                            ...prev,
+                            inlineFuseType: ft,
+                            isManualBreaker: Boolean(nextManual),
+                            breakerAmps: nextAmps,
+                            subtitle: `${meta.label} (${ft === 'blade' ? 'ATO/ATC' : ft === 'anl' ? 'Alta Corrente' : 'Parafusado'}) · ${nextManual ? 'Manual' : 'Auto'}`,
+                            ports: prev.ports.map((p) => ({ ...p, maxAmps: nextAmps }))
+                          };
+                        })
+                      }
+                      style={{
+                        padding: '5px 4px',
+                        borderRadius: '5px',
+                        cursor: 'pointer',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        background: isActive ? 'rgba(245, 158, 11, 0.25)' : 'rgba(15, 23, 42, 0.75)',
+                        border: isActive ? '1px solid #f59e0b' : '1px solid rgba(148, 163, 184, 0.25)',
+                        color: isActive ? '#fde68a' : '#cbd5e1'
+                      }}
+                    >
+                      {meta.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: '8.5px', color: '#94a3b8', marginTop: '3px', lineHeight: 1.3 }}>
+                {fuseMeta.description}
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '5px',
+                background: 'rgba(15, 23, 42, 0.7)',
+                padding: '6px',
+                borderRadius: '5px',
+                fontSize: '10px'
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '8.5px', color: '#94a3b8' }}>Carga do Circuito</div>
+                <strong style={{ color: '#e2e8f0', fontFamily: 'var(--font-mono)' }}>
+                  {circuitAmps > 0 ? `${circuitAmps}A` : '0A'}
+                </strong>
+              </div>
+              <div>
+                <div style={{ fontSize: '8.5px', color: '#94a3b8' }}>Fusível ({fuseMeta.label})</div>
+                <strong
+                  style={{
+                    color: isInlineOverloaded ? '#f87171' : '#34d399',
+                    fontFamily: 'var(--font-mono)'
+                  }}
+                >
+                  {activeInlineAmps ? `${activeInlineAmps}A` : 'Auto'}
+                </strong>
+              </div>
+            </div>
+
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+                <span style={{ fontSize: '9.5px', color: '#94a3b8' }}>Amperagem Nominal:</span>
+                {selectedNode.data.isManualBreaker && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateNodeData(selectedNode.id, (prev) => ({
+                        ...prev,
+                        isManualBreaker: false,
+                        breakerAmps: circuitAmps > 0 ? suggestedInlineAmps : undefined,
+                        ports: prev.ports.map((p) => ({
+                          ...p,
+                          maxAmps: circuitAmps > 0 ? suggestedInlineAmps : undefined
+                        }))
+                      }))
+                    }
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#38bdf8',
+                      fontSize: '9px',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    ↺ Voltar p/ Auto
+                  </button>
+                )}
+              </div>
+              <select
+                value={selectedNode.data.isManualBreaker && selectedNode.data.breakerAmps ? String(selectedNode.data.breakerAmps) : 'auto'}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'auto') {
+                    onUpdateNodeData(selectedNode.id, (prev) => ({
+                      ...prev,
+                      isManualBreaker: false,
+                      breakerAmps: circuitAmps > 0 ? suggestedInlineAmps : undefined,
+                      ports: prev.ports.map((p) => ({
+                        ...p,
+                        maxAmps: circuitAmps > 0 ? suggestedInlineAmps : undefined
+                      }))
+                    }));
+                  } else {
+                    const ampsVal = parseFloat(val);
+                    onUpdateNodeData(selectedNode.id, (prev) => ({
+                      ...prev,
+                      isManualBreaker: true,
+                      breakerAmps: ampsVal,
+                      ports: prev.ports.map((p) => ({ ...p, maxAmps: ampsVal }))
+                    }));
+                  }
+                }}
+                style={{
+                  width: '100%',
+                  padding: '5px 6px',
+                  borderRadius: '5px',
+                  background: 'rgba(15, 23, 42, 0.9)',
+                  border: '1px solid rgba(148, 163, 184, 0.25)',
+                  color: '#fff',
+                  fontSize: '11px'
+                }}
+              >
+                <option value="auto">
+                  ⚡ Automático ({circuitAmps > 0 ? `${suggestedInlineAmps}A` : 'Aguardando carga'})
+                </option>
+                {fuseMeta.ratings.map((r) => (
+                  <option key={r} value={String(r)}>
+                    {r}A · {fuseMeta.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {isInlineOverloaded && (
+              <div
+                style={{
+                  padding: '5px 6px',
+                  borderRadius: '4px',
+                  background: 'rgba(239, 68, 68, 0.16)',
+                  border: '1px solid rgba(239, 68, 68, 0.45)',
+                  color: '#fca5a5',
+                  fontSize: '9.5px',
+                  fontWeight: 700
+                }}
+              >
+                ⚠️ Sobrecarga! O circuito exige {circuitAmps}A, acima do fusível de {activeInlineAmps}A (use {suggestedInlineAmps}A).
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Config específica: Caixa de Disjuntor */}
       {isBreaker && (
         <div
@@ -652,6 +866,40 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
               >
                 +
               </button>
+            </div>
+          </div>
+
+          <div style={{ borderTop: '1px solid rgba(148, 163, 184, 0.16)', paddingTop: '6px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+              <span style={{ fontSize: '9.5px', color: '#94a3b8' }}>Simultaneidade das Cargas:</span>
+              <strong style={{ fontSize: '10px', color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+                {selectedNode.data.busbarSimultaneityPct ?? 75}%
+              </strong>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '4px' }}>
+              {[100, 80, 75, 70, 60].map((pct) => {
+                const isActive = (selectedNode.data.busbarSimultaneityPct ?? 75) === pct;
+                return (
+                  <button
+                    key={pct}
+                    type="button"
+                    className={`btn-compact ${isActive ? 'active' : ''}`}
+                    onClick={() =>
+                      onUpdateNodeData(selectedNode.id, (prev) => ({
+                        ...prev,
+                        busbarSimultaneityPct: pct
+                      }))
+                    }
+                    style={{ fontSize: '9px', padding: '3px 2px', fontWeight: isActive ? 800 : 600 }}
+                    title={`Considerar ${pct}% das cargas ligadas simultaneamente no cabo tronco da bateria`}
+                  >
+                    {pct}%
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ fontSize: '8.5px', color: '#64748b', marginTop: '3px', lineHeight: 1.3 }}>
+              Fontes exclusivas (Usina 150A vs Solar+B2B) usam automaticamente o maior valor sem somar.
             </div>
           </div>
         </div>

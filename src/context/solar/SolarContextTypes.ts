@@ -34,6 +34,7 @@ import {
   BatteryPreset,
   MpptPreset,
   B2bPreset,
+  WaterPumpPreset,
   B2BChargerConfig,
   UsinaChargerConfig,
   UsinaModelRating,
@@ -67,6 +68,7 @@ export type ActiveModalId =
   | 'battery-presets'
   | 'mppt-presets'
   | 'b2b-presets'
+  | 'water-pump-presets'
   | 'technical-drawing'
   | 'help'
   | 'about'
@@ -116,6 +118,16 @@ export interface SolarContextType {
   setAirConditioner: (updates: Partial<AirConditionerConfig>) => void;
   toggleAirConditionerRunning: () => void;
 
+  // Preferências operacionais de Pesos & Cargas (persistidas)
+  isWaterWeightFull: boolean;
+  setIsWaterWeightFull: (full: boolean) => void;
+  isCargoBoxWeightFull: boolean;
+  setIsCargoBoxWeightFull: (full: boolean) => void;
+  isPortaPottiWeightFull: boolean;
+  setIsPortaPottiWeightFull: (full: boolean) => void;
+  includeOccupantsInWeight: boolean;
+  setIncludeOccupantsInWeight: (include: boolean) => void;
+
   // Carregador Inteligente DC-DC B2B1230 (Alternador Doblò -> LiFePO4)
   b2bCharger: B2BChargerConfig;
 
@@ -132,6 +144,7 @@ export interface SolarContextType {
   isRailsVisible: boolean;
   isAwningVisible: boolean;
   isAirConditionerVisible: boolean;
+  isAirConditionerStructureVisible: boolean;
   isCorkVisible: boolean;
   vehicleOpacity: number;
   setVehicleOpacity: (opacity: number) => void;
@@ -332,6 +345,8 @@ export interface SolarContextType {
   setAwningVisible: (visible: boolean) => void;
   toggleAirConditionerVisibility: () => void;
   setAirConditionerVisible: (visible: boolean) => void;
+  toggleAirConditionerStructureVisibility: () => void;
+  setAirConditionerStructureVisible: (visible: boolean) => void;
   toggleCorkVisibility: () => void;
   setCorkVisible: (visible: boolean) => void;
   toggleDimensions: () => void;
@@ -434,6 +449,16 @@ export interface SolarContextType {
   updateB2bPreset: (id: string, updates: Partial<B2bPreset>) => void;
   removeB2bPreset: (id: string) => void;
   resetB2bPresets: () => void;
+
+  // Presets de Bomba de Pressurização (Seaflo / 12V)
+  waterPumpPresets: WaterPumpPreset[];
+  activeWaterPumpPresetId: string;
+  activeWaterPumpPreset: WaterPumpPreset;
+  selectWaterPumpPreset: (id: string) => void;
+  addWaterPumpPreset: (presetData: Omit<WaterPumpPreset, 'id' | 'isDefault'>) => void;
+  updateWaterPumpPreset: (id: string, updates: Partial<WaterPumpPreset>) => void;
+  removeWaterPumpPreset: (id: string) => void;
+  resetWaterPumpPresets: () => void;
 
   addAppliance: (name: string, watts: number, hours: number, qty?: number) => void;
   updateAppliance: (id: string, updates: Partial<ApplianceItem>) => void;

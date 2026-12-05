@@ -17,7 +17,11 @@ const AXIS_BUTTONS: Array<{ axis: RulerAxisLock; label: string; activeColor: str
   { axis: 'z', label: '🟢 Eixo Z (↓)', activeColor: '#4ade80', activeBg: 'rgba(34, 197, 94, 0.24)' }
 ];
 
-export const InternalRulerHUD: React.FC = () => {
+export interface InternalRulerHUDProps {
+  embedded?: boolean;
+}
+
+export const InternalRulerHUD: React.FC<InternalRulerHUDProps> = ({ embedded = false }) => {
   const {
     viewMode,
     rulerState,
@@ -56,16 +60,20 @@ export const InternalRulerHUD: React.FC = () => {
   return (
     <div
       style={{
-        position: 'absolute',
-        bottom: '16px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 45,
+        ...(embedded
+          ? { maxWidth: '100%' }
+          : {
+              position: 'absolute',
+              bottom: '16px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 45,
+              maxWidth: 'calc(100% - 32px)',
+            }),
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         gap: '8px',
-        maxWidth: 'calc(100% - 32px)',
         pointerEvents: 'auto'
       }}
     >

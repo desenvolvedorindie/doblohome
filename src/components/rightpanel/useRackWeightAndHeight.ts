@@ -20,10 +20,12 @@ export function useRackWeightAndHeight() {
     awning,
     level1,
     level2,
+    isWaterWeightFull,
+    setIsWaterWeightFull,
+    isCargoBoxWeightFull,
+    setIsCargoBoxWeightFull,
   } = useSolar();
 
-  const [isWaterWeightFull, setIsWaterWeightFull] = useState<boolean>(true);
-  const [isCargoBoxWeightFull, setIsCargoBoxWeightFull] = useState<boolean>(true);
   const [showWeightDetails, setShowWeightDetails] = useState<boolean>(false);
 
   // --- ESTIMATIVA DE PESO DO RACK (TETO DA FIAT DOBLÒ) SINCRONIZADA COM PESOS & CARGAS ---

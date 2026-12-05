@@ -157,9 +157,44 @@ export type ElectricalNodeTypeKind =
   | 'fuse_box'
   | 'busbar'
   | 'breaker'
+  | 'inline_fuse'
   | 'switch'
   | 'transfer_switch'
   | 'connector';
+
+export type InlineFuseType = 'midi' | 'anl' | 'blade';
+
+export interface InlineFuseTypeMeta {
+  id: InlineFuseType;
+  label: string;
+  fullLabel: string;
+  description: string;
+  ratings: number[];
+}
+
+export const INLINE_FUSE_META: Record<InlineFuseType, InlineFuseTypeMeta> = {
+  midi: {
+    id: 'midi',
+    label: 'MIDI',
+    fullLabel: 'Fusível MIDI (Parafusado M5)',
+    description: 'Compacto para correntes médias (30A a 150A) · MPPT, B2B, Ar Condicionado',
+    ratings: [30, 40, 50, 60, 70, 80, 100, 125, 150]
+  },
+  anl: {
+    id: 'anl',
+    label: 'ANL',
+    fullLabel: 'Fusível ANL (Alta Corrente M8)',
+    description: 'Alta corrente (60A a 300A) · Bateria Principal, Inversor, Barramento Geral',
+    ratings: [60, 80, 100, 125, 150, 200, 250, 300]
+  },
+  blade: {
+    id: 'blade',
+    label: 'Lâmina',
+    fullLabel: 'Fusível Lâmina (ATO/ATC)',
+    description: 'Porta-fusível inline padrão automotivo (5A a 40A) · D+, Sensores, Cargas 12V',
+    ratings: [5, 7.5, 10, 15, 20, 25, 30, 40]
+  }
+};
 
 export interface ElectricalNodeData {
   catalogId: string;
@@ -183,11 +218,15 @@ export interface ElectricalNodeData {
   amps: number;
   ports: ElectricalPort[];
   fuseWayCount?: number;
+  fuseTotalAmps?: number;
+  suggestedInputGaugeMm2?: number;
   busbarPolarity?: ElectricalPortPolarity;
   busbarTermCount?: number;
+  busbarSimultaneityPct?: number;
   breakerAmps?: number;
   breakerPoles?: 1 | 2;
   isManualBreaker?: boolean;
+  inlineFuseType?: InlineFuseType;
   switchAmps?: number;
   isManualSwitchAmps?: boolean;
   measuredAmps?: number;
@@ -335,11 +374,15 @@ export interface ElectricalCatalogTemplate {
   amps: number;
   isSource?: boolean;
   fuseWayCount?: number;
+  fuseTotalAmps?: number;
+  suggestedInputGaugeMm2?: number;
   busbarPolarity?: ElectricalPortPolarity;
   busbarTermCount?: number;
+  busbarSimultaneityPct?: number;
   breakerAmps?: number;
   breakerPoles?: 1 | 2;
   isManualBreaker?: boolean;
+  inlineFuseType?: InlineFuseType;
   switchAmps?: number;
   isManualSwitchAmps?: boolean;
   measuredAmps?: number;

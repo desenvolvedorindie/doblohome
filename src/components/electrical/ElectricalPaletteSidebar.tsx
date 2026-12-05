@@ -37,7 +37,8 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
     activePanelPreset,
     activeBatteryPreset,
     activeMpptPreset,
-    activeB2bPreset
+    activeB2bPreset,
+    activeWaterPumpPreset
   } = useSolar();
   const iconScale = useElectricalIconScale();
   const [search, setSearch] = useState('');
@@ -57,7 +58,8 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
     activeMpptPreset,
     activeB2bPreset,
     activePanelPreset,
-    airConditioner
+    airConditioner,
+    activeWaterPumpPreset
   );
   const loadTemplates = appliances.map((app) => buildApplianceTemplate(app));
 

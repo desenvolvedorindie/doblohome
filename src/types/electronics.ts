@@ -1,4 +1,4 @@
-export type ElectronicComponentId = 'battery' | 'mppt' | 'b2b' | 'usina';
+export type ElectronicComponentId = 'battery' | 'mppt' | 'b2b' | 'usina' | 'seaflo_pump';
 
 export type ElectronicMountFace = 'bottom' | 'rear_wall' | 'front_wall' | 'left_wall' | 'right_wall';
 
@@ -145,6 +145,30 @@ export const ELECTRONIC_COMPONENTS_CATALOG: Record<ElectronicComponentId, Electr
       'Ventilação forçada inteligente termo-controlada',
       'Display voltímetro e amperímetro digital integrado',
       'Abas de fixação reforçadas'
+    ]
+  },
+  seaflo_pump: {
+    id: 'seaflo_pump',
+    name: 'Bomba Seaflo 3.0 GPM SFDP1-030-055-42',
+    shortName: 'Bomba Seaflo 3.0 GPM',
+    category: 'Hidráulica & Pressurização 12V',
+    icon: '⚙️',
+    brand: 'SEAFLO',
+    model: 'SFDP1-030-055-42 (42-Series)',
+    voltage: '12V DC',
+    capacity: '11.3 L/min (3.0 GPM) · 55 PSI (3.8 Bar)',
+    power: '45W nominal (90W pico)',
+    current: '3.5A nominal (Máx 7.5A)',
+    dimensionsMm: { width: 203, height: 111, depth: 125 },
+    weightKg: 2.2,
+    allowedFaces: ['bottom', 'rear_wall', 'front_wall', 'left_wall', 'right_wall'],
+    mountType: 'wall_screwable',
+    description: 'Bomba de pressurização de diafragma 4 câmaras auto-escorvante para motorhome, com pressostato automático 55 PSI, proteção térmica e base antivibração.',
+    features: [
+      'Vazão 11.3 L/min (3.0 GPM) · Pressão 55 PSI / 3.8 Bar',
+      'Consumo 3.5A nominal (7.5A máx @ 12V)',
+      'Conexões rosca 1/2" NPT + filtro de entrada transparente',
+      'Auto-escorvante e pode operar a seco sem danos'
     ]
   }
 };

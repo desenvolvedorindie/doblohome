@@ -219,7 +219,7 @@ export const LoadsModal: React.FC = () => {
               onClick={() => applyPreset('Ar Condicionado Aspligo 12000 BTU 12V', 800, 4, 1)}
               title="Ar Condicionado Split 12V 12000 BTU (800W · 60-80A · Cabo 12mm²)"
             >
-              + ❄️ Ar Cond. 12000 BTU 12V (800W · 4h)
+              + ❄️ Ar Cond. 12000 BTU 12V (800W · 60–80A · 4h)
             </button>
             <button
               type="button"

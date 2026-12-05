@@ -17,7 +17,7 @@ import {
   POLARITY_META
 } from '../../types/electricalPlanar';
 import { ConnectorIllustration } from './schematic/ConnectorIllustration';
-import { usePlanarEdgeHover } from '../layout/PlanarEdgeHoverContext';
+import { isEdgeHighlightedByPort, usePlanarEdgeHover } from '../layout/PlanarEdgeHoverContext';
 
 function getEndpointOffset(pos: Position, dist = 28): { dx: number; dy: number } {
   switch (pos) {
@@ -129,7 +129,15 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
   selected
 }) => {
   const [hovered, setHovered] = useState(false);
-  const { setHoveredEdge, clearHoveredEdge } = usePlanarEdgeHover();
+  const { hoveredPort, setHoveredEdge, clearHoveredEdge } = usePlanarEdgeHover();
+  const isPortHighlighted = isEdgeHighlightedByPort(hoveredPort, {
+    source,
+    sourceHandle: sourceHandleId,
+    target,
+    targetHandle: targetHandleId
+  });
+  const isWireHighlighted = hovered || Boolean(selected) || isPortHighlighted;
+  const isDimmedByPortHover = Boolean(hoveredPort) && !isWireHighlighted;
   const edgeStyle = data?.edgeStyle || 'smoothstep';
 
   const pathParams = {
@@ -174,7 +182,7 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
       ? ` • Conectores: ${sourceConnLabel || '?'} ➔ ${targetConnLabel || '?'}`
       : '';
 
-  const showEndpointConnectors = hovered || Boolean(selected);
+  const showEndpointConnectors = isWireHighlighted;
   const sourceConn = data?.sourceConnector;
   const targetConn = data?.targetConnector;
   const strokeWidth = getStrokeWidthFromGauge(gaugeMm2);
@@ -209,12 +217,12 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
       >
-        {(selected || hovered) && (
+        {(selected || hovered || isPortHighlighted) && (
           <path
             d={edgePath}
             fill="none"
             stroke="#ffffff"
-            strokeOpacity={selected ? 0.35 : 0.2}
+            strokeOpacity={selected || isPortHighlighted ? 0.35 : 0.2}
             strokeWidth={strokeWidth + 5}
             strokeLinecap="round"
             style={{ pointerEvents: 'none' }}
@@ -225,9 +233,10 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
           path={edgePath}
           style={{
             stroke: isOverloaded ? '#ef4444' : displayStroke,
-            strokeWidth: selected || hovered ? strokeWidth + 1.2 : strokeWidth,
+            strokeWidth: isWireHighlighted ? strokeWidth + 1.4 : strokeWidth,
+            strokeOpacity: isDimmedByPortHover ? 0.25 : 1,
             strokeDasharray: polarity === 'signal' ? '5 4' : isOverloaded ? '7 4' : undefined,
-            filter: selected || hovered ? `drop-shadow(0 0 6px ${displayStroke})` : undefined
+            filter: isWireHighlighted ? `drop-shadow(0 0 6px ${displayStroke})` : undefined
           }}
         />
       </g>
@@ -272,14 +281,15 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
             style={{
               background: isOverloaded
                 ? 'rgba(127, 29, 29, 0.96)'
-                : selected
+                : selected || isPortHighlighted
                   ? 'rgba(14, 165, 233, 0.95)'
                   : 'rgba(15, 23, 42, 0.92)',
               border: isOverloaded
                 ? '1.5px solid #f87171'
-                : selected
+                : selected || isPortHighlighted
                   ? '1.5px solid #ffffff'
                   : `1px solid ${displayStroke}`,
+              opacity: isDimmedByPortHover ? 0.3 : 1,
               color: isOverloaded ? '#fecaca' : '#f8fafc',
               fontSize: '10px',
               fontWeight: 700,

@@ -28,6 +28,7 @@ import { StovePresetsModal } from './components/modals/StovePresetsModal';
 import { BatteryPresetsModal } from './components/modals/BatteryPresetsModal';
 import { MpptPresetsModal } from './components/modals/MpptPresetsModal';
 import { B2bPresetsModal } from './components/modals/B2bPresetsModal';
+import { WaterPumpPresetsModal } from './components/modals/WaterPumpPresetsModal';
 import { AboutModal } from './components/modals/AboutModal';
 import { TechnicalDrawingModal, TechnicalDrawingView } from './components/modals/TechnicalDrawingModal';
 import { ElectricalPlanarView } from './components/electrical/ElectricalPlanarView';
@@ -136,6 +137,7 @@ export const App: React.FC = () => {
           <BatteryPresetsModal />
           <MpptPresetsModal />
           <B2bPresetsModal />
+          <WaterPumpPresetsModal />
         </>
       )}
 

@@ -398,7 +398,7 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                           Espessura da Chapa:
                         </label>
                         <select
-                          value={ceilingCfg.thicknessMm || 9}
+                          value={ceilingCfg.thicknessMm === 9 ? 10 : (ceilingCfg.thicknessMm || 10)}
                           onChange={(e) => setCeiling({ thicknessMm: Number(e.target.value) })}
                           style={{
                             width: '100%',
@@ -411,10 +411,14 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                             fontWeight: 700
                           }}
                         >
+                          <option value={4}>4 mm (Ultra Leve / Curvatura Fácil)</option>
                           <option value={6}>6 mm (Super Leve p/ Teto)</option>
-                          <option value={9}>9 mm (Padrão Recomendado Doblò)</option>
-                          <option value={12}>12 mm (Rigidez Reforçada)</option>
-                          <option value={15}>15 mm (Chapa Espessa)</option>
+                          <option value={10}>10 mm (Padrão Recomendado Doblò)</option>
+                          <option value={15}>15 mm (Rigidez Reforçada)</option>
+                          <option value={18}>18 mm (Estrutural / Móveis)</option>
+                          <option value={20}>20 mm (Chapa Espessa)</option>
+                          <option value={25}>25 mm (Alta Espessura)</option>
+                          <option value={30}>30 mm (Máxima Espessura)</option>
                         </select>
                       </div>
 

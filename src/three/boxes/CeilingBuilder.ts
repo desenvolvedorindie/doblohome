@@ -52,7 +52,7 @@ export class CeilingBuilder {
     const isSlatted = (ceiling.type || 'slatted') === 'slatted';
     const ceilingThicknessM = isSlatted
       ? (ceiling.slatThicknessMm || 12) / 1000
-      : (ceiling.thicknessMm || 9) / 1000;
+      : (ceiling.thicknessMm || 10) / 1000;
 
     if (isSlatted) {
       this.buildSlattedCeiling(ceiling, ceilingW, ceilingL, ceilingY, centerZ, opacity, isTranslucent, archM);
@@ -353,7 +353,7 @@ export class CeilingBuilder {
       plywood: { color: 0xd4a373, label: 'Compensado Naval', materialName: 'Compensado Naval' }
     };
     const spec = sheetSpecs[matKey] || sheetSpecs.white_mdf;
-    const thicknessMm = ceiling.thicknessMm || 9;
+    const thicknessMm = ceiling.thicknessMm || 10;
     const thickM = thicknessMm / 1000;
     const sheetY = ceilingY - thickM / 2;
 

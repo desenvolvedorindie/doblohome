@@ -3,9 +3,11 @@ import { InternalBoxItem } from '../../types';
 import { FLOOR_Y, PLYWOOD_THICKNESS, getBoxThickness } from './BoxGeometryHelpers';
 import { ELECTRONIC_COMPONENTS_CATALOG } from '../../types/electronics';
 import { PowerStorageBuilder } from '../PowerStorage';
+import { SeafloPumpBuilder } from '../power/SeafloPumpBuilder';
 import { loadBatteryPresets, loadActiveBatteryPresetId } from '../../data/batteryPresets';
 import { loadMpptPresets, loadActiveMpptPresetId } from '../../data/mpptPresets';
 import { loadB2bPresets, loadActiveB2bPresetId } from '../../data/b2bPresets';
+import { loadWaterPumpPresets, loadActiveWaterPumpPresetId } from '../../data/waterPumpPresets';
 
 export class BoxElectronicsBuilder {
   buildBoxElectronics(
@@ -85,6 +87,15 @@ export class BoxElectronicsBuilder {
           compH = found.dimensionsMm.height / 1000;
           compD = found.dimensionsMm.depth / 1000;
         }
+      } else if (item.id === 'seaflo_pump') {
+        const presets = loadWaterPumpPresets();
+        const activeId = item.presetId || loadActiveWaterPumpPresetId();
+        const found = presets.find(p => p.id === activeId) || presets[0];
+        if (found) {
+          compW = found.dimensionsMm.width / 1000;
+          compH = found.dimensionsMm.height / 1000;
+          compD = found.dimensionsMm.depth / 1000;
+        }
       }
 
       // Cria a malha do componente correspondente
@@ -104,6 +115,14 @@ export class BoxElectronicsBuilder {
         mesh = PowerStorageBuilder.createB2BMesh({ includeCables: false });
       } else if (item.id === 'usina') {
         mesh = PowerStorageBuilder.createUsinaMesh({ includeCables: false });
+      } else if (item.id === 'seaflo_pump') {
+        mesh = SeafloPumpBuilder.createSeafloPumpMesh();
+        const scaleX = compW / (203 / 1000);
+        const scaleY = compH / (111 / 1000);
+        const scaleZ = compD / (125 / 1000);
+        if (Math.abs(scaleX - 1) > 0.01 || Math.abs(scaleY - 1) > 0.01 || Math.abs(scaleZ - 1) > 0.01) {
+          mesh.scale.set(scaleX, scaleY, scaleZ);
+        }
       } else {
         return;
       }

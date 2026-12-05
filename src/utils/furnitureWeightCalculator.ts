@@ -688,21 +688,23 @@ export function calculateFurnitureWeightItems(
         cabVolM3 += numShelves * innerSpan * shelfDepthM * t.cabinet;
 
         // Fechamento frontal (portas de correr, porta basculante ou nicho com friso anti-queda)
+        const upperDoorMm = box.upperCabinetDoorThicknessMm ?? box.panelThickness?.door ?? 6;
+        const upperDoorT = upperDoorMm / 1000;
         let cabHardwareKg = 0.4; // Cantoneiras e fixação na longarina do teto
-        let closureDesc = 'Nicho Aberto';
+        let closureDesc = `Nicho Aberto (Frisos ${upperDoorMm}mm)`;
         if (closure === 'sliding_doors') {
           // 2 folhas com sobreposição de 20mm
           const leafSpan = innerSpan / 2 + 0.01;
-          cabVolM3 += 2 * leafSpan * innerH * t.door;
+          cabVolM3 += 2 * leafSpan * innerH * upperDoorT;
           cabHardwareKg += 0.7; // Trilho duplo alumínio + puxadores embutidos + trava
-          closureDesc = `Portas de Correr ${t.doorMm}mm`;
+          closureDesc = `Portas de Correr ${upperDoorMm}mm`;
         } else if (closure === 'doors') {
-          cabVolM3 += innerSpan * innerH * t.door;
+          cabVolM3 += innerSpan * innerH * upperDoorT;
           cabHardwareKg += 0.9; // Dobradiças caneco + pistões + fecho push-lock
-          closureDesc = `Porta Basculante ${t.doorMm}mm`;
+          closureDesc = `Porta Basculante ${upperDoorMm}mm`;
         } else {
           // Frisos anti-queda 25mm nas prateleiras e base
-          cabVolM3 += (numShelves + 1) * innerSpan * 0.025 * t.cabinet;
+          cabVolM3 += (numShelves + 1) * innerSpan * 0.025 * upperDoorT;
         }
 
         const cabTotalKg = +(cabVolM3 * density + cabHardwareKg).toFixed(1);
@@ -904,7 +906,7 @@ export function calculateFurnitureWeightItems(
 
       ceilingSpec = `Ripado ${getCeilingWoodLabel(ceiling.slattedWood)} (${ceilWidthMm}×${ceilLengthMm}mm • ripas ${slatWMm}×${slatThickMm}mm, vão ${slatGapMm}mm)${ceiling.acousticFeltBacking !== false ? ' + Feltro Acústico' : ''}${hasLed ? ' + LED' : ''}`;
     } else {
-      const sheetThickMm = ceiling.thicknessMm || 9;
+      const sheetThickMm = ceiling.thicknessMm || 10;
       const sheetMat = ceiling.sheetMaterial || 'white_mdf';
       const sheetDensity = getWoodDensityKgM3(sheetMat);
       const sheetWoodKg = ceilAreaM2 * (sheetThickMm / 1000) * sheetDensity;

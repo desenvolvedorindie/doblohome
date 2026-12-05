@@ -136,6 +136,10 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setUnderbodyWaterTankState: cargoAndEquipMgr.setUnderbodyWaterTankState,
     setAwningState: cargoAndEquipMgr.setAwningState,
     setAirConditionerState: cargoAndEquipMgr.setAirConditionerState,
+    setIsWaterWeightFullState: cargoAndEquipMgr.setIsWaterWeightFullState,
+    setIsCargoBoxWeightFullState: cargoAndEquipMgr.setIsCargoBoxWeightFullState,
+    setIsPortaPottiWeightFullState: cargoAndEquipMgr.setIsPortaPottiWeightFullState,
+    setIncludeOccupantsInWeightState: cargoAndEquipMgr.setIncludeOccupantsInWeightState,
     setB2BCharger: cargoAndEquipMgr.setB2BCharger,
     setActivePanelPresetIdState: presetsMgr.setActivePanelPresetIdState,
     setActiveCargoPresetIdState: presetsMgr.setActiveCargoPresetIdState,
@@ -145,6 +149,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setActiveBatteryPresetIdState: presetsMgr.setActiveBatteryPresetIdState,
     setActiveMpptPresetIdState: presetsMgr.setActiveMpptPresetIdState,
     setActiveB2bPresetIdState: presetsMgr.setActiveB2bPresetIdState,
+    setActiveWaterPumpPresetIdState: presetsMgr.setActiveWaterPumpPresetIdState,
     setOffsetZState: structureMgr.setOffsetZState,
     setOffsetYState: structureMgr.setOffsetYState,
     setExpansionProgressState: structureMgr.setExpansionProgressState,
@@ -163,6 +168,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setIsRailsVisibleState: viewMgr.setIsRailsVisibleState,
     setIsAwningVisibleState: viewMgr.setIsAwningVisibleState,
     setIsAirConditionerVisibleState: viewMgr.setIsAirConditionerVisibleState,
+    setIsAirConditionerStructureVisibleState: viewMgr.setIsAirConditionerStructureVisibleState,
     setIsCorkVisibleState: viewMgr.setIsCorkVisibleState,
     setVehicleOpacityState: viewMgr.setVehicleOpacity,
     setIsDimensionsVisibleState: viewMgr.setDimensionsVisible,
@@ -318,6 +324,9 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
     if (sceneManager.setAirConditionerVisible) {
       sceneManager.setAirConditionerVisible(viewMgr.isAirConditionerVisible);
+    }
+    if (sceneManager.setAirConditionerStructureVisible) {
+      sceneManager.setAirConditionerStructureVisible(viewMgr.isAirConditionerStructureVisible);
     }
     if (sceneManager.solarSystem?.setCorkVisible) {
       sceneManager.solarSystem.setCorkVisible(viewMgr.isCorkVisible);
@@ -503,6 +512,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       batteryPresetId: overrides?.batteryPresetId ?? presetsMgr.activeBatteryPresetId,
       mpptPresetId: overrides?.mpptPresetId ?? presetsMgr.activeMpptPresetId,
       b2bPresetId: overrides?.b2bPresetId ?? presetsMgr.activeB2bPresetId,
+      waterPumpPresetId: overrides?.waterPumpPresetId ?? presetsMgr.activeWaterPumpPresetId,
       isVehicleVisible: overrides?.isVehicleVisible ?? viewMgr.isVehicleVisible,
       isPanelsVisible: overrides?.isPanelsVisible ?? viewMgr.isPanelsVisible,
       isCargoBoxVisible: overrides?.isCargoBoxVisible ?? viewMgr.isCargoBoxVisible,
@@ -513,12 +523,17 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       isRailsVisible: overrides?.isRailsVisible ?? viewMgr.isRailsVisible,
       isAwningVisible: overrides?.isAwningVisible ?? viewMgr.isAwningVisible,
       isAirConditionerVisible: overrides?.isAirConditionerVisible ?? viewMgr.isAirConditionerVisible,
+      isAirConditionerStructureVisible: overrides?.isAirConditionerStructureVisible ?? viewMgr.isAirConditionerStructureVisible,
       isCorkVisible: overrides?.isCorkVisible ?? viewMgr.isCorkVisible,
       vehicleOpacity: overrides?.vehicleOpacity ?? viewMgr.vehicleOpacity,
       isDimensionsVisible: overrides?.isDimensionsVisible ?? viewMgr.isDimensionsVisible,
       isTransparent: overrides?.isTransparent ?? viewMgr.isTransparent,
       isSoundEnabled: overrides?.isSoundEnabled ?? viewMgr.isSoundEnabled,
-      isWireframe: overrides?.isWireframe ?? viewMgr.isWireframe
+      isWireframe: overrides?.isWireframe ?? viewMgr.isWireframe,
+      isWaterWeightFull: overrides?.isWaterWeightFull ?? cargoAndEquipMgr.isWaterWeightFull,
+      isCargoBoxWeightFull: overrides?.isCargoBoxWeightFull ?? cargoAndEquipMgr.isCargoBoxWeightFull,
+      isPortaPottiWeightFull: overrides?.isPortaPottiWeightFull ?? cargoAndEquipMgr.isPortaPottiWeightFull,
+      includeOccupantsInWeight: overrides?.includeOccupantsInWeight ?? cargoAndEquipMgr.includeOccupantsInWeight
     };
     SolarPersistence.saveConfig(configToSave, currentProject?.id, {
       internalBoxes: boxesMgr.internalBoxes,
@@ -556,6 +571,14 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         underbodyWaterTank: cargoAndEquipMgr.underbodyWaterTank,
         awning: cargoAndEquipMgr.awning,
         airConditioner: cargoAndEquipMgr.airConditioner,
+        isWaterWeightFull: cargoAndEquipMgr.isWaterWeightFull,
+        setIsWaterWeightFull: cargoAndEquipMgr.setIsWaterWeightFull,
+        isCargoBoxWeightFull: cargoAndEquipMgr.isCargoBoxWeightFull,
+        setIsCargoBoxWeightFull: cargoAndEquipMgr.setIsCargoBoxWeightFull,
+        isPortaPottiWeightFull: cargoAndEquipMgr.isPortaPottiWeightFull,
+        setIsPortaPottiWeightFull: cargoAndEquipMgr.setIsPortaPottiWeightFull,
+        includeOccupantsInWeight: cargoAndEquipMgr.includeOccupantsInWeight,
+        setIncludeOccupantsInWeight: cargoAndEquipMgr.setIncludeOccupantsInWeight,
         b2bCharger: cargoAndEquipMgr.b2bCharger,
         usinaCharger: cargoAndEquipMgr.usinaCharger,
         isVehicleVisible: viewMgr.isVehicleVisible,
@@ -658,6 +681,14 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         updateB2bPreset: presetsMgr.updateB2bPreset,
         removeB2bPreset: presetsMgr.removeB2bPreset,
         resetB2bPresets: presetsMgr.resetB2bPresetsToDefault,
+        waterPumpPresets: presetsMgr.waterPumpPresets,
+        activeWaterPumpPresetId: presetsMgr.activeWaterPumpPresetId,
+        activeWaterPumpPreset: presetsMgr.activeWaterPumpPreset,
+        selectWaterPumpPreset: presetsMgr.selectWaterPumpPreset,
+        addWaterPumpPreset: presetsMgr.addWaterPumpPreset,
+        updateWaterPumpPreset: presetsMgr.updateWaterPumpPreset,
+        removeWaterPumpPreset: presetsMgr.removeWaterPumpPreset,
+        resetWaterPumpPresets: presetsMgr.resetWaterPumpPresetsToDefault,
         energyStats: appliancesMgr.energyStats,
         batteryPerformance: appliancesMgr.batteryPerformance,
         loadsSummary: appliancesMgr.loadsSummary,
@@ -805,6 +836,9 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         isAirConditionerVisible: viewMgr.isAirConditionerVisible,
         toggleAirConditionerVisibility: viewMgr.toggleAirConditionerVisibility,
         setAirConditionerVisible: viewMgr.setAirConditionerVisible,
+        isAirConditionerStructureVisible: viewMgr.isAirConditionerStructureVisible,
+        toggleAirConditionerStructureVisibility: viewMgr.toggleAirConditionerStructureVisibility,
+        setAirConditionerStructureVisible: viewMgr.setAirConditionerStructureVisible,
         isCorkVisible: viewMgr.isCorkVisible,
         toggleCorkVisibility: viewMgr.toggleCorkVisibility,
         setCorkVisible: viewMgr.setCorkVisible,

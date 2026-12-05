@@ -548,6 +548,7 @@ export interface InternalBoxItem {
   upperCabinetSides?: UpperCabinetSide[]; // Lista de lados com armário aéreo ativo ('rear' | 'front' | 'left' | 'right')
   upperCabinetDoors?: boolean;   // Porta fechada com puxador (padrão true) ou nicho aéreo aberto (legado)
   upperCabinetClosure?: UpperCabinetClosure; // Tipo de fechamento: 'sliding_doors' (portas de correr bipartidas 2 folhas), 'doors' (porta basculante), 'open' (nicho aberto)
+  upperCabinetDoorThicknessMm?: number; // Espessura das portas (correr/basculante) e frisos anti-queda do armário aéreo (mm, padrão 6mm)
   isUpperCabinetOpen?: boolean;  // Estado aberto/fechado individual das portas do armário aéreo
   upperCabinetShelves?: number;  // Quantidade de prateleiras internas (1 a 3, padrão 1)
   upperCabinetShelfDoorDiscountMm?: number; // Desconto/recuo frontal da prateleira para as portas (em mm, padrão automático: 30mm p/ correr, 25mm p/ abrir, 15mm p/ nicho)

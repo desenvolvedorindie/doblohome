@@ -67,6 +67,29 @@ export function normalizeBusbarNode(
 export function normalizeUsinaNode(
   node: Node<ElectricalNodeData>
 ): Node<ElectricalNodeData> {
+  if (node.data.catalogId === 'outlet_12v_usb') {
+    const existingPorts = node.data.ports || [];
+    const hasOut = existingPorts.some((p) => p.id === 'out_pos');
+    const needsRename = node.data.label === 'Painel Tomadas 12V / USB';
+    if (hasOut && !needsRename) return node;
+    return {
+      ...node,
+      data: {
+        ...node.data,
+        label: needsRename ? 'Painel Tomada 12V' : node.data.label,
+        subtitle: needsRename ? 'Tomada Veicular 12V (Isqueiro) + Voltímetro' : node.data.subtitle,
+        ports: hasOut
+          ? existingPorts
+          : [
+              { id: 'in_pos', label: '+ 12V IN', polarity: 'pos', side: 'left', direction: 'in', maxAmps: 20 },
+              { id: 'in_neg', label: '- 12V IN', polarity: 'neg', side: 'left', direction: 'in', maxAmps: 20 },
+              { id: 'out_pos', label: '+ Saída 12V', polarity: 'pos', side: 'right', direction: 'out', maxAmps: 20 },
+              { id: 'out_neg', label: '- Saída 12V', polarity: 'neg', side: 'right', direction: 'out', maxAmps: 20 }
+            ]
+      }
+    };
+  }
+
   if (node.data.catalogId === 'outlet_ac_ext') {
     if (node.data.label === 'Tomada Externa / Interna AC') {
       return {
@@ -110,6 +133,58 @@ export function normalizeUsinaNode(
     data: {
       ...node.data,
       ports
+    }
+  };
+}
+
+/**
+ * Garante que o nó B2B possua todos os terminais do esquema técnico padrão:
+ * START II, COM, BOARD I e bloco de controle (T, T, Ss-, Ss+, TR, D+).
+ */
+export function normalizeB2bNode(
+  node: Node<ElectricalNodeData>
+): Node<ElectricalNodeData> {
+  if (node.data.catalogId !== 'sys_b2b' && node.data.systemKey !== 'b2b') {
+    return node;
+  }
+
+  const existingPorts = node.data.ports || [];
+  const inPosPort = existingPorts.find((p) => p.id === 'in_pos');
+  const maxAmps = inPosPort?.maxAmps || Math.max(45, (node.data.amps || 30) + 15);
+
+  const expectedPorts: ElectricalNodeData['ports'] = [
+    { id: 'in_pos', label: '+ START II', polarity: 'pos', side: 'left', direction: 'in', maxAmps },
+    { id: 'in_neg', label: '- COM (GND)', polarity: 'neg', side: 'left', direction: 'bidirectional', maxAmps },
+    { id: 'out_pos', label: '+ BOARD I', polarity: 'pos', side: 'right', direction: 'out', maxAmps },
+    { id: 'out_neg', label: '- COM (Casa)', polarity: 'neg', side: 'right', direction: 'out', maxAmps },
+    { id: 'temp_1', label: 'T', polarity: 'signal', side: 'bottom', direction: 'in' },
+    { id: 'temp_2', label: 'T', polarity: 'signal', side: 'bottom', direction: 'in' },
+    { id: 'ss_neg', label: 'Ss-', polarity: 'neg', side: 'bottom', direction: 'in' },
+    { id: 'ss_pos', label: 'Ss+', polarity: 'pos', side: 'bottom', direction: 'in' },
+    { id: 'tr_ok', label: 'TR', polarity: 'signal', side: 'bottom', direction: 'out' },
+    { id: 'in_dplus', label: 'D+', polarity: 'signal', side: 'bottom', direction: 'in' }
+  ];
+
+  const isSame =
+    existingPorts.length === expectedPorts.length &&
+    existingPorts.every((p, idx) => {
+      const e = expectedPorts[idx];
+      return (
+        p.id === e.id &&
+        p.label === e.label &&
+        p.polarity === e.polarity &&
+        p.side === e.side &&
+        p.direction === e.direction
+      );
+    });
+
+  if (isSame) return node;
+
+  return {
+    ...node,
+    data: {
+      ...node.data,
+      ports: expectedPorts
     }
   };
 }

@@ -58,13 +58,67 @@ export class SceneCameraManager {
   static setDriverLookDirection(
     camera: THREE.PerspectiveCamera,
     controls: OrbitControls,
-    direction: 'rear' | 'front'
+    direction: 'rear' | 'front',
+    duration: number = 550
   ) {
+    if (SceneCameraManager.currentAnimationId !== null) {
+      cancelAnimationFrame(SceneCameraManager.currentAnimationId);
+      SceneCameraManager.currentAnimationId = null;
+    }
+
     const { pos, target } = SceneCameraManager.computeDriverCameraPose(direction);
     SceneCameraManager.lockDriverSeatControls(camera, controls);
-    camera.position.copy(pos);
-    controls.target.copy(target);
-    controls.update();
+
+    const startDir = controls.target.clone().sub(camera.position);
+    if (startDir.lengthSq() < 1e-8) {
+      camera.position.copy(pos);
+      controls.target.copy(target);
+      controls.update();
+      return;
+    }
+    startDir.normalize();
+    const endDir = target.clone().sub(pos).normalize();
+
+    if (startDir.dot(endDir) > 0.9998) {
+      camera.position.copy(pos);
+      controls.target.copy(target);
+      controls.update();
+      return;
+    }
+
+    const fullRot = new THREE.Quaternion();
+    if (startDir.dot(endDir) < -0.9998) {
+      // Gira horizontalmente pelo eixo Y (sobre o ombro direito) para evitar inversão vertical
+      fullRot.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI);
+    } else {
+      fullRot.setFromUnitVectors(startDir, endDir);
+    }
+
+    const identity = new THREE.Quaternion();
+    const stepRot = new THREE.Quaternion();
+    const startTime = performance.now();
+
+    function step(now: number) {
+      const t = Math.min(1.0, (now - startTime) / duration);
+      const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+      stepRot.copy(identity).slerp(fullRot, ease);
+      const curDir = startDir.clone().applyQuaternion(stepRot).normalize();
+      camera.position.copy(target).sub(curDir.multiplyScalar(SceneCameraManager.DRIVER_ORBIT_RADIUS));
+      controls.target.copy(target);
+      controls.update();
+
+      if (t < 1.0) {
+        SceneCameraManager.currentAnimationId = requestAnimationFrame(step);
+      } else {
+        SceneCameraManager.currentAnimationId = null;
+        camera.position.copy(pos);
+        controls.target.copy(target);
+        controls.update();
+      }
+    }
+
+    SceneCameraManager.currentAnimationId = requestAnimationFrame(step);
   }
 
   static createCamera(container: HTMLElement): THREE.PerspectiveCamera {

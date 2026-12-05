@@ -32,6 +32,7 @@ import {
 import { useElectricalPlanarState } from './planar/useElectricalPlanarState';
 import { ElectricalIconScaleProvider } from './planar/ElectricalIconScaleContext';
 import { BottomToolbar } from '../layout/BottomToolbar';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 const nodeTypes = {
   schematic: SchematicNode
@@ -55,6 +56,7 @@ const ElectricalPlanarWorkspace: React.FC<PlanarSidebarControlProps> = ({
   onToggleRightSidebar
 }) => {
   const { screenToFlowPosition, fitView } = useReactFlow();
+  const isLight = useIsLightTheme();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [rightTab, setRightTab] = useState<'inspector' | 'bom'>('inspector');
 
@@ -322,7 +324,7 @@ const ElectricalPlanarWorkspace: React.FC<PlanarSidebarControlProps> = ({
                 minHeight: 0,
                 position: 'relative',
                 overflow: 'hidden',
-                background: '#090e1a'
+                background: isLight ? '#f1f5f9' : '#090e1a'
               }}
             >
               <PlanarCanvasToolbar
@@ -385,13 +387,17 @@ const ElectricalPlanarWorkspace: React.FC<PlanarSidebarControlProps> = ({
                 }}
                 fitView
               >
-                <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} color="#1e293b" />
+                <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} color={isLight ? '#cbd5e1' : '#1e293b'} />
                 <Controls />
                 <MiniMap
                   pannable
                   zoomable
                   nodeColor={getPlanarMiniMapNodeColor}
-                  style={{ background: '#0f172a', border: '1px solid rgba(56, 189, 248, 0.3)' }}
+                  maskColor={isLight ? 'rgba(241, 245, 249, 0.7)' : undefined}
+                  style={{
+                    background: isLight ? '#ffffff' : '#0f172a',
+                    border: isLight ? '1px solid rgba(14, 165, 233, 0.35)' : '1px solid rgba(56, 189, 248, 0.3)'
+                  }}
                 />
               </ReactFlow>
 

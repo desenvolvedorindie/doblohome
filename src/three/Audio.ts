@@ -531,5 +531,77 @@ export class MechanicalAudio {
     this.slidingGain!.gain.setValueAtTime(0.06, t);
     this.slidingGain!.gain.linearRampToValueAtTime(0, t + 0.15);
   }
+
+  /**
+   * Toca o som realista de fechamento da porta traseira da Doblò (baque na borracha + dupla trava)
+   */
+  playDoorCloseSound(delaySec: number = 0, isHeavy: boolean = true) {
+    if (!this.enabled) return;
+    this.initContext();
+    if (!this.audioCtx) return;
+
+    const ctx = this.audioCtx;
+    const t = ctx.currentTime + Math.max(0, delaySec);
+
+    // 1. Baque grave da lataria e vedação de borracha ("thud")
+    const thudOsc = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thudOsc.type = 'sine';
+    thudOsc.frequency.setValueAtTime(isHeavy ? 115 : 135, t);
+    thudOsc.frequency.exponentialRampToValueAtTime(34, t + 0.11);
+
+    thudGain.gain.setValueAtTime(0.001, t);
+    thudGain.gain.linearRampToValueAtTime(0.38, t + 0.005);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+
+    thudOsc.connect(thudGain);
+    thudGain.connect(ctx.destination);
+    thudOsc.start(t);
+    thudOsc.stop(t + 0.15);
+
+    // 2. Impacto seco na borracha / ar comprimido (ruído filtrado)
+    const bufferSize = Math.floor(ctx.sampleRate * 0.1);
+    const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = noiseBuffer;
+
+    const noiseFilter = ctx.createBiquadFilter();
+    noiseFilter.type = 'lowpass';
+    noiseFilter.frequency.setValueAtTime(isHeavy ? 380 : 460, t);
+    noiseFilter.Q.setValueAtTime(1.2, t);
+
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.26, t);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+
+    noiseSrc.connect(noiseFilter);
+    noiseFilter.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
+    noiseSrc.start(t);
+    noiseSrc.stop(t + 0.1);
+
+    // 3. Duplo estalo metálico da fechadura automotiva ("clack-clunk")
+    const latchOffsets = [0.008, 0.038];
+    latchOffsets.forEach((offset, idx) => {
+      const lt = t + offset;
+      const latchOsc = ctx.createOscillator();
+      const latchGain = ctx.createGain();
+      latchOsc.type = 'triangle';
+      latchOsc.frequency.setValueAtTime(idx === 0 ? 950 : 1320, lt);
+      latchOsc.frequency.exponentialRampToValueAtTime(idx === 0 ? 240 : 300, lt + 0.03);
+
+      latchGain.gain.setValueAtTime(idx === 0 ? 0.15 : 0.2, lt);
+      latchGain.gain.exponentialRampToValueAtTime(0.001, lt + 0.035);
+
+      latchOsc.connect(latchGain);
+      latchGain.connect(ctx.destination);
+      latchOsc.start(lt);
+      latchOsc.stop(lt + 0.04);
+    });
+  }
 }
 

@@ -132,6 +132,20 @@ export function useCargoAndEquipmentActions(
     return { ...DEFAULT_AIR_CONDITIONER_CONFIG };
   });
 
+  // Preferências operacionais de Pesos & Cargas (sincronizadas entre painel direito e Pesos & Cargas)
+  const [isWaterWeightFull, setIsWaterWeightFullState] = useState<boolean>(() =>
+    initialCfg?.isWaterWeightFull !== undefined ? initialCfg.isWaterWeightFull : true
+  );
+  const [isCargoBoxWeightFull, setIsCargoBoxWeightFullState] = useState<boolean>(() =>
+    initialCfg?.isCargoBoxWeightFull !== undefined ? initialCfg.isCargoBoxWeightFull : true
+  );
+  const [isPortaPottiWeightFull, setIsPortaPottiWeightFullState] = useState<boolean>(() =>
+    initialCfg?.isPortaPottiWeightFull !== undefined ? initialCfg.isPortaPottiWeightFull : false
+  );
+  const [includeOccupantsInWeight, setIncludeOccupantsInWeightState] = useState<boolean>(() =>
+    initialCfg?.includeOccupantsInWeight !== undefined ? initialCfg.includeOccupantsInWeight : true
+  );
+
   // Carregador Inteligente DC-DC B2B1230
   const [b2bCharger, setB2BCharger] = useState<B2BChargerConfig>(() => {
     const engineHours = initialCfg?.b2bEngineHours !== undefined ? initialCfg.b2bEngineHours : 1.5;
@@ -692,13 +706,31 @@ export function useCargoAndEquipmentActions(
     }
     flashToast(
       nextRunning
-        ? `❄️ Ar Condicionado LIGADO (${next.targetTempC}°C · 800W / 12V)`
+        ? `❄️ Ar Condicionado LIGADO (${next.targetTempC}°C · ${next.powerWatts}W · ${next.currentMinA}–${next.currentMaxA}A / 12V)`
         : '⏸️ Ar Condicionado em Standby'
     );
     saveConfig({ airConditioner: next });
   };
 
-  // B2B
+  const setIsWaterWeightFull = (full: boolean) => {
+    setIsWaterWeightFullState(full);
+    saveConfig({ isWaterWeightFull: full });
+  };
+
+  const setIsCargoBoxWeightFull = (full: boolean) => {
+    setIsCargoBoxWeightFullState(full);
+    saveConfig({ isCargoBoxWeightFull: full });
+  };
+
+  const setIsPortaPottiWeightFull = (full: boolean) => {
+    setIsPortaPottiWeightFullState(full);
+    saveConfig({ isPortaPottiWeightFull: full });
+  };
+
+  const setIncludeOccupantsInWeight = (include: boolean) => {
+    setIncludeOccupantsInWeightState(include);
+    saveConfig({ includeOccupantsInWeight: include });
+  };
   const setB2BEnabled = (enabled: boolean) => {
     setB2BCharger(prev => ({ ...prev, enabled }));
     flashToast(enabled ? '🔋 Carregador B2B1230 ativado!' : '⏸️ Carregador B2B1230 desativado');
@@ -837,6 +869,18 @@ export function useCargoAndEquipmentActions(
     setAirConditionerState,
     setAirConditioner,
     toggleAirConditionerRunning,
+    isWaterWeightFull,
+    setIsWaterWeightFullState,
+    setIsWaterWeightFull,
+    isCargoBoxWeightFull,
+    setIsCargoBoxWeightFullState,
+    setIsCargoBoxWeightFull,
+    isPortaPottiWeightFull,
+    setIsPortaPottiWeightFullState,
+    setIsPortaPottiWeightFull,
+    includeOccupantsInWeight,
+    setIncludeOccupantsInWeightState,
+    setIncludeOccupantsInWeight,
     b2bCharger,
     setB2BCharger,
     setB2BEnabled,

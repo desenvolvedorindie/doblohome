@@ -59,6 +59,7 @@ export class SceneManager {
   underbodyWaterTankSystem: UnderbodyWaterTankSystem;
   cabinCargoVisualizer: CabinCargoVisualizer;
   airConditionerVisible: boolean = true;
+  airConditionerStructureVisible: boolean = true;
   underbodyWaterTankVisible: boolean = true;
 
   activeExpansionAnim: number | null = null;
@@ -137,6 +138,16 @@ export class SceneManager {
 
     // Ar Condicionado Split 12V 12000 BTU fixado na porta direita traseira da Doblò
     this.airConditionerSystem = new AirConditionerSystem();
+    let lastDoorCloseAudioAt = 0;
+    this.airConditionerSystem.onDoorClosed = (side) => {
+      const now = performance.now();
+      const isSimultaneous = now - lastDoorCloseAudioAt < 60;
+      lastDoorCloseAudioAt = now;
+      const isHeavy = side === 'right'
+        ? Boolean(this.airConditionerSystem.config.enabled)
+        : this.airConditionerSystem.config.spareTireEnabled !== false;
+      this.audio.playDoorCloseSound(isSimultaneous ? 0.055 : 0, isHeavy);
+    };
     this.scene.add(this.airConditionerSystem.group);
 
     // Caixa d'Água no espaço do step sob o assoalho traseiro da Doblò Adventure
@@ -1102,8 +1113,9 @@ export class SceneManager {
     const hasContent =
       Boolean(this.airConditionerSystem.config.enabled) ||
       this.airConditionerSystem.config.leftDoorEnabled !== false;
-    this.airConditionerSystem.group.visible =
-      modeAllows && this.airConditionerVisible && hasContent;
+    this.airConditionerSystem.group.visible = modeAllows && hasContent;
+    this.airConditionerSystem.setAcUnitsVisible(this.airConditionerVisible);
+    this.airConditionerSystem.setAcStructureVisible(this.airConditionerStructureVisible);
   }
 
   setAirConditionerConfig(cfg: any) {
@@ -1115,6 +1127,11 @@ export class SceneManager {
 
   setAirConditionerVisible(visible: boolean) {
     this.airConditionerVisible = visible;
+    this.syncAirConditionerVisibility();
+  }
+
+  setAirConditionerStructureVisible(visible: boolean) {
+    this.airConditionerStructureVisible = visible;
     this.syncAirConditionerVisibility();
   }
 

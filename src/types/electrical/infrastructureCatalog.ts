@@ -96,6 +96,24 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
     ports: buildFuseBoxPorts(6)
   },
   {
+    catalogId: 'inline_fuse_dc',
+    label: 'Fusível Avulso DC',
+    subtitle: 'MIDI / ANL / Lâmina · Auto',
+    category: 'distribution_protection',
+    kind: 'inline_fuse',
+    icon: '🧨',
+    voltage: 12.8,
+    watts: 0,
+    amps: 0,
+    inlineFuseType: 'midi',
+    breakerAmps: undefined,
+    isManualBreaker: false,
+    ports: [
+      { id: 'in_pos', label: '+ IN', polarity: 'pos', side: 'left', direction: 'in', maxAmps: 150 },
+      { id: 'out_pos', label: '+ OUT', polarity: 'pos', side: 'right', direction: 'out', maxAmps: 150 }
+    ]
+  },
+  {
     catalogId: 'busbar_pos',
     label: 'Barramento (+)',
     subtitle: '250A',
@@ -281,17 +299,36 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
   },
   {
     catalogId: 'outlet_12v_usb',
-    label: 'Painel Tomadas 12V / USB',
-    subtitle: '2x USB QC3.0 + Isqueiro + Voltímetro',
+    label: 'Painel Tomada 12V',
+    subtitle: 'Tomada Veicular 12V (Isqueiro) + Voltímetro',
     category: 'distribution_protection',
     kind: 'generic',
     icon: '🔌',
     voltage: 12.8,
-    watts: 60,
-    amps: 4.7,
+    watts: 120,
+    amps: 10,
     ports: [
-      { id: 'in_pos', label: '+ 12V', polarity: 'pos', side: 'left', direction: 'in' },
-      { id: 'in_neg', label: '- 12V', polarity: 'neg', side: 'left', direction: 'in' }
+      { id: 'in_pos', label: '+ 12V IN', polarity: 'pos', side: 'left', direction: 'in', maxAmps: 20 },
+      { id: 'in_neg', label: '- 12V IN', polarity: 'neg', side: 'left', direction: 'in', maxAmps: 20 },
+      { id: 'out_pos', label: '+ Saída 12V', polarity: 'pos', side: 'right', direction: 'out', maxAmps: 20 },
+      { id: 'out_neg', label: '- Saída 12V', polarity: 'neg', side: 'right', direction: 'out', maxAmps: 20 }
+    ]
+  },
+  {
+    catalogId: 'outlet_usb',
+    label: 'Painel Tomadas USB',
+    subtitle: '2x USB QC3.0 + USB-C PD',
+    category: 'distribution_protection',
+    kind: 'generic',
+    icon: '📲',
+    voltage: 12.8,
+    watts: 36,
+    amps: 2.8,
+    ports: [
+      { id: 'in_pos', label: '+ 12V IN', polarity: 'pos', side: 'left', direction: 'in', maxAmps: 10 },
+      { id: 'in_neg', label: '- 12V IN', polarity: 'neg', side: 'left', direction: 'in', maxAmps: 10 },
+      { id: 'out_pos', label: '+ Saída USB', polarity: 'pos', side: 'right', direction: 'out', maxAmps: 6 },
+      { id: 'out_neg', label: '- Saída USB', polarity: 'neg', side: 'right', direction: 'out', maxAmps: 6 }
     ]
   },
   {
@@ -344,6 +381,54 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
       { id: 'in_neg', label: '- IN', polarity: 'neg', side: 'left', direction: 'in', connectorType: 'wago', maxAmps: 32 },
       { id: 'out_pos', label: '+ OUT', polarity: 'pos', side: 'right', direction: 'out', connectorType: 'wago', maxAmps: 32 },
       { id: 'out_neg', label: '- OUT', polarity: 'neg', side: 'right', direction: 'out', connectorType: 'wago', maxAmps: 32 }
+    ]
+  },
+  {
+    catalogId: 'temp_sensor_b2b',
+    label: 'Sensor de Temperatura (B2B)',
+    subtitle: 'Sonda NTC 2 Fios (Terminais T / T)',
+    category: 'distribution_protection',
+    kind: 'generic',
+    icon: '🌡️',
+    voltage: 12.8,
+    watts: 0,
+    amps: 0,
+    ports: [
+      { id: 't_1', label: 'T (Fio 1)', polarity: 'signal', side: 'left', direction: 'out' },
+      { id: 't_2', label: 'T (Fio 2)', polarity: 'signal', side: 'left', direction: 'out' }
+    ]
+  },
+  {
+    catalogId: 'relay_12v',
+    label: 'Relé Auxiliar 12V (TR)',
+    subtitle: 'Acionamento via Saída TR / OK do B2B',
+    category: 'distribution_protection',
+    kind: 'switch',
+    icon: '🧲',
+    voltage: 12.8,
+    watts: 0,
+    amps: 40,
+    ports: [
+      { id: 'coil_tr', label: 'TR (Bobina)', polarity: 'signal', side: 'bottom', direction: 'in' },
+      { id: 'coil_gnd', label: '- GND Bobina', polarity: 'neg', side: 'bottom', direction: 'in' },
+      { id: 'in_pos', label: '30 (+ Comum)', polarity: 'pos', side: 'left', direction: 'in', maxAmps: 40 },
+      { id: 'out_pos', label: '87 (+ Saída)', polarity: 'pos', side: 'right', direction: 'out', maxAmps: 40 }
+    ]
+  },
+  {
+    catalogId: 'starter_battery_12v',
+    label: 'Bateria 12V (Partida / Auxiliar)',
+    subtitle: 'Chumbo-Ácido / AGM / LiFePO4 12V',
+    category: 'distribution_protection',
+    kind: 'generic',
+    icon: '🔋',
+    voltage: 12.8,
+    watts: 768,
+    amps: 60,
+    isSource: true,
+    ports: [
+      { id: 'bat_pos', label: '+ Borne Positivo', polarity: 'pos', side: 'right', direction: 'bidirectional', connectorType: 'ring_m8', maxAmps: 150 },
+      { id: 'bat_neg', label: '- Borne Negativo', polarity: 'neg', side: 'right', direction: 'bidirectional', connectorType: 'ring_m8', maxAmps: 150 }
     ]
   }
 ];

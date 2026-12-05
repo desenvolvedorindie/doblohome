@@ -45,14 +45,18 @@ export const WeightsView: React.FC = () => {
     slideRailType,
     rackJointType,
     openModal,
+    isWaterWeightFull: isWaterFull,
+    setIsWaterWeightFull: setIsWaterFull,
+    isCargoBoxWeightFull: isCargoBoxFull,
+    setIsCargoBoxWeightFull: setIsCargoBoxFull,
+    isPortaPottiWeightFull: isPortaPottiFull,
+    setIsPortaPottiWeightFull: setIsPortaPottiFull,
+    includeOccupantsInWeight: includeOccupants,
+    setIncludeOccupantsInWeight: setIncludeOccupants,
   } = useSolar();
 
   const [activeMainTab, setActiveMainTab] = useState<'list' | 'axes' | 'kpis'>('list');
   const [showSsfModal, setShowSsfModal] = useState<boolean>(false);
-  const [isWaterFull, setIsWaterFull] = useState<boolean>(true);
-  const [isPortaPottiFull, setIsPortaPottiFull] = useState<boolean>(false);
-  const [isCargoBoxFull, setIsCargoBoxFull] = useState<boolean>(true);
-  const [includeOccupants, setIncludeOccupants] = useState<boolean>(true);
   const [selectedCategory, setSelectedCategory] = useState<WeightCategory | 'all'>('all');
   const [search, setSearch] = useState<string>('');
 

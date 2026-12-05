@@ -6,7 +6,8 @@ import {
   InternalGridConfig,
   InternalBoxItem,
   PartsGroupFilter,
-  ProjectData
+  ProjectData,
+  DEFAULT_AIR_CONDITIONER_CONFIG
 } from '../../types';
 import { DEFAULT_CEILING_CONFIG, DEFAULT_INTERNAL_GRID } from '../../data/internalBoxesPresets';
 import { ProjectManager } from '../../data/projectManager';
@@ -47,6 +48,9 @@ import {
   loadActiveB2bPresetId,
   saveActiveB2bPresetId
 } from '../../data/b2bPresets';
+import {
+  saveActiveWaterPumpPresetId
+} from '../../data/waterPumpPresets';
 
 export interface RestoreHandlers {
   setStackLevelsState: (val: any) => void;
@@ -69,6 +73,10 @@ export interface RestoreHandlers {
   setUnderbodyWaterTankState?: (val: any) => void;
   setAwningState: (val: any) => void;
   setAirConditionerState?: (val: any) => void;
+  setIsWaterWeightFullState?: (val: boolean) => void;
+  setIsCargoBoxWeightFullState?: (val: boolean) => void;
+  setIsPortaPottiWeightFullState?: (val: boolean) => void;
+  setIncludeOccupantsInWeightState?: (val: boolean) => void;
   setB2BCharger: (updater: (prev: any) => any) => void;
   setActivePanelPresetIdState: (val: string) => void;
   setActiveCargoPresetIdState: (val: string) => void;
@@ -78,6 +86,7 @@ export interface RestoreHandlers {
   setActiveBatteryPresetIdState?: (val: string) => void;
   setActiveMpptPresetIdState?: (val: string) => void;
   setActiveB2bPresetIdState?: (val: string) => void;
+  setActiveWaterPumpPresetIdState?: (val: string) => void;
   setOffsetZState: (val: number) => void;
   setOffsetYState: (val: number) => void;
   setExpansionProgressState: (val: number) => void;
@@ -96,6 +105,7 @@ export interface RestoreHandlers {
   setIsRailsVisibleState?: (val: boolean) => void;
   setIsAwningVisibleState?: (val: boolean) => void;
   setIsAirConditionerVisibleState?: (val: boolean) => void;
+  setIsAirConditionerStructureVisibleState?: (val: boolean) => void;
   setIsCorkVisibleState?: (val: boolean) => void;
   setVehicleOpacityState?: (val: number) => void;
   setIsDimensionsVisibleState?: (val: boolean) => void;
@@ -235,10 +245,23 @@ export class SolarPersistence {
         }
       }
       if (cfg.airConditioner && handlers.setAirConditionerState) {
-        handlers.setAirConditionerState(cfg.airConditioner);
+        const mergedAc = { ...DEFAULT_AIR_CONDITIONER_CONFIG, ...cfg.airConditioner };
+        handlers.setAirConditionerState(mergedAc);
         if (handlers.sceneManager?.setAirConditionerConfig) {
-          handlers.sceneManager.setAirConditionerConfig(cfg.airConditioner);
+          handlers.sceneManager.setAirConditionerConfig(mergedAc);
         }
+      }
+      if (cfg.isWaterWeightFull !== undefined && handlers.setIsWaterWeightFullState) {
+        handlers.setIsWaterWeightFullState(cfg.isWaterWeightFull);
+      }
+      if (cfg.isCargoBoxWeightFull !== undefined && handlers.setIsCargoBoxWeightFullState) {
+        handlers.setIsCargoBoxWeightFullState(cfg.isCargoBoxWeightFull);
+      }
+      if (cfg.isPortaPottiWeightFull !== undefined && handlers.setIsPortaPottiWeightFullState) {
+        handlers.setIsPortaPottiWeightFullState(cfg.isPortaPottiWeightFull);
+      }
+      if (cfg.includeOccupantsInWeight !== undefined && handlers.setIncludeOccupantsInWeightState) {
+        handlers.setIncludeOccupantsInWeightState(cfg.includeOccupantsInWeight);
       }
       if (cfg.underbodyWaterTank && handlers.setUnderbodyWaterTankState) {
         handlers.setUnderbodyWaterTankState(cfg.underbodyWaterTank);
@@ -320,6 +343,10 @@ export class SolarPersistence {
             watts: Math.round(found.chargingAmps * found.voltageOut)
           }));
         }
+      }
+      if (cfg.waterPumpPresetId) {
+        handlers.setActiveWaterPumpPresetIdState?.(cfg.waterPumpPresetId);
+        saveActiveWaterPumpPresetId(cfg.waterPumpPresetId);
       }
       if (cfg.offsetZ !== undefined) {
         let zVal = cfg.offsetZ > 0.1 ? -cfg.offsetZ : cfg.offsetZ;
@@ -405,6 +432,12 @@ export class SolarPersistence {
         handlers.setIsAirConditionerVisibleState(cfg.isAirConditionerVisible);
         if (handlers.sceneManager?.setAirConditionerVisible) {
           handlers.sceneManager.setAirConditionerVisible(cfg.isAirConditionerVisible);
+        }
+      }
+      if (cfg.isAirConditionerStructureVisible !== undefined && handlers.setIsAirConditionerStructureVisibleState) {
+        handlers.setIsAirConditionerStructureVisibleState(cfg.isAirConditionerStructureVisible);
+        if (handlers.sceneManager?.setAirConditionerStructureVisible) {
+          handlers.sceneManager.setAirConditionerStructureVisible(cfg.isAirConditionerStructureVisible);
         }
       }
       if (cfg.isCorkVisible !== undefined && handlers.setIsCorkVisibleState) {
@@ -632,10 +665,23 @@ export class SolarPersistence {
           }
         }
         if (cfg.airConditioner && handlers.setAirConditionerState) {
-          handlers.setAirConditionerState(cfg.airConditioner);
+          const mergedAc = { ...DEFAULT_AIR_CONDITIONER_CONFIG, ...cfg.airConditioner };
+          handlers.setAirConditionerState(mergedAc);
           if (handlers.sceneManager?.setAirConditionerConfig) {
-            handlers.sceneManager.setAirConditionerConfig(cfg.airConditioner);
+            handlers.sceneManager.setAirConditionerConfig(mergedAc);
           }
+        }
+        if (cfg.isWaterWeightFull !== undefined && handlers.setIsWaterWeightFullState) {
+          handlers.setIsWaterWeightFullState(cfg.isWaterWeightFull);
+        }
+        if (cfg.isCargoBoxWeightFull !== undefined && handlers.setIsCargoBoxWeightFullState) {
+          handlers.setIsCargoBoxWeightFullState(cfg.isCargoBoxWeightFull);
+        }
+        if (cfg.isPortaPottiWeightFull !== undefined && handlers.setIsPortaPottiWeightFullState) {
+          handlers.setIsPortaPottiWeightFullState(cfg.isPortaPottiWeightFull);
+        }
+        if (cfg.includeOccupantsInWeight !== undefined && handlers.setIncludeOccupantsInWeightState) {
+          handlers.setIncludeOccupantsInWeightState(cfg.includeOccupantsInWeight);
         }
         if (cfg.underbodyWaterTank && handlers.setUnderbodyWaterTankState) {
           handlers.setUnderbodyWaterTankState(cfg.underbodyWaterTank);
@@ -746,6 +792,12 @@ export class SolarPersistence {
           handlers.setIsAirConditionerVisibleState(cfg.isAirConditionerVisible);
           if (handlers.sceneManager?.setAirConditionerVisible) {
             handlers.sceneManager.setAirConditionerVisible(cfg.isAirConditionerVisible);
+          }
+        }
+        if (cfg.isAirConditionerStructureVisible !== undefined && handlers.setIsAirConditionerStructureVisibleState) {
+          handlers.setIsAirConditionerStructureVisibleState(cfg.isAirConditionerStructureVisible);
+          if (handlers.sceneManager?.setAirConditionerStructureVisible) {
+            handlers.sceneManager.setAirConditionerStructureVisible(cfg.isAirConditionerStructureVisible);
           }
         }
         if (cfg.isCorkVisible !== undefined && handlers.setIsCorkVisibleState) {

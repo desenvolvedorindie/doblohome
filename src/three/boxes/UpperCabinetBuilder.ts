@@ -22,8 +22,8 @@ export class UpperCabinetBuilder {
     const tConfig = getBoxThickness(box);
     const t = tConfig.cabinet; // Espessura das chapas do armário aéreo
     const tMm = Math.round(t * 1000);
-    const doorT = tConfig.door; // Espessura das portas do armário aéreo
-    const doorTMm = Math.round(doorT * 1000);
+    const doorTMm = Math.round(box.upperCabinetDoorThicknessMm ?? box.panelThickness?.door ?? 6);
+    const doorT = doorTMm / 1000; // Espessura das portas (correr/basculante) e frisos do armário aéreo (padrão 6mm)
     const woodMat = getWoodMaterialName(box.material);
     const cabinetUserData = {
       thicknessMm: tMm,
@@ -37,7 +37,7 @@ export class UpperCabinetBuilder {
     const ceilingY = CEILING_Y + heightOffsetM; // Altura do teto da Doblò
     const isSlatted = (grid?.ceiling?.type || 'slatted') === 'slatted';
     const ceilingThicknessM = (grid?.ceiling && grid.ceiling.enabled !== false)
-      ? (isSlatted ? (grid.ceiling.slatThicknessMm || 12) / 1000 : (grid.ceiling.thicknessMm || 9) / 1000)
+      ? (isSlatted ? (grid.ceiling.slatThicknessMm || 12) / 1000 : (grid.ceiling.thicknessMm || 10) / 1000)
       : 0;
     // O armário aéreo termina na face inferior do forro do teto, garantindo que o teto fique acima do armário sem invadir o interior:
     const cabinetCeilingLimitY = ceilingY - ceilingThicknessM;

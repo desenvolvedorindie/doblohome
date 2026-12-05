@@ -5,6 +5,8 @@ import {
   ElectricalNodeData,
   ElectricalPort,
   ElectricalPortPolarity,
+  INLINE_FUSE_META,
+  InlineFuseType,
   POLARITY_META
 } from '../../types/electricalPlanar';
 
@@ -124,12 +126,29 @@ export function isBreakerNode(data?: ElectricalNodeData): boolean {
   return data?.kind === 'breaker';
 }
 
+export function isInlineFuseNode(data?: ElectricalNodeData): boolean {
+  return data?.kind === 'inline_fuse' || data?.catalogId === 'inline_fuse_dc';
+}
+
+export function suggestInlineFuseRating(
+  amps: number,
+  fuseType: InlineFuseType = 'midi'
+): number {
+  const ratings = INLINE_FUSE_META[fuseType]?.ratings || INLINE_FUSE_META.midi.ratings;
+  const target = Math.max(0, amps) * 1.25;
+  for (const r of ratings) {
+    if (r >= target) return r;
+  }
+  return ratings[ratings.length - 1];
+}
+
 export function isPassThroughNode(node: Node<ElectricalNodeData>): boolean {
   const { kind, catalogId } = node.data;
   if (
     kind === 'busbar' ||
     kind === 'fuse_box' ||
     kind === 'breaker' ||
+    kind === 'inline_fuse' ||
     kind === 'switch' ||
     kind === 'transfer_switch' ||
     kind === 'connector'
@@ -244,7 +263,7 @@ export function suggestConnectorForPort(
     if (port?.id === 'in_pos' || port?.id === 'in_neg') return 'ring_m6';
     return 'spade';
   }
-  if (catalogId === 'switch_12v' || catalogId === 'outlet_12v_usb') {
+  if (catalogId === 'switch_12v' || catalogId === 'outlet_12v_usb' || catalogId === 'outlet_usb') {
     return 'faston';
   }
   if (catalogId === 'sys_alternator') {
@@ -256,6 +275,9 @@ export function suggestConnectorForPort(
     catalogId === 'sys_mppt' ||
     catalogId === 'sys_b2b' ||
     catalogId === 'sys_usina' ||
+    catalogId === 'inline_fuse_dc' ||
+    catalogId === 'outlet_12v_usb' ||
+    catalogId === 'outlet_usb' ||
     catalogId === 'outlet_ac_ext' ||
     catalogId === 'dcdc_step_12_19'
   ) {
@@ -376,10 +398,12 @@ export function resolvePortVoltage(
     node?.data.catalogId === 'mc4_splitter_8' ||
     node?.data.catalogId?.startsWith('mc4_splitter') ||
     node?.data.kind === 'connector' ||
+    node?.data.kind === 'busbar' ||
+    isInlineFuseNode(node?.data) ||
     isSwitchNode(node?.data) ||
     (isBreakerNode(node?.data) && !isAcPolarity(port?.polarity))
   ) {
-    // Conectores, chaves e disjuntores DC passivos conduzem a tensão do circuito conectado (12V/19V/24V/PV)
+    // Conectores, barramentos, fusíveis em linha, chaves e disjuntores DC passivos conduzem a tensão do circuito conectado (12V/19V/24V/PV)
     return undefined;
   }
   if (node?.data.voltage && node.data.voltage > 0) {

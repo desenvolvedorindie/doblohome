@@ -51,7 +51,8 @@ export const SchematicTopPorts: React.FC<{
   ports: ElectricalPort[];
   highlightedPortIds?: Set<string>;
   highlightColor?: string;
-}> = ({ ports, highlightedPortIds, highlightColor }) => {
+  onPortHover?: (portId: string | null) => void;
+}> = ({ ports, highlightedPortIds, highlightColor, onPortHover }) => {
   if (ports.length === 0) return null;
 
   return (
@@ -76,6 +77,8 @@ export const SchematicTopPorts: React.FC<{
           <div
             key={port.id}
             title={portTitle}
+            onMouseEnter={() => onPortHover?.(port.id)}
+            onMouseLeave={() => onPortHover?.(null)}
             style={{
               position: 'relative',
               display: 'flex',
@@ -118,7 +121,8 @@ export const SchematicSidePorts: React.FC<{
   rightPorts: ElectricalPort[];
   highlightedPortIds?: Set<string>;
   highlightColor?: string;
-}> = ({ leftPorts, rightPorts, highlightedPortIds, highlightColor }) => {
+  onPortHover?: (portId: string | null) => void;
+}> = ({ leftPorts, rightPorts, highlightedPortIds, highlightColor, onPortHover }) => {
   if (leftPorts.length === 0 && rightPorts.length === 0) return null;
 
   return (
@@ -140,6 +144,8 @@ export const SchematicSidePorts: React.FC<{
             return (
               <div
                 key={port.id}
+                onMouseEnter={() => onPortHover?.(port.id)}
+                onMouseLeave={() => onPortHover?.(null)}
                 style={{
                   position: 'relative',
                   display: 'flex',
@@ -194,6 +200,8 @@ export const SchematicSidePorts: React.FC<{
             return (
               <div
                 key={port.id}
+                onMouseEnter={() => onPortHover?.(port.id)}
+                onMouseLeave={() => onPortHover?.(null)}
                 style={{
                   position: 'relative',
                   display: 'flex',
@@ -281,7 +289,8 @@ export const SchematicBusbarPorts: React.FC<{
   ports: ElectricalPort[];
   highlightedPortIds?: Set<string>;
   highlightColor?: string;
-}> = ({ ports, highlightedPortIds, highlightColor }) => {
+  onPortHover?: (portId: string | null) => void;
+}> = ({ ports, highlightedPortIds, highlightColor, onPortHover }) => {
   if (ports.length === 0) return null;
 
   return (
@@ -292,6 +301,8 @@ export const SchematicBusbarPorts: React.FC<{
         return (
           <div
             key={port.id}
+            onMouseEnter={() => onPortHover?.(port.id)}
+            onMouseLeave={() => onPortHover?.(null)}
             style={{
               position: 'relative',
               display: 'flex',
@@ -373,7 +384,8 @@ export const SchematicBottomPorts: React.FC<{
   ports: ElectricalPort[];
   highlightedPortIds?: Set<string>;
   highlightColor?: string;
-}> = ({ ports, highlightedPortIds, highlightColor }) => {
+  onPortHover?: (portId: string | null) => void;
+}> = ({ ports, highlightedPortIds, highlightColor, onPortHover }) => {
   if (ports.length === 0) return null;
 
   return (
@@ -397,6 +409,8 @@ export const SchematicBottomPorts: React.FC<{
         return (
           <div
             key={port.id}
+            onMouseEnter={() => onPortHover?.(port.id)}
+            onMouseLeave={() => onPortHover?.(null)}
             style={{
               position: 'relative',
               display: 'flex',

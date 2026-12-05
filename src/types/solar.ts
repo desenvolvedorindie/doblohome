@@ -229,6 +229,7 @@ export interface SavedConfig {
   batteryPresetId?: string;
   mpptPresetId?: string;
   b2bPresetId?: string;
+  waterPumpPresetId?: string;
   internalBoxes?: InternalBoxItem[];
   internalGrid?: InternalGridConfig;
   isVehicleVisible?: boolean;
@@ -247,9 +248,14 @@ export interface SavedConfig {
   isRailsVisible?: boolean;
   isAwningVisible?: boolean;
   isAirConditionerVisible?: boolean;
+  isAirConditionerStructureVisible?: boolean;
   isCorkVisible?: boolean;
   panelSpacingMm?: number;
   panelFrameGapMm?: number;
+  isWaterWeightFull?: boolean;
+  isCargoBoxWeightFull?: boolean;
+  isPortaPottiWeightFull?: boolean;
+  includeOccupantsInWeight?: boolean;
 }
 
 export interface ApplianceItem {
