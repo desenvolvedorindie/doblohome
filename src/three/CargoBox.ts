@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TextureGenerator } from './Textures';
-import { CargoBoxConfig, StructureMaterial, AluminumColor, SteelProfileUnit } from '../types';
+import { CargoBoxConfig, StructureMaterial, AluminumColor, SteelProfileUnit, WaterTankPipePlacement } from '../types';
 import { GasStrutRuntime, CargoBoxHardware } from './cargobox/CargoBoxHardware';
 import { CargoBoxSubchassis } from './cargobox/CargoBoxSubchassis';
 import { CargoBoxBody } from './cargobox/CargoBoxBody';
@@ -34,6 +34,7 @@ export class CargoBoxSystem {
   waterTankEnabled: boolean;
   waterTankDiameterMm: number;
   waterTankConnectionPosition: 'front' | 'rear' = 'front';
+  waterTankPipePlacement: WaterTankPipePlacement = 'inside';
 
   readonly DEFAULT_SUBCHASSIS_WIDTH = MIN_RACK_WIDTH_M;
   readonly DEFAULT_SUBCHASSIS_LENGTH = 1.80;
@@ -64,7 +65,8 @@ export class CargoBoxSystem {
     waterTankDiameterMm: number = 200,
     metalonThickness40: number = 2.0,
     metalonThickness30: number = 1.5,
-    waterTankConnectionPosition: 'front' | 'rear' = 'front'
+    waterTankConnectionPosition: 'front' | 'rear' = 'front',
+    waterTankPipePlacement: WaterTankPipePlacement = 'inside'
   ) {
     this.config = { ...config };
     this.baseY = baseY;
@@ -77,6 +79,7 @@ export class CargoBoxSystem {
     this.waterTankEnabled = waterTankEnabled;
     this.waterTankDiameterMm = waterTankDiameterMm;
     this.waterTankConnectionPosition = waterTankConnectionPosition;
+    this.waterTankPipePlacement = waterTankPipePlacement;
 
     this.group = new THREE.Group();
     this.group.name = "CargoBoxSystem";
@@ -115,7 +118,8 @@ export class CargoBoxSystem {
   calculateSubchassisDimensions(boxW: number, boxL: number): { width: number; length: number } {
     const minRackW = Math.max(this.DEFAULT_SUBCHASSIS_WIDTH, this.minSubchassisWidth || this.DEFAULT_SUBCHASSIS_WIDTH);
     const isWaterTank = this.waterTankEnabled ?? true;
-    if (!isWaterTank) {
+    const isOutside = this.waterTankPipePlacement === 'outside';
+    if (!isWaterTank || isOutside) {
       const minW = Math.max(minRackW, +(boxW + 2 * this.PROFILE_SIZE + 0.06).toFixed(3));
       const minL = Math.max(this.DEFAULT_SUBCHASSIS_LENGTH, +(boxL * 1.025 + 2 * this.PROFILE_SIZE + 0.035).toFixed(3));
       return { width: minW, length: minL };
@@ -125,8 +129,8 @@ export class CargoBoxSystem {
     const pipeRadiusM = (diameterMm / 2) / 1000;
 
     // A estrutura se expande para acomodar o baú em seu tamanho nominal integral (SEM diminuir o baú!)
-    // + 2 canos de PVC laterais + folgas de segurança e montagem:
-    const requiredWidth = boxW + 4 * pipeRadiusM + 2 * this.PROFILE_SIZE + 0.030;
+    // + 2 canos de PVC laterais alinhados sobre as longarinas + folga reduzida (10mm de cada lado):
+    const requiredWidth = boxW + 4 * pipeRadiusM + 0.020;
     const width = Math.max(minRackW, +requiredWidth.toFixed(3));
 
     // Comprimento da estrutura: se expande caso o baú + cano transversal e joelhos excedam o comprimento padrão
@@ -152,7 +156,8 @@ export class CargoBoxSystem {
     const zInnerRear = zRearFrame + this.PROFILE_SIZE;
 
     const isWaterTank = this.waterTankEnabled ?? true;
-    if (!isWaterTank) {
+    const isOutside = this.waterTankPipePlacement === 'outside';
+    if (!isWaterTank || isOutside) {
       const desiredCenterZ = (zInnerFront - 0.020) - halfL;
       const minCenterZ = zInnerRear + halfL + 0.015;
       const boxCenterZ = Math.max(desiredCenterZ, minCenterZ);
@@ -216,9 +221,13 @@ export class CargoBoxSystem {
 
     const diameterMm = Math.max(80, Math.min(350, Math.round(this.waterTankDiameterMm || 200)));
     const pipeRadiusM = (diameterMm / 2) / 1000;
+    const isOutside = this.waterTankPipePlacement === 'outside';
+    const OUTSIDE_PIPE_GAP = 0.008;
 
     // Distância lateral entre a face externa do baú (boxW / 2) e a face interna do cano de PVC
-    const pipeInnerX = (subW / 2 - this.PROFILE_SIZE) - 2 * pipeRadiusM;
+    const pipeInnerX = isOutside
+      ? (subW / 2 + OUTSIDE_PIPE_GAP)
+      : (subW / 2 - 2 * pipeRadiusM);
     const boxOuterX = boxW / 2;
     const lateralClearanceM = pipeInnerX - boxOuterX;
 
@@ -232,11 +241,11 @@ export class CargoBoxSystem {
     let longitudinalClearanceM: number;
     const boxHalfL = (boxL * 1.025) / 2;
     if (isRear) {
-      const zPipeFace = zInnerRear + 2 * pipeRadiusM;
+      const zPipeFace = isOutside ? (zRearFrame - OUTSIDE_PIPE_GAP) : (zInnerRear + 2 * pipeRadiusM);
       const boxRearFace = boxCenterZ - boxHalfL;
       longitudinalClearanceM = boxRearFace - zPipeFace;
     } else {
-      const zPipeFace = zInnerFront - 2 * pipeRadiusM;
+      const zPipeFace = isOutside ? (zFrontFrame + OUTSIDE_PIPE_GAP) : (zInnerFront - 2 * pipeRadiusM);
       const boxFrontFace = boxCenterZ + boxHalfL;
       longitudinalClearanceM = zPipeFace - boxFrontFace;
     }
@@ -311,7 +320,8 @@ export class CargoBoxSystem {
       hingeUpperLeavesGroup: this.hingeUpperLeavesGroup,
       waterTankDiameterMm: this.waterTankDiameterMm,
       waterTankEnabled: this.waterTankEnabled,
-      waterTankConnectionPosition: this.waterTankConnectionPosition
+      waterTankConnectionPosition: this.waterTankConnectionPosition,
+      waterTankPipePlacement: this.waterTankPipePlacement
     });
 
     // 2. Baú Motobul
@@ -383,7 +393,8 @@ export class CargoBoxSystem {
     waterTankEnabled?: boolean,
     waterTankDiameterMm?: number,
     waterTankConnectionPosition?: 'front' | 'rear',
-    minSubchassisWidth?: number
+    minSubchassisWidth?: number,
+    waterTankPipePlacement?: WaterTankPipePlacement
   ) {
     if (baseY !== undefined) this.baseY = baseY;
     if (rackOffsetZ !== undefined) this.rackOffsetZ = rackOffsetZ;
@@ -391,6 +402,7 @@ export class CargoBoxSystem {
     if (waterTankDiameterMm !== undefined) this.waterTankDiameterMm = waterTankDiameterMm;
     if (waterTankConnectionPosition !== undefined) this.waterTankConnectionPosition = waterTankConnectionPosition;
     if (minSubchassisWidth !== undefined) this.minSubchassisWidth = minSubchassisWidth;
+    if (waterTankPipePlacement !== undefined) this.waterTankPipePlacement = waterTankPipePlacement;
     this.config = { ...this.config, ...newConfig };
     this.build();
   }

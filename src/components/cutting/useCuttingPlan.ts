@@ -36,7 +36,7 @@ export function useCuttingPlan(
           : sheetStandard === 'foam_2000'
             ? 2000
             : sheetStandard === 'fabric_roll'
-              ? 3000
+              ? 5000
               : customSheetW;
 
   const sheetHeightMm =
@@ -49,7 +49,7 @@ export function useCuttingPlan(
           : sheetStandard === 'foam_2000'
             ? 1400
             : sheetStandard === 'fabric_roll'
-              ? 1500
+              ? 2200
               : customSheetH;
 
   // 1. Agrupamento de peças por [Material + Espessura]
@@ -144,17 +144,27 @@ export function useCuttingPlan(
     return materialGroups.find((g) => g.key === activeGroupKey) || materialGroups[0];
   }, [materialGroups, activeGroupKey]);
 
-  // Auto-ajusta padrão de chapa e kerf ao alternar entre madeira e espuma
+  // Auto-ajusta padrão de chapa e kerf ao alternar entre madeira, espuma e tecido
   useEffect(() => {
     if (!activeGroup) return;
+    const isFabric = Boolean(
+      activeGroup.woodMaterial?.includes('Tecido') ||
+      activeGroup.pieces.some((p) => p.partType === 'awning_fabric')
+    );
     const isFoam = Boolean(activeGroup.isUpholstery || activeGroup.woodMaterial?.includes('Espuma'));
-    if (isFoam) {
+
+    if (isFabric) {
+      if (sheetStandard !== 'fabric_roll') {
+        setSheetStandard('fabric_roll');
+        setKerfMm(1);
+      }
+    } else if (isFoam) {
       if (sheetStandard !== 'foam_1900' && sheetStandard !== 'foam_2000') {
         setSheetStandard('foam_1900');
         setKerfMm(2);
       }
     } else {
-      if (sheetStandard === 'foam_1900' || sheetStandard === 'foam_2000') {
+      if (sheetStandard === 'foam_1900' || sheetStandard === 'foam_2000' || sheetStandard === 'fabric_roll') {
         setSheetStandard('plywood_2440');
         setKerfMm(3);
       }

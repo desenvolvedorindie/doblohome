@@ -24,6 +24,16 @@ export class MechanicalAudio {
   starterTimer: any = null;
   private noiseBuffer: AudioBuffer | null = null;
 
+  // Áudio do Ar-Condicionado 12V (Soprador + Compressor Inverter)
+  isAcRunning: boolean = false;
+  acIntensity: number = 0.7;
+  acMasterGain: GainNode | null = null;
+  acNodes: AudioNode[] = [];
+  acNoiseLoop: AudioBufferSourceNode | null = null;
+  acAirFilter: BiquadFilterNode | null = null;
+  acCompOsc1: OscillatorNode | null = null;
+  acCompOsc2: OscillatorNode | null = null;
+
   initContext() {
     if (!this.audioCtx) {
       const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
@@ -73,9 +83,15 @@ export class MechanicalAudio {
       if (this.slidingGain && this.audioCtx) {
         this.slidingGain.gain.setValueAtTime(0, this.audioCtx.currentTime);
       }
+      if (this.acMasterGain && this.audioCtx) {
+        this.acMasterGain.gain.setValueAtTime(0, this.audioCtx.currentTime);
+      }
     } else {
       if (this.isEngineRunning) {
         this.startEngineSound();
+      }
+      if (this.isAcRunning) {
+        this.startAirConditionerSound(this.acIntensity);
       }
     }
   }
@@ -602,6 +618,152 @@ export class MechanicalAudio {
       latchOsc.start(lt);
       latchOsc.stop(lt + 0.04);
     });
+  }
+
+  /**
+   * Inicia o som contínuo do Ar-Condicionado 12V Inverter (bip inicial + fluxo de ar + compressor suave)
+   */
+  startAirConditionerSound(intensity: number = 0.7) {
+    this.initContext();
+    const clampedIntensity = Math.max(0.35, Math.min(1, intensity));
+    const wasRunning = this.isAcRunning;
+    this.isAcRunning = true;
+    this.acIntensity = clampedIntensity;
+
+    if (!this.enabled || !this.audioCtx) return;
+
+    const ctx = this.audioCtx;
+    const now = ctx.currentTime;
+
+    // Se já está tocando, apenas ajusta suavemente o filtro e ganho conforme temperatura/velocidade
+    if (wasRunning && this.acMasterGain && this.acAirFilter && this.acCompOsc1 && this.acCompOsc2) {
+      this.acAirFilter.frequency.setTargetAtTime(340 + clampedIntensity * 320, now, 0.25);
+      this.acCompOsc1.frequency.setTargetAtTime(52 + clampedIntensity * 16, now, 0.3);
+      this.acCompOsc2.frequency.setTargetAtTime(104 + clampedIntensity * 32, now, 0.3);
+      this.acMasterGain.gain.setTargetAtTime(0.11 + clampedIntensity * 0.08, now, 0.25);
+      return;
+    }
+
+    this.stopAirConditionerSound(false);
+    this.isAcRunning = true;
+
+    // 1. Bip eletrônico característico de partida da evaporadora
+    const beepOsc = ctx.createOscillator();
+    const beepGain = ctx.createGain();
+    beepOsc.type = 'sine';
+    beepOsc.frequency.setValueAtTime(2350, now);
+    beepGain.gain.setValueAtTime(0.001, now);
+    beepGain.gain.linearRampToValueAtTime(0.055, now + 0.012);
+    beepGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.14);
+    beepOsc.connect(beepGain);
+    beepGain.connect(ctx.destination);
+    beepOsc.start(now);
+    beepOsc.stop(now + 0.15);
+
+    // 2. Master gain com fade-in suave
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.0001, now);
+    masterGain.gain.linearRampToValueAtTime(0.11 + clampedIntensity * 0.08, now + 0.7);
+    masterGain.connect(ctx.destination);
+    this.acMasterGain = masterGain;
+
+    // 3. Fluxo de ar da turbina/evaporadora (ruído filtrado em banda suave)
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = this.getNoiseBuffer(ctx);
+    noiseSrc.loop = true;
+
+    const airBand = ctx.createBiquadFilter();
+    airBand.type = 'bandpass';
+    airBand.frequency.setValueAtTime(340 + clampedIntensity * 320, now);
+    airBand.Q.setValueAtTime(0.75, now);
+
+    const airLowpass = ctx.createBiquadFilter();
+    airLowpass.type = 'lowpass';
+    airLowpass.frequency.setValueAtTime(1400, now);
+
+    const airGain = ctx.createGain();
+    airGain.gain.setValueAtTime(0.75, now);
+
+    noiseSrc.connect(airBand);
+    airBand.connect(airLowpass);
+    airLowpass.connect(airGain);
+    airGain.connect(masterGain);
+    noiseSrc.start(now);
+
+    this.acNoiseLoop = noiseSrc;
+    this.acAirFilter = airBand;
+
+    // 4. Zumbido grave suave do compressor Inverter 12V
+    const comp1 = ctx.createOscillator();
+    comp1.type = 'sine';
+    comp1.frequency.setValueAtTime(52 + clampedIntensity * 16, now);
+
+    const comp2 = ctx.createOscillator();
+    comp2.type = 'triangle';
+    comp2.frequency.setValueAtTime(104 + clampedIntensity * 32, now);
+
+    const compFilter = ctx.createBiquadFilter();
+    compFilter.type = 'lowpass';
+    compFilter.frequency.setValueAtTime(180, now);
+
+    const compGain = ctx.createGain();
+    compGain.gain.setValueAtTime(0.16, now);
+
+    comp1.connect(compFilter);
+    comp2.connect(compFilter);
+    compFilter.connect(compGain);
+    compGain.connect(masterGain);
+
+    comp1.start(now);
+    comp2.start(now);
+
+    this.acCompOsc1 = comp1;
+    this.acCompOsc2 = comp2;
+    this.acNodes.push(noiseSrc, airBand, airLowpass, airGain, comp1, comp2, compFilter, compGain);
+  }
+
+  /**
+   * Desliga o som do Ar-Condicionado 12V com spin-down suave
+   */
+  stopAirConditionerSound(markStopped: boolean = true) {
+    if (markStopped) {
+      this.isAcRunning = false;
+    }
+
+    const noiseSrc = this.acNoiseLoop;
+    const comp1 = this.acCompOsc1;
+    const comp2 = this.acCompOsc2;
+    const masterGain = this.acMasterGain;
+    const nodesToDisconnect = [...this.acNodes];
+
+    this.acNoiseLoop = null;
+    this.acAirFilter = null;
+    this.acCompOsc1 = null;
+    this.acCompOsc2 = null;
+    this.acMasterGain = null;
+    this.acNodes = [];
+
+    if (!this.audioCtx) return;
+    const ctx = this.audioCtx;
+    const now = ctx.currentTime;
+
+    if (masterGain) {
+      try {
+        masterGain.gain.cancelScheduledValues(now);
+        masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), now);
+        masterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      } catch {}
+    }
+
+    setTimeout(() => {
+      try { noiseSrc?.stop(); } catch {}
+      try { comp1?.stop(); } catch {}
+      try { comp2?.stop(); } catch {}
+      nodesToDisconnect.forEach((n) => {
+        try { n.disconnect(); } catch {}
+      });
+      try { masterGain?.disconnect(); } catch {}
+    }, 380);
   }
 }
 

@@ -96,6 +96,88 @@ export function optimizeCuttingPlan(
     addSheet();
   }
 
+  // Caso especial: encaixe alternado (180°) para gomos triangulares do toldo 270° em ROLO ÚNICO CONTÍNUO
+  const isAllAwningSectors =
+    itemsToPack.length > 1 &&
+    itemsToPack.every((it) => it.partType === 'awning_fabric' && it.label.includes('Gomo Radial'));
+
+  if (isAllAwningSectors && sheetStates.length > 0) {
+    const first = itemsToPack[0];
+    const L = first.lengthMm;
+    const W = first.widthMm;
+    const tipW = Math.round(W * 0.10);
+    const gap = Math.max(kerfMm, 8);
+    const pitch = Math.ceil((W + tipW) / 2) + gap;
+
+    // Sempre usa 1 única folha contínua de tecido (rolo), expandindo o comprimento conforme necessário
+    const state = sheetStates[0];
+    const useVertical = L <= (state.plan.sheetHeightMm - 2 * marginMm) || L <= 2200;
+    const pieceW = useVertical ? W : L;
+    const pieceH = useVertical ? L : W;
+
+    if (useVertical) {
+      const minRollH = Math.max(state.plan.sheetHeightMm, L + 2 * marginMm);
+      const neededRollW = Math.max(
+        state.plan.sheetWidthMm,
+        marginMm * 2 + (itemsToPack.length - 1) * pitch + pieceW
+      );
+      state.plan.sheetWidthMm = neededRollW;
+      state.plan.sheetHeightMm = minRollH;
+      state.plan.totalAreaM2 = (neededRollW * minRollH) / 1_000_000;
+    } else {
+      const minRollW = Math.max(state.plan.sheetWidthMm, L + 2 * marginMm);
+      const neededRollH = Math.max(
+        state.plan.sheetHeightMm,
+        marginMm * 2 + (itemsToPack.length - 1) * pitch + pieceH
+      );
+      state.plan.sheetWidthMm = minRollW;
+      state.plan.sheetHeightMm = neededRollH;
+      state.plan.totalAreaM2 = (minRollW * neededRollH) / 1_000_000;
+    }
+
+    itemsToPack.forEach((item, idxInSheet) => {
+      const px = useVertical ? marginMm + idxInSheet * pitch : marginMm;
+      const py = useVertical ? marginMm : marginMm + idxInSheet * pitch;
+
+      state.plan.placedPieces.push({
+        id: `${item.id}_${state.plan.sheetIndex}`,
+        pieceId: item.pieceId || item.id,
+        label: item.label,
+        moduleName: item.moduleName,
+        x: px,
+        y: py,
+        w: pieceW,
+        h: pieceH,
+        originalLength: item.lengthMm,
+        originalWidth: item.widthMm,
+        thicknessMm: item.thicknessMm,
+        rotated: useVertical,
+        flipped180: idxInSheet % 2 === 1,
+        material: item.material,
+        woodMaterial: item.woodMaterial,
+        partType: item.partType,
+        isUpholstery: item.isUpholstery
+      });
+    });
+
+    itemsToPack.length = 0;
+  }
+
+  // Caso especial: peça única de tecido maior que a folha padrão — expande a folha única para comportar sem subdividir
+  if (itemsToPack.length === 1 && itemsToPack[0].partType === 'awning_fabric' && sheetStates.length > 0) {
+    const item = itemsToPack[0];
+    const state = sheetStates[0];
+    const w = Math.max(item.lengthMm, item.widthMm);
+    const h = Math.min(item.lengthMm, item.widthMm);
+    const neededW = Math.max(state.plan.sheetWidthMm, w + 2 * marginMm);
+    const neededH = Math.max(state.plan.sheetHeightMm, h + 2 * marginMm);
+    state.plan.sheetWidthMm = neededW;
+    state.plan.sheetHeightMm = neededH;
+    state.plan.totalAreaM2 = (neededW * neededH) / 1_000_000;
+    state.freeRects[0].w = neededW - 2 * marginMm;
+    state.freeRects[0].h = neededH - 2 * marginMm;
+  }
+
   for (const item of itemsToPack) {
     let placed = false;
 
@@ -199,20 +281,21 @@ export function optimizeCuttingPlan(
       }
     }
 
-    // Se não coube em nenhuma folha aberta, cria uma nova
+    // Se não coube em nenhuma folha aberta, verifica se cabe em uma folha vazia antes de criar uma nova
     if (!placed) {
-      const newState = addSheet();
-      const rect = newState.freeRects[0];
-
+      const maxW = sheetWidthMm - 2 * marginMm;
+      const maxH = sheetHeightMm - 2 * marginMm;
       let pickedOrient: { w: number; h: number; rot: boolean } | null = null;
       for (const orient of orientations) {
-        if (orient.w <= rect.w && orient.h <= rect.h) {
+        if (orient.w <= maxW && orient.h <= maxH) {
           pickedOrient = orient;
           break;
         }
       }
 
       if (pickedOrient) {
+        const newState = addSheet();
+        const rect = newState.freeRects[0];
         newState.freeRects.shift();
         const pieceW = pickedOrient.w;
         const pieceH = pickedOrient.h;
@@ -287,7 +370,12 @@ export function optimizeCuttingPlan(
     const plan = state.plan;
     let sheetUsedM2 = 0;
     for (const p of plan.placedPieces) {
-      sheetUsedM2 += (p.w * p.h) / 1_000_000;
+      if (p.partType === 'awning_fabric' && p.label.includes('Gomo Radial')) {
+        const wAvg = (p.originalWidth + p.originalWidth * 0.10) / 2;
+        sheetUsedM2 += (wAvg * p.originalLength) / 1_000_000;
+      } else {
+        sheetUsedM2 += (p.w * p.h) / 1_000_000;
+      }
     }
     plan.usedAreaM2 = Number(sheetUsedM2.toFixed(3));
     plan.efficiencyPct = Number(((sheetUsedM2 / plan.totalAreaM2) * 100).toFixed(1));
@@ -298,7 +386,7 @@ export function optimizeCuttingPlan(
     sheets.push(plan);
   }
 
-  const totalSheetsArea = sheets.length * ((sheetWidthMm * sheetHeightMm) / 1_000_000);
+  const totalSheetsArea = sheets.reduce((acc, s) => acc + s.totalAreaM2, 0);
   const overallEfficiency = totalSheetsArea > 0 ? Number(((totalAreaUsed / totalSheetsArea) * 100).toFixed(1)) : 0;
 
   return {

@@ -10,6 +10,7 @@ export const SidebarWaterTankSection: React.FC = () => {
     setWaterTankLength,
     setWaterTankRadius,
     setWaterTankConnectionPosition,
+    setWaterTankPipePlacement,
     setWaterTankConnectionSide,
     setWaterTankTeeOffset,
     setWaterTankInletLocation,
@@ -26,8 +27,11 @@ export const SidebarWaterTankSection: React.FC = () => {
   const pipeDiameterMm = waterTank.diameterMm;
   const pipeRadiusDm = pipeRadiusMm / 100;
   const pipeRadiusM = pipeRadiusMm / 1000;
-  const frameInnerX = 0.70 - 0.04;
-  const pipeOffsetX = frameInnerX - pipeRadiusM;
+  const pipePlacement = waterTank.pipePlacement || 'inside';
+  const isOutsidePlacement = pipePlacement === 'outside';
+  const pipeOffsetX = isOutsidePlacement
+    ? (1.14 / 2 + 0.008 + pipeRadiusM)
+    : (0.70 - pipeRadiusM);
   const bendR = Math.max(0.06, pipeRadiusM * 1.35);
   const frontPipeSpanM = Math.max(0.20, (pipeOffsetX - bendR) * 2);
   const frontCircuitAddonM = frontPipeSpanM + Math.PI * bendR;
@@ -123,16 +127,70 @@ export const SidebarWaterTankSection: React.FC = () => {
           />
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <span style={{ fontSize: '11.5px', fontWeight: 700, color: waterTank.enabled ? '#f8fafc' : '#94a3b8' }}>
-              Caixa d'Água em U (100% Dentro do Ferro · Ø{pipeDiameterMm}mm)
+              Caixa d'Água em U ({isOutsidePlacement ? 'Por Fora da Estrutura' : '100% Dentro do Ferro'} · Ø{pipeDiameterMm}mm)
             </span>
             <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-              2 canos laterais + 1 frontal + 2 joelhos de 90° em volta do baú • 100% embutida no subchassi
+              {isOutsidePlacement
+                ? '2 canos laterais + 1 transversal por fora do subchassi • estrutura reduzida ao mínimo ao redor do baú'
+                : '2 canos laterais + 1 frontal + 2 joelhos de 90° em volta do baú • 100% embutida no subchassi'}
             </span>
           </div>
         </label>
 
         {waterTank.enabled && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {/* 0. Posição dos Canos em relação à Estrutura (Por Dentro vs Por Fora) */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', marginBottom: '6px' }}>
+                <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Posição na Estrutura:</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 800, color: '#38bdf8' }}>
+                  {isOutsidePlacement ? 'Por Fora (Mínimo no Baú)' : 'Por Dentro (Embutido)'}
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                <button
+                  type="button"
+                  className={`btn-compact ${!isOutsidePlacement ? 'active' : ''}`}
+                  onClick={() => setWaterTankPipePlacement?.('inside')}
+                  style={{
+                    fontSize: '10.5px',
+                    padding: '7px 4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '5px'
+                  }}
+                  title="Canos embutidos dentro do subchassi (a estrutura se expande para acomodar os canos)"
+                >
+                  <span>📦</span>
+                  <strong>Por Dentro</strong>
+                </button>
+                <button
+                  type="button"
+                  className={`btn-compact ${isOutsidePlacement ? 'active' : ''}`}
+                  onClick={() => setWaterTankPipePlacement?.('outside')}
+                  style={{
+                    fontSize: '10.5px',
+                    padding: '7px 4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '5px'
+                  }}
+                  title="Canos por fora do subchassi (a estrutura diminui ao mínimo para ficar em volta do baú)"
+                >
+                  <span>🔲</span>
+                  <strong>Por Fora</strong>
+                </button>
+              </div>
+              {isOutsidePlacement && (
+                <div style={{ fontSize: '9.5px', color: '#7dd3fc', marginTop: '4px', lineHeight: 1.35 }}>
+                  Estrutura reduzida ao mínimo ao redor do baú; canos fixados pelo lado externo do ferro.
+                </div>
+              )}
+            </div>
+
             {/* 1. Seleção do Raio Fixo do Cano */}
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', marginBottom: '6px' }}>

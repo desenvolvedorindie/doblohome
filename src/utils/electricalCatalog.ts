@@ -8,7 +8,8 @@ import {
   MpptPreset,
   B2bPreset,
   SolarPanelPreset,
-  WaterPumpPreset
+  WaterPumpPreset,
+  InverterPreset
 } from '../types';
 import {
   ElectricalCatalogTemplate,
@@ -102,7 +103,8 @@ export function buildSystemFixedTemplates(
   b2bPreset?: B2bPreset,
   panelPreset?: SolarPanelPreset,
   airConditioner?: AirConditionerConfig,
-  waterPumpPreset?: WaterPumpPreset
+  waterPumpPreset?: WaterPumpPreset,
+  inverterPreset?: InverterPreset
 ): ElectricalCatalogTemplate[] {
   const panelCount = Math.max(1, energyStats.panelCount || 1);
 
@@ -330,6 +332,70 @@ export function buildSystemFixedTemplates(
       ports: [
         { id: 'in_pos', label: '+ 12V DC', polarity: 'pos', side: 'left', direction: 'in', connectorType: 'spade', maxAmps: Math.max(10, Math.ceil((waterPumpPreset?.maxAmps || 7.5) * 1.35)) },
         { id: 'in_neg', label: '- GND DC', polarity: 'neg', side: 'left', direction: 'in', connectorType: 'spade', maxAmps: Math.max(10, Math.ceil((waterPumpPreset?.maxAmps || 7.5) * 1.35)) }
+      ]
+    },
+    {
+      catalogId: 'sys_inverter',
+      label: inverterPreset?.name || 'Inversor Usina Connect 2000W (Padrão)',
+      subtitle: inverterPreset
+        ? `${inverterPreset.model} · ${inverterPreset.continuousWatts}W (Pico ${inverterPreset.peakWatts}W) · ${inverterPreset.dcVoltage}V → ${inverterPreset.acVoltage}V · ${inverterPreset.efficiencyPct}%`
+        : 'Usina Connect 2000W 12V/220V Senoidal Pura · Pico 4000W · 92%',
+      category: 'system_fixed',
+      kind: 'generic',
+      icon: '⚡',
+      voltage: inverterPreset?.dcVoltage || 12.8,
+      watts: inverterPreset?.continuousWatts || 2000,
+      amps: inverterPreset
+        ? Math.round(inverterPreset.continuousWatts / ((inverterPreset.dcVoltage || 12.8) * ((inverterPreset.efficiencyPct || 92) / 100)))
+        : 170,
+      isSource: true,
+      ports: [
+        {
+          id: 'dc_pos',
+          label: '+ ENTRADA',
+          polarity: 'pos',
+          side: 'left',
+          direction: 'in',
+          connectorType: 'ring_m8',
+          maxAmps: inverterPreset?.maxInputAmps || 237
+        },
+        {
+          id: 'dc_neg',
+          label: '- ENTRADA',
+          polarity: 'neg',
+          side: 'left',
+          direction: 'in',
+          connectorType: 'ring_m8',
+          maxAmps: inverterPreset?.maxInputAmps || 237
+        },
+        {
+          id: 'ac_phase',
+          label: `F (Fase ${inverterPreset?.acVoltage || 220}V)`,
+          polarity: 'ac_phase',
+          side: 'right',
+          direction: 'out',
+          connectorType: 'ferrule',
+          voltage: inverterPreset?.acVoltage || 220,
+          maxAmps: Math.max(16, Math.ceil(inverterPreset?.peakOutputAmps || 20))
+        },
+        {
+          id: 'ac_neutral',
+          label: `F / N (Saída ${inverterPreset?.acVoltage || 220}V)`,
+          polarity: 'ac_neutral',
+          side: 'right',
+          direction: 'out',
+          connectorType: 'ferrule',
+          voltage: inverterPreset?.acVoltage || 220,
+          maxAmps: Math.max(16, Math.ceil(inverterPreset?.peakOutputAmps || 20))
+        },
+        {
+          id: 'ac_ground',
+          label: 'Terra (PE)',
+          polarity: 'ac_ground',
+          side: 'bottom',
+          direction: 'bidirectional',
+          connectorType: 'ferrule'
+        }
       ]
     }
   ];

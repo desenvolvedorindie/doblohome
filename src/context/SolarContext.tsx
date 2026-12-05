@@ -150,6 +150,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setActiveMpptPresetIdState: presetsMgr.setActiveMpptPresetIdState,
     setActiveB2bPresetIdState: presetsMgr.setActiveB2bPresetIdState,
     setActiveWaterPumpPresetIdState: presetsMgr.setActiveWaterPumpPresetIdState,
+    setActiveInverterPresetIdState: presetsMgr.setActiveInverterPresetIdState,
     setOffsetZState: structureMgr.setOffsetZState,
     setOffsetYState: structureMgr.setOffsetYState,
     setExpansionProgressState: structureMgr.setExpansionProgressState,
@@ -295,7 +296,9 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     } else if (sceneManager.solarSystem?.setDimensionsVisible) {
       sceneManager.solarSystem.setDimensionsVisible(viewMgr.isDimensionsVisible);
     }
-    if (sceneManager.vehicle?.setVisible) {
+    if (sceneManager.setVehicleVisible) {
+      sceneManager.setVehicleVisible(viewMgr.isVehicleVisible);
+    } else if (sceneManager.vehicle?.setVisible && sceneManager.viewMode === 'assembled') {
       sceneManager.vehicle.setVisible(viewMgr.isVehicleVisible);
     }
     if (sceneManager.solarSystem?.setPanelsVisible) {
@@ -513,6 +516,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       mpptPresetId: overrides?.mpptPresetId ?? presetsMgr.activeMpptPresetId,
       b2bPresetId: overrides?.b2bPresetId ?? presetsMgr.activeB2bPresetId,
       waterPumpPresetId: overrides?.waterPumpPresetId ?? presetsMgr.activeWaterPumpPresetId,
+      inverterPresetId: overrides?.inverterPresetId ?? presetsMgr.activeInverterPresetId,
       isVehicleVisible: overrides?.isVehicleVisible ?? viewMgr.isVehicleVisible,
       isPanelsVisible: overrides?.isPanelsVisible ?? viewMgr.isPanelsVisible,
       isCargoBoxVisible: overrides?.isCargoBoxVisible ?? viewMgr.isCargoBoxVisible,
@@ -689,6 +693,14 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         updateWaterPumpPreset: presetsMgr.updateWaterPumpPreset,
         removeWaterPumpPreset: presetsMgr.removeWaterPumpPreset,
         resetWaterPumpPresets: presetsMgr.resetWaterPumpPresetsToDefault,
+        inverterPresets: presetsMgr.inverterPresets,
+        activeInverterPresetId: presetsMgr.activeInverterPresetId,
+        activeInverterPreset: presetsMgr.activeInverterPreset,
+        selectInverterPreset: presetsMgr.selectInverterPreset,
+        addInverterPreset: presetsMgr.addInverterPreset,
+        updateInverterPreset: presetsMgr.updateInverterPreset,
+        removeInverterPreset: presetsMgr.removeInverterPreset,
+        resetInverterPresets: presetsMgr.resetInverterPresetsToDefault,
         energyStats: appliancesMgr.energyStats,
         batteryPerformance: appliancesMgr.batteryPerformance,
         loadsSummary: appliancesMgr.loadsSummary,
@@ -781,6 +793,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         setWaterTankLength: cargoAndEquipMgr.setWaterTankLength,
         setWaterTankRadius: cargoAndEquipMgr.setWaterTankRadius,
         setWaterTankConnectionPosition: cargoAndEquipMgr.setWaterTankConnectionPosition,
+        setWaterTankPipePlacement: cargoAndEquipMgr.setWaterTankPipePlacement,
         setWaterTankInletLocation: cargoAndEquipMgr.setWaterTankInletLocation,
         setWaterTankInletPipe: cargoAndEquipMgr.setWaterTankInletPipe,
         setWaterTankConnectionSide: cargoAndEquipMgr.setWaterTankConnectionSide,

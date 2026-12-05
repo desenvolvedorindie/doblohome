@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SolarPanelPreset, CargoBoxPreset, FridgePreset, PortaPottiPreset, StovePreset, SinkPreset, BatteryPreset, MpptPreset, B2bPreset, WaterPumpPreset } from '../../types';
+import { SolarPanelPreset, CargoBoxPreset, FridgePreset, PortaPottiPreset, StovePreset, SinkPreset, BatteryPreset, MpptPreset, B2bPreset, WaterPumpPreset, InverterPreset } from '../../types';
 import {
   loadPanelPresets,
   savePanelPresets,
@@ -69,6 +69,13 @@ import {
   saveActiveWaterPumpPresetId,
   resetWaterPumpPresets
 } from '../../data/waterPumpPresets';
+import {
+  loadInverterPresets,
+  saveInverterPresets,
+  loadActiveInverterPresetId,
+  saveActiveInverterPresetId,
+  resetInverterPresets
+} from '../../data/inverterPresets';
 
 export function usePresetsManager(
   flashToast: (msg: string) => void,
@@ -128,6 +135,11 @@ export function usePresetsManager(
   const [waterPumpPresets, setWaterPumpPresetsState] = useState<WaterPumpPreset[]>(() => loadWaterPumpPresets());
   const [activeWaterPumpPresetId, setActiveWaterPumpPresetIdState] = useState<string>(() => loadActiveWaterPumpPresetId());
   const activeWaterPumpPreset = waterPumpPresets.find(p => p.id === activeWaterPumpPresetId) || waterPumpPresets[0];
+
+  // Presets de Inversor de Tensão (12V -> 220V/127V)
+  const [inverterPresets, setInverterPresetsState] = useState<InverterPreset[]>(() => loadInverterPresets());
+  const [activeInverterPresetId, setActiveInverterPresetIdState] = useState<string>(() => loadActiveInverterPresetId());
+  const activeInverterPreset = inverterPresets.find(p => p.id === activeInverterPresetId) || inverterPresets[0];
 
   const selectPanelPreset = (id: string) => {
     const found = panelPresets.find(p => p.id === id);
@@ -800,6 +812,64 @@ export function usePresetsManager(
     flashToast('🔄 Presets de bombas restaurados para os padrões originais');
   };
 
+  // --- INVERSOR DE TENSÃO (DC -> AC) ---
+  const selectInverterPreset = (id: string) => {
+    const found = inverterPresets.find(p => p.id === id);
+    if (!found) return;
+    setActiveInverterPresetIdState(id);
+    saveActiveInverterPresetId(id);
+    saveConfig?.({ inverterPresetId: id });
+    if (sceneManager) {
+      sceneManager.internalBoxesBuilder?.buildFromData?.();
+    }
+    flashToast(`⚡ Inversor selecionado: ${found.name} (${found.continuousWatts}W · ${found.acVoltage}V)`);
+  };
+
+  const addInverterPreset = (presetData: Omit<InverterPreset, 'id' | 'isDefault'>) => {
+    const newPreset: InverterPreset = {
+      ...presetData,
+      id: 'inv_' + Date.now(),
+      isDefault: false
+    };
+    const next = [...inverterPresets, newPreset];
+    setInverterPresetsState(next);
+    saveInverterPresets(next);
+    selectInverterPreset(newPreset.id);
+    flashToast(`✅ Novo inversor cadastrado: ${newPreset.name}`);
+  };
+
+  const updateInverterPreset = (id: string, updates: Partial<InverterPreset>) => {
+    const next = inverterPresets.map(p => (p.id === id ? { ...p, ...updates } : p));
+    setInverterPresetsState(next);
+    saveInverterPresets(next);
+    if (activeInverterPresetId === id && sceneManager) {
+      sceneManager.internalBoxesBuilder?.buildFromData?.();
+    }
+    flashToast('✏️ Inversor atualizado!');
+  };
+
+  const removeInverterPreset = (id: string) => {
+    const target = inverterPresets.find(p => p.id === id);
+    if (!target || target.isDefault) {
+      flashToast('⚠️ Não é permitido excluir os modelos padrão de fábrica.');
+      return;
+    }
+    const next = inverterPresets.filter(p => p.id !== id);
+    setInverterPresetsState(next);
+    saveInverterPresets(next);
+    if (activeInverterPresetId === id && next.length > 0) {
+      selectInverterPreset(next[0].id);
+    }
+    flashToast('🗑️ Inversor removido da lista');
+  };
+
+  const resetInverterPresetsToDefault = () => {
+    const defaults = resetInverterPresets();
+    setInverterPresetsState(defaults);
+    selectInverterPreset(defaults[0].id);
+    flashToast('🔄 Presets de inversores restaurados para os padrões originais');
+  };
+
   return {
     panelPresets,
     setPanelPresetsState,
@@ -899,6 +969,16 @@ export function usePresetsManager(
     addWaterPumpPreset,
     updateWaterPumpPreset,
     removeWaterPumpPreset,
-    resetWaterPumpPresetsToDefault
+    resetWaterPumpPresetsToDefault,
+    inverterPresets,
+    setInverterPresetsState,
+    activeInverterPresetId,
+    setActiveInverterPresetIdState,
+    activeInverterPreset,
+    selectInverterPreset,
+    addInverterPreset,
+    updateInverterPreset,
+    removeInverterPreset,
+    resetInverterPresetsToDefault
   };
 }

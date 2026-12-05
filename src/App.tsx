@@ -16,7 +16,6 @@ import { BatteryModal } from './components/modals/BatteryModal';
 import { MpptModal } from './components/modals/MpptModal';
 import { B2bModal } from './components/modals/B2bModal';
 import { UsinaModal } from './components/modals/UsinaModal';
-import { BomModal } from './components/modals/BomModal';
 import { PanelPresetsModal } from './components/modals/PanelPresetsModal';
 import { CargoBoxPresetsModal } from './components/modals/CargoBoxPresetsModal';
 import { CargoBoxItemsModal } from './components/modals/CargoBoxItemsModal';
@@ -29,6 +28,7 @@ import { BatteryPresetsModal } from './components/modals/BatteryPresetsModal';
 import { MpptPresetsModal } from './components/modals/MpptPresetsModal';
 import { B2bPresetsModal } from './components/modals/B2bPresetsModal';
 import { WaterPumpPresetsModal } from './components/modals/WaterPumpPresetsModal';
+import { InverterPresetsModal } from './components/modals/InverterPresetsModal';
 import { AboutModal } from './components/modals/AboutModal';
 import { TechnicalDrawingModal, TechnicalDrawingView } from './components/modals/TechnicalDrawingModal';
 import { ElectricalPlanarView } from './components/electrical/ElectricalPlanarView';
@@ -125,7 +125,6 @@ export const App: React.FC = () => {
           <MpptModal />
           <B2bModal />
           <UsinaModal />
-          <BomModal />
           <PanelPresetsModal />
           <CargoBoxPresetsModal />
           <CargoBoxItemsModal />
@@ -137,10 +136,11 @@ export const App: React.FC = () => {
           <BatteryPresetsModal />
           <MpptPresetsModal />
           <B2bPresetsModal />
-          <WaterPumpPresetsModal />
         </>
       )}
 
+      <WaterPumpPresetsModal />
+      <InverterPresetsModal />
       <StatusBar />
       <Toast />
       <AboutModal isOpen={activeModal === 'about'} onClose={closeModal} />

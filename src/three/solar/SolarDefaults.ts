@@ -39,6 +39,7 @@ export const DEFAULT_WATER_TANK_CONFIG: WaterTankConfig = {
   enabled: true,
   lengthMm: 2200,
   diameterMm: 200,
+  pipePlacement: 'inside',
   connectionPosition: 'front',
   inletLocation: 'transverse',
   connectionSide: 'center',

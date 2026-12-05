@@ -279,7 +279,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         qty: panelsCount,
         totalAreaM2: +(aM2 * panelsCount).toFixed(3),
         material: fc.fabricType,
-        woodMaterial: '🎪 Tecido Oxford 600D (Toldo)',
+        woodMaterial: '🎪 Tecido Acrílico (Toldo)',
         isPerforated: false,
         isUpholstery: false,
         partType: 'awning_fabric'
@@ -328,9 +328,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
     } else if (activeTab === 'cork_pieces') {
       if (partsFilter !== 'cork') setPartsFilter('cork');
     } else if (activeTab === 'cutting_plan') {
-      const isFoam = activeGroupKey.includes('Espuma') || (woodStats.cutGroups.find((g) => g.key === activeGroupKey)?.isUpholstery ?? false);
-      const targetFilter = isFoam ? 'upholstery' : 'wood';
-      if (partsFilter !== targetFilter) setPartsFilter(targetFilter);
+      if (partsFilter !== 'all') setPartsFilter('all');
     }
   }, [activeTab, activeGroupKey]);
 

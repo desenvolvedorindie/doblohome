@@ -738,7 +738,7 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
                         1 un
                       </td>
                       <td style={{ padding: '5px 8px', color: '#34d399' }}>
-                        Oxford Ripstop 600D
+                        Tecido Acrílico Náutico
                       </td>
                     </tr>
                     {[1, 2, 3, 4, 5].map((idx) => (
@@ -760,7 +760,7 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
                           1 un
                         </td>
                         <td style={{ padding: '5px 8px', color: '#94a3b8' }}>
-                          Fita Poliéster / Oxford 600D
+                          Fita Poliéster / Tecido Acrílico
                         </td>
                       </tr>
                     ))}
@@ -828,7 +828,7 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
                           1 un
                         </td>
                         <td style={{ padding: '5px 8px', color: '#34d399' }}>
-                          Oxford Ripstop 600D
+                          Tecido Acrílico Náutico
                         </td>
                       </tr>
                     ))}
@@ -874,7 +874,7 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
                         1 un
                       </td>
                       <td style={{ padding: '5px 8px', color: '#34d399' }}>
-                        Oxford Ripstop 600D
+                        Tecido Acrílico Náutico
                       </td>
                     </tr>
                     <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>

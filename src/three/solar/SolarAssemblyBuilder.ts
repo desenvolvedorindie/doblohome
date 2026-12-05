@@ -46,14 +46,15 @@ export class SolarAssemblyBuilder {
     // Quando há apenas 1 nível fixo, o topo das placas fica nivelado com o topo da estrutura 40x40 (curBaseY + 0.020)
     const yLevel1 = isSingleFixedLevel ? (curBaseY + 0.005) : (curBaseY + 0.040);
     const hasSubLevels = !isSingleFixedLevel && Boolean(sys.level1?.subLevels);
-    // Altura de um sub-nível de bandeja (perfil 30x30 + folga livre de deslizamento de 8mm = 38mm)
-    const subLevelDeltaY = hasSubLevels ? 0.038 : 0.0;
+    // Altura de um sub-nível de bandeja (perfil 40x20 encostado = 40mm)
+    const subLevelDeltaY = hasSubLevels ? 0.040 : 0.0;
     sys.Y_LEVEL1_LOWER = yLevel1;
     sys.Y_LEVEL1_UPPER = yLevel1 + subLevelDeltaY;
 
     // Folga vertical entre bandejas:
     // O nível superior (Nível 2) precisa ficar acima do andar mais alto do Nível 1 (Y_LEVEL1_UPPER)
-    const minSlidingGap = 0.006; // 6mm de folga livre de deslizamento sem vão excessivo
+    // com vão exato de 40mm entre baseTopY e yTopPillar para o perfil 40x20 encostar em cima e embaixo
+    const minSlidingGap = 0.005; // 5mm de folga livre de deslizamento
     const requiredTrayDeltaY = 0.015 + minSlidingGap + 0.015 + 0.030;
     sys.Y_LEVEL2 = sys.Y_LEVEL1_UPPER + requiredTrayDeltaY;
 
@@ -101,7 +102,8 @@ export class SolarAssemblyBuilder {
           sys.waterTankConfig.enabled,
           sys.waterTankConfig.diameterMm,
           sys.waterTankConfig.connectionPosition || 'front',
-          neededRackW
+          neededRackW,
+          sys.waterTankConfig.pipePlacement || 'inside'
         );
         sys.cargoBoxSystem.group.visible = true;
         if (sys.solarSuperstructureGroup.parent !== sys.cargoBoxSystem.tiltingMountGroup) {
@@ -156,12 +158,15 @@ export class SolarAssemblyBuilder {
         : undefined
     );
 
-    // Atualiza o Toldo Retrátil com as dimensões sincronizadas da longarina lateral do rack
+    // Atualiza o Toldo Retrátil com as dimensões sincronizadas da longarina lateral do subchassi/rack base
     if (sys.awningSystem) {
+      const awningBaseL = (sys.cargoBoxConfig && sys.cargoBoxConfig.enabled && sys.cargoBoxSystem)
+        ? sys.cargoBoxSystem.subchassisLength
+        : rackL;
       sys.awningSystem.baseY = sys.BASE_Y;
       sys.awningSystem.rackOffsetZ = sys.RACK_OFFSET_Z;
       sys.awningSystem.rackWidth = rackW;
-      sys.awningSystem.rackLength = rackL;
+      sys.awningSystem.rackLength = awningBaseL;
       sys.awningSystem.build();
     }
 
@@ -200,7 +205,8 @@ export class SolarAssemblyBuilder {
       sys.cargoBoxSystem?.subchassisWidth,
       sys.cargoBoxSystem?.subchassisLength,
       (sys.cargoBoxConfig.width || 1000) / 1000,
-      sys.waterTankConfig.outletFaucetSide || 'right'
+      sys.waterTankConfig.outletFaucetSide || 'right',
+      sys.waterTankConfig.pipePlacement || 'inside'
     );
 
     // 5. Cotas Técnicas Tridimensionais Gerais
@@ -267,7 +273,8 @@ export class SolarAssemblyBuilder {
 
     const baseTopY = sys.currentBaseY + sys.BASE_PROFILE_H / 2;
 
-    const rackL = sys.awningSystem?.rackLength || Math.max(1.80, dimsL2?.trayLength || 1.80);
+    const subchassisL = (sys.cargoBoxConfig?.enabled && sys.cargoBoxSystem) ? sys.cargoBoxSystem.subchassisLength : 1.80;
+    const rackL = Math.max(1.80, subchassisL, dimsL2?.trayLength || 1.80);
     const rackW = sys.awningSystem?.rackWidth || Math.max(MIN_RACK_WIDTH_M, dimsL2?.trayWidth || MIN_RACK_WIDTH_M);
 
     const dimsL2WithRack = dimsL2

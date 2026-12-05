@@ -371,16 +371,6 @@ export const Header: React.FC<HeaderProps> = ({
                   <span>📷 Capturar Foto 3D</span>
                   <span className="ide-menu-shortcut">PNG</span>
                 </button>
-                <button
-                  type="button"
-                  className="ide-menu-item"
-                  onClick={() => {
-                    openModal('bom');
-                    closeMenu();
-                  }}
-                >
-                  <span>📦 Lista de Materiais (BOM)</span>
-                </button>
                 <div className="ide-menu-separator" />
                 <a
                   href={`${API_URL}/cutting/pdf`}
@@ -761,119 +751,11 @@ export const Header: React.FC<HeaderProps> = ({
                   type="button"
                   className="ide-menu-item"
                   onClick={() => {
-                    openModal('panel-presets');
-                    closeMenu();
-                  }}
-                >
-                  <span>☀️ Presets Placas Solares</span>
-                </button>
-                <button
-                  type="button"
-                  className="ide-menu-item"
-                  onClick={() => {
-                    openModal('cargo-presets');
-                    closeMenu();
-                  }}
-                >
-                  <span>🧰 Presets Baú de Teto</span>
-                </button>
-                <div className="ide-menu-separator" />
-                <button
-                  type="button"
-                  className="ide-menu-item"
-                  onClick={() => {
-                    openModal('fridge-presets');
-                    closeMenu();
-                  }}
-                >
-                  <span>❄️ Geladeiras 12V / 24V</span>
-                </button>
-                <button
-                  type="button"
-                  className="ide-menu-item"
-                  onClick={() => {
-                    openModal('portapotti-presets');
-                    closeMenu();
-                  }}
-                >
-                  <span>🚽 Vaso Químico (Porta Potti)</span>
-                </button>
-                <button
-                  type="button"
-                  className="ide-menu-item"
-                  onClick={() => {
-                    openModal('stove-presets');
-                    closeMenu();
-                  }}
-                >
-                  <span>🍳 Fogões & Cooktops</span>
-                </button>
-                <div className="ide-menu-separator" />
-                <button
-                  type="button"
-                  className="ide-menu-item"
-                  onClick={() => {
-                    openModal('battery-presets');
-                    closeMenu();
-                  }}
-                >
-                  <span>🔋 Baterias LiFePO4</span>
-                </button>
-                <button
-                  type="button"
-                  className="ide-menu-item"
-                  onClick={() => {
-                    openModal('mppt-presets');
-                    closeMenu();
-                  }}
-                >
-                  <span>⚡ Controladores MPPT</span>
-                </button>
-                <button
-                  type="button"
-                  className="ide-menu-item"
-                  onClick={() => {
-                    openModal('b2b-presets');
-                    closeMenu();
-                  }}
-                >
-                  <span>🔄 Carregadores DC-DC B2B</span>
-                </button>
-                <div className="ide-menu-separator" />
-                <button
-                  type="button"
-                  className="ide-menu-item"
-                  onClick={() => {
-                    openModal('cargo-categories');
-                    closeMenu();
-                  }}
-                >
-                  <span>🏷️ Categorias de Carga &amp; Itens</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Menu: Energia & Equipamentos */}
-          <div className="ide-menu-wrapper" onMouseEnter={() => hoverMenu('energia')}>
-            <button
-              type="button"
-              className={`ide-menu-trigger ${openMenu === 'energia' ? 'open' : ''}`}
-              onClick={() => toggleMenu('energia')}
-            >
-              Energia
-            </button>
-            {openMenu === 'energia' && (
-              <div className="ide-menu-dropdown">
-                <button
-                  type="button"
-                  className="ide-menu-item"
-                  onClick={() => {
                     openModal('loads');
                     closeMenu();
                   }}
                 >
-                  <span>⚡ Balanço Energético & Cargas</span>
+                  <span>⚡ Balanço Energético &amp; Cargas</span>
                 </button>
                 <button
                   type="button"
@@ -883,7 +765,7 @@ export const Header: React.FC<HeaderProps> = ({
                     closeMenu();
                   }}
                 >
-                  <span>🔋 Bateria & Autonomia LiFePO4</span>
+                  <span>🔋 Bateria &amp; Autonomia LiFePO4</span>
                 </button>
                 <button
                   type="button"
@@ -914,6 +796,119 @@ export const Header: React.FC<HeaderProps> = ({
                   }}
                 >
                   <span>🔌 Fonte Usina (Rede Externa)</span>
+                </button>
+                <div className="ide-menu-separator" />
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    openModal('panel-presets');
+                    closeMenu();
+                  }}
+                >
+                  <span>☀️ Presets Placas Solares</span>
+                </button>
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    openModal('battery-presets');
+                    closeMenu();
+                  }}
+                >
+                  <span>🔋 Baterias LiFePO4 (Presets)</span>
+                </button>
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    openModal('mppt-presets');
+                    closeMenu();
+                  }}
+                >
+                  <span>⚡ Controladores MPPT (Presets)</span>
+                </button>
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    openModal('b2b-presets');
+                    closeMenu();
+                  }}
+                >
+                  <span>🔄 Carregadores DC-DC B2B</span>
+                </button>
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    openModal('inverter-presets');
+                    closeMenu();
+                  }}
+                >
+                  <span>🔌 Inversores (DC → AC)</span>
+                </button>
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    openModal('water-pump-presets');
+                    closeMenu();
+                  }}
+                >
+                  <span>⚙️ Bombas d&apos;Água (12V)</span>
+                </button>
+                <div className="ide-menu-separator" />
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    openModal('cargo-presets');
+                    closeMenu();
+                  }}
+                >
+                  <span>🧰 Presets Baú de Teto</span>
+                </button>
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    openModal('fridge-presets');
+                    closeMenu();
+                  }}
+                >
+                  <span>❄️ Geladeiras 12V / 24V</span>
+                </button>
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    openModal('portapotti-presets');
+                    closeMenu();
+                  }}
+                >
+                  <span>🚽 Vaso Químico (Porta Potti)</span>
+                </button>
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    openModal('stove-presets');
+                    closeMenu();
+                  }}
+                >
+                  <span>🍳 Fogões &amp; Cooktops</span>
+                </button>
+                <div className="ide-menu-separator" />
+                <button
+                  type="button"
+                  className="ide-menu-item"
+                  onClick={() => {
+                    openModal('cargo-categories');
+                    closeMenu();
+                  }}
+                >
+                  <span>🏷️ Categorias de Carga &amp; Itens</span>
                 </button>
               </div>
             )}
@@ -1008,16 +1003,6 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <span>⚡</span>
                 <span>{loadsSummary.totalKWh} kWh/d</span>
-              </button>
-
-              <button
-                type="button"
-                className="ide-quick-pill"
-                onClick={() => openModal('bom')}
-                title="Lista de Materiais (BOM)"
-              >
-                <span>📦</span>
-                <span>BOM</span>
               </button>
 
               <button

@@ -729,17 +729,33 @@ export class SceneManager {
 
     const el = this.renderer.domElement;
 
-    // Zoom nos eixos ortogonais interceptado na fase de captura
+    // Zoom nos eixos ortogonais e ajuste de perspectiva (FOV) interceptados na fase de captura
     el.addEventListener(
       'wheel',
       (e) => {
-        if (!this.isQuadView) return;
-        const { camera } = this.getPointerCameraAndNdc(e.clientX, e.clientY);
-        if (camera instanceof THREE.OrthographicCamera) {
+        if (this.isQuadView) {
+          const { camera } = this.getPointerCameraAndNdc(e.clientX, e.clientY);
+          if (camera instanceof THREE.OrthographicCamera) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            const zoomFactor = e.deltaY < 0 ? 1.12 : 0.893;
+            this.zoomOrthoCamera(camera, zoomFactor, e.clientX, e.clientY);
+            return;
+          }
+        }
+
+        // Na Visão Fixa do Motorista (enableZoom === false), o scroll ajusta o FOV diretamente.
+        // Na Visão Livre, Shift+Scroll também ajusta o FOV sem perder o zoom de aproximação.
+        const isDriverLocked = !this.controls.enableZoom;
+        if (isDriverLocked || e.shiftKey) {
           e.stopImmediatePropagation();
           e.preventDefault();
-          const zoomFactor = e.deltaY < 0 ? 1.12 : 0.893;
-          this.zoomOrthoCamera(camera, zoomFactor, e.clientX, e.clientY);
+          const step = Math.sign(e.deltaY) * 2.5;
+          const nextFov = Math.max(20, Math.min(105, this.camera.fov + step));
+          if (Math.abs(nextFov - this.camera.fov) > 0.01) {
+            this.camera.fov = nextFov;
+            this.camera.updateProjectionMatrix();
+          }
         }
       },
       { passive: false, capture: true }
@@ -1122,12 +1138,29 @@ export class SceneManager {
     if (!this.airConditionerSystem) return;
     this.airConditionerSystem.setConfig(cfg);
     this.syncAirConditionerVisibility();
+    this.syncAirConditionerAudio(cfg);
     if (this.isWireframe) this.applyWireframe();
+  }
+
+  private syncAirConditionerAudio(cfg?: any) {
+    const activeCfg = cfg || this.airConditionerSystem?.config;
+    const shouldPlay =
+      Boolean(activeCfg?.isRunning) &&
+      activeCfg?.enabled !== false &&
+      this.airConditionerVisible;
+    if (shouldPlay) {
+      const targetTemp = typeof activeCfg?.targetTempC === 'number' ? activeCfg.targetTempC : 20;
+      const intensity = Math.max(0.35, Math.min(1, (30 - targetTemp) / 14));
+      this.audio.startAirConditionerSound(intensity);
+    } else {
+      this.audio.stopAirConditionerSound();
+    }
   }
 
   setAirConditionerVisible(visible: boolean) {
     this.airConditionerVisible = visible;
     this.syncAirConditionerVisibility();
+    this.syncAirConditionerAudio();
   }
 
   setAirConditionerStructureVisible(visible: boolean) {
@@ -1170,6 +1203,11 @@ export class SceneManager {
 
   setVehicleOpacity(opacity: number) {
     this.vehicle.setOpacity(opacity);
+  }
+
+  setVehicleVisible(visible: boolean) {
+    this.savedVehicleVisible = visible;
+    this.vehicle.setVisible(this.viewMode === 'assembled' ? visible : false);
   }
 
   setBarsLineupFilter(filter: PartsGroupFilter) {

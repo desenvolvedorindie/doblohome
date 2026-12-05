@@ -155,7 +155,9 @@ export const CuttingSvgCanvas: React.FC<CuttingSvgCanvasProps> = ({
             const isAwningFabric = piece.partType === 'awning_fabric';
             const isAwningContinuous =
               isAwningFabric &&
-              (piece.label.includes('Contínuo') || piece.label.includes('Monobloco') || piece.label.includes('270°') || !piece.label.includes('Gomo Radial'));
+              (piece.label.includes('Contínuo') || piece.label.includes('Monobloco')) &&
+              !piece.label.includes('Gomo Radial');
+            const isAwningSector = isAwningFabric && piece.label.includes('Gomo Radial');
             const hasCustomOutline = Array.isArray(piece.cutOutlineNorm) && piece.cutOutlineNorm.length >= 4;
             const pieceFill = !collisionCheck.isValid
               ? 'rgba(239, 68, 68, 0.45)'
@@ -297,6 +299,25 @@ export const CuttingSvgCanvas: React.FC<CuttingSvgCanvasProps> = ({
                     >
                       270° Monobloco (Peça Única)
                     </text>
+                  </>
+                ) : isAwningSector ? (
+                  <>
+                    {/* Gomo Radial Individual (1 setor triangular alternado) */}
+                    <polygon
+                      points={
+                        piece.rotated
+                          ? (piece.flipped180
+                              ? `${(piece.w * 0.45).toFixed(1)},0 ${(piece.w * 0.55).toFixed(1)},0 ${piece.w},${piece.h} 0,${piece.h}`
+                              : `0,0 ${piece.w},0 ${(piece.w * 0.55).toFixed(1)},${piece.h} ${(piece.w * 0.45).toFixed(1)},${piece.h}`)
+                          : (piece.flipped180
+                              ? `0,0 ${piece.w},${(piece.h * 0.45).toFixed(1)} ${piece.w},${(piece.h * 0.55).toFixed(1)} 0,${piece.h}`
+                              : `0,${(piece.h * 0.45).toFixed(1)} ${piece.w},0 ${piece.w},${piece.h} 0,${(piece.h * 0.55).toFixed(1)}`)
+                      }
+                      fill={pieceFill}
+                      stroke={pieceStroke}
+                      strokeWidth={isSelected || !collisionCheck.isValid ? 3 : 2}
+                      strokeLinejoin="round"
+                    />
                   </>
                 ) : hasCustomOutline ? (
                   <>

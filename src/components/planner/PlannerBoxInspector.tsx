@@ -23,6 +23,7 @@ import { PlannerStoveSection } from './PlannerStoveSection';
 import { PlannerSinkSection } from './PlannerSinkSection';
 import { PlannerWaterJugSection } from './PlannerWaterJugSection';
 import { PlannerSeafloPumpSection } from './PlannerSeafloPumpSection';
+import { PlannerInverterSection } from './PlannerInverterSection';
 import { PlannerBatterySection } from './PlannerBatterySection';
 import { PlannerMpptSection } from './PlannerMpptSection';
 import { PlannerB2bSection } from './PlannerB2bSection';
@@ -1401,6 +1402,7 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
           <PlannerMpptSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
           <PlannerB2bSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
           <PlannerUsinaSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+          <PlannerInverterSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
           <PlannerFridgeSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
           <PlannerPortaPottiSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
           <PlannerStoveSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />

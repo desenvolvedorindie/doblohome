@@ -243,7 +243,8 @@ export function useViewAndInspectionActions(
   const toggleVehicle = () => {
     const next = !isVehicleVisible;
     setIsVehicleVisible(next);
-    if (sceneManager) sceneManager.vehicle.setVisible(next);
+    if (sceneManager?.setVehicleVisible) sceneManager.setVehicleVisible(next);
+    else if (sceneManager) sceneManager.vehicle.setVisible(next);
     saveConfig?.({ isVehicleVisible: next });
   };
 

@@ -307,14 +307,6 @@ export const SidebarCargoBoxSection: React.FC = () => {
                 </div>
               )}
             </div>
-
-            <button
-              className="btn-link-action"
-              onClick={() => openModal('bom')}
-              style={{ marginTop: '6px', fontSize: '11px', color: '#fbbf24' }}
-            >
-              📊 Ver Força dos Pistões e Ferragens no BOM &rarr;
-            </button>
           </>
         )}
       </div>

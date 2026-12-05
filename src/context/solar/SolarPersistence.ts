@@ -51,6 +51,9 @@ import {
 import {
   saveActiveWaterPumpPresetId
 } from '../../data/waterPumpPresets';
+import {
+  saveActiveInverterPresetId
+} from '../../data/inverterPresets';
 
 export interface RestoreHandlers {
   setStackLevelsState: (val: any) => void;
@@ -87,6 +90,7 @@ export interface RestoreHandlers {
   setActiveMpptPresetIdState?: (val: string) => void;
   setActiveB2bPresetIdState?: (val: string) => void;
   setActiveWaterPumpPresetIdState?: (val: string) => void;
+  setActiveInverterPresetIdState?: (val: string) => void;
   setOffsetZState: (val: number) => void;
   setOffsetYState: (val: number) => void;
   setExpansionProgressState: (val: number) => void;
@@ -348,6 +352,10 @@ export class SolarPersistence {
         handlers.setActiveWaterPumpPresetIdState?.(cfg.waterPumpPresetId);
         saveActiveWaterPumpPresetId(cfg.waterPumpPresetId);
       }
+      if (cfg.inverterPresetId) {
+        handlers.setActiveInverterPresetIdState?.(cfg.inverterPresetId);
+        saveActiveInverterPresetId(cfg.inverterPresetId);
+      }
       if (cfg.offsetZ !== undefined) {
         let zVal = cfg.offsetZ > 0.1 ? -cfg.offsetZ : cfg.offsetZ;
         if (Math.abs(zVal - (-0.68)) < 0.01) {
@@ -376,7 +384,9 @@ export class SolarPersistence {
       }
       if (cfg.isVehicleVisible !== undefined && handlers.setIsVehicleVisibleState) {
         handlers.setIsVehicleVisibleState(cfg.isVehicleVisible);
-        if (handlers.sceneManager?.vehicle?.setVisible) {
+        if (handlers.sceneManager?.setVehicleVisible) {
+          handlers.sceneManager.setVehicleVisible(cfg.isVehicleVisible);
+        } else if (handlers.sceneManager?.vehicle?.setVisible && handlers.sceneManager.viewMode === 'assembled') {
           handlers.sceneManager.vehicle.setVisible(cfg.isVehicleVisible);
         }
       }
@@ -736,7 +746,9 @@ export class SolarPersistence {
         }
         if (cfg.isVehicleVisible !== undefined && handlers.setIsVehicleVisibleState) {
           handlers.setIsVehicleVisibleState(cfg.isVehicleVisible);
-          if (handlers.sceneManager?.vehicle?.setVisible) {
+          if (handlers.sceneManager?.setVehicleVisible) {
+            handlers.sceneManager.setVehicleVisible(cfg.isVehicleVisible);
+          } else if (handlers.sceneManager?.vehicle?.setVisible && handlers.sceneManager.viewMode === 'assembled') {
             handlers.sceneManager.vehicle.setVisible(cfg.isVehicleVisible);
           }
         }

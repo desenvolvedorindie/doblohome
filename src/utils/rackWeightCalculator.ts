@@ -223,8 +223,8 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
   let subW = MIN_RACK_WIDTH_M;
   let subL = 1.80;
   if (cargoBox?.enabled) {
-    if (waterTank?.enabled) {
-      subW = Math.max(MIN_RACK_WIDTH_M, +(boxW + 4 * pipeRadiusM + 2 * PROFILE_40 + 0.030).toFixed(3));
+    if (waterTank?.enabled && waterTank?.pipePlacement !== 'outside') {
+      subW = Math.max(MIN_RACK_WIDTH_M, +(boxW + 4 * pipeRadiusM + 0.020).toFixed(3));
       subL = Math.max(1.80, +(boxL * 1.025 + 2 * pipeRadiusM + 2 * PROFILE_40 + 0.035).toFixed(3));
     } else {
       subW = Math.max(MIN_RACK_WIDTH_M, +(boxW + 2 * PROFILE_40 + 0.06).toFixed(3));
@@ -363,7 +363,7 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
   const guideHardwareKg = isHeavyDuty
     ? effectiveSlideSets * 7.5 // Par de corrediças telescópicas industriais Heavy Duty 150kg
     : isThreeBolts
-      ? effectiveSlideSets * 1.5 // 2 tubos retangulares alumínio 30×20mm c/ fenda + 6 parafusos M8 inox c/ teflon
+      ? effectiveSlideSets * 1.5 // 2 tubos retangulares alumínio 40×20mm c/ fenda + 6 parafusos M8 inox c/ teflon
       : effectiveSlideSets * 0.8; // Trilhos de alumínio janela de correr + roldanas nylon blindadas
 
   const slidingSystemWeightKg = +(traysWeightKg + guideHardwareKg).toFixed(1);
@@ -381,11 +381,11 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
     specification: isSingleFixedLevel
       ? `1 nível fixo assentado direto no rack 40×40 + ${internalLongarinasCount} longarinas internas (sem quadro 30×30 sobreposto)`
       : isSelfFramed
-        ? `${stackLevels} nível(is) c/ painéis de moldura própria (sem quadro 30×30) + ${slidingLevelsCount} nível(is) deslizante(s) em tubo retangular alumínio 30×20mm e parafusos M8 inox`
+        ? `${stackLevels} nível(is) c/ painéis de moldura própria (sem quadro 30×30) + ${slidingLevelsCount} nível(is) deslizante(s) em tubo retangular alumínio 40×20mm e parafusos M8 inox`
         : isHeavyDuty
           ? `${stackLevels} nível(is) (${traysMeters30.toFixed(1)}m perfil 30×30) c/ ${slidingLevelsCount} conj. corrediças telescópicas Heavy Duty aço 150kg`
           : isThreeBolts
-            ? `${stackLevels} nível(is) (${traysMeters30.toFixed(1)}m perfil 30×30) c/ tubo retangular alumínio 30×20mm cavado e 3 parafusos M8 inox por trilho`
+            ? `${stackLevels} nível(is) (${traysMeters30.toFixed(1)}m perfil 30×30) c/ tubo retangular alumínio 40×20mm cavado e 3 parafusos M8 inox por trilho`
             : `${stackLevels} nível(is) (${traysMeters30.toFixed(1)}m perfil 30×30) c/ trilhos de alumínio para janela de correr e roldanas de nylon (sem corrediças metálicas)`,
     category: 'roof',
     categoryLabel: 'Teto & Estrutura',
@@ -547,7 +547,10 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
   let pipeWeightKg = 0;
 
   if (waterTank?.enabled) {
-    const pvcStats = extractPvcCutStats(waterTank);
+    const pvcStats = extractPvcCutStats({
+      ...waterTank,
+      subchassisWidthMm: Math.round(subW * 1000)
+    });
     const extraWidthM = Math.max(0, subW - 1.40);
     const totalPipeLengthM = +(pvcStats.totalEffectiveLengthM + extraWidthM).toFixed(2);
     const radiusDm = (pvcStats.diameterMm / 2) / 100;

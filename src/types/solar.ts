@@ -90,11 +90,13 @@ export interface CargoBoxConfig {
 }
 
 export type WaterTankFaucetSide = 'left' | 'right' | 'both' | 'none';
+export type WaterTankPipePlacement = 'inside' | 'outside';
 
 export interface WaterTankConfig {
   enabled: boolean;    // Checkbox: inclui 2 canos de 200mm (1 de cada lado)
   lengthMm: number;    // Comprimento de cada cano em mm (limite máx = 2200mm, comprimento da base da estrutura)
   diameterMm: number;  // Diâmetro do cano em mm (200mm)
+  pipePlacement?: WaterTankPipePlacement; // Posição dos canos em relação à estrutura: 'inside' (por dentro) | 'outside' (por fora)
   connectionPosition?: 'front' | 'rear'; // Posição da conexão/curva U: 'front' (dianteira) | 'rear' (traseira)
   inletLocation?: 'transverse' | 'lateral'; // Local do cano T: 'transverse' (travessa frontal/traseira) | 'lateral' (no cano lateral)
   connectionSide?: 'left' | 'center' | 'right'; // Lado da entrada de água (cano T): 'left' (motorista) | 'center' (centro) | 'right' (passageiro)
@@ -230,6 +232,7 @@ export interface SavedConfig {
   mpptPresetId?: string;
   b2bPresetId?: string;
   waterPumpPresetId?: string;
+  inverterPresetId?: string;
   internalBoxes?: InternalBoxItem[];
   internalGrid?: InternalGridConfig;
   isVehicleVisible?: boolean;

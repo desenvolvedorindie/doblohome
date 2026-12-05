@@ -253,7 +253,7 @@ export function suggestConnectorForPort(
   if (catalogId === 'sys_battery' || catalogId === 'shunt_monitor' || catalogId === 'battery_switch_dc') {
     return port?.polarity === 'signal' ? 'ring_m5' : 'ring_m8';
   }
-  if (catalogId === 'inverter_2500') {
+  if (catalogId === 'inverter_2500' || catalogId === 'sys_inverter') {
     return port?.id.startsWith('dc_') ? 'ring_m8' : 'ferrule';
   }
   if (kind === 'busbar') {
@@ -290,6 +290,8 @@ export function suggestConnectorForPort(
 export function isConverterNode(node: Node<ElectricalNodeData>): boolean {
   return (
     node.data.catalogId === 'inverter_2500' ||
+    node.data.catalogId === 'sys_inverter' ||
+    node.data.systemKey === 'inverter' ||
     node.data.catalogId === 'dcdc_step_12_19'
   );
 }
@@ -380,8 +382,12 @@ export function resolvePortVoltage(
   if (isAcPolarity(port?.polarity)) {
     return node?.data.voltage && node.data.voltage >= 100 ? node.data.voltage : 220;
   }
-  if (node?.data.catalogId === 'inverter_2500') {
-    return port?.id.startsWith('dc_') ? 12.8 : 220;
+  if (
+    node?.data.catalogId === 'inverter_2500' ||
+    node?.data.catalogId === 'sys_inverter' ||
+    node?.data.systemKey === 'inverter'
+  ) {
+    return port?.id.startsWith('dc_') ? (node.data.voltage || 12.8) : 220;
   }
   if (node?.data.catalogId === 'dcdc_step_12_19') {
     return port?.id.startsWith('in_') ? 12.8 : (node.data.voltage || 19);
@@ -550,11 +556,21 @@ export function getEdgeVoltage(
   ) {
     return 12.8;
   }
-  if (sourceNode?.data.catalogId === 'inverter_2500' && sourcePort?.id.startsWith('dc_')) {
-    return 12.8;
+  if (
+    (sourceNode?.data.catalogId === 'inverter_2500' ||
+      sourceNode?.data.catalogId === 'sys_inverter' ||
+      sourceNode?.data.systemKey === 'inverter') &&
+    sourcePort?.id.startsWith('dc_')
+  ) {
+    return sourceNode.data.voltage || 12.8;
   }
-  if (targetNode?.data.catalogId === 'inverter_2500' && targetPort?.id.startsWith('dc_')) {
-    return 12.8;
+  if (
+    (targetNode?.data.catalogId === 'inverter_2500' ||
+      targetNode?.data.catalogId === 'sys_inverter' ||
+      targetNode?.data.systemKey === 'inverter') &&
+    targetPort?.id.startsWith('dc_')
+  ) {
+    return targetNode.data.voltage || 12.8;
   }
   if (sourceNode?.data.voltage && sourceNode.data.voltage !== 12.8 && !isPassThroughNode(sourceNode)) {
     return sourceNode.data.voltage;

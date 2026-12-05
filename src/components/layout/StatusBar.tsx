@@ -242,8 +242,7 @@ export const StatusBar: React.FC = () => {
 
         <div className="ide-statusbar-divider" />
 
-        <button
-          type="button"
+        <div
           className={`ide-statusbar-btn statusbar-bom ${
             rackWeightStats.pctDynamic > 100
               ? 'status-alert'
@@ -251,11 +250,10 @@ export const StatusBar: React.FC = () => {
                 ? 'status-warn'
                 : 'status-normal'
           }`}
-          onClick={() => openModal('bom')}
-          title="Abrir Lista de Materiais (BOM)"
+          title="Peso Total no Rack"
         >
           <span>⚖️ Rack {rackWeightStats.activeTotal}kg ({rackWeightStats.pctDynamic}%)</span>
-        </button>
+        </div>
 
         <div className="ide-statusbar-divider" />
 

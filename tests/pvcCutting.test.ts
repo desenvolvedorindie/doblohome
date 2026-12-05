@@ -29,12 +29,12 @@ describe('extractPvcCutStats - PVC Pipe Cutting Plan for Water Tank', () => {
 
     expect(lateralLeft.lengthMm).toBe(1885);
     expect(lateralRight.lengthMm).toBe(1885);
-    expect(transLeft.lengthMm).toBe(350);
-    expect(transRight.lengthMm).toBe(350);
+    expect(transLeft.lengthMm).toBe(390);
+    expect(transRight.lengthMm).toBe(390);
     expect(vertNipple.lengthMm).toBe(100);
 
-    // Metros lineares totais (1885 + 1885 + 350 + 350 + 100 = 4570 mm = 4.57 m)
-    expect(stats.totalLinearMeters).toBe(4.57);
+    // Metros lineares totais (1885 + 1885 + 390 + 390 + 100 = 4650 mm = 4.65 m)
+    expect(stats.totalLinearMeters).toBe(4.65);
 
     // Capacidade útil montada
     expect(stats.totalCapacityL).toBeGreaterThan(120);
@@ -120,8 +120,8 @@ describe('extractPvcCutStats - PVC Pipe Cutting Plan for Water Tank', () => {
 
     // No lado esquerdo, o cano esquerdo fica curto e o direito longo
     expect(transLeft.lengthMm).toBeLessThan(transRight.lengthMm);
-    // A soma dos dois canos transversais continua sendo 700mm (350 + 350)
-    expect(transLeft.lengthMm + transRight.lengthMm).toBe(700);
+    // A soma dos dois canos transversais continua sendo 780mm (390 + 390)
+    expect(transLeft.lengthMm + transRight.lengthMm).toBe(780);
 
     const statsRight = extractPvcCutStats({
       enabled: true,
@@ -137,7 +137,7 @@ describe('extractPvcCutStats - PVC Pipe Cutting Plan for Water Tank', () => {
 
     // No lado direito, o cano direito fica curto e o esquerdo longo
     expect(transRightR.lengthMm).toBeLessThan(transLeftR.lengthMm);
-    expect(transLeftR.lengthMm + transRightR.lengthMm).toBe(700);
+    expect(transLeftR.lengthMm + transRightR.lengthMm).toBe(780);
 
     // Com teeOffsetMm customizado
     const statsOffset = extractPvcCutStats({
@@ -150,8 +150,8 @@ describe('extractPvcCutStats - PVC Pipe Cutting Plan for Water Tank', () => {
     expect(statsOffset.connectionPosition).toBe('rear');
     const transLeftOff = statsOffset.cutItems.find((c) => c.key === 'pvc_transverse_left')!;
     const transRightOff = statsOffset.cutItems.find((c) => c.key === 'pvc_transverse_right')!;
-    expect(transLeftOff.lengthMm).toBe(350 + 150);
-    expect(transRightOff.lengthMm).toBe(350 - 150);
+    expect(transLeftOff.lengthMm).toBe(390 + 150);
+    expect(transRightOff.lengthMm).toBe(390 - 150);
   });
 
   it('supports water inlet on lateral pipes (motorista/passageiro) with front/middle/rear longitudinal positions', () => {
@@ -173,7 +173,7 @@ describe('extractPvcCutStats - PVC Pipe Cutting Plan for Water Tank', () => {
     // Na lateral, a travessa é inteiriça (vão livre entre joelhos = 850mm)
     const transPiece = statsLateralLeft.cutItems.find((c) => c.key === 'pvc_transverse');
     expect(transPiece).toBeDefined();
-    expect(transPiece!.lengthMm).toBe(850);
+    expect(transPiece!.lengthMm).toBe(930);
 
     // O lado oposto (direito) é um cano inteiriço
     const oppositePiece = statsLateralLeft.cutItems.find((c) => c.key === 'pvc_lateral_opposite');
@@ -263,5 +263,12 @@ describe('extractPvcCutStats - PVC Pipe Cutting Plan for Water Tank', () => {
 
     const bomNone = extractPvcCutStats({ enabled: true, lengthMm: 2000, diameterMm: 150, outletFaucetSide: 'none' });
     expect(bomNone.fittings.find((f) => f.key === 'fit_valve')).toBeUndefined();
+
+    // Todos os encaixes usam junta elástica com anéis de borracha (10 anéis, sem cola)
+    const rubberRings = bomLeft.fittings.find((f) => f.key === 'fit_rubber_rings');
+    expect(rubberRings).toBeDefined();
+    expect(rubberRings!.qty).toBe(10);
+    expect(bomLeft.fittings.find((f) => f.key === 'fit_glue')).toBeUndefined();
+    expect(bomLeft.fittings.find((f) => f.key === 'fit_lubricant')).toBeDefined();
   });
 });

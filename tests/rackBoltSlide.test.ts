@@ -296,7 +296,7 @@ describe('Sistema Deslizante do Rack por Trilhos de Janela de Correr e Roldanas 
     });
     expect(guideTubes.length).toBe(2); // 1 esquerda + 1 direita
     expect(guideTubes[0].userData.barLabel).toContain('Tubo Retangular Guia');
-    expect(guideTubes[0].userData.profileSpec).toContain('Tubo Retangular Alumínio 30×20×2mm');
+    expect(guideTubes[0].userData.profileSpec).toContain('Tubo Retangular Alumínio 40×20×2mm');
 
     // 2. Os 3 parafusos guia por lado (total 6 parafusos guia na bandeja móvel)
     const guideBolts: THREE.Object3D[] = [];
@@ -336,14 +336,12 @@ describe('Sistema Deslizante do Rack por Trilhos de Janela de Correr e Roldanas 
     });
     expect(runners.length).toBe(0);
 
-    // 4. Os tubos retangulares da gaveta dianteira (dirSign = +1) ocupam apenas a metade dianteira até o pilar dianteiro, sem ir de um canto a outro
+    // 4. Sem sub-níveis (1 nível contínuo), o tubo retangular é uma peça inteira de ponta a ponta entre os pilares
     const tubeBox = new THREE.Box3().setFromObject(guideTubes[0]);
     const zPillarRear = zCenter - (2.00 / 2);
     const zPillarFront = zCenter + (2.00 / 2);
     expect(tubeBox.max.z).toBeCloseTo(zPillarFront, 2);
-    expect(tubeBox.max.z).toBeLessThanOrEqual(zPillarFront + 0.01);
-    // Não se estende de um canto a outro até o pilar traseiro (fica contido na metade dianteira)
-    expect(tubeBox.min.z).toBeGreaterThan(zPillarRear + 0.10);
+    expect(tubeBox.min.z).toBeCloseTo(zPillarRear, 2);
   });
 
   it('constrói guias laterais com sistema de 3 parafusos e barras finas paralelas', () => {

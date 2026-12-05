@@ -47,6 +47,7 @@ export interface PvcCuttingPlanResult {
   enabled: boolean;
   diameterMm: number;
   radiusMm: number;
+  pipePlacement: 'inside' | 'outside';
   connectionPosition: 'front' | 'rear';
   inletLocation: 'transverse' | 'lateral';
   connectionSide: 'left' | 'center' | 'right';
@@ -153,6 +154,8 @@ export function extractPvcCutStats(
     enabled?: boolean;
     lengthMm?: number;
     diameterMm?: number;
+    pipePlacement?: 'inside' | 'outside';
+    subchassisWidthMm?: number;
     connectionPosition?: 'front' | 'rear';
     inletLocation?: 'transverse' | 'lateral';
     connectionSide?: 'left' | 'center' | 'right';
@@ -163,6 +166,8 @@ export function extractPvcCutStats(
   }
 ): PvcCuttingPlanResult {
   const enabled = waterTankConfig?.enabled ?? true;
+  const pipePlacement: 'inside' | 'outside' = waterTankConfig?.pipePlacement === 'outside' ? 'outside' : 'inside';
+  const isOutside = pipePlacement === 'outside';
   const connectionPosition: 'front' | 'rear' = waterTankConfig?.connectionPosition === 'rear' ? 'rear' : 'front';
   const inletLocation: 'transverse' | 'lateral' = waterTankConfig?.inletLocation === 'lateral' ? 'lateral' : 'transverse';
   const connectionSide: 'left' | 'center' | 'right' = waterTankConfig?.connectionSide || 'center';
@@ -180,9 +185,12 @@ export function extractPvcCutStats(
   const radiusM = radiusMm / 1000;
   const radiusDm = radiusMm / 100;
 
-  const baseHalfWidth = 0.70;
-  const frameInnerX = baseHalfWidth - 0.04; // 0.66m
-  const pipeOffsetX = frameInnerX - radiusM;
+  const baseHalfWidth = isOutside
+    ? ((waterTankConfig?.subchassisWidthMm ? waterTankConfig.subchassisWidthMm / 1000 : 1.14) / 2)
+    : 0.70;
+  const pipeOffsetX = isOutside
+    ? (baseHalfWidth + 0.008 + radiusM)
+    : (baseHalfWidth - radiusM);
 
   const bendR = Math.max(0.06, radiusM * 1.35);
   const frontPipeSpan = (pipeOffsetX - bendR) * 2;
@@ -196,7 +204,9 @@ export function extractPvcCutStats(
   const zFrontPipe = zInnerFront - radiusM;
   const zPipeStart = zFrontPipe - bendR;
   const maxAvailableLateral = zPipeStart - zInnerRear;
-  const lateralPipeLengthM = Math.max(0.20, Math.min(lateralLengthM - bendR, maxAvailableLateral));
+  const lateralPipeLengthM = isOutside
+    ? Math.max(0.20, lateralLengthM - bendR)
+    : Math.max(0.20, Math.min(lateralLengthM - bendR, maxAvailableLateral));
 
   const lateralPipeLengthMm = Math.round(lateralPipeLengthM * 1000);
   const frontPipeLengthMm = Math.round(frontPipeLengthM * 1000);
@@ -431,30 +441,30 @@ export function extractPvcCutStats(
   const fittings: PvcFittingItem[] = [
     {
       key: 'fit_elbow_90',
-      label: 'Joelhos (Curvas) 90° PVC com bolsa reforçada',
-      spec: `90° Ø${diameterMm} mm`,
+      label: 'Joelhos (Curvas) 90° PVC c/ Bolsa para Junta Elástica',
+      spec: `90° Junta Elástica Ø${diameterMm} mm`,
       qty: 2,
       unit: 'un',
       group: '↪️ Joelhos 90° PVC',
-      notes: `Interligam os canos laterais aos canos transversais na ${posNote}`
+      notes: `Interligam os canos laterais aos canos transversais na ${posNote} (2 bolsas cada = 4 anéis de borracha)`
     },
     {
       key: 'fit_tee_90',
-      label: `Tê 90° PVC com 3 bolsas reforçadas (${sideLabel})`,
-      spec: `Tê 90° Ø${diameterMm} mm`,
+      label: `Tê 90° PVC c/ 3 Bolsas para Junta Elástica (${sideLabel})`,
+      spec: `Tê 90° Junta Elástica Ø${diameterMm} mm`,
       qty: 1,
       unit: 'un',
       group: '🔀 Tê 90° PVC',
-      notes: `Instalado na posição ${sideLabel} do cano transversal ${posLabel.toLowerCase()} para elevação vertical do bocal`
+      notes: `Instalado na posição ${sideLabel} do cano transversal ${posLabel.toLowerCase()} (3 bolsas = 3 anéis de borracha)`
     },
     {
       key: 'fit_cap',
-      label: 'CAPs (Tampões) de Vedação PVC Soldáveis',
-      spec: `CAP Soldável Ø${diameterMm} mm`,
+      label: 'CAPs (Tampões) de Vedação PVC c/ Junta Elástica',
+      spec: `CAP Junta Elástica Ø${diameterMm} mm`,
       qty: 3,
       unit: 'un',
       group: '🛑 CAPs (Tampões) de Vedação',
-      notes: `3 unidades: 2× de extremidade (${isRear ? 'dianteiras' : 'traseiras'}) + 1× superior no Tê (base da tampinha)`
+      notes: `3 unidades: 2× de extremidade (${isRear ? 'dianteiras' : 'traseiras'}) + 1× superior no Tê (1 bolsa cada = 3 anéis de borracha)`
     },
     {
       key: 'fit_filler',
@@ -496,17 +506,26 @@ export function extractPvcCutStats(
       spec: `Inox 304 para Ø${diameterMm} mm`,
       qty: lateralPipeLengthM >= 1.4 ? 6 : 4,
       unit: 'un',
-      group: '🔩 Fixação & Soldagem',
-      notes: 'Ancoragem firme na face interna dos perfis de metalon 40×40'
+      group: '🔩 Fixação & Vedação',
+      notes: 'Ancoragem firme na face interna/externa dos perfis de metalon 40×40'
     },
     {
-      key: 'fit_glue',
-      label: 'Adesivo Plástico PVC + Pasta Lubrificante para Anéis',
-      spec: 'Bisnaga 175g / 75g',
+      key: 'fit_rubber_rings',
+      label: 'Anéis de Vedação de Borracha (Junta Elástica)',
+      spec: `Anel de Borracha Nitrílica/EPDM Ø${diameterMm} mm`,
+      qty: 10,
+      unit: 'un',
+      group: '🔩 Fixação & Vedação',
+      notes: '10 unidades para encaixe sem cola em todas as bolsas: 4× nos 2 Joelhos 90° + 3× no Tê 90° + 3× nos 3 CAPs'
+    },
+    {
+      key: 'fit_lubricant',
+      label: 'Pasta Lubrificante para Encaixe em Anéis de Borracha',
+      spec: 'Bisnaga 175g (Sem Cola / Junta Elástica)',
       qty: 1,
-      unit: 'kit',
-      group: '🔩 Fixação & Soldagem',
-      notes: 'Soldagem a frio com adesivo nas bolsas, Tê e joelhos'
+      unit: 'un',
+      group: '🔩 Fixação & Vedação',
+      notes: 'Facilita o encaixe das pontas chanfradas nos 10 anéis de borracha (montagem 100% desmontável, sem cola)'
     }
   ];
 
@@ -522,6 +541,7 @@ export function extractPvcCutStats(
     enabled,
     diameterMm,
     radiusMm,
+    pipePlacement,
     connectionPosition,
     inletLocation,
     connectionSide,

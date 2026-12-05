@@ -402,7 +402,7 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
 
     const fabricCut: AwningFabricCutPiece = isContinuous
       ? {
-        fabricType: 'Oxford Ripstop 600D Resinado PU 3000mm Anti-Rasgo UV50+',
+        fabricType: 'Tecido Acrílico Náutico Impermeável UV50+',
         color: 'Coyote Sand / Areia Overland',
         patternType: 'continuous',
         cutWidthMm: (extensionMm + 80) * 2,
@@ -422,7 +422,7 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
         cuttingNotes: `Corte contínuo inteiriço em leque de 270° (Monobloco sem emendas radiais). Traçado com compasso de raio R=${extensionMm + 80}mm a partir do vértice do mancal. Elimina as 4 costuras francesas radiais e o risco de gotejamento.`
       }
       : {
-        fabricType: 'Oxford Ripstop 600D Resinado PU 3000mm Anti-Rasgo UV50+',
+        fabricType: 'Tecido Acrílico Náutico Impermeável UV50+',
         color: 'Coyote Sand / Areia Overland',
         patternType: 'batwing_sectors',
         cutWidthMm: 1650,
@@ -452,7 +452,7 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
         : `${fabricCut.fabricType} • Corte: 5× gomos R=${fabricCut.cutLengthMm}mm`,
       qty: 1,
       unit: 'cj',
-      material: 'Oxford 600D Ripstop + Ilhoses Latão Ø12mm',
+      material: 'Tecido Acrílico Náutico + Ilhoses Latão Ø12mm',
       group: 'anchoring',
       notes: isContinuous
         ? `Área acabada: ${fabricCut.netAreaM2} m² (Corte inteiro contínuo de 270° sem emendas entre gomos). 100% impermeável e estanque, com 5 túneis/passadeiras para os braços radiais.`
@@ -642,7 +642,7 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
       spec: `${fabricCut.fabricType} • Corte: ${fabricCut.cutWidthMm}×${fabricCut.cutLengthMm}mm`,
       qty: 1,
       unit: 'cj',
-      material: 'Oxford 600D Ripstop + Ilhoses Latão Ø12mm',
+      material: 'Tecido Acrílico Náutico + Ilhoses Latão Ø12mm',
       group: 'anchoring',
       notes: `Área acabada: ${fabricCut.netAreaM2} m² (${fabricCut.finishedWidthMm}×${fabricCut.finishedLengthMm}mm). Inclui bainhas duplas, ${fabricCut.eyeletsQty} ilhoses e reforços triangulares em PVC.`
     });

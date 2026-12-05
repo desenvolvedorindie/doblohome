@@ -206,6 +206,7 @@ export interface ElectricalNodeData {
   | 'alternator'
   | 'b2b'
   | 'usina'
+  | 'inverter'
   | 'air_conditioner'
   | 'led_system';
   label: string;

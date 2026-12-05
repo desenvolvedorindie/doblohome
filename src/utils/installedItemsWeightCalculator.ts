@@ -24,6 +24,7 @@ import { DEFAULT_STOVE_PRESETS } from '../data/stovePresets';
 import { DEFAULT_BATTERY_PRESETS } from '../data/batteryPresets';
 import { DEFAULT_MPPT_PRESETS } from '../data/mpptPresets';
 import { loadWaterPumpPresets, loadActiveWaterPumpPresetId } from '../data/waterPumpPresets';
+import { loadInverterPresets, loadActiveInverterPresetId } from '../data/inverterPresets';
 import { DEFAULT_B2B_PRESETS } from '../data/b2bPresets';
 import { getWaterJugPresetById } from '../data/waterJugPresets';
 import type { InstalledWeightItem } from './weightCalculator';
@@ -229,6 +230,7 @@ export function calculateInstalledItemsAndOccupants(
     b2b: 0,
     usina: 0,
     seaflo_pump: 0,
+    inverter: 0,
   };
   let primaryElecCoords: { x: number; y: number; z: number } | null = null;
   let totalLedMeters = 0;
@@ -349,6 +351,29 @@ export function calculateInstalledItemsAndOccupants(
           unitWeightKg: kg,
           totalWeightKg: kg,
           icon: '🔌',
+          coords: itemCoords,
+        });
+      } else if (el.id === 'inverter') {
+        const allInverterPresets = loadInverterPresets();
+        const activeInvId = loadActiveInverterPresetId();
+        const preset =
+          (el.presetId ? allInverterPresets.find((p) => p.id === el.presetId) : undefined) ||
+          allInverterPresets.find((p) => p.id === activeInvId) ||
+          allInverterPresets[0];
+        const kg = preset?.weightKg ?? ELECTRONIC_COMPONENTS_CATALOG.inverter.weightKg;
+        items.push({
+          id: countIdx === 1 ? 'inverter' : `inverter_${box.id}_${idx}`,
+          name: preset ? preset.name : 'Inversor Usina Connect 2000W',
+          specification: preset
+            ? `${preset.model} · ${preset.continuousWatts}W (Pico ${preset.peakWatts}W) · ${preset.dcVoltage}V → ${preset.acVoltage}V`
+            : 'Usina Connect 2000W 12V/220V Senoidal Pura',
+          category: 'electrical',
+          categoryLabel: 'Sistema Elétrico',
+          location: `Módulo: ${box.name}`,
+          quantity: 1,
+          unitWeightKg: kg,
+          totalWeightKg: kg,
+          icon: '⚡',
           coords: itemCoords,
         });
       }

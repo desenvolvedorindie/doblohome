@@ -143,8 +143,13 @@ export function recalculateDiagramEdges(
       if (port?.id.startsWith('out_')) return node.data.voltage || 19;
       if (port?.id.startsWith('in_')) return 12.8;
     }
-    if (node.data.catalogId === 'inverter_2500' && port?.id.startsWith('dc_')) {
-      return 12.8;
+    if (
+      (node.data.catalogId === 'inverter_2500' ||
+        node.data.catalogId === 'sys_inverter' ||
+        node.data.systemKey === 'inverter') &&
+      port?.id.startsWith('dc_')
+    ) {
+      return node.data.voltage || 12.8;
     }
     if (node.data.systemKey === 'mppt') {
       // Lado PV do MPPT recebe a tensão das placas solares; lado BAT é 12.8V
@@ -309,7 +314,10 @@ export function recalculateDiagramEdges(
 
       // A) Conversores (Inversor e DC-DC 12->19V): somar saída e refletir na entrada DC
       if (isConverterNode(node)) {
-        const isInverter = node.data.catalogId === 'inverter_2500';
+        const isInverter =
+          node.data.catalogId === 'inverter_2500' ||
+          node.data.catalogId === 'sys_inverter' ||
+          node.data.systemKey === 'inverter';
         const outputEdges = connectedEdges.filter((e) => {
           const portId = e.source === node.id ? e.sourceHandle : e.targetHandle;
           return isInverter

@@ -162,7 +162,7 @@ export function useRackWeightAndHeight() {
     }
 
     const isL2Fixed = !level2?.direction || level2.direction === 'fixed' || (level2 as any).slideDirection === 'fixed';
-    const subLevelsH_Mm = Boolean(level1?.subLevels) ? 38 : 0;
+    const subLevelsH_Mm = Boolean(level1?.subLevels) ? 40 : 0;
     const solarTraysH_Mm = (stackLevels === 2 ? (isL2Fixed ? 45 : 75) : 30) + subLevelsH_Mm;
     const panelThicknessMm = Math.round((activePanelPreset?.thickness ?? 0.003) * 1000);
 
@@ -239,11 +239,12 @@ export function useRackWeightAndHeight() {
 
     // Largura do subchassi (baú de teto + caixa d'água opcional em U)
     let subchassisWidthMm = MIN_RACK_WIDTH_MM;
+    const isWaterOutside = Boolean(waterTank.enabled && waterTank.pipePlacement === 'outside');
+    const waterDiamMm = Math.max(80, Math.min(350, Math.round(waterTank.diameterMm || 200)));
     if (cargoBox.enabled) {
       const boxWMm = cargoBox.width || activeCargoBoxPreset?.width || 1000;
-      if (waterTank.enabled) {
-        const waterDiamMm = Math.max(80, Math.min(350, Math.round(waterTank.diameterMm || 200)));
-        subchassisWidthMm = Math.max(MIN_RACK_WIDTH_MM, boxWMm + 2 * waterDiamMm + 80 + 30);
+      if (waterTank.enabled && !isWaterOutside) {
+        subchassisWidthMm = Math.max(MIN_RACK_WIDTH_MM, boxWMm + 2 * waterDiamMm + 20);
       } else {
         subchassisWidthMm = Math.max(MIN_RACK_WIDTH_MM, boxWMm + 80 + 60);
       }
@@ -253,7 +254,10 @@ export function useRackWeightAndHeight() {
       ? Math.max(subchassisWidthMm, neededRackWidthMm)
       : neededRackWidthMm;
 
-    const effectiveWidthMm = Math.max(maxSolarWidthMm, rackWidthMm);
+    const outsideWaterWidthMm = isWaterOutside
+      ? (subchassisWidthMm + 2 * (waterDiamMm + 8))
+      : 0;
+    const effectiveWidthMm = Math.max(maxSolarWidthMm, rackWidthMm, outsideWaterWidthMm);
     const effectiveWidthM = +(effectiveWidthMm / 1000).toFixed(3);
     const effectiveWidthCm = +(effectiveWidthMm / 10).toFixed(1);
 
@@ -304,7 +308,89 @@ export function useRackWeightAndHeight() {
     cargoBox.width,
     activeCargoBoxPreset?.width,
     waterTank.enabled,
-    waterTank.diameterMm
+    waterTank.diameterMm,
+    waterTank.pipePlacement
+  ]);
+
+  // --- ESTIMATIVA DE COMPRIMENTO DO RACK & PLACAS vs LIMITE DA CARROCERIA (CONTRAN RES. 955/2022) ---
+  const rackLengthStats = useMemo(() => {
+    const pSpecs = activePanelPreset ?? { width: 0.59, length: 0.875, thickness: 0.003 };
+    const dimsL1 = SolarTrayBuilder.calculateTrayDimensions(level1.panels, level1.orientation, pSpecs);
+    const dimsL2 = stackLevels === 2
+      ? SolarTrayBuilder.calculateTrayDimensions(level2.panels, level2.orientation, pSpecs)
+      : dimsL1;
+
+    const trayLengthL1Mm = Math.round(dimsL1.trayLength * 1000);
+    const trayLengthL2Mm = stackLevels === 2 ? Math.round(dimsL2.trayLength * 1000) : 0;
+    const maxSolarLengthMm = Math.max(trayLengthL1Mm, trayLengthL2Mm);
+
+    const isWaterOutside = Boolean(waterTank.enabled && waterTank.pipePlacement === 'outside');
+    const waterDiamMm = Math.max(80, Math.min(350, Math.round(waterTank.diameterMm || 200)));
+
+    let subchassisLengthMm = 1800;
+    if (cargoBox.enabled) {
+      const boxLMm = cargoBox.length || activeCargoBoxPreset?.length || 1600;
+      if (waterTank.enabled && !isWaterOutside) {
+        subchassisLengthMm = Math.max(1800, Math.round(boxLMm * 1.025 + waterDiamMm + 80 + 35));
+      } else {
+        subchassisLengthMm = Math.max(1800, Math.round(boxLMm * 1.025 + 80 + 35));
+      }
+    }
+
+    const rackLengthMm = cargoBox.enabled
+      ? Math.max(subchassisLengthMm, maxSolarLengthMm, 1800)
+      : Math.max(maxSolarLengthMm, 1800);
+
+    const outsideWaterLengthMm = isWaterOutside
+      ? (subchassisLengthMm + waterDiamMm + 8)
+      : 0;
+    const effectiveLengthMm = Math.max(maxSolarLengthMm, rackLengthMm, outsideWaterLengthMm);
+    const effectiveLengthCm = +(effectiveLengthMm / 10).toFixed(1);
+    const effectiveLengthM = +(effectiveLengthMm / 1000).toFixed(2);
+
+    // Limite máximo da carroceria da Fiat Doblò (para-choque a para-choque - CONTRAN Res. 955/2022): 4.33 m (4330 mm)
+    const limitVehicleLengthMm = 4330;
+    const limitVehicleLengthCm = 433.0;
+    const roofLengthMm = 2350; // Vão útil aproximado do teto da Doblò (para-brisa à traseira)
+
+    const diffMm = effectiveLengthMm - limitVehicleLengthMm;
+    const diffCm = +(diffMm / 10).toFixed(1);
+    const pctOfLimit = Math.round((effectiveLengthMm / limitVehicleLengthMm) * 100);
+    const isAboveLimit = effectiveLengthMm > limitVehicleLengthMm;
+    const isAboveRoof = effectiveLengthMm > roofLengthMm;
+    const pctAbove = isAboveLimit ? Math.round(((effectiveLengthMm - limitVehicleLengthMm) / limitVehicleLengthMm) * 100) : 0;
+
+    return {
+      trayLengthL1Mm,
+      trayLengthL2Mm,
+      maxSolarLengthMm,
+      rackLengthMm,
+      effectiveLengthMm,
+      effectiveLengthCm,
+      effectiveLengthM,
+      limitVehicleLengthMm,
+      limitVehicleLengthCm,
+      roofLengthMm,
+      diffMm,
+      diffCm,
+      pctOfLimit,
+      isAboveLimit,
+      isAboveRoof,
+      pctAbove
+    };
+  }, [
+    level1.panels,
+    level1.orientation,
+    level2.panels,
+    level2.orientation,
+    stackLevels,
+    activePanelPreset,
+    cargoBox.enabled,
+    cargoBox.length,
+    activeCargoBoxPreset?.length,
+    waterTank.enabled,
+    waterTank.diameterMm,
+    waterTank.pipePlacement
   ]);
 
   return {
@@ -317,5 +403,6 @@ export function useRackWeightAndHeight() {
     rackWeightStats,
     rackHeightStats,
     rackWidthStats,
+    rackLengthStats,
   };
 }

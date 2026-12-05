@@ -63,7 +63,8 @@ export class PowerStorageBuilder {
     subchassisWidthInput?: number,
     subchassisLengthInput?: number,
     cargoBoxWidthM?: number,
-    outletFaucetSide: 'left' | 'right' | 'both' | 'none' = 'right'
+    outletFaucetSide: 'left' | 'right' | 'both' | 'none' = 'right',
+    pipePlacement: 'inside' | 'outside' = 'inside'
   ) {
     return WaterTankPipesBuilder.buildWaterTankPipes(
       targetGroup,
@@ -84,7 +85,8 @@ export class PowerStorageBuilder {
       subchassisWidthInput,
       subchassisLengthInput,
       cargoBoxWidthM,
-      outletFaucetSide
+      outletFaucetSide,
+      pipePlacement
     );
   }
 }

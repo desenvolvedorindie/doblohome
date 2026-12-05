@@ -187,6 +187,7 @@ export function resolveSceneHoverTarget(
       if (findCoverTarget(obj, sceneManager.scene)) continue;
       if (sceneManager.viewMode === 'internal_boxes' && isCeilingObject(obj, sceneManager)) continue;
       if (obj.name === '__box_hitbox' || obj.name === '__hitbox' || obj.userData?.isInternalBoxHitbox) continue;
+      if (obj.userData?.isBar) continue;
 
       let applianceNode: THREE.Object3D | null = null;
       if (obj.userData && obj.userData.isAppliance) {

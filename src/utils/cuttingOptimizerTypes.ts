@@ -38,6 +38,7 @@ export interface PlacedPiece {
   originalWidth: number;
   thicknessMm: number;
   rotated: boolean;
+  flipped180?: boolean;
   material: string;
   woodMaterial?: string;
   isPerforated?: boolean;

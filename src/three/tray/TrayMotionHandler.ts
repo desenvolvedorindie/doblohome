@@ -149,7 +149,8 @@ export class TrayMotionHandler {
         baseTopY,
         slideRailType,
         zCenter,
-        l2Length
+        l2Length,
+        !hasSubLevels
       );
 
       return { dir: 'longitudinal', travelA: travelFront, travelB: travelRear };
@@ -394,7 +395,8 @@ export class TrayMotionHandler {
         hasSubLevels,
         rackWidth,
         baseTopY,
-        slideRailType
+        slideRailType,
+        !hasSubLevels
       );
 
       return { dir: 'lateral', travelA: travelLeft, travelB: travelRight };

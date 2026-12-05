@@ -25,6 +25,16 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
   activeGroupKey,
   onSelectGroupKey
 }) => {
+  const activeGroup = materialGroups.find((g) => g.key === activeGroupKey) || materialGroups[0];
+  const isFabricGroup = Boolean(
+    activeGroup?.woodMaterial?.includes('Tecido') ||
+    activeGroup?.pieces.some((p) => p.partType === 'awning_fabric')
+  );
+  const isFoamGroup = Boolean(
+    !isFabricGroup &&
+    (activeGroup?.isUpholstery || activeGroup?.woodMaterial?.includes('Espuma'))
+  );
+
   return (
     <>
       {/* Barra de Título & Tipo de Chapa */}
@@ -85,10 +95,19 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
               fontWeight: 700
             }}
           >
-            <option value="plywood_2440">Compensado 2440 × 1220 mm</option>
-            <option value="mdf_2750">MDF 2750 × 1830 mm</option>
-            <option value="foam_1900">Bloco Espuma 1900 × 1400 mm (D33)</option>
-            <option value="foam_2000">Bloco Espuma 2000 × 1400 mm (D33 Grande)</option>
+            {isFabricGroup ? (
+              <option value="fabric_roll">Rolo Contínuo Tecido Acrílico (Larg. 2200 mm)</option>
+            ) : isFoamGroup ? (
+              <>
+                <option value="foam_1900">Bloco Espuma 1900 × 1400 mm (D33)</option>
+                <option value="foam_2000">Bloco Espuma 2000 × 1400 mm (D33 Grande)</option>
+              </>
+            ) : (
+              <>
+                <option value="plywood_2440">Compensado 2440 × 1220 mm</option>
+                <option value="mdf_2750">MDF 2750 × 1830 mm</option>
+              </>
+            )}
             <option value="custom">Personalizado ({customSheetW}×{customSheetH})</option>
           </select>
 
@@ -179,7 +198,17 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
           const activeBorder = isFoam ? '#38bdf8' : '#f59e0b';
           const activeText = isFoam ? '#7dd3fc' : '#fef08a';
 
-          return (
+          const activeGroup = materialGroups.find((g) => g.key === activeGroupKey) || materialGroups[0];
+  const isFabricGroup = Boolean(
+    activeGroup?.woodMaterial?.includes('Tecido') ||
+    activeGroup?.pieces.some((p) => p.partType === 'awning_fabric')
+  );
+  const isFoamGroup = Boolean(
+    !isFabricGroup &&
+    (activeGroup?.isUpholstery || activeGroup?.woodMaterial?.includes('Espuma'))
+  );
+
+  return (
             <button
               key={g.key}
               onClick={() => onSelectGroupKey(g.key)}

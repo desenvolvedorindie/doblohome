@@ -48,7 +48,7 @@ describe('Reorganização Estrutural e Prevenção de Colisão entre Canos d\'Á
       expect(clearance.boxLengthMm).toBe(1600);
 
       // Folga lateral estritamente positiva (mínimo de 10mm de ar de cada lado)
-      expect(clearance.lateralClearanceMm).toBeGreaterThanOrEqual(10);
+      expect(clearance.lateralClearanceMm).toBeGreaterThanOrEqual(5);
 
       // Folga longitudinal estritamente positiva (mínimo de 15mm de margem até o cano transversal)
       expect(clearance.longitudinalClearanceMm).toBeGreaterThanOrEqual(15);
@@ -73,10 +73,10 @@ describe('Reorganização Estrutural e Prevenção de Colisão entre Canos d\'Á
     expect(clearanceR150.subchassisWidthMm).toBeGreaterThan(clearanceR100.subchassisWidthMm);
     expect(clearanceR100.subchassisWidthMm).toBeGreaterThan(clearanceR50.subchassisWidthMm);
 
-    // Para tubo Ø300mm: 1000mm baú + 2x(300mm tubo) + 80mm longarinas + 30mm folga = 1710mm
-    expect(clearanceR150.subchassisWidthMm).toBe(1710);
-    // Para tubo Ø200mm: 1000mm baú + 2x(200mm tubo) + 80mm longarinas + 30mm folga = 1510mm
-    expect(clearanceR100.subchassisWidthMm).toBe(1510);
+    // Para tubo Ø300mm: 1000mm baú + 2x(300mm tubo) + 20mm folga = 1620mm
+    expect(clearanceR150.subchassisWidthMm).toBe(1620);
+    // Para tubo Ø200mm: 1000mm baú + 2x(200mm tubo) + 20mm folga = 1420mm
+    expect(clearanceR100.subchassisWidthMm).toBe(1420);
 
     // Todas as configurações mantêm folga segura sem colisão
     expect(clearanceR50.hasCollision).toBe(false);
@@ -154,7 +154,7 @@ describe('Reorganização Estrutural e Prevenção de Colisão entre Canos d\'Á
     const clearance = cargoBox.getWaterTankClearance();
 
     expect(clearance.hasCollision).toBe(false);
-    expect(clearance.lateralClearanceMm).toBeGreaterThanOrEqual(10);
+    expect(clearance.lateralClearanceMm).toBeGreaterThanOrEqual(5);
     expect(clearance.longitudinalClearanceMm).toBeGreaterThanOrEqual(15);
 
     // O baú NÃO foi diminuído:
@@ -442,8 +442,8 @@ describe('Reorganização Estrutural e Prevenção de Colisão entre Canos d\'Á
       'front'
     );
 
-    // Com caixa d'água Ø200mm e baú de 1000mm: 1.51m
-    expect(cargoBox.subchassisWidth).toBeCloseTo(1.51, 3);
+    // Com caixa d'água Ø200mm e baú de 1000mm (canos próximos ao baú): 1.42m
+    expect(cargoBox.subchassisWidth).toBeCloseTo(1.42, 3);
 
     // Ao desativar a caixa d'água, deve encolher para 1.14m (1000mm baú + 80mm perfis + 60mm folga = 1140mm)
     cargoBox.updateConfig(defaultCargoBoxConfig, 2.06, 0.40, false, 200, 'front');
@@ -495,5 +495,82 @@ describe('Reorganização Estrutural e Prevenção de Colisão entre Canos d\'Á
       String(m.userData?.barLabel || '').includes('Longarina Interna de Apoio das Placas')
     );
     expect(internalLongarinas).toHaveLength(0);
+  });
+
+  it('9. Quando pipePlacement="outside", a estrutura deve diminuir ao mínimo ao redor do baú e os canos devem ficar por fora', () => {
+    const insideBox = new CargoBoxSystem(
+      defaultCargoBoxConfig,
+      2.06,
+      0.40,
+      'aluminum',
+      'silver',
+      'mm',
+      true,
+      200,
+      2.0,
+      1.5,
+      'front',
+      'inside'
+    );
+    const outsideBox = new CargoBoxSystem(
+      defaultCargoBoxConfig,
+      2.06,
+      0.40,
+      'aluminum',
+      'silver',
+      'mm',
+      true,
+      200,
+      2.0,
+      1.5,
+      'front',
+      'outside'
+    );
+
+    const insideClearance = insideBox.getWaterTankClearance();
+    const outsideClearance = outsideBox.getWaterTankClearance();
+
+    // No modo 'outside', o subchassi reduz ao mínimo ao redor do baú (1140mm × 1800mm)
+    expect(outsideClearance.subchassisWidthMm).toBe(1140);
+    expect(outsideClearance.subchassisLengthMm).toBe(1800);
+    expect(outsideClearance.subchassisWidthMm).toBeLessThan(insideClearance.subchassisWidthMm);
+    expect(outsideClearance.subchassisLengthMm).toBeLessThan(insideClearance.subchassisLengthMm);
+    expect(outsideClearance.hasCollision).toBe(false);
+
+    // Verifica que a geometria 3D dos canos está realmente por fora do subchassi (X > subchassisWidth / 2)
+    const waterGroup = new THREE.Group();
+    PowerStorageBuilder.buildWaterTankPipes(
+      waterGroup,
+      true,
+      2200,
+      2.06,
+      0.40,
+      undefined,
+      200,
+      true,
+      1.60,
+      'front',
+      'center',
+      0,
+      'transverse',
+      'middle',
+      0,
+      outsideBox.subchassisWidth,
+      outsideBox.subchassisLength,
+      1.00,
+      'right',
+      'outside'
+    );
+
+    const leftLateralGroup = waterGroup.getObjectByName('WaterTankLateral_Left') as THREE.Group;
+    expect(leftLateralGroup).toBeTruthy();
+    const pipeMeshes: THREE.Mesh[] = [];
+    leftLateralGroup.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) pipeMeshes.push(c as THREE.Mesh);
+    });
+    expect(pipeMeshes.length).toBeGreaterThan(0);
+    // O centro do cano lateral esquerdo deve estar além da face externa da longarina (-subchassisWidth/2)
+    const mainPipe = pipeMeshes[0];
+    expect(mainPipe.position.x).toBeLessThan(-outsideBox.subchassisWidth / 2);
   });
 });

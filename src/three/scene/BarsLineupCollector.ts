@@ -501,7 +501,7 @@ export class BarsLineupCollector {
           thicknessMm: pvcStats.diameterMm,
           area: +(capLenM * fittingThickM).toFixed(3),
           name: `CAP (Tampão) de Vedação PVC ${endCapSideLabel} (Esq.)`,
-          profileSpec: `CAP Soldável Ø${pvcStats.diameterMm}mm`,
+          profileSpec: `CAP Junta Elástica Ø${pvcStats.diameterMm}mm`,
           material: `PVC Série R / Esgoto Ø${pvcStats.diameterMm}mm`,
           pvcFittingType: 'cap'
         },
@@ -514,7 +514,7 @@ export class BarsLineupCollector {
           thicknessMm: pvcStats.diameterMm,
           area: +(capLenM * fittingThickM).toFixed(3),
           name: `CAP (Tampão) de Vedação PVC ${endCapSideLabel} (Dir.)`,
-          profileSpec: `CAP Soldável Ø${pvcStats.diameterMm}mm`,
+          profileSpec: `CAP Junta Elástica Ø${pvcStats.diameterMm}mm`,
           material: `PVC Série R / Esgoto Ø${pvcStats.diameterMm}mm`,
           pvcFittingType: 'cap'
         },
@@ -527,7 +527,7 @@ export class BarsLineupCollector {
           thicknessMm: pvcStats.diameterMm,
           area: +(capLenM * fittingThickM).toFixed(3),
           name: `CAP (Tampão) Superior do Tê c/ Base da Tampinha`,
-          profileSpec: `CAP Soldável Ø${pvcStats.diameterMm}mm`,
+          profileSpec: `CAP Junta Elástica Ø${pvcStats.diameterMm}mm`,
           material: `PVC Série R / Esgoto Ø${pvcStats.diameterMm}mm`,
           pvcFittingType: 'cap'
         }
@@ -537,8 +537,8 @@ export class BarsLineupCollector {
         key: 'pvc_water_caps',
         type: 'pvc',
         title: `💧 CAPS (TAMPÕES) DE VEDAÇÃO PVC • Ø${pvcStats.diameterMm}mm`,
-        subtitle: `3× CAPs soldáveis (2× fechamento ${endCapSideLabel.toLowerCase()} + 1× topo do Tê)`,
-        profileSpec: `CAP Soldável Ø${pvcStats.diameterMm}mm`,
+        subtitle: `3× CAPs c/ anel de borracha (2× fechamento ${endCapSideLabel.toLowerCase()} + 1× topo do Tê)`,
+        profileSpec: `CAP Junta Elástica Ø${pvcStats.diameterMm}mm`,
         colorHex: 0x22d3ee,
         items: pvcCapItems
       });
@@ -746,7 +746,7 @@ export class BarsLineupCollector {
           type: 'awning',
           title: `🎪 CORTE DE TECIDO DA LONA • ${isBatwing ? (isContinuous ? 'LEQUE HEXAGONAL 270° (PEÇA ÚNICA)' : '4 GOMOS RADIAIS ENCAIXADOS (270°)') : 'PAINEL RETANGULAR'}`,
           subtitle: `${fabricItems.length} peças de alfaiataria cortadas • Área Útil: ${fc.netAreaM2} m² (Bruta: ${fc.grossAreaM2} m²) • ${fc.fabricType}`,
-          profileSpec: 'Tecido Oxford Ripstop 600D Resinado PU 3000mm',
+          profileSpec: 'Tecido Acrílico Náutico Impermeável UV50+',
           colorHex: 0x0284c7,
           items: fabricItems
         });

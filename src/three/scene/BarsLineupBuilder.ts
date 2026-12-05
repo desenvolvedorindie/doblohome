@@ -29,6 +29,7 @@ function createAwningWedgeGeometry(wNarrow: number, wWide: number, lengthL: numb
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.translate(0, 0, -L / 2);
   geo.computeVertexNormals();
   return geo;
 }
@@ -627,12 +628,12 @@ export class BarsLineupBuilder {
             ? (item.isHexFan || item.name.includes('Hexagonal')
                 ? 'Lona impermeável monobloco em formato hexagonal de 270° com 5 passadeiras dos braços e 4 gomos radiais integrados'
                 : item.name.includes('Gomo')
-                ? 'Molde de alfaiataria do Gomo Radial 270° em Oxford Ripstop 600D c/ costura francesa e bainha dupla'
+                ? 'Molde de alfaiataria do Gomo Radial 270° em Tecido Acrílico Náutico c/ costura francesa e bainha dupla'
                 : item.name.includes('Passadeira')
                 ? 'Fita passadeira tubular de poliéster reforçada para encaixe e deslizamento do braço radial do toldo'
                 : item.name.includes('Reforço')
                   ? 'Reforço de ancoragem em PVC Náutico 650g/m² p/ ilhoses latão Ø12mm e articulação do mancal'
-                  : 'Painel da lona impermeável do toldo em tecido Oxford Ripstop 600D resinado PU 3000mm')
+                  : 'Painel da lona impermeável do toldo em tecido Tecido Acrílico Náutico resinado PU 3000mm')
             : item.type === 'awning'
             ? 'Perfil de Alumínio Estrutural do Toldo Retrátil Overland'
             : item.isMetalonCap

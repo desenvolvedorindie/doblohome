@@ -15,4 +15,5 @@ export * from './batteryPreset';
 export * from './mpptPreset';
 export * from './b2bPreset';
 export * from './waterPumpPreset';
+export * from './inverterPreset';
 export * from './project';

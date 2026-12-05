@@ -51,7 +51,8 @@ export class WaterTankPipesBuilder {
     subchassisWidthInput?: number,
     subchassisLengthInput?: number,
     cargoBoxWidthM: number = 1.00,
-    outletFaucetSide: 'left' | 'right' | 'both' | 'none' = 'right'
+    outletFaucetSide: 'left' | 'right' | 'both' | 'none' = 'right',
+    pipePlacement: 'inside' | 'outside' = 'inside'
   ) {
     if (!enabled) return;
 
@@ -93,16 +94,33 @@ export class WaterTankPipesBuilder {
       metalness: 0.8
     });
 
-    // A estrutura se expande para manter o baú em seu tamanho nominal integral + canos de PVC laterais + folgas
+    // A estrutura se expande para manter o baú em seu tamanho nominal integral + canos de PVC laterais + folgas (quando por dentro)
+    // Quando por fora, a estrutura reduz ao mínimo necessário ao redor do baú
+    const isOutside = pipePlacement === 'outside';
+    const OUTSIDE_PIPE_GAP = 0.008;
     const defaultSubchassisW = MIN_RACK_WIDTH_M;
     const defaultSubchassisL = 1.80;
-    const subchassisW = subchassisWidthInput ?? (cargoBoxEnabled ? Math.max(defaultSubchassisW, (cargoBoxWidthM || 1.00) + 4 * radiusM + 0.08 + 0.030) : defaultSubchassisW);
-    const subchassisL = subchassisLengthInput ?? (cargoBoxEnabled ? Math.max(defaultSubchassisL, (cargoBoxLengthM || 1.60) * 1.025 + 2 * radiusM + 0.08 + 0.035) : defaultSubchassisL);
+    const subchassisW = subchassisWidthInput ?? (
+      cargoBoxEnabled
+        ? (isOutside
+            ? Math.max(defaultSubchassisW, (cargoBoxWidthM || 1.00) + 0.08 + 0.06)
+            : Math.max(defaultSubchassisW, (cargoBoxWidthM || 1.00) + 4 * radiusM + 0.020))
+        : defaultSubchassisW
+    );
+    const subchassisL = subchassisLengthInput ?? (
+      cargoBoxEnabled
+        ? (isOutside
+            ? Math.max(defaultSubchassisL, (cargoBoxLengthM || 1.60) * 1.025 + 0.08 + 0.035)
+            : Math.max(defaultSubchassisL, (cargoBoxLengthM || 1.60) * 1.025 + 2 * radiusM + 0.08 + 0.035))
+        : defaultSubchassisL
+    );
 
     const baseHalfWidth = subchassisW / 2;
-    const frameInnerX = baseHalfWidth - 0.04;
-    const pipeOffsetX = frameInnerX - radiusM;
-    // O cano de PVC apoia-se diretamente sobre as travessas do subchassi, encostando na face superior (baseY + 0.02m)
+    const railCenterX = baseHalfWidth - 0.02;
+    const pipeOffsetX = isOutside
+      ? (baseHalfWidth + OUTSIDE_PIPE_GAP + radiusM)
+      : (baseHalfWidth - radiusM);
+    // O cano de PVC apoia-se no plano superior das travessas do subchassi (baseY + 0.02m)
     const pipeCenterY = baseY + 0.02 + radiusM;
 
     const zFrontFrame = zCenter + subchassisL / 2;
@@ -113,11 +131,15 @@ export class WaterTankPipesBuilder {
     const bendR = Math.max(0.06, radiusM * 1.35);
 
     // Z da tubulação transversal (frente ou trás)
-    const zTransversePipe = isRear ? (zInnerRear + radiusM) : (zInnerFront - radiusM);
+    const zTransversePipe = isOutside
+      ? (isRear ? (zRearFrame - OUTSIDE_PIPE_GAP - radiusM) : (zFrontFrame + OUTSIDE_PIPE_GAP + radiusM))
+      : (isRear ? (zInnerRear + radiusM) : (zInnerFront - radiusM));
     // Ponto onde as laterais começam a correr ao longo do chassi
     const zPipeStart = isRear ? (zTransversePipe + bendR) : (zTransversePipe - bendR);
     const maxAvailableLateral = isRear ? (zInnerFront - zPipeStart) : (zPipeStart - zInnerRear);
-    const lateralPipeLengthM = Math.max(0.20, Math.min(lateralLengthM - bendR, maxAvailableLateral));
+    const lateralPipeLengthM = isOutside
+      ? Math.max(0.20, lateralLengthM - bendR)
+      : Math.max(0.20, Math.min(lateralLengthM - bendR, maxAvailableLateral));
     const zEndCaps = isRear ? (zPipeStart + lateralPipeLengthM) : (zPipeStart - lateralPipeLengthM);
 
     const transversePipeSpan = (pipeOffsetX - bendR) * 2;
@@ -352,10 +374,11 @@ export class WaterTankPipesBuilder {
           strapMesh.position.set(sign * pipeOffsetX, pipeCenterY, bz);
           lateralPipeGroup.add(strapMesh);
 
-          const armLen = radiusM + 0.02;
+          const armLen = Math.max(0.025, Math.abs(railCenterX - pipeOffsetX) + 0.02);
           const armGeo = new THREE.BoxGeometry(armLen, 0.032, 0.026);
           const armMesh = new THREE.Mesh(armGeo, clampMat);
-          armMesh.position.set(sign * (pipeOffsetX + armLen / 2), pipeCenterY - 0.015, bz);
+          const armCenterX = (pipeOffsetX + railCenterX) / 2;
+          armMesh.position.set(sign * armCenterX, pipeCenterY - 0.015, bz);
           lateralPipeGroup.add(armMesh);
         });
       } else {
@@ -382,10 +405,11 @@ export class WaterTankPipesBuilder {
           strapMesh.position.set(sign * pipeOffsetX, pipeCenterY, bz);
           lateralPipeGroup.add(strapMesh);
 
-          const armLen = radiusM + 0.02;
+          const armLen = Math.max(0.025, Math.abs(railCenterX - pipeOffsetX) + 0.02);
           const armGeo = new THREE.BoxGeometry(armLen, 0.032, 0.026);
           const armMesh = new THREE.Mesh(armGeo, clampMat);
-          armMesh.position.set(sign * (pipeOffsetX + armLen / 2), pipeCenterY - 0.015, bz);
+          const armCenterX = (pipeOffsetX + railCenterX) / 2;
+          armMesh.position.set(sign * armCenterX, pipeCenterY - 0.015, bz);
           lateralPipeGroup.add(armMesh);
         }
       }
@@ -502,20 +526,19 @@ export class WaterTankPipesBuilder {
         // 3. Curva 90° + Bico voltado para baixo (-Y) com engate rápido de mangueira
         const spoutElbowZ = zOutSign * 0.070;
         const spoutElbow = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 14, 12), clampMat);
-        spoutElbow.position.set(0, -0.002, spoutElbowZ);
+        spoutElbow.position.set(0, 0, spoutElbowZ);
         faucetGroup.add(spoutElbow);
 
         const spoutDropLen = 0.038;
         const spoutDrop = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.008, spoutDropLen, 16), clampMat);
-        spoutDrop.position.set(0, -0.004 - spoutDropLen / 2, spoutElbowZ + zOutSign * 0.004);
-        spoutDrop.rotation.x = zOutSign * 0.16; // leve inclinação para fora
+        spoutDrop.position.set(0, -spoutDropLen / 2, spoutElbowZ);
         spoutDrop.castShadow = true;
         faucetGroup.add(spoutDrop);
 
         // Bico serrilhado / engate rápido de mangueira em latão na ponta inferior
-        const nozzleTip = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0072, 0.016, 14), brassMat);
-        nozzleTip.position.set(0, -0.004 - spoutDropLen - 0.007, spoutElbowZ + zOutSign * 0.007);
-        nozzleTip.rotation.x = zOutSign * 0.16;
+        const nozzleTipLen = 0.016;
+        const nozzleTip = new THREE.Mesh(new THREE.CylinderGeometry(0.0092, 0.0072, nozzleTipLen, 14), brassMat);
+        nozzleTip.position.set(0, -spoutDropLen - nozzleTipLen / 2 + 0.002, spoutElbowZ);
         faucetGroup.add(nozzleTip);
 
         faucetGroup.userData = faucetMeta;
@@ -628,9 +651,11 @@ export class WaterTankPipesBuilder {
         transStrap.position.set(fx, pipeCenterY, zTransversePipe);
         transverseGroup.add(transStrap);
 
-        const transArmGeo = new THREE.BoxGeometry(0.032, 0.032, radiusM + 0.02);
+        const transArmLen = radiusM + 0.02 + (isOutside ? OUTSIDE_PIPE_GAP : 0);
+        const transArmGeo = new THREE.BoxGeometry(0.032, 0.032, transArmLen);
         const transArm = new THREE.Mesh(transArmGeo, clampMat);
-        const armZOffset = (isRear ? -1 : 1) * (radiusM * 0.5 + 0.01);
+        const armZDir = isOutside ? (isRear ? 1 : -1) : (isRear ? -1 : 1);
+        const armZOffset = armZDir * (transArmLen / 2);
         transArm.position.set(fx, pipeCenterY - 0.015, zTransversePipe + armZOffset);
         transverseGroup.add(transArm);
       });
@@ -663,9 +688,11 @@ export class WaterTankPipesBuilder {
         transStrap.position.set(fx, pipeCenterY, zTransversePipe);
         transverseGroup.add(transStrap);
 
-        const transArmGeo = new THREE.BoxGeometry(0.032, 0.032, radiusM + 0.02);
+        const transArmLen = radiusM + 0.02 + (isOutside ? OUTSIDE_PIPE_GAP : 0);
+        const transArmGeo = new THREE.BoxGeometry(0.032, 0.032, transArmLen);
         const transArm = new THREE.Mesh(transArmGeo, clampMat);
-        const armZOffset = (isRear ? -1 : 1) * (radiusM * 0.5 + 0.01);
+        const armZDir = isOutside ? (isRear ? 1 : -1) : (isRear ? -1 : 1);
+        const armZOffset = armZDir * (transArmLen / 2);
         transArm.position.set(fx, pipeCenterY - 0.015, zTransversePipe + armZOffset);
         transverseGroup.add(transArm);
       });
@@ -693,9 +720,13 @@ export class WaterTankPipesBuilder {
         ? `Estrutura: 1× Transversal (${(transversePipeLengthM * 1000).toFixed(0)}mm) + 1× Lateral Oposta (${(lateralPipeLengthM * 1000).toFixed(0)}mm) + Lateral Div. (${(lateralSegFrontM * 1000).toFixed(0)}mm + ${(lateralSegRearM * 1000).toFixed(0)}mm) + Niple (${(verticalNippleLengthM * 1000).toFixed(0)}mm) + Tê 90°`
         : `Estrutura: 2× Laterais (${(lateralPipeLengthM * 1000).toFixed(0)}mm) + Transv. Esq. (${(leftTransSegmentLengthM * 1000).toFixed(0)}mm) + Transv. Dir. (${(rightTransSegmentLengthM * 1000).toFixed(0)}mm) + Niple (${(verticalNippleLengthM * 1000).toFixed(0)}mm) + Tê 90°`,
       power: `Peso da Água: +${totalLiters} kg cheio`,
-      material: `Tubos PVC Série R Ø${diameterMm}mm + 1× Tê 90° + 2× Joelhos 90° + 3× CAPs Soldáveis + Tampinha Rosqueável + Registros Latão 1/2"`,
-      purpose: `Reserva de água contínua em U instalada no quadro interno, com entrada de água no ${sideDesc}`,
-      efficiency: '100% embutido dentro da largura de 1,40m da estrutura de ferro (não projeta nas laterais da van)',
+      material: `Tubos PVC Série R Ø${diameterMm}mm + 1× Tê 90° + 2× Joelhos 90° + 3× CAPs + 10× Anéis de Borracha (Junta Elástica, sem cola) + Tampinha + Registros Latão 1/2"`,
+      purpose: isOutside
+        ? `Reserva de água contínua em U instalada POR FORA da estrutura (reduzida ao mínimo ao redor do baú), com entrada de água no ${sideDesc}`
+        : `Reserva de água contínua em U instalada no quadro interno, com entrada de água no ${sideDesc}`,
+      efficiency: isOutside
+        ? `Instalada por fora da estrutura de ferro (${(subchassisW * 1000).toFixed(0)}mm × ${(subchassisL * 1000).toFixed(0)}mm)`
+        : '100% embutido dentro da largura da estrutura de ferro',
       features: [
         `Estrutura contínua em U dentro do ferro (${totalLiters} L)`,
         `Conexão e travessa U posicionadas na ${posDesc}`,

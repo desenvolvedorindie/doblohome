@@ -546,7 +546,8 @@ export class AirConditionerSystem {
       z: number,
       mat: THREE.Material,
       rotZ: number = 0,
-      rotX: number = 0
+      rotX: number = 0,
+      barLabel?: string
     ) => {
       const geo = new THREE.BoxGeometry(w, h, d);
       const mesh = new THREE.Mesh(geo, mat);
@@ -555,6 +556,15 @@ export class AirConditionerSystem {
       mesh.rotation.x = rotX;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+      if (barLabel) {
+        const barLen = +Math.max(w, h, d).toFixed(4);
+        mesh.userData = {
+          isBar: true,
+          barLength: barLen,
+          barLabel,
+          profileSpec: `Metalon Alumínio ${acCutStats.profileSizeMm}×${acCutStats.profileSizeMm}×${acCutStats.wallThicknessMm.toFixed(1).replace('.', ',')}mm`
+        };
+      }
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), frameEdgeMat);
       mesh.add(edges);
       parent.add(mesh);
@@ -596,14 +606,17 @@ export class AirConditionerSystem {
     const innerSpanX = frameW - mSize * 2;
     const innerSpanY = frameH - mSize * 2;
 
-    // 1) Quadro Frontal (junto à porta/ACM) + Quadro Traseiro (junto à condensadora) em Metalon 10×10 mm
-    [frontFaceZ, rearFaceZ].forEach((planeZ) => {
+    // 1) Quadro Frontal (junto à porta/ACM) + Quadro Traseiro (junto à condensadora) em Metalon
+    [
+      { planeZ: frontFaceZ, sideName: 'Frontal' },
+      { planeZ: rearFaceZ, sideName: 'Traseiro' }
+    ].forEach(({ planeZ, sideName }) => {
       // 2 verticais (esquerda e direita)
-      addFrameBar(frameGroup, mSize, frameH, mSize, frameXMin + mSize / 2, frameMidY, planeZ, aluFrameMat);
-      addFrameBar(frameGroup, mSize, frameH, mSize, frameXMax - mSize / 2, frameMidY, planeZ, aluFrameMat);
+      addFrameBar(frameGroup, mSize, frameH, mSize, frameXMin + mSize / 2, frameMidY, planeZ, aluFrameMat, 0, 0, `Coluna Vertical Esq. Quadro ${sideName} (AC)`);
+      addFrameBar(frameGroup, mSize, frameH, mSize, frameXMax - mSize / 2, frameMidY, planeZ, aluFrameMat, 0, 0, `Coluna Vertical Dir. Quadro ${sideName} (AC)`);
       // 2 horizontais (topo e base)
-      addFrameBar(frameGroup, innerSpanX, mSize, mSize, frameMidX, frameYMax - mSize / 2, planeZ, aluFrameMat);
-      addFrameBar(frameGroup, innerSpanX, mSize, mSize, frameMidX, frameYMin + mSize / 2, planeZ, aluFrameMat);
+      addFrameBar(frameGroup, innerSpanX, mSize, mSize, frameMidX, frameYMax - mSize / 2, planeZ, aluFrameMat, 0, 0, `Travessa Superior Quadro ${sideName} (AC)`);
+      addFrameBar(frameGroup, innerSpanX, mSize, mSize, frameMidX, frameYMin + mSize / 2, planeZ, aluFrameMat, 0, 0, `Travessa Inferior Quadro ${sideName} (AC)`);
     });
 
     // 2) Barras de Profundidade em Metalon 10×10 mm nos 4 cantos ligando o quadro frontal ao quadro traseiro (caixa 3D limpa)
@@ -618,14 +631,17 @@ export class AirConditionerSystem {
       [frameXMax - mSize / 2, frameYMax - mSize / 2]
     ];
     if (innerDepthZ > 0.002) {
-      depthPostCoords.forEach(([px, py]) => {
-        addFrameBar(frameGroup, mSize, mSize, innerDepthZ, px, py, frameCenterZ, aluFrameMat);
+      depthPostCoords.forEach(([px, py], idx) => {
+        addFrameBar(frameGroup, mSize, mSize, innerDepthZ, px, py, frameCenterZ, aluFrameMat, 0, 0, `Barra de Profundidade #${idx + 1} (AC)`);
       });
     }
 
-    // 3) Duas travessas horizontais de Metalon 10×10 na face da condensadora (fixação dos 4 coxins)
-    [upperMountY, lowerMountY].forEach((my) => {
-      addFrameBar(frameGroup, innerSpanX, mSize, mSize, frameMidX, my, rearFaceZ, crossMetalonMat);
+    // 3) Duas travessas horizontais de Metalon na face da condensadora (fixação dos 4 coxins)
+    [
+      { my: upperMountY, label: 'Travessa Fixação Superior Condensadora (AC)' },
+      { my: lowerMountY, label: 'Travessa Fixação Inferior Condensadora (AC)' }
+    ].forEach(({ my, label }) => {
+      addFrameBar(frameGroup, innerSpanX, mSize, mSize, frameMidX, my, rearFaceZ, crossMetalonMat, 0, 0, label);
     });
 
     // 5) Fechamento lateral opcional da caixa em ACM 6mm (quando o usuário quiser a caixa fechada por fora)

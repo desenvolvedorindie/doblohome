@@ -427,7 +427,7 @@ export const SidebarStructureSection: React.FC = () => {
               onClick={() => setSlideRailType('three_bolts')}
             >
               <span>🔩 3 Parafusos Guia (Tubo Retangular c/ Fenda Usinada)</span>
-              <small>Ultraleve (+1.5 kg), tubo retangular de alumínio 30×20mm cavado de ponta a ponta para 3 parafusos M8 guia (2 anti-tombamento + 1 de trava)</small>
+              <small>Ultraleve (+1.5 kg), tubo retangular de alumínio 40×20mm cavado de ponta a ponta para 3 parafusos M8 guia (2 anti-tombamento + 1 de trava)</small>
             </button>
 
             <button

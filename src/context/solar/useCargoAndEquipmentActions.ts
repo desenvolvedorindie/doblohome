@@ -512,6 +512,15 @@ export function useCargoAndEquipmentActions(
     );
   };
 
+  const setWaterTankPipePlacement = (placement: 'inside' | 'outside') => {
+    setWaterTank({ pipePlacement: placement });
+    flashToast(
+      placement === 'outside'
+        ? "💧 Canos da caixa d'água POR FORA — estrutura reduzida ao mínimo ao redor do baú"
+        : "💧 Canos da caixa d'água POR DENTRO — estrutura expandida para embutir os canos"
+    );
+  };
+
   const setWaterTankInletLocation = (location: 'transverse' | 'lateral') => {
     const current = waterTankRef.current;
     setWaterTank({
@@ -849,6 +858,7 @@ export function useCargoAndEquipmentActions(
     setWaterTankLength,
     setWaterTankRadius,
     setWaterTankConnectionPosition,
+    setWaterTankPipePlacement,
     setWaterTankInletLocation,
     setWaterTankInletPipe,
     setWaterTankConnectionSide,

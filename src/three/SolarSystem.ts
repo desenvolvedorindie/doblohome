@@ -142,7 +142,7 @@ export class SolarSystem {
     const yLevel1 = curBaseY + 0.040;
     this.Y_LEVEL1_LOWER = yLevel1;
     this.Y_LEVEL1_UPPER = yLevel1;
-    this.Y_LEVEL2 = yLevel1 + 0.066;
+    this.Y_LEVEL2 = yLevel1 + 0.065;
 
     this.stackLevels = 2;
     this.level1 = { ...DEFAULT_LEVEL1_CONFIG };
@@ -174,7 +174,8 @@ export class SolarSystem {
       this.waterTankConfig.diameterMm,
       this.metalonThickness40,
       this.metalonThickness30,
-      this.waterTankConfig.connectionPosition || 'front'
+      this.waterTankConfig.connectionPosition || 'front',
+      this.waterTankConfig.pipePlacement || 'inside'
     );
     this.group.add(this.cargoBoxSystem.group);
 

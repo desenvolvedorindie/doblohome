@@ -23,6 +23,7 @@ export const RightPanelWeightSection: React.FC = () => {
     rackWeightStats,
     rackHeightStats,
     rackWidthStats,
+    rackLengthStats,
   } = useRackWeightAndHeight();
 
   return (
@@ -415,6 +416,58 @@ export const RightPanelWeightSection: React.FC = () => {
               </div>
             </div>
 
+            {/* Barra 4: Comprimento do Conjunto no Teto (CONTRAN Res. 955/2022 - Para-choque a Para-choque 433 cm) */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: '#94a3b8', marginBottom: '3px' }}>
+                <span>Comprimento (CONTRAN Res. 955/22):</span>
+                <span
+                  style={{
+                    fontWeight: 700,
+                    color: rackLengthStats.isAboveLimit
+                      ? '#f87171'
+                      : rackLengthStats.isAboveRoof
+                        ? '#fbbf24'
+                        : '#34d399',
+                    fontFamily: 'var(--font-mono)'
+                  }}
+                >
+                  {rackLengthStats.effectiveLengthCm} cm / 433 cm{' '}
+                  <span style={{ fontSize: '8.5px', fontWeight: 800 }}>
+                    ({rackLengthStats.isAboveLimit ? `+${rackLengthStats.pctAbove}% acima` : `${rackLengthStats.pctOfLimit}%`})
+                  </span>
+                </span>
+              </div>
+              <div
+                style={{
+                  position: 'relative',
+                  height: '6px',
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  borderRadius: '4px',
+                  overflow: 'hidden'
+                }}
+              >
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.min(100, (rackLengthStats.effectiveLengthCm / 450) * 100)}%`,
+                    background:
+                      rackLengthStats.isAboveLimit
+                        ? 'linear-gradient(90deg, #34d399 0%, #fbbf24 65%, #ef4444 100%)'
+                        : rackLengthStats.isAboveRoof
+                          ? 'linear-gradient(90deg, #34d399 0%, #fbbf24 100%)'
+                          : 'linear-gradient(90deg, #059669, #34d399)',
+                    transition: 'width 0.3s ease'
+                  }}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '8.5px', color: '#64748b', marginTop: '2px', fontFamily: 'var(--font-mono)' }}>
+                <span>0 cm</span>
+                <span>235 cm (Teto)</span>
+                <span style={{ color: rackLengthStats.isAboveLimit ? '#f87171' : '#fbbf24' }}>433 cm (Para-choques)</span>
+                <span>450 cm</span>
+              </div>
+            </div>
+
             {/* Banner de Altura Total Veículo + Conjunto (Garagens, Balsas e Pedágios) */}
             <div
               style={{
@@ -451,6 +504,8 @@ export const RightPanelWeightSection: React.FC = () => {
               showWeightDetails={showWeightDetails}
               setShowWeightDetails={setShowWeightDetails}
               rackHeightStats={rackHeightStats}
+              rackWidthStats={rackWidthStats}
+              rackLengthStats={rackLengthStats}
             />
           </div>
 

@@ -523,5 +523,34 @@ describe('Plano de Corte - Algoritmo & Otimizador (cuttingOptimizer)', () => {
         expect(dist).toBeGreaterThanOrEqual(kerf);
       }
     });
+
+    it('deve encaixar todos os 5 gomos de tecido acrílico em 1 única folha contínua com orientação alternada', () => {
+      const sectors = Array.from({ length: 5 }, (_, i) => ({
+        id: `sector_${i}`,
+        pieceId: 'awning_fabric_cut',
+        label: 'Gomo Radial 270°',
+        lengthMm: 2080,
+        widthMm: 1650,
+        thicknessMm: 1,
+        material: 'Tecido Acrílico Náutico Impermeável UV50+',
+        woodMaterial: '🎪 Tecido Acrílico (Toldo)',
+        partType: 'awning_fabric'
+      }));
+
+      const result = optimizeCuttingPlan(
+        sectors,
+        'Tecido__1',
+        '🎪 Tecido Acrílico (Toldo)',
+        1,
+        { sheetWidthMm: 5000, sheetHeightMm: 2200, kerfMm: 1, marginMm: 10, allowRotation: true }
+      );
+
+      expect(result.totalSheets).toBe(1);
+      expect(result.sheets[0].placedPieces.length).toBe(5);
+      expect(result.unplacedPieces.length).toBe(0);
+      expect(result.sheets[0].placedPieces[0].flipped180).toBe(false);
+      expect(result.sheets[0].placedPieces[1].flipped180).toBe(true);
+      expect(result.sheets[0].placedPieces[2].flipped180).toBe(false);
+    });
   });
 });

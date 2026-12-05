@@ -7,6 +7,8 @@ interface RightPanelWeightChipsProps {
   showWeightDetails: boolean;
   setShowWeightDetails: (show: boolean | ((prev: boolean) => boolean)) => void;
   rackHeightStats: any;
+  rackWidthStats?: any;
+  rackLengthStats?: any;
 }
 
 export const RightPanelWeightChips: React.FC<RightPanelWeightChipsProps> = ({
@@ -15,6 +17,8 @@ export const RightPanelWeightChips: React.FC<RightPanelWeightChipsProps> = ({
   showWeightDetails,
   setShowWeightDetails,
   rackHeightStats,
+  rackWidthStats,
+  rackLengthStats,
 }) => {
   const { waterTank, awning, cargoBox, stackLevels } = useSolar();
 
@@ -192,7 +196,7 @@ export const RightPanelWeightChips: React.FC<RightPanelWeightChipsProps> = ({
           >
             <div>
               <strong style={{ color: '#f8fafc' }}>⚖️ Resumo Estrutural:</strong> Peso seco sem água:{' '}
-              <strong style={{ color: '#38bdf8' }}>{rackWeightStats.totalDry} kg</strong> • Comprimento: 2200 mm • Largura: 1400 mm • Altura do rack:{' '}
+              <strong style={{ color: '#38bdf8' }}>{rackWeightStats.totalDry} kg</strong> • Comprimento: {rackLengthStats ? `${rackLengthStats.effectiveLengthMm} mm` : '—'} • Largura: {rackWidthStats ? `${rackWidthStats.effectiveWidthMm} mm` : '—'} • Altura do rack:{' '}
               <strong style={{ color: '#f59e0b' }}>{rackHeightStats.totalRackHeightCm} cm</strong>
             </div>
 
@@ -215,16 +219,45 @@ export const RightPanelWeightChips: React.FC<RightPanelWeightChipsProps> = ({
 
             <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '6px' }}>
               <div style={{ color: '#38bdf8', fontWeight: 700, marginBottom: '2px' }}>
-                📜 Legislação CONTRAN (Resolução 955/2022, Art. 5º):
+                📜 Legislação CONTRAN (Resolução nº 955/2022):
               </div>
+              <ul style={{ margin: '2px 0 4px 16px', padding: 0, fontSize: '9.5px', color: '#94a3b8', lineHeight: 1.45 }}>
+                <li>
+                  <strong>Comprimento:</strong>{' '}
+                  <span style={{ color: rackLengthStats?.isAboveLimit ? '#f87171' : '#4ade80' }}>
+                    {rackLengthStats ? `${rackLengthStats.effectiveLengthCm} cm / 433 cm` : '≤ 433 cm'}
+                  </span>{' '}
+                  (não pode ultrapassar para-choque a para-choque / para-brisa e traseira)
+                </li>
+                <li>
+                  <strong>Largura:</strong>{' '}
+                  <span style={{ color: rackWidthStats?.isAboveLimit ? '#f87171' : '#4ade80' }}>
+                    {rackWidthStats ? `${rackWidthStats.effectiveWidthCm} cm / 172 cm` : '≤ 172 cm'}
+                  </span>{' '}
+                  (não ultrapassar a parte superior da carroceria)
+                </li>
+                <li>
+                  <strong>Altura:</strong>{' '}
+                  <span style={{ color: rackHeightStats.isAboveLimit ? '#f87171' : '#4ade80' }}>
+                    {rackHeightStats.totalRackHeightCm} cm / 50 cm
+                  </span>{' '}
+                  medidos a partir do teto (exceção apenas para bicicletas em suportes específicos)
+                </li>
+                <li>
+                  <strong>Peso no teto:</strong> {rackWeightStats.totalWithWater} kg (manual da Doblò/rack: geralmente 50–70 kg dinâmico; máx. estrutural 100 kg)
+                </li>
+                <li>
+                  <strong>Visibilidade e segurança:</strong> não obstruir a visão do motorista, brake-light ou luzes de sinalização; carga firmemente presa
+                </li>
+              </ul>
               <div style={{ fontSize: '9.5px', color: '#94a3b8' }}>
-                {rackHeightStats.isAboveLimit ? (
+                {rackHeightStats.isAboveLimit || rackWidthStats?.isAboveLimit || rackLengthStats?.isAboveLimit ? (
                   <span style={{ color: '#f87171' }}>
-                    ⚠️ ATENÇÃO: Altura excede o limite legal em +{rackHeightStats.diffCm} cm (+{rackHeightStats.pctAbove}%). Em caso de fiscalização rodoviária (PRF), o limite de 50 cm para bagageiros/cargas no teto é verificado.
+                    ⚠️ ATENÇÃO: Alguma dimensão excede o limite legal da Res. 955/2022.
                   </span>
                 ) : (
                   <span style={{ color: '#4ade80' }}>
-                    ✅ 100% REGULAR: O conjunto está dentro do teto de 50 cm ({rackHeightStats.pctOfLimit}% utilizado). Aprovado para tráfego em rodovias federais.
+                    ✅ 100% REGULAR: Dimensões dentro dos limites da Resolução nº 955/2022 (comprimento, largura e altura ≤ 50 cm).
                   </span>
                 )}
               </div>

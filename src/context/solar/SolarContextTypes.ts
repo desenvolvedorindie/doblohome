@@ -35,6 +35,7 @@ import {
   MpptPreset,
   B2bPreset,
   WaterPumpPreset,
+  InverterPreset,
   B2BChargerConfig,
   UsinaChargerConfig,
   UsinaModelRating,
@@ -69,6 +70,7 @@ export type ActiveModalId =
   | 'mppt-presets'
   | 'b2b-presets'
   | 'water-pump-presets'
+  | 'inverter-presets'
   | 'technical-drawing'
   | 'help'
   | 'about'
@@ -292,6 +294,7 @@ export interface SolarContextType {
   setWaterTankLength: (lengthMm: number) => void;
   setWaterTankRadius: (radiusMm: number) => void;
   setWaterTankConnectionPosition: (position: 'front' | 'rear') => void;
+  setWaterTankPipePlacement: (placement: 'inside' | 'outside') => void;
   setWaterTankInletLocation: (location: 'transverse' | 'lateral') => void;
   setWaterTankInletPipe: (pipe: 'left' | 'transverse' | 'right') => void;
   setWaterTankConnectionSide: (side: 'left' | 'center' | 'right') => void;
@@ -459,6 +462,16 @@ export interface SolarContextType {
   updateWaterPumpPreset: (id: string, updates: Partial<WaterPumpPreset>) => void;
   removeWaterPumpPreset: (id: string) => void;
   resetWaterPumpPresets: () => void;
+
+  // Presets de Inversor de Tensão (DC -> AC)
+  inverterPresets: InverterPreset[];
+  activeInverterPresetId: string;
+  activeInverterPreset: InverterPreset;
+  selectInverterPreset: (id: string) => void;
+  addInverterPreset: (presetData: Omit<InverterPreset, 'id' | 'isDefault'>) => void;
+  updateInverterPreset: (id: string, updates: Partial<InverterPreset>) => void;
+  removeInverterPreset: (id: string) => void;
+  resetInverterPresets: () => void;
 
   addAppliance: (name: string, watts: number, hours: number, qty?: number) => void;
   updateAppliance: (id: string, updates: Partial<ApplianceItem>) => void;

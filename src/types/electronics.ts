@@ -1,4 +1,4 @@
-export type ElectronicComponentId = 'battery' | 'mppt' | 'b2b' | 'usina' | 'seaflo_pump';
+export type ElectronicComponentId = 'battery' | 'mppt' | 'b2b' | 'usina' | 'seaflo_pump' | 'inverter';
 
 export type ElectronicMountFace = 'bottom' | 'rear_wall' | 'front_wall' | 'left_wall' | 'right_wall';
 
@@ -169,6 +169,29 @@ export const ELECTRONIC_COMPONENTS_CATALOG: Record<ElectronicComponentId, Electr
       'Consumo 3.5A nominal (7.5A máx @ 12V)',
       'Conexões rosca 1/2" NPT + filtro de entrada transparente',
       'Auto-escorvante e pode operar a seco sem danos'
+    ]
+  },
+  inverter: {
+    id: 'inverter',
+    name: 'Inversor Usina Connect 2000W 12V/220V',
+    shortName: 'Inversor 2000W',
+    category: 'Conversão DC → AC (220V)',
+    icon: '⚡',
+    brand: 'Spark Usina',
+    model: 'Usina Connect 2000W 12V/220V Senoidal Pura',
+    voltage: '10.5-16V DC ➔ 220V AC (60Hz)',
+    current: '237A Máx Entrada DC · 9.1A Saída AC',
+    power: '2000W Contínuos (Pico 4000W)',
+    dimensionsMm: { width: 275, height: 78, depth: 320 },
+    weightKg: 3.8,
+    allowedFaces: ['bottom', 'rear_wall', 'front_wall', 'left_wall', 'right_wall'],
+    mountType: 'wall_screwable',
+    description: 'Inversor de onda senoidal pura Spark Usina Connect 2000W 12V para 220V, com eficiência de 92%, saída em borne AC + tomada 20A e dupla ventilação.',
+    features: [
+      'Onda Senoidal Pura 220Vca (±3%) · 60Hz',
+      '2000W contínuos · Pico 4000W (1s)',
+      'Cabo entrada recomendado: 70mm² · Fusível: 250A',
+      'Abas metálicas laterais para fixação em compensado'
     ]
   }
 };
