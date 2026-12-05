@@ -711,6 +711,7 @@ export function calculateInstalledItemsAndOccupants(
     ];
 
     humanFigures.slice(0, 3).forEach((fig, idx) => {
+      if (fig.includeInWeight === false) return;
       const seat = seatLayout[idx] || seatLayout[2];
       const weightKg = estimateHumanFigureWeightKg(fig);
       const isCustom = typeof fig.weightKg === 'number' && fig.weightKg > 0;

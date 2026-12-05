@@ -551,13 +551,14 @@ export class MechanicalAudio {
   /**
    * Toca o som realista de fechamento da porta traseira da Doblò (baque na borracha + dupla trava)
    */
-  playDoorCloseSound(delaySec: number = 0, isHeavy: boolean = true) {
+  playDoorCloseSound(delaySec: number = 0, isHeavy: boolean = true, volumeMultiplier: number = 1.0) {
     if (!this.enabled) return;
     this.initContext();
     if (!this.audioCtx) return;
 
     const ctx = this.audioCtx;
     const t = ctx.currentTime + Math.max(0, delaySec);
+    const vol = Math.max(0.1, Math.min(2.4, volumeMultiplier));
 
     // 1. Baque grave da lataria e vedação de borracha ("thud")
     const thudOsc = ctx.createOscillator();
@@ -567,7 +568,7 @@ export class MechanicalAudio {
     thudOsc.frequency.exponentialRampToValueAtTime(34, t + 0.11);
 
     thudGain.gain.setValueAtTime(0.001, t);
-    thudGain.gain.linearRampToValueAtTime(0.38, t + 0.005);
+    thudGain.gain.linearRampToValueAtTime(Math.min(0.95, 0.38 * vol), t + 0.005);
     thudGain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
 
     thudOsc.connect(thudGain);
@@ -591,7 +592,7 @@ export class MechanicalAudio {
     noiseFilter.Q.setValueAtTime(1.2, t);
 
     const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.26, t);
+    noiseGain.gain.setValueAtTime(Math.min(0.9, 0.26 * vol), t);
     noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
 
     noiseSrc.connect(noiseFilter);
@@ -610,7 +611,7 @@ export class MechanicalAudio {
       latchOsc.frequency.setValueAtTime(idx === 0 ? 950 : 1320, lt);
       latchOsc.frequency.exponentialRampToValueAtTime(idx === 0 ? 240 : 300, lt + 0.03);
 
-      latchGain.gain.setValueAtTime(idx === 0 ? 0.15 : 0.2, lt);
+      latchGain.gain.setValueAtTime(Math.min(0.85, (idx === 0 ? 0.15 : 0.2) * vol), lt);
       latchGain.gain.exponentialRampToValueAtTime(0.001, lt + 0.035);
 
       latchOsc.connect(latchGain);

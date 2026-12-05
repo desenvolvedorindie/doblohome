@@ -22,6 +22,16 @@ export class HumanFigureBuilder {
   group: THREE.Group;
   private figures: HumanFigureItem[] = [...DEFAULT_HUMAN_FIGURES];
   private positionX: number = -1.85;
+  /** Wrapper do boneco sentado no banco giratório do passageiro (acompanha o giro do banco) */
+  private passengerSeatedWrapper: THREE.Group | null = null;
+
+  // Assentos da cabine (coordenadas da cena): pivô do banco, altura do assento e quadril relativo ao pivô
+  private static readonly SEAT_SPOTS = [
+    { pivot: [0.432, 0, 0.047] as [number, number, number], seatTopY: 0.62, hipZ: -0.12 },   // Motorista (+X)
+    { pivot: [-0.414, 0, 0.047] as [number, number, number], seatTopY: 0.62, hipZ: -0.12 },  // Passageiro (-X) — giratório
+    { pivot: [0.0, 0, -0.95] as [number, number, number], seatTopY: 0.55, hipZ: 0.0 },       // 3º ocupante: banco improvisado no corredor
+  ];
+  private static readonly CABIN_FLOOR_Y = 0.33;
 
   constructor() {
     this.group = new THREE.Group();
@@ -86,16 +96,126 @@ export class HumanFigureBuilder {
 
     const count = Math.max(1, Math.min(3, figures.length));
     const list = figures.slice(0, count);
+    this.passengerSeatedWrapper = null;
 
-    // 2. Constrói cada boneco posicionado lado a lado à esquerda da Doblò
+    // 2. Constrói cada boneco: em pé (lado a lado à esquerda da Doblò) ou sentado dentro do carro
+    let standingSlot = 0;
     list.forEach((fig, idx) => {
+      if (fig.pose === 'seated') {
+        const spot = HumanFigureBuilder.SEAT_SPOTS[idx] || HumanFigureBuilder.SEAT_SPOTS[2];
+        const wrapper = new THREE.Group();
+        wrapper.name = `HumanFigureSeatedWrapper_${idx}`;
+        wrapper.position.set(spot.pivot[0], spot.pivot[1], spot.pivot[2]);
+        const seated = this._createSeatedFigureMesh(fig, idx, spot.seatTopY);
+        seated.position.set(0, spot.seatTopY, spot.hipZ - spot.pivot[2]);
+        wrapper.add(seated);
+        this.group.add(wrapper);
+        if (idx === 1) this.passengerSeatedWrapper = wrapper;
+        return;
+      }
       const figGroup = this._createSingleFigureMesh(fig, idx);
       // Espaçamento de 60 cm entre bonecos no eixo X
-      const posX = this.positionX - (idx * 0.60);
+      const posX = this.positionX - (standingSlot * 0.60);
+      standingSlot++;
       const posZ = 0.30;
       figGroup.position.set(posX, 0, posZ);
       this.group.add(figGroup);
     });
+  }
+
+  /**
+   * Faz o boneco sentado no banco do passageiro acompanhar o giro do banco (0° = frente, 180° = trás).
+   */
+  setSeatedPassengerAngleDeg(deg: number) {
+    if (this.passengerSeatedWrapper) {
+      this.passengerSeatedWrapper.rotation.y = -(deg * Math.PI) / 180;
+    }
+  }
+
+  /**
+   * Constrói um boneco sentado. Origem local = ponto do quadril sobre o assento, rosto voltado para +Z.
+   */
+  private _createSeatedFigureMesh(fig: HumanFigureItem, index: number, seatTopY: number): THREE.Group {
+    const g = new THREE.Group();
+    g.name = `HumanFigureSeated_${index}_${fig.type}`;
+
+    const type: HumanFigureGender = fig.type || 'man';
+    const theme = FIGURE_THEME_COLORS[type] || FIGURE_THEME_COLORS.man;
+    const H = Math.max(0.65, Math.min(2.30, fig.heightM || 1.75));
+    const mat = new THREE.MeshStandardMaterial({ color: theme.body, roughness: 0.40, metalness: 0.08 });
+
+    let sc: number, headR: number, torsoR: number, torsoBottomFactor: number, armR: number, legR: number, legSpacingFactor: number;
+    if (type === 'child') {
+      sc = H / 1.15; headR = 0.130 * sc; torsoR = 0.125 * sc; torsoBottomFactor = 0.44; armR = 0.035 * sc; legR = 0.052 * sc; legSpacingFactor = 0.070;
+    } else if (type === 'woman') {
+      sc = H / 1.65; headR = 0.108 * sc; torsoR = 0.138 * sc; torsoBottomFactor = 0.48; armR = 0.038 * sc; legR = 0.062 * sc; legSpacingFactor = 0.080;
+    } else {
+      sc = H / 1.75; headR = 0.115 * sc; torsoR = 0.155 * sc; torsoBottomFactor = 0.47; armR = 0.046 * sc; legR = 0.070 * sc; legSpacingFactor = 0.092;
+    }
+
+    const add = (geo: THREE.BufferGeometry, x: number, y: number, z: number) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      g.add(m);
+      return m;
+    };
+
+    // Parte superior: mesma proporção do boneco em pé, deslocada para o quadril ficar sobre o assento
+    const hipY = legR; // quadril apoiado na superfície do assento
+    const torsoBottomYStd = torsoBottomFactor * H;
+    const shift = hipY - torsoBottomYStd; // y_sentado = y_em_pé + shift
+
+    const headCenterYStd = H - headR;
+    add(new THREE.SphereGeometry(headR, 24, 20), 0, headCenterYStd + shift, 0);
+
+    const torsoTopYStd = headCenterYStd - headR - 0.02 * sc;
+    const torsoHeight = torsoTopYStd - torsoBottomYStd;
+    const torsoCylLen = Math.max(0.04, torsoHeight - 2 * torsoR);
+    add(new THREE.CapsuleGeometry(torsoR, torsoCylLen, 12, 24), 0, (torsoTopYStd + torsoBottomYStd) / 2 + shift, 0);
+
+    const neckBottomYStd = torsoTopYStd - 0.02 * sc;
+    const neckTopYStd = headCenterYStd - headR * 0.75;
+    const neckH = Math.max(0.02, neckTopYStd - neckBottomYStd);
+    const neckR = 0.05 * sc;
+    add(new THREE.CylinderGeometry(neckR, neckR * 1.15, neckH, 16), 0, (neckTopYStd + neckBottomYStd) / 2 + shift, 0);
+
+    // Braços: descem do ombro até repousar sobre as coxas
+    const armTopY = torsoTopYStd - 0.035 * sc + shift;
+    const armBottomY = hipY + legR * 0.9;
+    const armHeight = Math.max(0.1, armTopY - armBottomY);
+    const armCylLen = Math.max(0.04, armHeight - 2 * armR);
+    const armSpacingX = torsoR + armR + 0.02 * sc;
+    const armGeo = new THREE.CapsuleGeometry(armR, armCylLen, 10, 20);
+    add(armGeo, armSpacingX, (armTopY + armBottomY) / 2, 0);
+    add(armGeo, -armSpacingX, (armTopY + armBottomY) / 2, 0);
+
+    // Pernas: coxa do quadril ao joelho (inclinada se necessário) + canela vertical até o piso da cabine
+    const floorRelY = HumanFigureBuilder.CABIN_FLOOR_Y - seatTopY;
+    const shinLen = 0.285 * H;
+    const thighLen = 0.245 * H;
+    const kneeY = Math.max(hipY, floorRelY + shinLen);
+    const dy = kneeY - hipY;
+    const kneeZ = Math.sqrt(Math.max(0.0001, thighLen * thighLen - dy * dy));
+    const legSpacingX = legSpacingFactor * sc;
+
+    const thighCylLen = Math.max(0.02, thighLen - 2 * legR);
+    const thighGeo = new THREE.CapsuleGeometry(legR, thighCylLen, 10, 20);
+    const thighAngle = Math.atan2(dy, kneeZ); // sobe em direção ao joelho
+    [-1, 1].forEach((side) => {
+      const thigh = add(thighGeo, side * legSpacingX, hipY + dy / 2, kneeZ / 2);
+      // Capsule é vertical (eixo Y): gira para alinhar com a direção quadril -> joelho
+      thigh.rotation.x = Math.PI / 2 - thighAngle;
+    });
+
+    const shinTotal = Math.max(0.1, kneeY - floorRelY);
+    const shinCylLen = Math.max(0.04, shinTotal - 2 * legR);
+    const shinGeo = new THREE.CapsuleGeometry(legR * 0.92, shinCylLen, 10, 20);
+    [-1, 1].forEach((side) => {
+      add(shinGeo, side * legSpacingX, floorRelY + shinTotal / 2, kneeZ);
+    });
+
+    return g;
   }
 
   /**

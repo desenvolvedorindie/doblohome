@@ -49,11 +49,20 @@ export class UpperCabinetTransverseBuilder {
         const depthMm = Math.max(50, Math.min(maxDepthMm, box.upperCabinetDepthMm ?? 250));
         const cabinetDepthM = depthMm / 1000;
 
-        const maxWMm = Math.max(Math.round(boxWM * 1000), 1600);
-        const widthMm = Math.max(100, Math.min(maxWMm, box.upperCabinetWidthMm ?? Math.round(boxWM * 1000)));
+        const boxWMm = Math.max(100, Math.round(boxWM * 1000));
+        const hasTrimFields = box.upperCabinetTrimStartMm !== undefined || box.upperCabinetTrimEndMm !== undefined;
+        const trimStartMm = transverseMode === 'on_box' ? Math.max(0, Math.min(boxWMm - 100, box.upperCabinetTrimStartMm ?? 0)) : 0;
+        const trimEndMm = transverseMode === 'on_box' ? Math.max(0, Math.min(boxWMm - 100 - trimStartMm, box.upperCabinetTrimEndMm ?? 0)) : 0;
+        const useTrimMode = transverseMode === 'on_box' && (hasTrimFields || box.upperCabinetWidthMm === undefined);
+        const maxWMm = transverseMode === 'beside_box' ? Math.max(boxWMm, 1600) : boxWMm;
+        const widthMm = useTrimMode
+          ? Math.max(100, boxWMm - trimStartMm - trimEndMm)
+          : Math.max(100, Math.min(maxWMm, box.upperCabinetWidthMm ?? boxWMm));
         const cabinetWidthM = widthMm / 1000;
 
-        let cabinetCenterX = (-boxWM / 2 + cabinetWidthM / 2) + offsetM;
+        let cabinetCenterX = useTrimMode
+          ? ((trimStartMm - trimEndMm) / 2000)
+          : ((-boxWM / 2 + cabinetWidthM / 2) + offsetM);
         if (transverseMode === 'beside_box') {
           cabinetCenterX = (besideSide === 'outer')
             ? (-boxWM / 2 - cabinetWidthM / 2 - besideOffsetM)
@@ -257,9 +266,13 @@ export class UpperCabinetTransverseBuilder {
           const leaf1Z = frontZ - corridorDir * (doorT * 1.5 + 0.002);
 
           // Deslocamento de abertura no trilho:
-          // A Folha 2 corre sobre a Folha 1 ao longo da largura (eixo X), liberando a metade direita do armário
+          // 'left': Folha 1 desliza sobre a Folha 2 liberando o lado esquerdo;
+          // 'right': Folha 2 desliza sobre a Folha 1 liberando o lado direito;
+          // 'closed': ambas fechadas.
+          const slidingSide = box.upperCabinetSlidingSide ?? (isOpen ? 'right' : 'closed');
           const slideDistanceX = leaf2ClosedX - leaf1ClosedX;
-          const leaf2X = isOpen ? (leaf2ClosedX - slideDistanceX) : leaf2ClosedX;
+          const leaf1X = slidingSide === 'left' ? (leaf1ClosedX + slideDistanceX) : leaf1ClosedX;
+          const leaf2X = slidingSide === 'right' ? (leaf2ClosedX - slideDistanceX) : leaf2ClosedX;
 
           // ── FOLHA 1 (Esquerda - Trilho Interno) ──
           const leaf1Group = new THREE.Group();
@@ -269,7 +282,7 @@ export class UpperCabinetTransverseBuilder {
             leafW,
             leafH,
             doorT,
-            leaf1ClosedX,
+            leaf1X,
             centerY,
             leaf1Z,
             cabinetMat,
@@ -286,7 +299,7 @@ export class UpperCabinetTransverseBuilder {
           const pullMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.2 });
           const pull1Mesh = new THREE.Mesh(pullGeo, pullMat);
           pull1Mesh.position.set(
-            leaf1ClosedX - leafW / 2 + 0.05,
+            leaf1X - leafW / 2 + 0.05,
             centerY,
             leaf1Z + corridorDir * (doorT / 2 + 0.0005)
           );

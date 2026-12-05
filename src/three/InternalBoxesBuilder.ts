@@ -192,6 +192,7 @@ export class InternalBoxesBuilder {
       'PortaPottiAppliance_',
       'StoveAppliance_',
       'StoveRearShelfUpright_',
+      'SinkAppliance_',
       'WaterJugAppliance_',
       'GasStrutAssembly',
       'LinearActuatorAssembly',
@@ -392,10 +393,18 @@ export class InternalBoxesBuilder {
         );
       }
 
+      const lidPivot = boxContainer.getObjectByName('SlideTrayLidPivot');
+      const topAssemblyTarget = lidPivot ? new THREE.Group() : boxContainer;
+      if (lidPivot) {
+        topAssemblyTarget.name = 'SlideTrayTopAssembly';
+        topAssemblyTarget.position.set(-lidPivot.position.x, -lidPivot.position.y, -lidPivot.position.z);
+        lidPivot.add(topAssemblyTarget);
+      }
+
       // --- COMPONENTE CAMA ACOPLADO SOBRE O MÓDULO (ex: sobre bandeja corrediça, gavetão, baú ou nicho) ---
       if (box.type !== 'slat_bed' && box.hasBed) {
         this.slatBedBuilder.buildSlatBedModule(
-          boxContainer,
+          topAssemblyTarget,
           boxWM,
           boxLM,
           boxHM,
@@ -419,7 +428,7 @@ export class InternalBoxesBuilder {
 
       // --- ARMÁRIO AÉREO SUPERIOR DE QUINA ATÉ O TETO DA DOBLÒ ---
       if (box.upperCabinet) {
-        this.upperCabinetBuilder.buildUpperCabinet(boxContainer, boxWM, boxLM, boxHM, box, isSelected, isUpperCabinetOpen, grid);
+        this.upperCabinetBuilder.buildUpperCabinet(topAssemblyTarget, boxWM, boxLM, boxHM, box, isSelected, isUpperCabinetOpen, grid);
       }
 
       // --- TRAVAMENTO INSTANTÂNEO DE PISO SEM FERRAMENTAS (FECHO RÁPIDO TOGGLE CLAMP GH-4001) ---
@@ -480,7 +489,7 @@ export class InternalBoxesBuilder {
       // --- CUBA / PIA (REDONDA OU RETANGULAR) EMBARCADA ---
       if (box.hasSink) {
         this.accessoriesBuilder.buildSinkAppliance(
-          boxContainer,
+          topAssemblyTarget,
           boxWM,
           boxLM,
           boxHM,

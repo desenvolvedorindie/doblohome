@@ -51,6 +51,7 @@ export class SceneManager {
   viewMode: ViewMode = 'assembled';
   barsLineupGroup: THREE.Group;
   currentLineupFilter: PartsGroupFilter = 'all';
+  woodLineupGroupMode: 'module' | 'category' = (typeof localStorage !== 'undefined' && localStorage.getItem('doblo_wood_view_mode') === 'category') ? 'category' : 'module';
   showDimensions: boolean = true;
   savedVehicleVisible: boolean = true;
   savedHumanFigureVisible: boolean = true;
@@ -116,6 +117,13 @@ export class SceneManager {
     MaterialLibrary.init();
     this.audio = new MechanicalAudio();
     this.vehicle = new DobloVehicle();
+    let lastSlidingDoorCloseAudioAt = 0;
+    this.vehicle.onSlidingDoorClosed = () => {
+      const now = performance.now();
+      const isSimultaneous = now - lastSlidingDoorCloseAudioAt < 60;
+      lastSlidingDoorCloseAudioAt = now;
+      this.audio.playDoorCloseSound(isSimultaneous ? 0.055 : 0, true, 1.0);
+    };
     this.scene.add(this.vehicle.group);
 
     this.solarSystem = new SolarSystem(this.scene);
@@ -1210,6 +1218,33 @@ export class SceneManager {
     this.vehicle.setVisible(this.viewMode === 'assembled' ? visible : false);
   }
 
+  setLeftSlidingDoorOpen(open: boolean, immediate: boolean = false) {
+    if (!immediate) {
+      this.audio.playSlideSound(0.75);
+    }
+    this.vehicle.setLeftSlidingDoorOpen(open, immediate);
+  }
+
+  setRightSlidingDoorOpen(open: boolean, immediate: boolean = false) {
+    if (!immediate) {
+      this.audio.playSlideSound(0.75);
+    }
+    this.vehicle.setRightSlidingDoorOpen(open, immediate);
+  }
+
+  setSlidingDoorsVisible(visible: boolean) {
+    this.vehicle.setSlidingDoorsVisible(visible);
+  }
+
+  setPassengerSeatAngle(deg: number, immediate: boolean = false) {
+    this.vehicle.setPassengerSeatAngle(deg, immediate);
+  }
+
+  setWindowTint(vltPercent: number) {
+    this.vehicle.setWindowTint(vltPercent);
+    this.airConditionerSystem?.setWindowTint(vltPercent);
+  }
+
   setBarsLineupFilter(filter: PartsGroupFilter) {
     this.currentLineupFilter = filter;
     if (this.viewMode === 'bars_lineup') {
@@ -1257,6 +1292,13 @@ export class SceneManager {
           child.visible = isVisible;
         }
       });
+    }
+  }
+
+  setWoodLineupGroupMode(mode: 'module' | 'category') {
+    this.woodLineupGroupMode = mode;
+    if (this.viewMode === 'bars_lineup') {
+      this.buildBarsLineup(this.currentLineupFilter);
     }
   }
 
@@ -1334,6 +1376,10 @@ export class SceneManager {
     this.controls.update();
     if (this.airConditionerSystem) {
       this.airConditionerSystem.updateAnimation(delta);
+    }
+    if (this.vehicle) {
+      this.vehicle.updateAnimation(delta);
+      this.humanFigure?.setSeatedPassengerAngleDeg(this.vehicle.getPassengerSeatAngleDeg());
     }
 
     if (this.isAutoAnimating) {

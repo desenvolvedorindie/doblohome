@@ -19,6 +19,14 @@ export const RightPanelAccessorySection: React.FC = () => {
     retract,
     airConditioner,
     setAirConditioner,
+    isLeftSlidingDoorOpen,
+    isRightSlidingDoorOpen,
+    isSlidingDoorsVisible,
+    toggleLeftSlidingDoor,
+    toggleRightSlidingDoor,
+    toggleSlidingDoorsVisible,
+    passengerSeatAngleDeg,
+    setPassengerSeatAngleDeg,
   } = useSolar();
 
 
@@ -496,6 +504,227 @@ export const RightPanelAccessorySection: React.FC = () => {
               </button>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* 🚪 CONTROLE DAS PORTAS LATERAIS CORREDIÇAS */}
+      <div
+        style={{
+          background: 'rgba(15, 23, 42, 0.75)',
+          border: `1px solid ${(isLeftSlidingDoorOpen || isRightSlidingDoorOpen) && isSlidingDoorsVisible ? 'rgba(245, 158, 11, 0.45)' : 'rgba(56, 189, 248, 0.3)'}`,
+          borderRadius: '8px',
+          padding: '10px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+          marginTop: '8px',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ color: '#38bdf8', fontSize: '11px', fontWeight: 800 }}>
+            🚪 PORTAS LATERAIS CORREDIÇAS
+          </span>
+          <button
+            type="button"
+            className={`btn-compact ${!isSlidingDoorsVisible ? 'active' : ''}`}
+            onClick={toggleSlidingDoorsVisible}
+            style={{ fontSize: '9.5px', padding: '3px 7px', fontWeight: 700 }}
+            title="Exibir ou ocultar as portas laterais corrediças"
+          >
+            {isSlidingDoorsVisible ? '👁️ Ocultar' : '👁️ Mostrar'}
+          </button>
+        </div>
+
+        <div
+          style={{
+            background: isSlidingDoorsVisible && isLeftSlidingDoorOpen ? 'rgba(245, 158, 11, 0.12)' : 'rgba(15, 23, 42, 0.55)',
+            border: `1px solid ${isSlidingDoorsVisible && isLeftSlidingDoorOpen ? 'rgba(245, 158, 11, 0.45)' : 'rgba(56, 189, 248, 0.28)'}`,
+            borderRadius: '7px',
+            padding: '8px 9px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
+            <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
+              🚪 Porta Lateral Esquerda (Motorista)
+            </span>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 800,
+                color: !isSlidingDoorsVisible ? '#64748b' : isLeftSlidingDoorOpen ? '#fbbf24' : '#94a3b8',
+              }}
+            >
+              {!isSlidingDoorsVisible ? 'Oculta' : isLeftSlidingDoorOpen ? 'Aberta' : 'Fechada'}
+            </span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+            <button
+              type="button"
+              className={`btn-compact ${isSlidingDoorsVisible && !isLeftSlidingDoorOpen ? 'active' : ''}`}
+              onClick={() => { if (isLeftSlidingDoorOpen || !isSlidingDoorsVisible) { if (isLeftSlidingDoorOpen) toggleLeftSlidingDoor(); else toggleSlidingDoorsVisible(); } }}
+              style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+            >
+              🔒 Fechada
+            </button>
+            <button
+              type="button"
+              className={`btn-compact ${isSlidingDoorsVisible && isLeftSlidingDoorOpen ? 'active accent-amber' : ''}`}
+              onClick={() => { if (!isLeftSlidingDoorOpen || !isSlidingDoorsVisible) toggleLeftSlidingDoor(); }}
+              style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+            >
+              🚪 Aberta
+            </button>
+          </div>
+        </div>
+
+        <div
+          style={{
+            background: isSlidingDoorsVisible && isRightSlidingDoorOpen ? 'rgba(245, 158, 11, 0.12)' : 'rgba(15, 23, 42, 0.55)',
+            border: `1px solid ${isSlidingDoorsVisible && isRightSlidingDoorOpen ? 'rgba(245, 158, 11, 0.45)' : 'rgba(148, 163, 184, 0.28)'}`,
+            borderRadius: '7px',
+            padding: '8px 9px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
+            <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
+              🚪 Porta Lateral Direita (Passageiro)
+            </span>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 800,
+                color: !isSlidingDoorsVisible ? '#64748b' : isRightSlidingDoorOpen ? '#fbbf24' : '#94a3b8',
+              }}
+            >
+              {!isSlidingDoorsVisible ? 'Oculta' : isRightSlidingDoorOpen ? 'Aberta' : 'Fechada'}
+            </span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+            <button
+              type="button"
+              className={`btn-compact ${isSlidingDoorsVisible && !isRightSlidingDoorOpen ? 'active' : ''}`}
+              onClick={() => { if (isRightSlidingDoorOpen || !isSlidingDoorsVisible) { if (isRightSlidingDoorOpen) toggleRightSlidingDoor(); else toggleSlidingDoorsVisible(); } }}
+              style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+            >
+              🔒 Fechada
+            </button>
+            <button
+              type="button"
+              className={`btn-compact ${isSlidingDoorsVisible && isRightSlidingDoorOpen ? 'active accent-amber' : ''}`}
+              onClick={() => { if (!isRightSlidingDoorOpen || !isSlidingDoorsVisible) toggleRightSlidingDoor(); }}
+              style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+            >
+              🚪 Aberta
+            </button>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+          <button
+            type="button"
+            className={`btn-compact ${isSlidingDoorsVisible && !isLeftSlidingDoorOpen && !isRightSlidingDoorOpen ? 'active' : ''}`}
+            onClick={() => {
+              if (!isSlidingDoorsVisible) toggleSlidingDoorsVisible();
+              if (isLeftSlidingDoorOpen) toggleLeftSlidingDoor();
+              if (isRightSlidingDoorOpen) toggleRightSlidingDoor();
+            }}
+            style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+          >
+            🔒 Fechar Ambas
+          </button>
+          <button
+            type="button"
+            className={`btn-compact ${isSlidingDoorsVisible && isLeftSlidingDoorOpen && isRightSlidingDoorOpen ? 'active accent-amber' : 'primary'}`}
+            onClick={() => {
+              if (!isLeftSlidingDoorOpen) toggleLeftSlidingDoor();
+              if (!isRightSlidingDoorOpen) toggleRightSlidingDoor();
+              if (!isSlidingDoorsVisible) toggleSlidingDoorsVisible();
+            }}
+            style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+          >
+            🔓 Abrir Ambas
+          </button>
+        </div>
+      </div>
+
+      {/* 💺 BANCO DO PASSAGEIRO GIRATÓRIO */}
+      <div
+        style={{
+          background: 'rgba(15, 23, 42, 0.75)',
+          border: `1px solid ${passengerSeatAngleDeg > 0 ? 'rgba(245, 158, 11, 0.45)' : 'rgba(56, 189, 248, 0.3)'}`,
+          borderRadius: '8px',
+          padding: '10px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+          marginTop: '8px',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ color: '#38bdf8', fontSize: '11px', fontWeight: 800 }}>
+            💺 BANCO DO PASSAGEIRO
+          </span>
+          <span
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontWeight: 800,
+              fontSize: '10.5px',
+              color: passengerSeatAngleDeg > 0 ? '#fbbf24' : '#94a3b8',
+            }}
+          >
+            {Math.round(passengerSeatAngleDeg)}°
+            {passengerSeatAngleDeg === 0
+              ? ' (Para Frente)'
+              : passengerSeatAngleDeg >= 180
+                ? ' (Para Trás)'
+                : passengerSeatAngleDeg === 90
+                  ? ' (De Lado)'
+                  : ''}
+          </span>
+        </div>
+
+        <input
+          type="range"
+          className="custom-slider"
+          min="0"
+          max="180"
+          step="5"
+          value={Math.min(180, passengerSeatAngleDeg)}
+          onChange={(e) => setPassengerSeatAngleDeg(parseInt(e.target.value, 10))}
+          title="Girar o banco do passageiro (0° = para frente, 180° = para trás)"
+        />
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '4px' }}>
+          <button
+            type="button"
+            className={`btn-compact ${passengerSeatAngleDeg === 0 ? 'active' : ''}`}
+            onClick={() => setPassengerSeatAngleDeg(0)}
+            style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+          >
+            ⬆️ Frente
+          </button>
+          <button
+            type="button"
+            className={`btn-compact ${passengerSeatAngleDeg === 90 ? 'active accent-amber' : ''}`}
+            onClick={() => setPassengerSeatAngleDeg(90)}
+            style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+          >
+            ↔️ De Lado
+          </button>
+          <button
+            type="button"
+            className={`btn-compact ${passengerSeatAngleDeg >= 180 ? 'active accent-amber' : ''}`}
+            onClick={() => setPassengerSeatAngleDeg(180)}
+            style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+          >
+            ⬇️ Para Trás
+          </button>
         </div>
       </div>
 

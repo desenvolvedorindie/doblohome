@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { calculateWeightBalance, WeightCategory } from '../../utils/weightCalculator';
+import { estimateHumanFigureWeightKg } from '../../types/solar';
 import { SearchIcon, ScaleIcon } from '../layout/IdeIcons';
 import { CenterOfGravityAxesChart } from './CenterOfGravityAxesChart';
 import { SsfRiskDetailModal } from './SsfRiskDetailModal';
@@ -42,11 +43,14 @@ export const WeightsView: React.FC = () => {
     b2bCharger,
     usinaCharger,
     humanFigures,
+    updateHumanFigure,
     slideRailType,
     rackJointType,
     openModal,
     isWaterWeightFull: isWaterFull,
     setIsWaterWeightFull: setIsWaterFull,
+    isUnderbodyWaterWeightFull: isUnderbodyWaterFull,
+    setIsUnderbodyWaterWeightFull: setIsUnderbodyWaterFull,
     isCargoBoxWeightFull: isCargoBoxFull,
     setIsCargoBoxWeightFull: setIsCargoBoxFull,
     isPortaPottiWeightFull: isPortaPottiFull,
@@ -100,6 +104,7 @@ export const WeightsView: React.FC = () => {
       slideRailType,
       rackJointType,
       isWaterFull,
+      isUnderbodyWaterFull,
       isPortaPottiFull,
       isCargoBoxFull,
     });
@@ -142,6 +147,7 @@ export const WeightsView: React.FC = () => {
     slideRailType,
     rackJointType,
     isWaterFull,
+    isUnderbodyWaterFull,
     isPortaPottiFull,
     isCargoBoxFull,
   ]);
@@ -245,10 +251,30 @@ export const WeightsView: React.FC = () => {
                 color: isWaterFull ? '#38bdf8' : '#cbd5e1',
               }}
               onClick={() => setIsWaterFull(!isWaterFull)}
-              title="Alternar entre peso seco e peso com tanque de água cheio"
+              title="Alternar entre peso seco e peso com tanque de água do teto cheio"
             >
               <span>💧</span>
-              <span>Água: {isWaterFull ? 'Tanque Cheio' : 'Tanque Vazio'}</span>
+              <span>Água Teto: {isWaterFull ? 'Cheio' : 'Vazio'}</span>
+            </button>
+          )}
+
+          {underbodyWaterTank?.enabled && (
+            <button
+              type="button"
+              className="welcome-btn welcome-btn-secondary"
+              style={{
+                height: '34px',
+                padding: '0 12px',
+                fontSize: '12.5px',
+                background: isUnderbodyWaterFull ? 'rgba(56, 189, 248, 0.15)' : '#1e293b',
+                borderColor: isUnderbodyWaterFull ? '#38bdf8' : '#334155',
+                color: isUnderbodyWaterFull ? '#38bdf8' : '#cbd5e1',
+              }}
+              onClick={() => setIsUnderbodyWaterFull(!isUnderbodyWaterFull)}
+              title="Alternar entre peso seco e peso com caixa d'água sob o assoalho cheia"
+            >
+              <span>💧</span>
+              <span>Água Assoalho: {isUnderbodyWaterFull ? 'Cheio' : 'Vazio'}</span>
             </button>
           )}
 
@@ -264,13 +290,43 @@ export const WeightsView: React.FC = () => {
               color: includeOccupants ? '#a5b4fc' : '#cbd5e1',
             }}
             onClick={() => setIncludeOccupants(!includeOccupants)}
-            title="Incluir ou excluir o peso dos ocupantes/bonecos no balanço de carga e CG"
+            title="Incluir ou excluir todos os ocupantes/bonecos no balanço de carga e CG"
           >
             <span>👥</span>
             <span>
-              Ocupantes ({humanFigures.length}): {includeOccupants ? `${summary.occupantsTotalKg} kg` : 'Fora'}
+              Ocupantes ({humanFigures.filter((f) => f.includeInWeight !== false).length}/{humanFigures.length}):{' '}
+              {includeOccupants ? `${summary.occupantsTotalKg} kg` : 'Fora'}
             </span>
           </button>
+
+          {includeOccupants && humanFigures.slice(0, 3).map((fig, idx) => {
+            const isIncluded = fig.includeInWeight !== false;
+            const kg = estimateHumanFigureWeightKg(fig);
+            const icon = fig.type === 'woman' ? '👩' : fig.type === 'child' ? '🧒' : '👨';
+            const seatName = idx === 0 ? 'Motorista' : idx === 1 ? 'Passageiro' : 'Ocupante 3';
+            const label = fig.label || seatName;
+            return (
+              <button
+                key={fig.id}
+                type="button"
+                className="welcome-btn welcome-btn-secondary"
+                style={{
+                  height: '34px',
+                  padding: '0 10px',
+                  fontSize: '12px',
+                  background: isIncluded ? 'rgba(99, 102, 241, 0.14)' : '#1e293b',
+                  borderColor: isIncluded ? '#6366f1' : '#334155',
+                  color: isIncluded ? '#c7d2fe' : '#64748b',
+                  opacity: isIncluded ? 1 : 0.72,
+                }}
+                onClick={() => updateHumanFigure(fig.id, { includeInWeight: !isIncluded })}
+                title={`${isIncluded ? 'Remover' : 'Incluir'} ${label} (${kg} kg) no cálculo de peso`}
+              >
+                <span>{icon}</span>
+                <span>#{idx + 1} {label}: {isIncluded ? `${kg} kg` : 'Fora'}</span>
+              </button>
+            );
+          })}
 
           <button
             type="button"
@@ -411,6 +467,25 @@ export const WeightsView: React.FC = () => {
               <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
                 / {summary.dobloPayloadLimitKg} kg ({summary.payloadUsagePct}%)
               </span>
+            </div>
+          </div>
+        </div>
+
+        <div
+          style={{ display: 'flex', alignItems: 'center', gap: '10px' }}
+          title={`Peso Bruto Total (PBT): Tara Fiat Doblò (${summary.dobloBaseMassKg} kg) + Carga Ativa (${summary.activeTotalKg} kg)`}
+        >
+          <span style={{ fontSize: '20px' }}>🚙</span>
+          <div>
+            <div style={{ fontSize: '11px', color: '#64748b' }}>Peso Total c/ Doblò (PBT)</div>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: summary.isVehicleOverloaded ? '#f87171' : '#f8fafc' }}>
+              {summary.totalVehicleWeightKg} kg{' '}
+              <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
+                / {summary.dobloPbtLimitKg} kg ({summary.pbtUsagePct}%)
+              </span>
+            </div>
+            <div style={{ fontSize: '10px', color: '#64748b' }}>
+              Tara {summary.dobloBaseMassKg} kg + Carga {summary.activeTotalKg} kg
             </div>
           </div>
         </div>
@@ -1149,6 +1224,12 @@ export const WeightsView: React.FC = () => {
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#94a3b8' }}>
                 <span>{summary.payloadUsagePct}% utilizado</span>
                 <span>Sobra: <strong style={{ color: summary.remainingPayloadKg > 0 ? '#38bdf8' : '#f87171' }}>{summary.remainingPayloadKg} kg</strong></span>
+              </div>
+              <div style={{ fontSize: '11px', color: '#cbd5e1', paddingTop: '6px', borderTop: '1px solid #1e293b', display: 'flex', justifyContent: 'space-between' }}>
+                <span>🚙 PBT c/ Doblò ({summary.dobloBaseMassKg} kg tara):</span>
+                <strong style={{ color: summary.isVehicleOverloaded ? '#f87171' : '#38bdf8' }}>
+                  {summary.totalVehicleWeightKg} kg / {summary.dobloPbtLimitKg} kg
+                </strong>
               </div>
             </div>
 

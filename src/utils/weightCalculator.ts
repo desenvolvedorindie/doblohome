@@ -135,7 +135,11 @@ export interface WeightBalanceSummary {
   cabinCargoTotalKg: number;
 
   // Limites da Fiat Doblò
+  dobloBaseMassKg: number;     // 1250 kg (Tara vazia)
   dobloPayloadLimitKg: number; // 620 kg de capacidade de carga útil
+  dobloPbtLimitKg: number;     // 1870 kg (PBT = Tara + Carga Útil)
+  totalVehicleWeightKg: number; // Tara (1250 kg) + Carga Total Ativa
+  pbtUsagePct: number;
   remainingPayloadKg: number;
   payloadUsagePct: number;
 
@@ -201,6 +205,7 @@ export interface WeightCalculatorParams {
   includeOccupants?: boolean;
   cabinCargoItems?: CabinCargoItem[];
   isWaterFull?: boolean;
+  isUnderbodyWaterFull?: boolean;
   isPortaPottiFull?: boolean;
   isCargoBoxFull?: boolean;
 }
@@ -245,6 +250,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     includeOccupants = true,
     cabinCargoItems,
     isWaterFull = true,
+    isUnderbodyWaterFull,
     isPortaPottiFull = false,
     isCargoBoxFull = true,
   } = params;
@@ -417,11 +423,12 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
   }
 
   // Caixa d'Água no Espaço do Step (Sob o Assoalho Traseiro da Doblò Adventure)
+  const effectiveUnderbodyWaterFull = isUnderbodyWaterFull ?? isWaterFull;
   let underbodyWaterLiters = 0;
   if (underbodyWaterTank?.enabled) {
     const ubStats = calculateUnderbodyWaterTankStats(underbodyWaterTank);
     underbodyWaterLiters = ubStats.usableLiters;
-    const activeUbWaterKg = isWaterFull ? ubStats.usableLiters : 0;
+    const activeUbWaterKg = effectiveUnderbodyWaterFull ? ubStats.usableLiters : 0;
 
     items.push({
       id: 'underbody_water_tank_shell',
@@ -441,7 +448,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     items.push({
       id: 'underbody_water_liquid',
       name: 'Água Potável na Caixa do Step',
-      specification: `${ubStats.usableLiters} Litros (${isWaterFull ? 'Tanque Cheio' : 'Tanque Vazio'})`,
+      specification: `${ubStats.usableLiters} Litros (${effectiveUnderbodyWaterFull ? 'Tanque Cheio' : 'Tanque Vazio'})`,
       category: 'water',
       categoryLabel: 'Água & Hidráulica',
       location: 'Interno no Reservatório do Step',
@@ -450,7 +457,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
       totalWeightKg: activeUbWaterKg,
       isOptionalOrVariable: true,
       icon: '💧',
-      notes: isWaterFull ? 'Peso da água cheia sob o assoalho traseiro' : 'Sem água (transporte seco)',
+      notes: effectiveUnderbodyWaterFull ? 'Peso da água cheia sob o assoalho traseiro' : 'Sem água (transporte seco)',
       coords: { x: 0, y: +ubStats.centerYM.toFixed(3), z: +ubStats.centerZM.toFixed(3) }
     });
   }
@@ -761,7 +768,11 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     waterTotalKg,
     occupantsTotalKg,
     cabinCargoTotalKg,
+    dobloBaseMassKg: vehicleBaseMassKg,
     dobloPayloadLimitKg,
+    dobloPbtLimitKg: vehicleBaseMassKg + dobloPayloadLimitKg,
+    totalVehicleWeightKg: Math.round((vehicleBaseMassKg + activeTotalKg) * 10) / 10,
+    pbtUsagePct: Math.round(((vehicleBaseMassKg + activeTotalKg) / (vehicleBaseMassKg + dobloPayloadLimitKg)) * 100),
     remainingPayloadKg,
     payloadUsagePct,
     roofDynamicLimitKg,

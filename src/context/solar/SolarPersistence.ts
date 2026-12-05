@@ -77,6 +77,7 @@ export interface RestoreHandlers {
   setAwningState: (val: any) => void;
   setAirConditionerState?: (val: any) => void;
   setIsWaterWeightFullState?: (val: boolean) => void;
+  setIsUnderbodyWaterWeightFullState?: (val: boolean) => void;
   setIsCargoBoxWeightFullState?: (val: boolean) => void;
   setIsPortaPottiWeightFullState?: (val: boolean) => void;
   setIncludeOccupantsInWeightState?: (val: boolean) => void;
@@ -257,6 +258,9 @@ export class SolarPersistence {
       }
       if (cfg.isWaterWeightFull !== undefined && handlers.setIsWaterWeightFullState) {
         handlers.setIsWaterWeightFullState(cfg.isWaterWeightFull);
+      }
+      if (cfg.isUnderbodyWaterWeightFull !== undefined && handlers.setIsUnderbodyWaterWeightFullState) {
+        handlers.setIsUnderbodyWaterWeightFullState(cfg.isUnderbodyWaterWeightFull);
       }
       if (cfg.isCargoBoxWeightFull !== undefined && handlers.setIsCargoBoxWeightFullState) {
         handlers.setIsCargoBoxWeightFullState(cfg.isCargoBoxWeightFull);

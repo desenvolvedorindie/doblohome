@@ -50,9 +50,16 @@ export class UpperCabinetLongitudinalBuilder {
     const depthMm = Math.max(50, Math.min(maxDepthMm, box.upperCabinetDepthMm ?? 250));
     const cabinetDepthM = depthMm / 1000;
 
-    // Comprimento útil ao longo da van (eixo Z):
-    const maxLMm = Math.max(Math.round(boxLM * 1000), 1800);
-    const lengthMm = Math.max(100, Math.min(maxLMm, box.upperCabinetWidthMm ?? Math.round(boxLM * 1000)));
+    // Comprimento útil ao longo da van (eixo Z) com redução independente na frente e atrás:
+    const boxLMm = Math.max(100, Math.round(boxLM * 1000));
+    const hasTrimFields = box.upperCabinetTrimStartMm !== undefined || box.upperCabinetTrimEndMm !== undefined;
+    const trimStartMm = positionMode === 'on_box' ? Math.max(0, Math.min(boxLMm - 100, box.upperCabinetTrimStartMm ?? 0)) : 0;
+    const trimEndMm = positionMode === 'on_box' ? Math.max(0, Math.min(boxLMm - 100 - trimStartMm, box.upperCabinetTrimEndMm ?? 0)) : 0;
+    const useTrimMode = positionMode === 'on_box' && (hasTrimFields || box.upperCabinetWidthMm === undefined);
+    const maxLMm = positionMode === 'behind_box' ? Math.max(boxLMm, 1800) : boxLMm;
+    const lengthMm = useTrimMode
+      ? Math.max(100, boxLMm - trimStartMm - trimEndMm)
+      : Math.max(100, Math.min(maxLMm, box.upperCabinetWidthMm ?? boxLMm));
     const cabinetLengthM = lengthMm / 1000;
 
     let cabinetCenterX = side === 'left'
@@ -73,10 +80,10 @@ export class UpperCabinetLongitudinalBuilder {
       }
     }
 
-    // Ponto de início longitudinal com recuo:
-    // Se positionMode === 'behind_box', posiciona ATRÁS do móvel (em direção à traseira / porta-malas, eixo -Z):
-    // Se positionMode === 'on_box', fica delimitado sobre a caixa (entre o início e o fim).
-    let cabinetCenterZ = (-boxLM / 2 + cabinetLengthM / 2) + offsetM;
+    // Se houver redução por ambos os lados (ou 0 e 0), alinha exatamente no intervalo [-boxLM/2 + trimEnd, +boxLM/2 - trimStart]
+    let cabinetCenterZ = useTrimMode
+      ? ((trimEndMm - trimStartMm) / 2000)
+      : ((boxLM / 2 - cabinetLengthM / 2) - offsetM);
     if (positionMode === 'behind_box') {
       // A face frontal do aéreo encosta na face traseira da caixa base (-boxLM / 2) menos o recuo para trás
       cabinetCenterZ = (-boxLM / 2 - cabinetLengthM / 2) - behindOffsetM;
@@ -269,9 +276,13 @@ export class UpperCabinetLongitudinalBuilder {
       const leaf1X = frontX - corridorDir * (doorT * 1.5 + 0.002);
 
       // Deslocamento de abertura no trilho:
-      // A Folha 2 corre sobre a Folha 1 ao longo do comprimento (eixo Z), liberando a metade frontal do armário
+      // 'left': Folha 1 desliza sobre a Folha 2 liberando o lado traseiro;
+      // 'right': Folha 2 desliza sobre a Folha 1 liberando o lado dianteiro;
+      // 'closed': ambas fechadas.
+      const slidingSide = box.upperCabinetSlidingSide ?? (isOpen ? 'right' : 'closed');
       const slideDistanceZ = leaf2ClosedZ - leaf1ClosedZ;
-      const leaf2Z = isOpen ? (leaf2ClosedZ - slideDistanceZ) : leaf2ClosedZ;
+      const leaf1Z = slidingSide === 'left' ? (leaf1ClosedZ + slideDistanceZ) : leaf1ClosedZ;
+      const leaf2Z = slidingSide === 'right' ? (leaf2ClosedZ - slideDistanceZ) : leaf2ClosedZ;
 
       // ── FOLHA 1 (Traseira - Trilho Interno) ──
       const leaf1Group = new THREE.Group();
@@ -283,7 +294,7 @@ export class UpperCabinetLongitudinalBuilder {
         leafL,
         leaf1X,
         centerY,
-        leaf1ClosedZ,
+        leaf1Z,
         cabinetMat,
         edgeMat,
         box.id,
@@ -300,7 +311,7 @@ export class UpperCabinetLongitudinalBuilder {
       pull1Mesh.position.set(
         leaf1X + corridorDir * (doorT / 2 + 0.0005),
         centerY,
-        leaf1ClosedZ - leafL / 2 + 0.05
+        leaf1Z - leafL / 2 + 0.05
       );
       pull1Mesh.userData = {
         isHardware: true,

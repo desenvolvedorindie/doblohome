@@ -7,6 +7,7 @@ import {
   getWoodMaterialName,
   createBoxMaterial,
   addPanel,
+  addPerforatedPanel,
   applyPanelEdgeTrim,
   buildHollowBox
 } from './BoxGeometryHelpers';
@@ -137,23 +138,29 @@ export class SlatBedBuilder {
     const isSlattedHinged = box.hingedBedSurface === 'slatted';
 
     // 1. Tampo Fixo Base (Tampo Inteiriço vs Estrado Ripado)
+    // Se a cama está acoplada sobre um módulo que já possui tampo superior (skipBaseBox && panels.top !== false), evita duplicar a madeira
+    const baseModuleAlreadyHasTop = skipBaseBox && (box.panels?.top ?? (box.type !== 'open'));
     if (!isSlattedHinged) {
-      const topTr = applyPanelEdgeTrim('top', w, slatT, l, 0, ySlat, 0, box.panelTrims);
-      addPanel(
-        container,
-        topTr.w,
-        topTr.h,
-        topTr.l,
-        topTr.posX,
-        topTr.posY,
-        topTr.posZ,
-        slatMat,
-        edgeMat,
-        box.id,
-        container,
-        `${box.name} • Cama Dobradiça - Tampo Fixo Base (${Math.round(topTr.w * 1000)}×${Math.round(topTr.l * 1000)}×${slatTMm}mm)`,
-        { thicknessMm: slatTMm, woodMaterial: slatWoodMat, moduleName: box.name, partType: 'top', material: `${slatWoodMat} ${slatTMm}mm Impermeabilizado` }
-      );
+      if (!baseModuleAlreadyHasTop) {
+        const topTr = applyPanelEdgeTrim('top', w, slatT, l, 0, ySlat, 0, box.panelTrims);
+        const addBaseTop = box.topPerforated ? addPerforatedPanel : addPanel;
+        addBaseTop(
+          container,
+          topTr.w,
+          topTr.h,
+          topTr.l,
+          topTr.posX,
+          topTr.posY,
+          topTr.posZ,
+          slatMat,
+          edgeMat,
+          box.id,
+          container,
+          `${box.name} • Cama Dobradiça - Tampo Fixo Base (${Math.round(topTr.w * 1000)}×${Math.round(topTr.l * 1000)}×${slatTMm}mm)`,
+          ...(box.topPerforated ? [box] : []),
+          { thicknessMm: slatTMm, woodMaterial: slatWoodMat, moduleName: box.name, partType: 'top', material: `${slatWoodMat} ${slatTMm}mm Impermeabilizado` }
+        );
+      }
     } else {
       const targetSlatW = 0.07;
       let numSlats = Math.max(6, Math.floor((isLateral ? l : w) / targetSlatW));
@@ -208,8 +215,9 @@ export class SlatBedBuilder {
       roughness: 0.25
     });
 
-    // Espaçamento funcional entre as madeiras para compensar e acomodar o corpo da dobradiça (3mm)
-    const hingeGap = 0.003;
+    // Espaçamento funcional entre as madeiras para compensar e acomodar o corpo da dobradiça (6mm)
+    const hingeGap = 0.006;
+    const hingeVerticalGap = 0.003;
 
     if (isLateral) {
       // Folha dobrável limitada logicamente ao tamanho w do módulo
@@ -225,12 +233,13 @@ export class SlatBedBuilder {
       // Quando aberto, desdobra 180° (PI radianos) para o lado correto (+X para left, -X para right)
       hingePivot.rotation.z = isExtended ? (direction === 'left' ? -Math.PI : Math.PI) : 0;
 
-      // Folha articulada dobrável: quando fechada, descansa em cima do tampo fixo com folga compensada
+      // Folha articulada dobrável: quando fechada, descansa sobre o tampo fixo com folga vertical de 3mm para a dobradiça
       const localLeafCenterX = direction === 'left' ? (-hingeGap / 2 - leafW / 2) : (hingeGap / 2 + leafW / 2);
-      const localLeafCenterY = slatT / 2;
+      const localLeafCenterY = slatT / 2 + (isExtended ? 0 : hingeVerticalGap);
 
       if (!isSlattedHinged) {
-        addPanel(
+        const addLeafTop = box.topPerforated ? addPerforatedPanel : addPanel;
+        addLeafTop(
           hingePivot,
           leafW,
           slatT,
@@ -243,6 +252,7 @@ export class SlatBedBuilder {
           box.id,
           container,
           `${box.name} • Cama Dobradiça - Folha Articulada (${Math.round(leafW * 1000)}×${Math.round(l * 1000)}×${slatTMm}mm)`,
+          ...(box.topPerforated ? [box] : []),
           { thicknessMm: slatTMm, woodMaterial: slatWoodMat, moduleName: box.name, partType: 'door', material: `${slatWoodMat} ${slatTMm}mm Impermeabilizado` }
         );
       } else {
@@ -319,6 +329,7 @@ export class SlatBedBuilder {
         // Garante que SEMPRE existam na lista de marcenaria e plano de corte
         const foldedLegGroup = new THREE.Group();
         foldedLegGroup.name = 'HingedBedFoldedLegs';
+        foldedLegGroup.visible = false;
         const foldedLegY = slatT + legSize / 2;
 
         addPanel(
@@ -384,10 +395,11 @@ export class SlatBedBuilder {
       hingePivot.rotation.x = isExtended ? (direction === 'rear' ? -Math.PI : Math.PI) : 0;
 
       const localLeafCenterZ = direction === 'rear' ? (hingeGap / 2 + leafL / 2) : (-hingeGap / 2 - leafL / 2);
-      const localLeafCenterY = slatT / 2;
+      const localLeafCenterY = slatT / 2 + (isExtended ? 0 : hingeVerticalGap);
 
       if (!isSlattedHinged) {
-        addPanel(
+        const addLeafTop = box.topPerforated ? addPerforatedPanel : addPanel;
+        addLeafTop(
           hingePivot,
           w,
           slatT,
@@ -400,6 +412,7 @@ export class SlatBedBuilder {
           box.id,
           container,
           `${box.name} • Cama Dobradiça - Folha Articulada (${Math.round(w * 1000)}×${Math.round(leafL * 1000)}×${slatTMm}mm)`,
+          ...(box.topPerforated ? [box] : []),
           { thicknessMm: slatTMm, woodMaterial: slatWoodMat, moduleName: box.name, partType: 'door', material: `${slatWoodMat} ${slatTMm}mm Impermeabilizado` }
         );
       } else {
@@ -473,6 +486,7 @@ export class SlatBedBuilder {
       } else {
         const foldedLegGroup = new THREE.Group();
         foldedLegGroup.name = 'HingedBedFoldedLegs';
+        foldedLegGroup.visible = false;
         const foldedLegY = slatT + legSize / 2;
 
         addPanel(
@@ -577,13 +591,15 @@ export class SlatBedBuilder {
 
     // 1. Caixa base inferior de apoio / baú de arrumação sob a cama
     const isHinged = box.bedMode === 'hinged';
+    const isSlattedHinged = box.hingedBedSurface === 'slatted';
+    const baseModuleAlreadyHasTop = skipBaseBox && isHinged && !isSlattedHinged && (box.panels?.top ?? (box.type !== 'open'));
     let bedTarget: THREE.Group = container;
     if (skipBaseBox) {
       // Cama adicionada como componente sobre outro módulo (ex: bandeja corrediça, gavetão, baú, nicho):
-      // Monta o conjunto da cama assentado diretamente sobre o tampo superior do módulo (y = h / 2).
+      // Se o módulo base já possui tampo superior usado como base da cama dobradiça, assenta em y = 0 (sem folga de 15mm).
       bedTarget = new THREE.Group();
       bedTarget.name = 'BedComponentGroup';
-      bedTarget.position.set(0, slatT, 0);
+      bedTarget.position.set(0, baseModuleAlreadyHasTop ? 0 : slatT, 0);
       container.add(bedTarget);
     } else {
       const baseH = Math.max(0.05, h - slatT);
@@ -668,16 +684,35 @@ export class SlatBedBuilder {
       const mobileSlatW = w;
       const fixedSlatX = 0;
 
-      // (A) Estrado Fixo (Ripas nos índices pares: 0, 2, 4...)
+      // Pivô basculante das ripas com dobradiças POR BAIXO da madeira na lateral da parede (±w/2)
+      const hingeGapY = 0.003; // Folga de 3mm para acomodar a aba da dobradiça sem penetrar a madeira
+      const hingeX = direction === 'left' ? -w / 2 : w / 2;
+      const hingeY = ySlat - slatT / 2;
+      const slatLiftPivot = new THREE.Group();
+      slatLiftPivot.name = 'SlatBedLiftPivot';
+      slatLiftPivot.position.set(hingeX, hingeY, 0);
+      if (box.isSlatLiftOpen) {
+        const liftRad = (65 * Math.PI) / 180;
+        slatLiftPivot.rotation.z = direction === 'left' ? liftRad : -liftRad;
+      }
+      bedTarget.add(slatLiftPivot);
+
+      const hingeMetalMat = new THREE.MeshStandardMaterial({
+        color: 0xcbd5e1,
+        metalness: 0.85,
+        roughness: 0.25
+      });
+
+      // (A) Estrado Fixo (Ripas nos índices pares: 0, 2, 4...) + 1 Dobradiça por baixo de cada ripa
       for (let i = 0; i < numSlats; i += 2) {
         const zPos = -l / 2 + (i + 0.5) * pitch;
         addPanel(
-          bedTarget,
+          slatLiftPivot,
           fixedSlatW,
           slatT,
           slatDimZ,
-          fixedSlatX,
-          ySlat,
+          fixedSlatX - hingeX,
+          slatT / 2 + hingeGapY,
           zPos,
           slatMat,
           edgeMat,
@@ -686,10 +721,39 @@ export class SlatBedBuilder {
           `${box.name} • Ripa Fixa #${i / 2 + 1} (${Math.round(fixedSlatW * 1000)}×${Math.round(slatDimZ * 1000)}×${slatTMm}mm)`,
           { thicknessMm: slatTMm, woodMaterial: slatWoodMat, moduleName: box.name, partType: 'slat', material: `${slatWoodMat} ${slatTMm}mm` }
         );
+
+        // Dobradiça metálica fixada por baixo da ripa na extremidade da parede (ocupando a folga hingeGapY)
+        const hingeGroup = new THREE.Group();
+        const barrelGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.036, 12);
+        barrelGeo.rotateX(Math.PI / 2);
+        const barrel = new THREE.Mesh(barrelGeo, hingeMetalMat);
+        barrel.position.set(hingeX, hingeY + hingeGapY / 2, zPos);
+        hingeGroup.add(barrel);
+
+        const baseLeafGeo = new THREE.BoxGeometry(0.003, 0.022, 0.032);
+        const baseLeaf = new THREE.Mesh(baseLeafGeo, hingeMetalMat);
+        baseLeaf.position.set(hingeX - (direction === 'left' ? 0.0015 : -0.0015), hingeY - 0.011, zPos);
+        hingeGroup.add(baseLeaf);
+
+        const movingLeafGeo = new THREE.BoxGeometry(0.026, hingeGapY, 0.032);
+        const movingLeaf = new THREE.Mesh(movingLeafGeo, hingeMetalMat);
+        movingLeaf.position.set(direction === 'left' ? 0.013 : -0.013, hingeGapY / 2, zPos);
+        slatLiftPivot.add(movingLeaf);
+
+        hingeGroup.userData = {
+          isInternalBox: true,
+          isHardware: true,
+          boxId: box.id,
+          boxRoot: container,
+          moduleName: box.name,
+          partLabel: `${box.name} • Dobradiça da Ripa #${i / 2 + 1}`,
+          category: '🔩 Ferragens de Sustentação & Articulação'
+        };
+        bedTarget.add(hingeGroup);
       }
 
-      // Sarrafo interno de apoio na borda da caixa base onde as pontas das ripas móveis apoiam quando abertas
-      const cleatX = direction === 'left' ? (w / 2 - t / 2) : (-w / 2 + t / 2);
+      // Sarrafo interno de apoio recuado atrás do Painel Frontal Móvel (sem colisão quando fechado)
+      const cleatX = direction === 'left' ? (w / 2 - t - t / 2) : (-w / 2 + t + t / 2);
       addPanel(
         bedTarget,
         t,
@@ -707,12 +771,13 @@ export class SlatBedBuilder {
       );
 
       // (B) Estrado Móvel Retrátil em L Invertido (Ripas nos índices ímpares: 1, 3, 5... + Painel Vertical Frontal)
+      // Permanece na base (bedTarget): ao abrir as dobradiças, apenas as ripas fixas basculam
       const mobileGroup = new THREE.Group();
       mobileGroup.name = 'SlatBedSlidingFrame';
       mobileGroup.position.set(slideOffsetX, 0, 0);
 
-      // Desloca o conjunto de ripas móveis e a tampa frontal para avançar para fora da viga (cleat)
-      const mobileSlatX = direction === 'left' ? t : -t;
+      // Alinha as ripas móveis perfeitamente com as ripas fixas [-w/2, +w/2] quando recolhidas
+      const mobileSlatX = 0;
 
       // Ripas móveis deslizantes (braço horizontal superior do L invertido)
       for (let i = 1; i < numSlats; i += 2) {
@@ -734,16 +799,16 @@ export class SlatBedBuilder {
         );
       }
 
-      // Perna vertical do L de cabeça para baixo: fecha toda a frente do módulo quando recolhido
-      // Avançada em 't' para fora da viga de apoio das ripas, ficando encostada perfeitamente na face externa
-      const outerX = direction === 'left' ? (w / 2 + t / 2) : (-w / 2 - t / 2);
+      // Perna vertical do L de cabeça para baixo: encaixa entre as paredes frontal e traseira (l - 2*t) e fica rente à face ±w/2
+      const outerX = direction === 'left' ? (w / 2 - t / 2) : (-w / 2 + t / 2);
       const legH = skipBaseBox ? h : Math.max(0.05, h - slatT);
       const legY = skipBaseBox ? -slatT : -slatT / 2;
+      const frontPanelL = Math.max(0.05, l - 2 * t);
       addPanel(
         mobileGroup,
         t,
         legH,
-        l,
+        frontPanelL,
         outerX,
         legY,
         0,
@@ -751,44 +816,48 @@ export class SlatBedBuilder {
         mobileEdgeMat,
         box.id,
         container,
-        `${box.name} • Painel Frontal Móvel (L Invertido) (${Math.round(l * 1000)}×${Math.round(legH * 1000)}×${Math.round(t * 1000)}mm)`,
+        `${box.name} • Painel Frontal Móvel (L Invertido) (${Math.round(frontPanelL * 1000)}×${Math.round(legH * 1000)}×${Math.round(t * 1000)}mm)`,
         { thicknessMm: Math.round(t * 1000), woodMaterial: woodMat, moduleName: box.name, partType: direction === 'left' ? 'left' : 'right', material: `${woodMat} ${Math.round(t * 1000)}mm` }
       );
 
-      // Pés de apoio articulados que alcançam o assoalho da van
-      const legZ1 = -l / 2 + 0.035 / 2; // encostado na quina
-      const legZ2 = l / 2 - 0.035 / 2;
-      const legCornerX = direction === 'left' ? (w / 2 + t - 0.035 / 2) : (-w / 2 - t + 0.035 / 2);
-      addPanel(
-        mobileGroup,
-        0.035,
-        legH,
-        0.035,
-        legCornerX,
-        legY,
-        legZ1,
-        legMat,
-        edgeMat,
-        box.id,
-        container,
-        `${box.name} • Pé de Apoio Traseiro (${slatTMm}mm)`,
-        { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
-      );
-      addPanel(
-        mobileGroup,
-        0.035,
-        legH,
-        0.035,
-        legCornerX,
-        legY,
-        legZ2,
-        legMat,
-        edgeMat,
-        box.id,
-        container,
-        `${box.name} • Pé de Apoio Dianteiro (${slatTMm}mm)`,
-        { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
-      );
+      // Pés de apoio articulados (aparecem apenas quando a cama está aberta/estendida)
+      if (isExtended) {
+        const legZ1 = -frontPanelL / 2 + 0.035 / 2; // encostado na quina interna
+        const legZ2 = frontPanelL / 2 - 0.035 / 2;
+        const legCornerX = direction === 'left' ? (w / 2 - t - 0.035 / 2) : (-w / 2 + t + 0.035 / 2);
+        const supportLegH = Math.max(0.05, legH - 0.035);
+        const supportLegY = legY - 0.035 / 2;
+        addPanel(
+          mobileGroup,
+          0.035,
+          supportLegH,
+          0.035,
+          legCornerX,
+          supportLegY,
+          legZ1,
+          legMat,
+          edgeMat,
+          box.id,
+          container,
+          `${box.name} • Pé de Apoio Traseiro (${slatTMm}mm)`,
+          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
+        );
+        addPanel(
+          mobileGroup,
+          0.035,
+          supportLegH,
+          0.035,
+          legCornerX,
+          supportLegY,
+          legZ2,
+          legMat,
+          edgeMat,
+          box.id,
+          container,
+          `${box.name} • Pé de Apoio Dianteiro (${slatTMm}mm)`,
+          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
+        );
+      }
 
       // Puxador metálico na longarina externa (opcional, respeita box.bedHandle ou box.drawerHandle)
       const hasBedHandle = box.bedHandle !== undefined ? box.bedHandle : (box.drawerHandle ?? true);
@@ -956,40 +1025,42 @@ export class SlatBedBuilder {
         { thicknessMm: Math.round(t * 1000), woodMaterial: woodMat, moduleName: box.name, partType: direction === 'front' ? 'front' : 'rear', material: `${woodMat} ${Math.round(t * 1000)}mm` }
       );
 
-      // Pés de apoio articulados
-      const legX1 = -w / 2 + 0.035 / 2; // encostado na quina
-      const legX2 = w / 2 - 0.035 / 2;
-      const legCornerZ = direction === 'front' ? (l / 2 + t - 0.035 / 2) : (-l / 2 - t + 0.035 / 2);
-      addPanel(
-        mobileGroup,
-        0.035,
-        legH,
-        0.035,
-        legX1,
-        legY,
-        legCornerZ,
-        legMat,
-        edgeMat,
-        box.id,
-        container,
-        `${box.name} • Pé de Apoio Esq. (${slatTMm}mm)`,
-        { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
-      );
-      addPanel(
-        mobileGroup,
-        0.035,
-        legH,
-        0.035,
-        legX2,
-        legY,
-        legCornerZ,
-        legMat,
-        edgeMat,
-        box.id,
-        container,
-        `${box.name} • Pé de Apoio Dir. (${slatTMm}mm)`,
-        { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
-      );
+      // Pés de apoio articulados (aparecem apenas quando a cama está aberta/estendida)
+      if (isExtended) {
+        const legX1 = -w / 2 + 0.035 / 2; // encostado na quina
+        const legX2 = w / 2 - 0.035 / 2;
+        const legCornerZ = direction === 'front' ? (l / 2 + t - 0.035 / 2) : (-l / 2 - t + 0.035 / 2);
+        addPanel(
+          mobileGroup,
+          0.035,
+          legH,
+          0.035,
+          legX1,
+          legY,
+          legCornerZ,
+          legMat,
+          edgeMat,
+          box.id,
+          container,
+          `${box.name} • Pé de Apoio Esq. (${slatTMm}mm)`,
+          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
+        );
+        addPanel(
+          mobileGroup,
+          0.035,
+          legH,
+          0.035,
+          legX2,
+          legY,
+          legCornerZ,
+          legMat,
+          edgeMat,
+          box.id,
+          container,
+          `${box.name} • Pé de Apoio Dir. (${slatTMm}mm)`,
+          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
+        );
+      }
 
       // Puxador metálico (opcional, respeita box.bedHandle ou box.drawerHandle)
       const hasBedHandle = box.bedHandle !== undefined ? box.bedHandle : (box.drawerHandle ?? true);

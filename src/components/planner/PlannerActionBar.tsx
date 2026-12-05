@@ -166,6 +166,9 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
                       }
                       if (b.type === 'drawer' || b.type === 'slide_tray' || b.type === 'chest') {
                         updated.isOpen = nextOpen;
+                        if (b.slideTrayTopHinged) {
+                          updated.isSlideTrayLidOpen = nextOpen;
+                        }
                       }
                       if (b.type === 'vertical_lift') {
                         // Se houver cama e estiver abrindo tudo, elevatório fica recolhido pela regra da cama
@@ -173,6 +176,9 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
                       }
                       if (b.upperCabinet) {
                         updated.isUpperCabinetOpen = nextOpen;
+                        updated.upperCabinetSlidingSide = nextOpen
+                          ? (b.upperCabinetSlidingSide && b.upperCabinetSlidingSide !== 'closed' ? b.upperCabinetSlidingSide : 'right')
+                          : 'closed';
                       }
                       return updated;
                     })
@@ -250,6 +256,56 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
                 title="Estende ou recolhe todas as camas retráteis (recolhe os elevatórios automaticamente ao abrir)"
               >
                 {isBedOpen ? '🛋️ Modo Sofá / Fechar Cama' : '🛌 Abrir Toda a Cama (100%)'}
+              </button>
+            );
+          })()}
+
+          {(() => {
+            const liftableBeds = internalBoxes.filter(
+              (b) => (b.type === 'slat_bed' || b.hasBed) && b.bedMode !== 'hinged' && ((b.slatBedDirection || 'left') === 'left' || b.slatBedDirection === 'right')
+            );
+            const hingedTrays = internalBoxes.filter(
+              (b) => (b.type === 'slide_tray' || b.drawerMode === 'slide_tray') && Boolean(b.slideTrayTopHinged)
+            );
+            if (liftableBeds.length === 0 && hingedTrays.length === 0) return null;
+            const isLifted =
+              liftableBeds.some((b) => Boolean(b.isSlatLiftOpen)) ||
+              hingedTrays.some((b) => Boolean(b.isSlideTrayLidOpen));
+            return (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !isLifted;
+                  setInternalBoxes((prev) =>
+                    prev.map((b) => {
+                      const isLiftBed = (b.type === 'slat_bed' || b.hasBed) && b.bedMode !== 'hinged';
+                      const isHingedTray = (b.type === 'slide_tray' || b.drawerMode === 'slide_tray') && Boolean(b.slideTrayTopHinged);
+                      if (!isLiftBed && !isHingedTray) return b;
+                      return {
+                        ...b,
+                        ...(isLiftBed ? { isSlatLiftOpen: next } : {}),
+                        ...(isHingedTray ? { isSlideTrayLidOpen: next } : {})
+                      };
+                    })
+                  );
+                }}
+                className="btn-compact"
+                style={{
+                  width: '100%',
+                  fontSize: '11px',
+                  padding: '6px 10px',
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                  color: isLifted ? '#fbbf24' : '#cbd5e1',
+                  background: isLifted ? 'rgba(245, 158, 11, 0.18)' : 'rgba(30, 41, 59, 0.85)',
+                  borderColor: isLifted ? 'rgba(245, 158, 11, 0.55)' : 'rgba(148, 163, 184, 0.3)',
+                }}
+                title="Levanta ou abaixa as ripas fixas e os tampos com dobradiça das bandejas rasas"
+              >
+                {isLifted ? '⬇️ Fechar Dobradiças (Ripas / Tampos)' : '⬆️ Abrir Dobradiças (Ripas / Tampos)'}
               </button>
             );
           })()}

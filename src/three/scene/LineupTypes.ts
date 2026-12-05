@@ -8,6 +8,7 @@ export interface LineupItem {
   thickness: number;
   thicknessMm: number;
   woodMaterial?: string;
+  moduleName?: string;
   area: number;
   name: string;
   profileSpec: string;
@@ -33,6 +34,7 @@ export interface LineupRowGroup {
   title: string;
   subtitle: string;
   woodMaterial?: string;
+  moduleName?: string;
   thicknessMm?: number;
   profileSpec?: string;
   colorHex: number;

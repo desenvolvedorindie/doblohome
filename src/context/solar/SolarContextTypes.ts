@@ -123,6 +123,8 @@ export interface SolarContextType {
   // Preferências operacionais de Pesos & Cargas (persistidas)
   isWaterWeightFull: boolean;
   setIsWaterWeightFull: (full: boolean) => void;
+  isUnderbodyWaterWeightFull: boolean;
+  setIsUnderbodyWaterWeightFull: (full: boolean) => void;
   isCargoBoxWeightFull: boolean;
   setIsCargoBoxWeightFull: (full: boolean) => void;
   isPortaPottiWeightFull: boolean;
@@ -150,6 +152,13 @@ export interface SolarContextType {
   isCorkVisible: boolean;
   vehicleOpacity: number;
   setVehicleOpacity: (opacity: number) => void;
+  isLeftSlidingDoorOpen: boolean;
+  isRightSlidingDoorOpen: boolean;
+  isSlidingDoorsVisible: boolean;
+  windowTintVlt: number;
+  setWindowTintVlt: (vlt: number) => void;
+  passengerSeatAngleDeg: number;
+  setPassengerSeatAngleDeg: (deg: number) => void;
   isDimensionsVisible: boolean;
   isChainVisible: boolean;
   isTransparent: boolean;
@@ -330,6 +339,9 @@ export interface SolarContextType {
   clearFloating: () => void;
 
   toggleVehicle: () => void;
+  toggleLeftSlidingDoor: () => void;
+  toggleRightSlidingDoor: () => void;
+  toggleSlidingDoorsVisible: () => void;
   togglePanels: () => void;
   setPanelsVisible: (visible: boolean) => void;
   toggleCargoBoxVisibility: () => void;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { InternalBoxItem } from '../../../types';
-import { getBoxThickness, getBoxVerticalWallPresence } from '../BoxGeometryHelpers';
+import { getBoxThickness, getBoxVerticalWallPresence, applyPanelEdgeTrim } from '../BoxGeometryHelpers';
 
 /**
  * Construtor 3D para as Cantoneiras L Inox 90° de Fixação Modular.
@@ -275,37 +275,75 @@ export class BoxCornerBracketBuilder {
     const innerZFront = l / 2 - tConfig.front;
     const innerZRear = -l / 2 + tConfig.rear;
 
-    // Paredes verticais existentes no móvel (quinas requerem ambas as paredes adjacentes)
+    // Paredes verticais existentes no móvel e limites reais após cortes (panelTrims)
     const { hasLeft, hasRight, hasFront, hasRear } = getBoxVerticalWallPresence(box);
+    const trims = box.panelTrims;
+    const getTrimmedWall = (face: 'left' | 'right' | 'front' | 'rear', pw: number, pl: number) => {
+      const tr = applyPanelEdgeTrim(face, pw, innerH, pl, 0, (bottomY + topY) / 2, 0, trims);
+      return {
+        minY: tr.posY - tr.h / 2,
+        maxY: tr.posY + tr.h / 2,
+        minX: tr.posX - tr.w / 2,
+        maxX: tr.posX + tr.w / 2,
+        minZ: tr.posZ - tr.l / 2,
+        maxZ: tr.posZ + tr.l / 2,
+      };
+    };
+    const leftTr = getTrimmedWall('left', tConfig.left, l);
+    const rightTr = getTrimmedWall('right', tConfig.right, l);
+    const frontTr = getTrimmedWall('front', w, tConfig.front);
+    const rearTr = getTrimmedWall('rear', w, tConfig.rear);
+
+    const tol = 0.015;
+    const overlapY = (a: { minY: number; maxY: number }, b: { minY: number; maxY: number }) => ({
+      minY: Math.max(a.minY, b.minY),
+      maxY: Math.min(a.maxY, b.maxY),
+    });
 
     // =========================================================================
     // 1. CANTONEIRAS VERTICAIS DE QUINA (Abas Verticais Parede-Parede)
     // =========================================================================
     const cornerConfigs = [
       // 1. Quina Traseira-Direita
-      { x: innerXRight, z: innerZRear, rotY: 0, name: 'Quina Traseira-Direita', valid: hasRear && hasRight },
+      {
+        x: innerXRight, z: innerZRear, rotY: 0, name: 'Quina Traseira-Direita',
+        ov: overlapY(rearTr, rightTr),
+        valid: hasRear && hasRight && rightTr.minZ <= innerZRear + tConfig.rear + tol && rearTr.minX <= innerXRight + tol
+      },
       // 2. Quina Traseira-Esquerda
-      { x: innerXLeft, z: innerZRear, rotY: -Math.PI / 2, name: 'Quina Traseira-Esquerda', valid: hasRear && hasLeft },
+      {
+        x: innerXLeft, z: innerZRear, rotY: -Math.PI / 2, name: 'Quina Traseira-Esquerda',
+        ov: overlapY(rearTr, leftTr),
+        valid: hasRear && hasLeft && leftTr.minZ <= innerZRear + tConfig.rear + tol && rearTr.maxX >= innerXLeft - tol
+      },
       // 3. Quina Frontal-Esquerda
-      { x: innerXLeft, z: innerZFront, rotY: Math.PI, name: 'Quina Frontal-Esquerda', valid: hasFront && hasLeft },
+      {
+        x: innerXLeft, z: innerZFront, rotY: Math.PI, name: 'Quina Frontal-Esquerda',
+        ov: overlapY(frontTr, leftTr),
+        valid: hasFront && hasLeft && leftTr.maxZ >= innerZFront - tConfig.front - tol && rearTr.maxX !== undefined && frontTr.maxX >= innerXLeft - tol
+      },
       // 4. Quina Frontal-Direita
-      { x: innerXRight, z: innerZFront, rotY: Math.PI / 2, name: 'Quina Frontal-Direita', valid: hasFront && hasRight }
-    ].filter((c) => c.valid);
+      {
+        x: innerXRight, z: innerZFront, rotY: Math.PI / 2, name: 'Quina Frontal-Direita',
+        ov: overlapY(frontTr, rightTr),
+        valid: hasFront && hasRight && rightTr.maxZ >= innerZFront - tConfig.front - tol && frontTr.minX <= innerXRight + tol
+      }
+    ].filter((c) => c.valid && (c.ov.maxY - c.ov.minY) >= 0.05);
 
     if (cornerConfigs.length > 0) {
-      // Posicionamento em pares por quina: 1 cantoneira em baixo (inferior) e 1 em cima (superior)
-      const cornerMarginY = Math.max(0.040, Math.min(0.080, innerH * 0.20));
-      const yBottom = bottomY + cornerMarginY;
-      const yTop = topY - cornerMarginY;
+      cornerConfigs.forEach((cfg, idx) => {
+        const ovH = cfg.ov.maxY - cfg.ov.minY;
+        const cornerMarginY = Math.max(0.025, Math.min(0.080, ovH * 0.20));
+        const yBottom = cfg.ov.minY + cornerMarginY;
+        const yTop = cfg.ov.maxY - cornerMarginY;
+        const heightLevels = ovH > 0.65
+          ? [yBottom, cfg.ov.minY + ovH * 0.50, yTop]
+          : ovH >= 0.10
+            ? [yBottom, yTop]
+            : [(cfg.ov.minY + cfg.ov.maxY) / 2];
 
-      // Se o móvel for extra alto (> 0.65m), adiciona uma terceira cantoneira intermediária
-      const heightLevels = innerH > 0.65
-        ? [yBottom, bottomY + innerH * 0.50, yTop]
-        : [yBottom, yTop];
-
-      heightLevels.forEach((yLevel) => {
-        const posName = yLevel === yBottom ? 'Inferior' : (yLevel === yTop ? 'Superior' : 'Intermediária');
-        cornerConfigs.forEach((cfg, idx) => {
+        heightLevels.forEach((yLevel) => {
+          const posName = yLevel === yBottom ? 'Inferior' : (yLevel === yTop ? 'Superior' : 'Intermediária');
           const bracket = this.createVerticalCornerBracketMesh();
           bracket.position.set(cfg.x, yLevel, cfg.z);
           bracket.rotation.y = cfg.rotY;

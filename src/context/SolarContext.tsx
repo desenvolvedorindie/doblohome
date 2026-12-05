@@ -137,6 +137,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setAwningState: cargoAndEquipMgr.setAwningState,
     setAirConditionerState: cargoAndEquipMgr.setAirConditionerState,
     setIsWaterWeightFullState: cargoAndEquipMgr.setIsWaterWeightFullState,
+    setIsUnderbodyWaterWeightFullState: cargoAndEquipMgr.setIsUnderbodyWaterWeightFullState,
     setIsCargoBoxWeightFullState: cargoAndEquipMgr.setIsCargoBoxWeightFullState,
     setIsPortaPottiWeightFullState: cargoAndEquipMgr.setIsPortaPottiWeightFullState,
     setIncludeOccupantsInWeightState: cargoAndEquipMgr.setIncludeOccupantsInWeightState,
@@ -337,6 +338,21 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (sceneManager.setVehicleOpacity) {
       sceneManager.setVehicleOpacity(viewMgr.vehicleOpacity);
     }
+    if (sceneManager.setLeftSlidingDoorOpen) {
+      sceneManager.setLeftSlidingDoorOpen(viewMgr.isLeftSlidingDoorOpen, true);
+    }
+    if (sceneManager.setRightSlidingDoorOpen) {
+      sceneManager.setRightSlidingDoorOpen(viewMgr.isRightSlidingDoorOpen, true);
+    }
+    if (sceneManager.setSlidingDoorsVisible) {
+      sceneManager.setSlidingDoorsVisible(viewMgr.isSlidingDoorsVisible);
+    }
+    if (sceneManager.setWindowTint) {
+      sceneManager.setWindowTint(viewMgr.windowTintVlt);
+    }
+    if (sceneManager.setPassengerSeatAngle) {
+      sceneManager.setPassengerSeatAngle(viewMgr.passengerSeatAngleDeg, true);
+    }
     if (sceneManager.solarSystem?.setUpperTransparency) {
       sceneManager.solarSystem.setUpperTransparency(viewMgr.isTransparent);
     }
@@ -518,6 +534,11 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       waterPumpPresetId: overrides?.waterPumpPresetId ?? presetsMgr.activeWaterPumpPresetId,
       inverterPresetId: overrides?.inverterPresetId ?? presetsMgr.activeInverterPresetId,
       isVehicleVisible: overrides?.isVehicleVisible ?? viewMgr.isVehicleVisible,
+      isLeftSlidingDoorOpen: overrides?.isLeftSlidingDoorOpen ?? viewMgr.isLeftSlidingDoorOpen,
+      isRightSlidingDoorOpen: overrides?.isRightSlidingDoorOpen ?? viewMgr.isRightSlidingDoorOpen,
+      isSlidingDoorsVisible: overrides?.isSlidingDoorsVisible ?? viewMgr.isSlidingDoorsVisible,
+      windowTintVlt: overrides?.windowTintVlt ?? viewMgr.windowTintVlt,
+      passengerSeatAngleDeg: overrides?.passengerSeatAngleDeg ?? viewMgr.passengerSeatAngleDeg,
       isPanelsVisible: overrides?.isPanelsVisible ?? viewMgr.isPanelsVisible,
       isCargoBoxVisible: overrides?.isCargoBoxVisible ?? viewMgr.isCargoBoxVisible,
       isWaterTankVisible: overrides?.isWaterTankVisible ?? viewMgr.isWaterTankVisible,
@@ -535,6 +556,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       isSoundEnabled: overrides?.isSoundEnabled ?? viewMgr.isSoundEnabled,
       isWireframe: overrides?.isWireframe ?? viewMgr.isWireframe,
       isWaterWeightFull: overrides?.isWaterWeightFull ?? cargoAndEquipMgr.isWaterWeightFull,
+      isUnderbodyWaterWeightFull: overrides?.isUnderbodyWaterWeightFull ?? cargoAndEquipMgr.isUnderbodyWaterWeightFull,
       isCargoBoxWeightFull: overrides?.isCargoBoxWeightFull ?? cargoAndEquipMgr.isCargoBoxWeightFull,
       isPortaPottiWeightFull: overrides?.isPortaPottiWeightFull ?? cargoAndEquipMgr.isPortaPottiWeightFull,
       includeOccupantsInWeight: overrides?.includeOccupantsInWeight ?? cargoAndEquipMgr.includeOccupantsInWeight
@@ -577,6 +599,8 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         airConditioner: cargoAndEquipMgr.airConditioner,
         isWaterWeightFull: cargoAndEquipMgr.isWaterWeightFull,
         setIsWaterWeightFull: cargoAndEquipMgr.setIsWaterWeightFull,
+        isUnderbodyWaterWeightFull: cargoAndEquipMgr.isUnderbodyWaterWeightFull,
+        setIsUnderbodyWaterWeightFull: cargoAndEquipMgr.setIsUnderbodyWaterWeightFull,
         isCargoBoxWeightFull: cargoAndEquipMgr.isCargoBoxWeightFull,
         setIsCargoBoxWeightFull: cargoAndEquipMgr.setIsCargoBoxWeightFull,
         isPortaPottiWeightFull: cargoAndEquipMgr.isPortaPottiWeightFull,
@@ -586,6 +610,13 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         b2bCharger: cargoAndEquipMgr.b2bCharger,
         usinaCharger: cargoAndEquipMgr.usinaCharger,
         isVehicleVisible: viewMgr.isVehicleVisible,
+        isLeftSlidingDoorOpen: viewMgr.isLeftSlidingDoorOpen,
+        isRightSlidingDoorOpen: viewMgr.isRightSlidingDoorOpen,
+        isSlidingDoorsVisible: viewMgr.isSlidingDoorsVisible,
+        windowTintVlt: viewMgr.windowTintVlt,
+        setWindowTintVlt: viewMgr.setWindowTintVlt,
+        passengerSeatAngleDeg: viewMgr.passengerSeatAngleDeg,
+        setPassengerSeatAngleDeg: viewMgr.setPassengerSeatAngleDeg,
         vehicleOpacity: viewMgr.vehicleOpacity,
         setVehicleOpacity: viewMgr.setVehicleOpacity,
         isDimensionsVisible: viewMgr.isDimensionsVisible,
@@ -822,6 +853,9 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         checkFloating: viewMgr.checkFloating,
         clearFloating: viewMgr.clearFloating,
         toggleVehicle: viewMgr.toggleVehicle,
+        toggleLeftSlidingDoor: viewMgr.toggleLeftSlidingDoor,
+        toggleRightSlidingDoor: viewMgr.toggleRightSlidingDoor,
+        toggleSlidingDoorsVisible: viewMgr.toggleSlidingDoorsVisible,
         isPanelsVisible: viewMgr.isPanelsVisible,
         togglePanels: viewMgr.togglePanels,
         setPanelsVisible: viewMgr.setPanelsVisible,

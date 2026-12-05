@@ -7,7 +7,12 @@ import { extractAirConditionerCutStats } from '../../utils/airConditionerCutting
 import { sanitizeUpholsteryLabel } from '../../utils/woodUtils';
 
 export class BarsLineupCollector {
-  static collect(solarSystem: any, internalBoxesBuilder: any, airConditionerConfig?: any): {
+  static collect(
+    solarSystem: any,
+    internalBoxesBuilder: any,
+    airConditionerConfig?: any,
+    woodGroupMode: 'module' | 'category' = 'category'
+  ): {
     sortedWoodRows: LineupRowGroup[];
     sortedUpholsteryRows: LineupRowGroup[];
     sortedMetalRows: LineupRowGroup[];
@@ -127,6 +132,7 @@ export class BarsLineupCollector {
           thickness,
           thicknessMm,
           woodMaterial,
+          moduleName: obj.userData.moduleName || 'Outros Módulos',
           area,
           isPerforated,
           hasCabinetExclusion,
@@ -138,29 +144,32 @@ export class BarsLineupCollector {
       }
     });
 
-    // 3. AGRUPAMENTO EM GRID: CADA LINHA É UM GRUPO (TIPO DE MADEIRA + ESPESSURA)
+    // 3. AGRUPAMENTO EM GRID: POR MÓDULO (quando viewMode='module') OU POR MATERIAL + ESPESSURA
     const woodRowMap = new Map<string, LineupRowGroup>();
     woodItems.forEach((item) => {
       const thickMm = item.thicknessMm || 15;
       const woodMat = item.woodMaterial || 'Compensado Naval';
-      const key = `${woodMat}__${thickMm}`;
+      const modName = item.moduleName || 'Outros Módulos';
+      const key = woodGroupMode === 'module' ? `mod__${modName}` : `${woodMat}__${thickMm}`;
 
       if (!woodRowMap.has(key)) {
-        let colorHex = 0xd97706;
-        if (woodMat.includes('MDF')) {
-          colorHex = 0x38bdf8;
-        } else if (woodMat.includes('Maciça') || woodMat.includes('Nobre')) {
-          colorHex = 0xb45309;
-        } else if (thickMm >= 18) {
-          colorHex = 0xf59e0b;
+        let colorHex = woodGroupMode === 'module' ? 0x38bdf8 : 0xd97706;
+        if (woodGroupMode !== 'module') {
+          if (woodMat.includes('MDF')) {
+            colorHex = 0x38bdf8;
+          } else if (woodMat.includes('Maciça') || woodMat.includes('Nobre')) {
+            colorHex = 0xb45309;
+          } else if (thickMm >= 18) {
+            colorHex = 0xf59e0b;
+          }
         }
 
         woodRowMap.set(key, {
           key,
           type: 'wood',
-          title: `🪵 ${woodMat.toUpperCase()} • ${thickMm}mm`,
+          title: woodGroupMode === 'module' ? `📦 ${modName.toUpperCase()}` : `🪵 ${woodMat.toUpperCase()} • ${thickMm}mm`,
           subtitle: '',
-          woodMaterial: woodMat,
+          woodMaterial: woodGroupMode === 'module' ? modName : woodMat,
           thicknessMm: thickMm,
           colorHex,
           items: []
@@ -169,10 +178,12 @@ export class BarsLineupCollector {
       woodRowMap.get(key)!.items.push(item);
     });
 
-    const sortedWoodRows = Array.from(woodRowMap.values()).sort((a, b) => {
-      if (a.woodMaterial !== b.woodMaterial) return (a.woodMaterial || '').localeCompare(b.woodMaterial || '');
-      return (b.thicknessMm || 0) - (a.thicknessMm || 0);
-    });
+    const sortedWoodRows = woodGroupMode === 'module'
+      ? Array.from(woodRowMap.values())
+      : Array.from(woodRowMap.values()).sort((a, b) => {
+          if (a.woodMaterial !== b.woodMaterial) return (a.woodMaterial || '').localeCompare(b.woodMaterial || '');
+          return (b.thicknessMm || 0) - (a.thicknessMm || 0);
+        });
 
     sortedWoodRows.forEach((row) => {
       row.items.sort((a, b) => {

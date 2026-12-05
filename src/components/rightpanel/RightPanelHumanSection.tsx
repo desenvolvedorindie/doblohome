@@ -430,6 +430,47 @@ export const RightPanelHumanSection: React.FC = () => {
                     })}
                   </div>
 
+                  {/* Pose: Em p\u00e9 (fora) ou Sentado (dentro do carro) */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                    {([
+                      { pose: 'standing', icon: '\ud83e\uddcd', label: 'Em p\u00e9', hint: 'Boneco em p\u00e9 ao lado da Dobl\u00f2 (refer\u00eancia de escala)' },
+                      {
+                        pose: 'seated',
+                        icon: '\ud83d\udcba',
+                        label: 'Sentado',
+                        hint: idx === 0 ? 'Sentado no banco do motorista' : idx === 1 ? 'Sentado no banco do passageiro (acompanha o giro do banco)' : 'Sentado no corredor da cabine',
+                      },
+                    ] as const).map((opt) => {
+                      const isPoseSelected = (fig.pose || 'standing') === opt.pose;
+                      return (
+                        <button
+                          key={opt.pose}
+                          type="button"
+                          title={opt.hint}
+                          onClick={() => updateHumanFigure(fig.id, { pose: opt.pose })}
+                          style={{
+                            padding: '4px 6px',
+                            fontSize: '10.5px',
+                            fontWeight: isPoseSelected ? 700 : 500,
+                            borderRadius: '5px',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '4px',
+                            background: isPoseSelected ? 'rgba(56, 189, 248, 0.18)' : 'rgba(30, 41, 59, 0.6)',
+                            border: `1px solid ${isPoseSelected ? '#38bdf8' : 'rgba(255, 255, 255, 0.08)'}`,
+                            color: isPoseSelected ? '#38bdf8' : 'var(--text-muted)',
+                            transition: 'all 0.15s ease',
+                          }}
+                        >
+                          <span>{opt.icon}</span>
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   {/* Ajuste de Altura */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '2px' }}>
                     <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Altura configurada:</span>

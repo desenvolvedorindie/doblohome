@@ -30,6 +30,21 @@ export function useViewAndInspectionActions(
   const [isVehicleVisible, setIsVehicleVisible] = useState<boolean>(() => {
     return initialCfg?.isVehicleVisible !== undefined ? initialCfg.isVehicleVisible : true;
   });
+  const [isLeftSlidingDoorOpen, setIsLeftSlidingDoorOpen] = useState<boolean>(() => {
+    return initialCfg?.isLeftSlidingDoorOpen !== undefined ? initialCfg.isLeftSlidingDoorOpen : false;
+  });
+  const [isRightSlidingDoorOpen, setIsRightSlidingDoorOpen] = useState<boolean>(() => {
+    return initialCfg?.isRightSlidingDoorOpen !== undefined ? initialCfg.isRightSlidingDoorOpen : false;
+  });
+  const [isSlidingDoorsVisible, setIsSlidingDoorsVisible] = useState<boolean>(() => {
+    return initialCfg?.isSlidingDoorsVisible !== undefined ? initialCfg.isSlidingDoorsVisible : true;
+  });
+  const [windowTintVlt, setWindowTintVltState] = useState<number>(() => {
+    return initialCfg?.windowTintVlt !== undefined ? initialCfg.windowTintVlt : 100;
+  });
+  const [passengerSeatAngleDeg, setPassengerSeatAngleDegState] = useState<number>(() => {
+    return initialCfg?.passengerSeatAngleDeg !== undefined ? initialCfg.passengerSeatAngleDeg : 0;
+  });
   const [isPanelsVisible, setIsPanelsVisibleState] = useState<boolean>(() => {
     return initialCfg?.isPanelsVisible !== undefined ? initialCfg.isPanelsVisible : true;
   });
@@ -246,6 +261,48 @@ export function useViewAndInspectionActions(
     if (sceneManager?.setVehicleVisible) sceneManager.setVehicleVisible(next);
     else if (sceneManager) sceneManager.vehicle.setVisible(next);
     saveConfig?.({ isVehicleVisible: next });
+  };
+
+  const setPassengerSeatAngleDeg = (deg: number) => {
+    const clamped = Math.max(0, Math.min(180, Math.round(deg)));
+    setPassengerSeatAngleDegState(clamped);
+    sceneManager?.setPassengerSeatAngle?.(clamped);
+    saveConfig?.({ passengerSeatAngleDeg: clamped });
+  };
+
+  const setWindowTintVlt = (vlt: number) => {
+    setWindowTintVltState(vlt);
+    sceneManager?.setWindowTint?.(vlt);
+    saveConfig?.({ windowTintVlt: vlt });
+  };
+
+  const toggleLeftSlidingDoor = () => {
+    const next = !isLeftSlidingDoorOpen;
+    setIsLeftSlidingDoorOpen(next);
+    if (!isSlidingDoorsVisible) {
+      setIsSlidingDoorsVisible(true);
+      sceneManager?.setSlidingDoorsVisible?.(true);
+    }
+    sceneManager?.setLeftSlidingDoorOpen?.(next);
+    saveConfig?.({ isLeftSlidingDoorOpen: next, isSlidingDoorsVisible: true });
+  };
+
+  const toggleRightSlidingDoor = () => {
+    const next = !isRightSlidingDoorOpen;
+    setIsRightSlidingDoorOpen(next);
+    if (!isSlidingDoorsVisible) {
+      setIsSlidingDoorsVisible(true);
+      sceneManager?.setSlidingDoorsVisible?.(true);
+    }
+    sceneManager?.setRightSlidingDoorOpen?.(next);
+    saveConfig?.({ isRightSlidingDoorOpen: next, isSlidingDoorsVisible: true });
+  };
+
+  const toggleSlidingDoorsVisible = () => {
+    const next = !isSlidingDoorsVisible;
+    setIsSlidingDoorsVisible(next);
+    sceneManager?.setSlidingDoorsVisible?.(next);
+    saveConfig?.({ isSlidingDoorsVisible: next });
   };
 
   const setPanelsVisible = (visible: boolean) => {
@@ -603,6 +660,16 @@ export function useViewAndInspectionActions(
   return {
     isVehicleVisible,
     setIsVehicleVisible,
+    isLeftSlidingDoorOpen,
+    setIsLeftSlidingDoorOpen,
+    isRightSlidingDoorOpen,
+    setIsRightSlidingDoorOpen,
+    isSlidingDoorsVisible,
+    setIsSlidingDoorsVisible,
+    windowTintVlt,
+    setWindowTintVlt,
+    passengerSeatAngleDeg,
+    setPassengerSeatAngleDeg,
     isPanelsVisible,
     setIsPanelsVisibleState,
     setPanelsVisible,
@@ -691,6 +758,9 @@ export function useViewAndInspectionActions(
     floatingSummary,
     setFloatingSummary,
     toggleVehicle,
+    toggleLeftSlidingDoor,
+    toggleRightSlidingDoor,
+    toggleSlidingDoorsVisible,
     toggleDimensions,
     setDimensionsVisible,
     toggleChain,

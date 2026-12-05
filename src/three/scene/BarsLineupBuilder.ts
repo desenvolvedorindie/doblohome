@@ -179,6 +179,9 @@ export class BarsLineupBuilder {
       barsLineupGroup.remove(child);
     }
 
+    const woodGroupMode: 'module' | 'category' = caller?.woodLineupGroupMode
+      ?? (typeof localStorage !== 'undefined' && localStorage.getItem('doblo_wood_view_mode') === 'category' ? 'category' : 'module');
+
     const {
       sortedWoodRows,
       sortedUpholsteryRows,
@@ -194,7 +197,7 @@ export class BarsLineupBuilder {
       corkItems,
       acItems,
       totalPvc
-    } = BarsLineupCollector.collect(solarSystem, internalBoxesBuilder, caller?.airConditionerSystem?.config);
+    } = BarsLineupCollector.collect(solarSystem, internalBoxesBuilder, caller?.airConditionerSystem?.config, woodGroupMode);
 
     let activeRows: LineupRowGroup[] = [];
     if (filter === 'wood') {

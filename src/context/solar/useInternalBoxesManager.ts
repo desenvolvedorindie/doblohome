@@ -65,7 +65,17 @@ export function useInternalBoxesManager(
       const allCabinets = boxes.filter((b) => b.upperCabinet);
       const areAllOpen = allCabinets.length > 0 && allCabinets.every((b) => Boolean(b.isUpperCabinetOpen));
       const next = forceState !== undefined ? forceState : !areAllOpen;
-      const nextBoxes = boxes.map((b) => (b.upperCabinet ? { ...b, isUpperCabinetOpen: next } : b));
+      const nextBoxes: InternalBoxItem[] = boxes.map((b) => {
+        if (!b.upperCabinet) return b;
+        const nextSide: 'closed' | 'left' | 'right' = next
+          ? (b.upperCabinetSlidingSide && b.upperCabinetSlidingSide !== 'closed' ? b.upperCabinetSlidingSide : 'right')
+          : 'closed';
+        return {
+          ...b,
+          isUpperCabinetOpen: next,
+          upperCabinetSlidingSide: nextSide
+        };
+      });
       if (isDbLoaded) {
         dbSet('doblo_internal_boxes', nextBoxes);
       }

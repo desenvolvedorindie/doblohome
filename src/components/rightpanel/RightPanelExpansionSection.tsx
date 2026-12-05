@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
+import { WINDOW_TINT_PRESETS } from '../../three/WindowTint';
 
 export const RightPanelExpansionSection: React.FC = () => {
   const {
@@ -23,6 +24,8 @@ export const RightPanelExpansionSection: React.FC = () => {
     toggleVehicle,
     vehicleOpacity,
     setVehicleOpacity,
+    windowTintVlt,
+    setWindowTintVlt,
   } = useSolar();
 
   const expansionPct = Math.round(expansionProgress * 100);
@@ -71,6 +74,31 @@ export const RightPanelExpansionSection: React.FC = () => {
               >
                 👁️ Ocultar
               </button>
+            </div>
+          </div>
+
+          {/* Película (insulfilm) dos vidros */}
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+              <span style={{ fontSize: '10.5px', color: '#94a3b8', fontWeight: 700 }}>
+                🚕 Película dos Vidros:
+              </span>
+              <span style={{ fontSize: '9.5px', color: '#cbd5e1' }}>
+                {windowTintVlt >= 100 ? 'Sem película' : `${windowTintVlt}% de luz (inclui traseiro)`}
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '4px' }}>
+              {WINDOW_TINT_PRESETS.map((p) => (
+                <button
+                  key={p.vlt}
+                  className={`btn-compact ${windowTintVlt === p.vlt ? 'active' : ''}`}
+                  onClick={() => setWindowTintVlt(p.vlt)}
+                  title={p.hint}
+                  style={{ fontSize: '10px', padding: '4px 2px' }}
+                >
+                  {p.label}
+                </button>
+              ))}
             </div>
           </div>
 

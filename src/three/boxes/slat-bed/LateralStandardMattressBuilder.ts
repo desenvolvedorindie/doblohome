@@ -87,7 +87,7 @@ export function buildLateralStandardMattress(params: {
 
     if (parts === 2 && box.bedMode === 'hinged') {
       const leafW = Math.min(w, Math.max(Math.min(0.10, w), (box.hingedBedLeafSizeMm !== undefined ? box.hingedBedLeafSizeMm / 1000 : w)));
-      const hingeGap = 0.003;
+      const hingeGap = 0.006;
       if (direction === 'left') {
         baseIntervals.push({ minX: -w / 2, maxX: w / 2 });
         baseIntervals.push({ minX: w / 2, maxX: w / 2 + hingeGap + leafW });
@@ -219,8 +219,11 @@ export function buildLateralStandardMattress(params: {
       }
     } else {
       const layerH = parts === 2 ? 0.06 : parts === 3 ? 0.055 : 0.045;
+      const backrestCount = parts >= 4 ? 3 : parts === 3 ? 2 : 0;
+      const seatCount = parts - backrestCount;
       const layerResults: Array<CushionMeshResult | null> = [];
-      for (let p = 0; p < parts; p++) {
+
+      for (let p = 0; p < seatCount; p++) {
         const layerY = topOfSlatsY + layerH / 2 + p * (layerH + 0.001);
         const mRes = buildCushionMesh(
           { minX: -closedW / 2, maxX: closedW / 2, minZ: -closedL / 2, maxZ: closedL / 2 },
@@ -243,7 +246,7 @@ export function buildLateralStandardMattress(params: {
             dimH: layerH,
             dimL: curL,
             thicknessMm: Math.round(layerH * 1000),
-            partLabel: `Almofada ${p + 1}/${parts} (${partsName} Modo Sofá)${mRes.labelSuffix}`,
+            partLabel: `Assento ${p + 1}/${seatCount} (${partsName} Modo Sofá)${mRes.labelSuffix}`,
             material: `${foamLabel} Revestida em Tecido Impermeável ${partsName}`,
             woodMaterial: upholsteryWoodMat,
             category: '🛏️ Estofaria Campervan',
@@ -255,7 +258,7 @@ export function buildLateralStandardMattress(params: {
         }
       }
 
-      for (let p = 0; p < parts - 1; p++) {
+      for (let p = 0; p < seatCount - 1; p++) {
         const lA = layerResults[p];
         if (lA) {
           const curW = lA.actualMaxX - lA.actualMinX;
@@ -266,6 +269,46 @@ export function buildLateralStandardMattress(params: {
           const seamCenterX = (lA.actualMinX + lA.actualMaxX) / 2;
           seamMesh.position.set(seamCenterX, topOfSlatsY + (p + 1) * (layerH + 0.001) - 0.0005, seamCenterZ);
           container.add(seamMesh);
+        }
+      }
+
+      // 2 espumas atrás em pé na parte da caixa de roda, formando o encosto do banco
+      if (backrestCount > 0) {
+        const wallSign = direction === 'left' ? -1 : 1;
+        const backrestH = closedW;
+        const backrestCenterY = topOfSlatsY + backrestH / 2;
+
+        for (let b = 0; b < backrestCount; b++) {
+          const centerX = wallSign * (closedW / 2 + layerH / 2 + 0.002 + b * (layerH + 0.002));
+          const backGeo = new THREE.BoxGeometry(layerH, backrestH, closedL);
+          const backMesh = new THREE.Mesh(backGeo, mattressMat);
+          backMesh.position.set(centerX, backrestCenterY, 0);
+          backMesh.castShadow = true;
+          backMesh.receiveShadow = true;
+          backMesh.userData = {
+            isWoodPart: false,
+            isUpholstery: true,
+            dimW: backrestH,
+            dimH: layerH,
+            dimL: closedL,
+            thicknessMm: Math.round(layerH * 1000),
+            partLabel: `Encosto do Banco (Caixa de Roda) ${b + 1}/${backrestCount} (${partsName} Modo Sofá)`,
+            material: `${foamLabel} Revestida em Tecido Impermeável ${partsName}`,
+            woodMaterial: upholsteryWoodMat,
+            category: '🛏️ Estofaria Campervan',
+            hasCabinetCutout: false,
+            moduleName: '🛏️ Cama Retrátil / Sofá-Cama',
+            partType: 'upholstery'
+          };
+          container.add(backMesh);
+        }
+
+        for (let b = 0; b < backrestCount - 1; b++) {
+          const seamX = wallSign * (closedW / 2 + (b + 1) * (layerH + 0.002) + 0.001);
+          const backSeamGeo = new THREE.BoxGeometry(0.002, backrestH + 0.002, closedL + 0.002);
+          const backSeamMesh = new THREE.Mesh(backSeamGeo, seamMat);
+          backSeamMesh.position.set(seamX, backrestCenterY, 0);
+          container.add(backSeamMesh);
         }
       }
     }

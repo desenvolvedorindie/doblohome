@@ -8,7 +8,16 @@ interface PlannerUpperCabinetProps {
 
 export const PlannerUpperCabinetSection: React.FC<PlannerUpperCabinetProps> = ({ selectedBox }) => {
   const { updateInternalBox, internalBoxes, internalGrid } = useSolar();
+  const cols = Math.max(1, internalGrid.colsX);
   const rows = Math.max(1, internalGrid.rowsZ);
+  const boxWMm = Math.max(100, Math.round(selectedBox.colSpan * (internalGrid.widthMm / cols) + (selectedBox.extraWidthMm || 0)));
+  const boxLMm = Math.max(100, Math.round(selectedBox.rowSpan * (internalGrid.lengthMm / rows) + (selectedBox.extraLengthMm || 0)));
+  const isLateralCabinet = selectedBox.upperCabinetAlign === 'left' || selectedBox.upperCabinetAlign === 'right';
+  const defaultCabinetWidthMm = isLateralCabinet ? boxLMm : boxWMm;
+  const currentCabinetWidthMm = selectedBox.upperCabinetWidthMm ?? defaultCabinetWidthMm;
+  const maxCabinetWidthMm = isLateralCabinet
+    ? (selectedBox.upperCabinetPositionMode === 'behind_box' ? Math.max(boxLMm, 1800) : boxLMm)
+    : (selectedBox.upperCabinetTransverseMode === 'beside_box' ? Math.max(boxWMm, 1600) : boxWMm);
 
   return (
     <>
@@ -93,24 +102,110 @@ export const PlannerUpperCabinetSection: React.FC<PlannerUpperCabinetProps> = ({
               gap: '10px'
             }}
           >
-            {/* Profundidade do Aéreo */}
+            {/* Profundidade e Largura do Aéreo */}
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#94a3b8', marginBottom: '3px' }}>
                 <span style={{ fontWeight: 700 }}>Profundidade do Armário Aéreo:</span>
                 <span style={{ fontWeight: 800, color: '#38bdf8' }}>
-                  {selectedBox.upperCabinetDepthMm || 250} mm (Bancada livre à frente: {Math.max(0, Math.round(selectedBox.rowSpan * (internalGrid.lengthMm / rows) + (selectedBox.extraLengthMm || 0) - (selectedBox.upperCabinetDepthMm || 250)))} mm)
+                  {selectedBox.upperCabinetDepthMm || 250} mm
+                  {!isLateralCabinet && ` (Bancada livre à frente: ${Math.max(0, boxLMm - (selectedBox.upperCabinetDepthMm || 250))} mm)`}
                 </span>
               </div>
               <input
                 type="range"
                 min="50"
-                max={Math.max(200, Math.round(selectedBox.rowSpan * (internalGrid.lengthMm / rows) + (selectedBox.extraLengthMm || 0) - 50))}
+                max={isLateralCabinet ? Math.max(boxWMm, 1000) : Math.max(200, Math.round(boxLMm), 1200)}
                 step="5"
                 value={selectedBox.upperCabinetDepthMm || 250}
                 onChange={(e) => updateInternalBox(selectedBox.id, { upperCabinetDepthMm: parseInt(e.target.value) })}
                 style={{ width: '100%' }}
               />
             </div>
+
+            {/* Redução de ambos os lados (Início e Fim do Módulo) */}
+            {(() => {
+              const totalSpanMm = isLateralCabinet ? boxLMm : boxWMm;
+              const trimStartMm = Math.max(0, Math.min(totalSpanMm - 100, selectedBox.upperCabinetTrimStartMm ?? 0));
+              const trimEndMm = Math.max(0, Math.min(totalSpanMm - 100 - trimStartMm, selectedBox.upperCabinetTrimEndMm ?? 0));
+              const netSpanMm = Math.max(100, totalSpanMm - trimStartMm - trimEndMm);
+              const startLabel = isLateralCabinet ? 'Reduzir da Frente (+Z):' : 'Reduzir da Esquerda (-X):';
+              const endLabel = isLateralCabinet ? 'Reduzir de Trás (-Z):' : 'Reduzir da Direita (+X):';
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '8px', background: 'rgba(15, 23, 42, 0.45)', borderRadius: '6px', border: '1px solid rgba(56, 189, 248, 0.2)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', color: '#94a3b8' }}>
+                    <span style={{ fontWeight: 700, color: '#e2e8f0' }}>
+                      {isLateralCabinet ? 'Comprimento do Armário Aéreo:' : 'Largura do Armário Aéreo:'}
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ fontWeight: 800, color: '#38bdf8' }}>
+                        {netSpanMm} mm / {totalSpanMm} mm
+                      </span>
+                      {(trimStartMm > 0 || trimEndMm > 0 || selectedBox.upperCabinetWidthMm !== undefined) && (
+                        <button
+                          type="button"
+                          onClick={() => updateInternalBox(selectedBox.id, { upperCabinetTrimStartMm: 0, upperCabinetTrimEndMm: 0, upperCabinetWidthMm: undefined })}
+                          style={{
+                            fontSize: '9px',
+                            padding: '1px 6px',
+                            borderRadius: '4px',
+                            border: '1px solid rgba(148, 163, 184, 0.35)',
+                            background: 'rgba(30, 41, 59, 0.8)',
+                            color: '#cbd5e1',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Resetar (100%)
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: '#94a3b8' }}>
+                      <span>{startLabel}</span>
+                      <span style={{ fontWeight: 700, color: trimStartMm > 0 ? '#fbbf24' : '#64748b' }}>-{trimStartMm} mm</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max={Math.max(0, totalSpanMm - 100 - trimEndMm)}
+                      step="10"
+                      value={trimStartMm}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10) || 0;
+                        updateInternalBox(selectedBox.id, {
+                          upperCabinetTrimStartMm: val,
+                          upperCabinetWidthMm: Math.max(100, totalSpanMm - val - trimEndMm)
+                        });
+                      }}
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: '#94a3b8' }}>
+                      <span>{endLabel}</span>
+                      <span style={{ fontWeight: 700, color: trimEndMm > 0 ? '#fbbf24' : '#64748b' }}>-{trimEndMm} mm</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max={Math.max(0, totalSpanMm - 100 - trimStartMm)}
+                      step="10"
+                      value={trimEndMm}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10) || 0;
+                        updateInternalBox(selectedBox.id, {
+                          upperCabinetTrimEndMm: val,
+                          upperCabinetWidthMm: Math.max(100, totalSpanMm - trimStartMm - val)
+                        });
+                      }}
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Vão Livre Inferior até a Bancada/Cama (Espaçamento) */}
             {(() => {
@@ -507,30 +602,86 @@ export const PlannerUpperCabinetSection: React.FC<PlannerUpperCabinetProps> = ({
                       : 'Simula o pistão basculante abrindo 75° para cima'}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const isCurrentlyOpen = Boolean(selectedBox.isUpperCabinetOpen);
-                      updateInternalBox(selectedBox.id, { isUpperCabinetOpen: !isCurrentlyOpen });
-                    }}
-                    className="btn-compact"
-                    style={{
-                      fontSize: '10.5px',
-                      fontWeight: 700,
-                      padding: '4px 10px',
-                      background: Boolean(selectedBox.isUpperCabinetOpen)
-                        ? 'linear-gradient(135deg, #10b981, #059669)'
-                        : 'linear-gradient(135deg, #0284c7, #2563eb)',
-                      borderColor: Boolean(selectedBox.isUpperCabinetOpen) ? '#34d399' : '#38bdf8',
-                      color: '#ffffff'
-                    }}
-                    title="Alternar abertura das portas apenas deste armário aéreo"
-                  >
-                    {Boolean(selectedBox.isUpperCabinetOpen)
-                      ? (getUpperCabinetClosure(selectedBox) === 'sliding_doors' ? '🔒 Fechar Portas de Correr' : '🔓 Fechar Porta')
-                      : (getUpperCabinetClosure(selectedBox) === 'sliding_doors' ? '🪟 Deslizar Portas (Abrir)' : '🚪 Abrir Porta')}
-                  </button>
+                <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  {getUpperCabinetClosure(selectedBox) === 'sliding_doors' ? (
+                    (() => {
+                      const slidingSide = selectedBox.upperCabinetSlidingSide ?? (Boolean(selectedBox.isUpperCabinetOpen) ? 'right' : 'closed');
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => updateInternalBox(selectedBox.id, { upperCabinetSlidingSide: 'left', isUpperCabinetOpen: true })}
+                            className="btn-compact"
+                            style={{
+                              fontSize: '10px',
+                              fontWeight: 700,
+                              padding: '4px 8px',
+                              background: slidingSide === 'left' ? 'linear-gradient(135deg, #0284c7, #2563eb)' : 'rgba(30, 41, 59, 0.85)',
+                              borderColor: slidingSide === 'left' ? '#38bdf8' : 'rgba(148, 163, 184, 0.3)',
+                              color: '#ffffff'
+                            }}
+                            title="Desliza a folha 1 abrindo o primeiro lado"
+                          >
+                            ◀ Lado 1
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateInternalBox(selectedBox.id, { upperCabinetSlidingSide: 'closed', isUpperCabinetOpen: false })}
+                            className="btn-compact"
+                            style={{
+                              fontSize: '10px',
+                              fontWeight: 700,
+                              padding: '4px 8px',
+                              background: slidingSide === 'closed' ? 'linear-gradient(135deg, #10b981, #059669)' : 'rgba(30, 41, 59, 0.85)',
+                              borderColor: slidingSide === 'closed' ? '#34d399' : 'rgba(148, 163, 184, 0.3)',
+                              color: '#ffffff'
+                            }}
+                            title="Fecha ambas as portas de correr"
+                          >
+                            🔒 Fechado
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateInternalBox(selectedBox.id, { upperCabinetSlidingSide: 'right', isUpperCabinetOpen: true })}
+                            className="btn-compact"
+                            style={{
+                              fontSize: '10px',
+                              fontWeight: 700,
+                              padding: '4px 8px',
+                              background: slidingSide === 'right' ? 'linear-gradient(135deg, #0284c7, #2563eb)' : 'rgba(30, 41, 59, 0.85)',
+                              borderColor: slidingSide === 'right' ? '#38bdf8' : 'rgba(148, 163, 184, 0.3)',
+                              color: '#ffffff'
+                            }}
+                            title="Desliza a folha 2 abrindo o outro lado"
+                          >
+                            Lado 2 ▶
+                          </button>
+                        </>
+                      );
+                    })()
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const isCurrentlyOpen = Boolean(selectedBox.isUpperCabinetOpen);
+                        updateInternalBox(selectedBox.id, { isUpperCabinetOpen: !isCurrentlyOpen });
+                      }}
+                      className="btn-compact"
+                      style={{
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        padding: '4px 10px',
+                        background: Boolean(selectedBox.isUpperCabinetOpen)
+                          ? 'linear-gradient(135deg, #10b981, #059669)'
+                          : 'linear-gradient(135deg, #0284c7, #2563eb)',
+                        borderColor: Boolean(selectedBox.isUpperCabinetOpen) ? '#34d399' : '#38bdf8',
+                        color: '#ffffff'
+                      }}
+                      title="Alternar abertura das portas apenas deste armário aéreo"
+                    >
+                      {Boolean(selectedBox.isUpperCabinetOpen) ? '🔓 Fechar Porta' : '🚪 Abrir Porta'}
+                    </button>
+                  )}
                 </div>
               </div>
             )}

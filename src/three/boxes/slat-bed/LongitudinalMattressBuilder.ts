@@ -59,7 +59,7 @@ export function buildLongitudinalMattress(params: {
 
     if (parts === 2 && box.bedMode === 'hinged') {
       const leafL = Math.min(l, Math.max(Math.min(0.10, l), (box.hingedBedLeafSizeMm !== undefined ? box.hingedBedLeafSizeMm / 1000 : l)));
-      const hingeGap = 0.003;
+      const hingeGap = 0.006;
       if (direction === 'front') {
         baseIntervalsZ.push({ minZ: -l / 2, maxZ: l / 2 });
         baseIntervalsZ.push({ minZ: l / 2, maxZ: l / 2 + hingeGap + leafL });

@@ -203,9 +203,110 @@ export class DrawerBuilder {
         ? `${box.name} • Tampo Superior Vazado CNC c/ Apoio do Aéreo (${tTopMm}mm)`
         : `${box.name} • Tampo Superior (${Math.round(topBottomW * 1000)}×${Math.round(panelLengthZ * 1000)}×${tTopMm}mm)`;
 
-      addTopPanel(container, topBottomW, tTop, panelLengthZ, topBottomX, h / 2 - tTop / 2, backOffsetZ, cabinetMat, edgeMat, box.id, container, topLabel, box, {
-        thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
-      });
+      if (isSlideTray && box.slideTrayTopHinged) {
+        const hingeDir = box.slideTrayHingeDirection || 'rear';
+        const isLidOpen = Boolean(box.isSlideTrayLidOpen);
+        const openAngle = Math.PI / 3.2; // ~56° para cima
+        const lidPivot = new THREE.Group();
+        lidPivot.name = 'SlideTrayLidPivot';
+        const hingeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.22 });
+        const pinMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.85, roughness: 0.3 });
+
+        const addLidHinge3D = (posX: number, posY: number, posZ: number, axis: 'x' | 'z', sign: 1 | -1, idx: number) => {
+          const hingeGroup = new THREE.Group();
+          hingeGroup.name = `SlideTrayHinge_${idx}`;
+          // Pino/barril cilíndrico visível na quina externa
+          const barrelGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.052, 14);
+          if (axis === 'x') barrelGeo.rotateZ(Math.PI / 2);
+          else barrelGeo.rotateX(Math.PI / 2);
+          const barrel = new THREE.Mesh(barrelGeo, hingeMat);
+          hingeGroup.add(barrel);
+
+          const pinGeo = new THREE.CylinderGeometry(0.003, 0.003, 0.056, 10);
+          if (axis === 'x') pinGeo.rotateZ(Math.PI / 2);
+          else pinGeo.rotateX(Math.PI / 2);
+          const pin = new THREE.Mesh(pinGeo, pinMat);
+          hingeGroup.add(pin);
+
+          // Aba fixa na parede do módulo
+          const fixedLeafGeo = axis === 'x'
+            ? new THREE.BoxGeometry(0.044, 0.028, 0.003)
+            : new THREE.BoxGeometry(0.003, 0.028, 0.044);
+          const fixedLeaf = new THREE.Mesh(fixedLeafGeo, hingeMat);
+          if (axis === 'x') fixedLeaf.position.set(0, -0.014, -sign * 0.002);
+          else fixedLeaf.position.set(-sign * 0.002, -0.014, 0);
+          hingeGroup.add(fixedLeaf);
+
+          hingeGroup.position.set(posX, posY, posZ);
+          hingeGroup.userData = {
+            isInternalBox: true,
+            isHardware: true,
+            boxId: box.id,
+            boxRoot: container,
+            moduleName: box.name,
+            partLabel: `${box.name} • Dobradiça 3D do Tampo #${idx}`,
+            category: '🔩 Ferragens de Sustentação & Articulação'
+          };
+          container.add(hingeGroup);
+
+          // Aba móvel fixada na face inferior do tampo (gira junto com lidPivot)
+          const movingLeafGeo = axis === 'x'
+            ? new THREE.BoxGeometry(0.044, 0.003, 0.028)
+            : new THREE.BoxGeometry(0.028, 0.003, 0.044);
+          const movingLeaf = new THREE.Mesh(movingLeafGeo, hingeMat);
+          if (axis === 'x') movingLeaf.position.set(posX - lidPivot.position.x, -0.0015, sign * 0.014);
+          else movingLeaf.position.set(sign * 0.014, -0.0015, posZ - lidPivot.position.z);
+          movingLeaf.userData = hingeGroup.userData;
+          lidPivot.add(movingLeaf);
+        };
+
+        if (hingeDir === 'rear') {
+          const hingeZ = backOffsetZ - panelLengthZ / 2;
+          lidPivot.position.set(topBottomX, h / 2 - tTop, hingeZ);
+          if (isLidOpen) lidPivot.rotation.x = -openAngle;
+          addTopPanel(lidPivot, topBottomW, tTop, panelLengthZ, 0, tTop / 2, panelLengthZ / 2, cabinetMat, edgeMat, box.id, container, topLabel, box, {
+            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
+          });
+          [-topBottomW * 0.3, topBottomW * 0.3].forEach((hx, idx) => {
+            addLidHinge3D(topBottomX + hx, h / 2 - tTop, hingeZ - 0.002, 'x', 1, idx + 1);
+          });
+        } else if (hingeDir === 'front') {
+          const hingeZ = backOffsetZ + panelLengthZ / 2;
+          lidPivot.position.set(topBottomX, h / 2 - tTop, hingeZ);
+          if (isLidOpen) lidPivot.rotation.x = openAngle;
+          addTopPanel(lidPivot, topBottomW, tTop, panelLengthZ, 0, tTop / 2, -panelLengthZ / 2, cabinetMat, edgeMat, box.id, container, topLabel, box, {
+            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
+          });
+          [-topBottomW * 0.3, topBottomW * 0.3].forEach((hx, idx) => {
+            addLidHinge3D(topBottomX + hx, h / 2 - tTop, hingeZ + 0.002, 'x', -1, idx + 1);
+          });
+        } else if (hingeDir === 'left') {
+          const hingeX = topBottomX + topBottomW / 2;
+          lidPivot.position.set(hingeX, h / 2 - tTop, backOffsetZ);
+          if (isLidOpen) lidPivot.rotation.z = -openAngle;
+          addTopPanel(lidPivot, topBottomW, tTop, panelLengthZ, -topBottomW / 2, tTop / 2, 0, cabinetMat, edgeMat, box.id, container, topLabel, box, {
+            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
+          });
+          [-panelLengthZ * 0.3, panelLengthZ * 0.3].forEach((hz, idx) => {
+            addLidHinge3D(hingeX + 0.002, h / 2 - tTop, backOffsetZ + hz, 'z', -1, idx + 1);
+          });
+        } else {
+          const hingeX = topBottomX - topBottomW / 2;
+          lidPivot.position.set(hingeX, h / 2 - tTop, backOffsetZ);
+          if (isLidOpen) lidPivot.rotation.z = openAngle;
+          addTopPanel(lidPivot, topBottomW, tTop, panelLengthZ, topBottomW / 2, tTop / 2, 0, cabinetMat, edgeMat, box.id, container, topLabel, box, {
+            thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
+          });
+          [-panelLengthZ * 0.3, panelLengthZ * 0.3].forEach((hz, idx) => {
+            addLidHinge3D(hingeX - 0.002, h / 2 - tTop, backOffsetZ + hz, 'z', 1, idx + 1);
+          });
+        }
+        container.add(lidPivot);
+      } else {
+        addTopPanel(container, topBottomW, tTop, panelLengthZ, topBottomX, h / 2 - tTop / 2, backOffsetZ, cabinetMat, edgeMat, box.id, container, topLabel, box, {
+          thicknessMm: tTopMm, woodMaterial: woodMat, moduleName: box.name, partType: 'top', material: `${woodMat} ${tTopMm}mm Impermeabilizado`
+        });
+      }
     }
     // Fundo inferior próprio da carcaça
     if (hasBottom) {
@@ -288,7 +389,7 @@ export class DrawerBuilder {
     let dL = 0;
     const dH = Math.max(0.05, sideH - VERTICAL_CLEARANCE);
     const trayY = -dH / 2 + tTray / 2;
-    const SLIDE_TRAY_LIP_H = 0.045;
+    const SLIDE_TRAY_LIP_H = Math.max(0.015, Math.min(dH - tTray, (box.slideTrayHeightMm ?? 45) / 1000));
     const trayTopOfLipY = trayY + tTray / 2 + SLIDE_TRAY_LIP_H;
 
     // Caso a parede de FUNDO (face oposta à abertura da bandeja corrediça baixa) possua abertura
@@ -375,8 +476,8 @@ export class DrawerBuilder {
 
     if (isSlideTray) {
       // Bandeja Corrediça Rasa (para Geladeira 12V / Fogão portátil):
-      // Fundo plano + 4 abas baixas de contenção (45mm de altura)
-      const lipH = 0.045;
+      // Fundo plano + 4 abas baixas de contenção (altura configurável via slideTrayHeightMm, padrão 45mm)
+      const lipH = SLIDE_TRAY_LIP_H;
 
       // Base plana da bandeja
       addPanel(

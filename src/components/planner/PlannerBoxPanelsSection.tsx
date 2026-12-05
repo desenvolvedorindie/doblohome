@@ -1385,8 +1385,8 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
         </div>
       </div>
 
-      {/* Opção de Tampo / Tampa Superior Vazada (Alívio de Peso e Aeração do Colchão) */}
-      {selectedBox.type !== 'slat_bed' && (
+      {/* Opção de Perfurar a Madeira do Tampo de Cima (Alívio de Peso e Aeração do Colchão) */}
+      {(selectedBox.type !== 'slat_bed' || (selectedBox.bedMode === 'hinged' && selectedBox.hingedBedSurface !== 'slatted')) && (
         <div
           style={{
             marginTop: '12px',
@@ -1408,7 +1408,7 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
           <div style={{ flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
               <span style={{ fontSize: '12px', fontWeight: 800, color: selectedBox.topPerforated ? '#34d399' : '#e2e8f0' }}>
-                🕳️ Tampa / Tampo Superior Vazado (Usinagem CNC)
+                🕳️ Perfurar Tampo de Cima (Usinagem CNC)
               </span>
               <span
                 style={{

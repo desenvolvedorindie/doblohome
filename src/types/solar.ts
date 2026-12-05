@@ -24,6 +24,9 @@ export interface HumanFigureItem {
   heightM: number;
   weightKg?: number;
   label?: string;
+  includeInWeight?: boolean;
+  /** 'standing' = em pé ao lado da Doblò (padrão) | 'seated' = sentado dentro do carro */
+  pose?: 'standing' | 'seated';
 }
 
 /**
@@ -237,6 +240,11 @@ export interface SavedConfig {
   internalGrid?: InternalGridConfig;
   isVehicleVisible?: boolean;
   vehicleOpacity?: number;
+  isLeftSlidingDoorOpen?: boolean;
+  isRightSlidingDoorOpen?: boolean;
+  isSlidingDoorsVisible?: boolean;
+  windowTintVlt?: number;
+  passengerSeatAngleDeg?: number;
   isDimensionsVisible?: boolean;
   isTransparent?: boolean;
   isSoundEnabled?: boolean;
@@ -256,6 +264,7 @@ export interface SavedConfig {
   panelSpacingMm?: number;
   panelFrameGapMm?: number;
   isWaterWeightFull?: boolean;
+  isUnderbodyWaterWeightFull?: boolean;
   isCargoBoxWeightFull?: boolean;
   isPortaPottiWeightFull?: boolean;
   includeOccupantsInWeight?: boolean;

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useSolar } from '../../context/SolarContext';
 import { WoodGroupByCategory, WoodCutGroup, extractModuleSummaries, ModulePiecesSummary } from '../../utils/woodUtils';
 import { InternalBoxItem } from '../../types';
 
@@ -28,6 +29,7 @@ export const WoodPiecesTab: React.FC<WoodPiecesTabProps> = ({
   setActiveGroupKey,
   setActiveTab
 }) => {
+  const { sceneManager } = useSolar();
   // Modo de visualização: 'module' (Por Módulo com ferragens/conectores) vs 'category' (Por Espessura/Material clássico)
   const [viewMode, setViewMode] = useState<'module' | 'category'>(() => {
     try {
@@ -42,6 +44,7 @@ export const WoodPiecesTab: React.FC<WoodPiecesTabProps> = ({
     try {
       localStorage.setItem('doblo_wood_view_mode', mode);
     } catch { }
+    sceneManager?.setWoodLineupGroupMode?.(mode);
   };
 
   // Extrai as peças consolidadas

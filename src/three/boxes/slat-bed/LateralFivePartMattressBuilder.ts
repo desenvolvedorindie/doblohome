@@ -176,63 +176,14 @@ export function buildLateralFivePartMattress(params: {
       }
     }
   } else {
-    // 5 PARTES FECHADAS: 100% da base [-w/2, w/2] x [-l/2, l/2]
+    // 5 PARTES FECHADAS: 2 abas dobradas no assento e 3 espumas centrais atrás em pé na caixa de roda (encosto do banco)
     const closedW = w;
     const closedL = l;
     const layerH = 0.045;
-    const layerResults: Array<CushionMeshResult | null> = [];
-    for (let p = 0; p < 3; p++) {
-      const layerY = topOfSlatsY + layerH / 2 + p * (layerH + 0.001);
-      const mRes = buildCushionMesh(
-        { minX: -closedW / 2, maxX: closedW / 2, minZ: -closedL / 2, maxZ: closedL / 2 },
-        cutoutZones,
-        layerH,
-        layerY,
-        mattressMat
-      );
-      layerResults.push(mRes);
 
-      if (mRes) {
-        mRes.mesh.castShadow = true;
-        mRes.mesh.receiveShadow = true;
-        const curW = mRes.actualMaxX - mRes.actualMinX;
-        const curL = mRes.actualMaxZ - mRes.actualMinZ;
-        mRes.mesh.userData = {
-          isWoodPart: false,
-          isUpholstery: true,
-          dimW: curW,
-          dimH: layerH,
-          dimL: curL,
-          thicknessMm: Math.round(layerH * 1000),
-          partLabel: `Almofada Central ${p + 1}/3 (5 Partes Modo Sofá)${mRes.labelSuffix}`,
-          material: `${foamLabel} Revestida em Tecido Impermeável 5 Partes`,
-          woodMaterial: upholsteryWoodMat,
-          category: '🛏️ Estofaria Campervan',
-          hasCabinetCutout: mRes.isCutout,
-          moduleName: '🛏️ Cama Retrátil / Sofá-Cama',
-          partType: 'upholstery'
-        };
-        container.add(mRes.mesh);
-      }
-    }
-
-    for (let p = 0; p < 2; p++) {
-      const lA = layerResults[p];
-      if (lA) {
-        const curW = lA.actualMaxX - lA.actualMinX;
-        const curL = lA.actualMaxZ - lA.actualMinZ;
-        const seamGeo = new THREE.BoxGeometry(curW + 0.002, 0.002, curL + 0.002);
-        const seamMesh = new THREE.Mesh(seamGeo, seamMat);
-        const seamCenterZ = (lA.actualMinZ + lA.actualMaxZ) / 2;
-        const seamCenterX = (lA.actualMinX + lA.actualMaxX) / 2;
-        seamMesh.position.set(seamCenterX, topOfSlatsY + (p + 1) * (layerH + 0.001) - 0.0005, seamCenterZ);
-        container.add(seamMesh);
-      }
-    }
-
-    // 2 Abas de caixa de roda dobradas lado a lado sobre a 3ª almofada central
+    // 2 Abas de caixa de roda dobradas lado a lado sobre o estrado formando o assento
     const flapThickness = 0.040;
-    const flapY = topOfSlatsY + 3 * (layerH + 0.001) + flapThickness / 2;
+    const flapY = topOfSlatsY + flapThickness / 2;
     for (let p = 0; p < 2; p++) {
       const fx = p === 0 ? -closedW * 0.25 : closedW * 0.25;
       const fw = closedW * 0.5;
@@ -256,7 +207,7 @@ export function buildLateralFivePartMattress(params: {
           dimH: flapThickness,
           dimL: curL,
           thicknessMm: Math.round(flapThickness * 1000),
-          partLabel: `Aba Caixa de Roda Dobrada ${p + 1}/2 (5 Partes Modo Sofá)${flapRes.labelSuffix}`,
+          partLabel: `Aba Caixa de Roda Dobrada ${p + 1}/2 Assento (5 Partes Modo Sofá)${flapRes.labelSuffix}`,
           material: `${foamLabel} Revestida em Tecido Impermeável 5 Partes`,
           woodMaterial: upholsteryWoodMat,
           category: '🛏️ Estofaria Campervan',
@@ -266,6 +217,45 @@ export function buildLateralFivePartMattress(params: {
         };
         container.add(flapRes.mesh);
       }
+    }
+
+    // 3 espumas atrás em pé na parte da caixa de roda (aba externa), formando o encosto do banco
+    const backrestCount = 3;
+    const wallSign = direction === 'left' ? -1 : 1;
+    const backrestH = closedW;
+    const backrestCenterY = topOfSlatsY + backrestH / 2;
+
+    for (let b = 0; b < backrestCount; b++) {
+      const centerX = wallSign * (closedW / 2 + layerH / 2 + 0.002 + b * (layerH + 0.002));
+      const backGeo = new THREE.BoxGeometry(layerH, backrestH, closedL);
+      const backMesh = new THREE.Mesh(backGeo, mattressMat);
+      backMesh.position.set(centerX, backrestCenterY, 0);
+      backMesh.castShadow = true;
+      backMesh.receiveShadow = true;
+      backMesh.userData = {
+        isWoodPart: false,
+        isUpholstery: true,
+        dimW: backrestH,
+        dimH: layerH,
+        dimL: closedL,
+        thicknessMm: Math.round(layerH * 1000),
+        partLabel: `Encosto do Banco (Caixa de Roda) ${b + 1}/${backrestCount} (5 Partes Modo Sofá)`,
+        material: `${foamLabel} Revestida em Tecido Impermeável 5 Partes`,
+        woodMaterial: upholsteryWoodMat,
+        category: '🛏️ Estofaria Campervan',
+        hasCabinetCutout: false,
+        moduleName: '🛏️ Cama Retrátil / Sofá-Cama',
+        partType: 'upholstery'
+      };
+      container.add(backMesh);
+    }
+
+    for (let b = 0; b < backrestCount - 1; b++) {
+      const seamX = wallSign * (closedW / 2 + (b + 1) * (layerH + 0.002) + 0.001);
+      const backSeamGeo = new THREE.BoxGeometry(0.002, backrestH + 0.002, closedL + 0.002);
+      const backSeamMesh = new THREE.Mesh(backSeamGeo, seamMat);
+      backSeamMesh.position.set(seamX, backrestCenterY, 0);
+      container.add(backSeamMesh);
     }
   }
 }

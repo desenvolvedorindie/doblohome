@@ -69,7 +69,7 @@ export const PlannerSlatBedSection: React.FC<PlannerSlatBedProps> = ({ selectedB
   const minLeafMm = Math.min(100, baseDimMm);
   const defaultLeafMm = selectedBox.hingedBedLeafSizeMm ?? Math.round(baseDimMm * (extPct / 100));
   const currentLeafMm = Math.min(baseDimMm, Math.max(minLeafMm, defaultLeafMm));
-  const totalOpenDimMm = baseDimMm + currentLeafMm;
+  const totalOpenDimMm = baseDimMm + 6 + currentLeafMm;
 
   return (
     <>
@@ -218,6 +218,27 @@ export const PlannerSlatBedSection: React.FC<PlannerSlatBedProps> = ({ selectedB
             <option value="front">▲ Dianteira (Abre p/ Bancos da Frente)</option>
           </select>
         </div>
+
+        {!isHinged && isLateral && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '6px 8px', background: selectedBox.isSlatLiftOpen ? 'rgba(245, 158, 11, 0.14)' : 'rgba(30, 41, 59, 0.7)', border: `1px solid ${selectedBox.isSlatLiftOpen ? 'rgba(245, 158, 11, 0.45)' : 'rgba(148, 163, 184, 0.25)'}`, borderRadius: '6px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <span style={{ fontSize: '10.5px', fontWeight: 700, color: selectedBox.isSlatLiftOpen ? '#fbbf24' : '#e2e8f0' }}>
+                🔩 Dobradiças das Ripas
+              </span>
+              <span style={{ fontSize: '9.5px', color: '#94a3b8' }}>
+                {selectedBox.isSlatLiftOpen ? 'Estrado levantado (65°)' : 'Estrado abaixado (0°)'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className={`btn-compact ${selectedBox.isSlatLiftOpen ? 'active accent-amber' : ''}`}
+              onClick={() => updateInternalBox(selectedBox.id, { isSlatLiftOpen: !selectedBox.isSlatLiftOpen })}
+              style={{ fontSize: '10px', padding: '5px 10px', fontWeight: 700, whiteSpace: 'nowrap' }}
+            >
+              {selectedBox.isSlatLiftOpen ? '⬇️ Fechar Dobradiças' : '⬆️ Abrir Dobradiças'}
+            </button>
+          </div>
+        )}
 
         {/* Extensão e Botão de Abrir / Fechar a Cama */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', background: 'rgba(56, 189, 248, 0.12)', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '6px', padding: '8px 10px' }}>

@@ -536,6 +536,8 @@ export interface InternalBoxItem {
   upperCabinet?: boolean;        // Armário aéreo de quina sobre a caixa até o teto da Doblò
   upperCabinetDepthMm?: number;  // Largura para trás / Profundidade longitudinal em mm (Z) ou transversal (X) se lateral
   upperCabinetWidthMm?: number;  // Largura transversal do armário em mm (X) ou comprimento (Z) se lateral
+  upperCabinetTrimStartMm?: number; // Redução do armário a partir do início (Frente +Z ou Esquerda -X) em mm
+  upperCabinetTrimEndMm?: number;   // Redução do armário a partir do fim (Trás -Z ou Direita +X) em mm
   upperCabinetBottomGapMm?: number; // Espaçamento inferior em mm entre a bancada/caixa e a base do armário aéreo (padrão 0mm)
   upperCabinetOffsetMm?: number;    // Deslocamento longitudinal sobre a caixa em mm (limitado entre o início e o fim da caixa)
   upperCabinetPositionMode?: 'on_box' | 'behind_box'; // Posicionamento longitudinal: 'on_box' (sobre a caixa) ou 'behind_box' (atrás do móvel)
@@ -550,6 +552,7 @@ export interface InternalBoxItem {
   upperCabinetClosure?: UpperCabinetClosure; // Tipo de fechamento: 'sliding_doors' (portas de correr bipartidas 2 folhas), 'doors' (porta basculante), 'open' (nicho aberto)
   upperCabinetDoorThicknessMm?: number; // Espessura das portas (correr/basculante) e frisos anti-queda do armário aéreo (mm, padrão 6mm)
   isUpperCabinetOpen?: boolean;  // Estado aberto/fechado individual das portas do armário aéreo
+  upperCabinetSlidingSide?: 'closed' | 'left' | 'right'; // Lado de abertura das portas de correr do armário aéreo
   upperCabinetShelves?: number;  // Quantidade de prateleiras internas (1 a 3, padrão 1)
   upperCabinetShelfDoorDiscountMm?: number; // Desconto/recuo frontal da prateleira para as portas (em mm, padrão automático: 30mm p/ correr, 25mm p/ abrir, 15mm p/ nicho)
   upperCabinetHasBasePanel?: boolean; // Chapa de fundo inferior do armário: true = 5 faces (com base), false = 4 faces (sem base, encosta na caixa abaixo), undefined = automático
@@ -563,11 +566,16 @@ export interface InternalBoxItem {
   liftActuatorType?: LiftActuatorType; // Acionamento central único: 'gas_strut' (1× Pistão a Gás) ou 'linear_actuator' (1× Atuador Linear Elétrico 12V)
   liftPayloadKg?: number;        // Carga útil extra sobre a bancada elevatória (kg) para cálculo de força em Newtons (padrão: 5 kg)
   drawerMode?: DrawerMode;       // Alternância entre 'drawer' (gaveteiro alto fechado) ou 'slide_tray' (bandeja corrediça rasa)
+  slideTrayHeightMm?: number;    // Altura das abas laterais da bandeja rasa em mm (padrão: 45mm)
+  slideTrayTopHinged?: boolean;  // Habilita dobradiça no tampo superior da bandeja rasa para abrir para cima
+  slideTrayHingeDirection?: ChestHingeDirection; // Direção da dobradiça do tampo da bandeja rasa
+  isSlideTrayLidOpen?: boolean;  // Estado aberto/fechado do tampo basculante da bandeja rasa
   drawerHandle?: boolean;     // Puxador/maçaneta metálica na gaveta ou bandeja corrediça (padrão true, pode ser desativado para abertura por toque/cava)
   bedHandle?: boolean;           // Puxador metálico na longarina móvel da cama para puxar (padrão true, pode ser desativado via checkbox na cama)
   chestItems?: CargoBoxItem[];   // Itens cadastrados guardados dentro do baú interno para cálculo de peso e inventário
   hasBed?: boolean;              // Componente Cama (Sofá-Cama) acoplado sobre o módulo (permite combinar com bandeja corrediça, gavetão, baú ou nicho)
   isBedOpen?: boolean;           // Estado aberto/estendido individual da cama acoplada (independente da gaveta/bandeja)
+  isSlatLiftOpen?: boolean;      // Estado basculado/levantado do estrado de ripas nas dobradiças traseiras
   bedMode?: BedMode;             // Modo da cama: 'slat' (retrátil com ripas) ou 'hinged' (articulada com dobradiça)
   hingedBedSurface?: 'panel' | 'slatted'; // Superfície da cama dobradiça: 'panel' (tampo inteiriço) ou 'slatted' (estrado ripado ventilado)
   slatMaterial?: InternalBoxMaterial; // Madeira/material das ripas (ou tampo/folha da cama dobrável). Padrão: material do módulo

@@ -136,6 +136,11 @@ export function useCargoAndEquipmentActions(
   const [isWaterWeightFull, setIsWaterWeightFullState] = useState<boolean>(() =>
     initialCfg?.isWaterWeightFull !== undefined ? initialCfg.isWaterWeightFull : true
   );
+  const [isUnderbodyWaterWeightFull, setIsUnderbodyWaterWeightFullState] = useState<boolean>(() =>
+    initialCfg?.isUnderbodyWaterWeightFull !== undefined
+      ? initialCfg.isUnderbodyWaterWeightFull
+      : (initialCfg?.isWaterWeightFull !== undefined ? initialCfg.isWaterWeightFull : true)
+  );
   const [isCargoBoxWeightFull, setIsCargoBoxWeightFullState] = useState<boolean>(() =>
     initialCfg?.isCargoBoxWeightFull !== undefined ? initialCfg.isCargoBoxWeightFull : true
   );
@@ -726,6 +731,11 @@ export function useCargoAndEquipmentActions(
     saveConfig({ isWaterWeightFull: full });
   };
 
+  const setIsUnderbodyWaterWeightFull = (full: boolean) => {
+    setIsUnderbodyWaterWeightFullState(full);
+    saveConfig({ isUnderbodyWaterWeightFull: full });
+  };
+
   const setIsCargoBoxWeightFull = (full: boolean) => {
     setIsCargoBoxWeightFullState(full);
     saveConfig({ isCargoBoxWeightFull: full });
@@ -752,11 +762,13 @@ export function useCargoAndEquipmentActions(
         flashToast('🚗 Alternador Doblò LIGADO! Injetando 30A (390W) na LiFePO4');
         if (sceneManager) {
           sceneManager.audio.startEngineSound();
+          sceneManager.vehicle?.setWheelsSpinning(true);
         }
       } else {
         flashToast('🅿️ Motor Doblò DESLIGADO (modo estacionado / apenas solar)');
         if (sceneManager) {
           sceneManager.audio.stopEngineSound();
+          sceneManager.vehicle?.setWheelsSpinning(false);
         }
       }
       const updated = { ...prev, isEngineRunning: isRunning };
@@ -882,6 +894,9 @@ export function useCargoAndEquipmentActions(
     isWaterWeightFull,
     setIsWaterWeightFullState,
     setIsWaterWeightFull,
+    isUnderbodyWaterWeightFull,
+    setIsUnderbodyWaterWeightFullState,
+    setIsUnderbodyWaterWeightFull,
     isCargoBoxWeightFull,
     setIsCargoBoxWeightFullState,
     setIsCargoBoxWeightFull,

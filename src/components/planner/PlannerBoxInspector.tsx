@@ -985,9 +985,88 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
             </div>
             <div style={{ fontSize: '9.5px', color: '#94a3b8', marginTop: '4px' }}>
               {selectedBox.type === 'slide_tray' || selectedBox.drawerMode === 'slide_tray'
-                ? '• Bandeja rasa com abas baixas de contenção (45mm) em compensado naval e corrediças telescópicas pesadas.'
+                ? `• Bandeja rasa com abas de contenção (${selectedBox.slideTrayHeightMm ?? 45}mm) em compensado naval e corrediças telescópicas pesadas.`
                 : '• Gavetão fechado tradicional com laterais altas e frente total em compensado naval 15mm.'}
             </div>
+            {(selectedBox.type === 'slide_tray' || selectedBox.drawerMode === 'slide_tray') && (() => {
+              const boxHMm = selectedBox.heightMm ?? internalGrid.heightMm ?? 400;
+              const maxTrayHMm = Math.max(80, boxHMm - 30);
+              const trayHMm = Math.max(20, Math.min(maxTrayHMm, selectedBox.slideTrayHeightMm ?? 45));
+              return (
+                <div style={{ marginTop: '8px', padding: '7px 8px', background: 'rgba(15, 23, 42, 0.45)', borderRadius: '6px', border: '1px solid rgba(56, 189, 248, 0.2)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#94a3b8', marginBottom: '3px' }}>
+                    <span style={{ fontWeight: 700, color: '#e2e8f0' }}>Altura das Abas da Bandeja Rasa:</span>
+                    <span style={{ fontWeight: 800, color: '#38bdf8' }}>{trayHMm} mm</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="20"
+                    max={maxTrayHMm}
+                    step="5"
+                    value={trayHMm}
+                    onChange={(e) => updateInternalBox(selectedBox.id, { slideTrayHeightMm: parseInt(e.target.value, 10) })}
+                    style={{ width: '100%' }}
+                  />
+
+                  <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid rgba(148, 163, 184, 0.2)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '10px', fontWeight: 700, color: '#e2e8f0' }}>
+                        🪜 Tampo c/ Dobradiça (Abrir p/ Cima):
+                      </span>
+                      <button
+                        type="button"
+                        className={`btn-compact ${selectedBox.slideTrayTopHinged ? 'active' : ''}`}
+                        onClick={() => {
+                          const nextHinged = !selectedBox.slideTrayTopHinged;
+                          updateInternalBox(selectedBox.id, {
+                            slideTrayTopHinged: nextHinged,
+                            slideTrayHingeDirection: selectedBox.slideTrayHingeDirection || 'rear',
+                            isSlideTrayLidOpen: nextHinged ? Boolean(selectedBox.isSlideTrayLidOpen) : false,
+                            ...(nextHinged && selectedBox.panels?.top === false
+                              ? { panels: { ...selectedBox.panels, top: true } }
+                              : {})
+                          });
+                        }}
+                        style={{ fontSize: '10px', padding: '3px 8px', fontWeight: 700 }}
+                      >
+                        {selectedBox.slideTrayTopHinged ? '✓ Dobradiça Ativa' : 'Ativar Dobradiça'}
+                      </button>
+                    </div>
+
+                    {selectedBox.slideTrayTopHinged && (
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '6px', alignItems: 'center' }}>
+                        <select
+                          value={selectedBox.slideTrayHingeDirection || 'rear'}
+                          onChange={(e) => updateInternalBox(selectedBox.id, { slideTrayHingeDirection: e.target.value as any })}
+                          style={{
+                            background: 'rgba(30, 41, 59, 0.9)',
+                            border: '1px solid rgba(56, 189, 248, 0.45)',
+                            color: '#ffffff',
+                            padding: '4px 6px',
+                            borderRadius: '5px',
+                            fontSize: '10.5px',
+                            fontWeight: 600
+                          }}
+                        >
+                          <option value="rear">▼ Dobradiça Traseira</option>
+                          <option value="front">▲ Dobradiça Dianteira</option>
+                          <option value="left">◄ Dobradiça Esquerda</option>
+                          <option value="right">► Dobradiça Direita</option>
+                        </select>
+                        <button
+                          type="button"
+                          className={`btn-compact ${selectedBox.isSlideTrayLidOpen ? 'active accent-amber' : ''}`}
+                          onClick={() => updateInternalBox(selectedBox.id, { isSlideTrayLidOpen: !selectedBox.isSlideTrayLidOpen })}
+                          style={{ fontSize: '10px', padding: '4px 10px', fontWeight: 700, whiteSpace: 'nowrap' }}
+                        >
+                          {selectedBox.isSlideTrayLidOpen ? '⬇️ Fechar Tampo' : '⬆️ Abrir Tampo'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 

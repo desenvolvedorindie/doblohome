@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AirConditionerConfig, DEFAULT_AIR_CONDITIONER_CONFIG } from '../types';
 import { extractAirConditionerCutStats } from '../utils/airConditionerCuttingUtils';
+import { applyWindowTintToMaterial, DEFAULT_WINDOW_TINT_VLT } from './WindowTint';
 
 /**
  * Subsistema 3D do Ar Condicionado Split 12V 12.000 BTU (Aspligo / Estacionamento CC)
@@ -35,6 +36,8 @@ export class AirConditionerSystem {
   private acStructureVisible: boolean = true;
   private flowClock: number = 0;
   private ledCanvasTexture: THREE.CanvasTexture | null = null;
+  private windowTintVlt: number = DEFAULT_WINDOW_TINT_VLT;
+  private doorGlassMat: THREE.MeshStandardMaterial | null = null;
 
   // Referência geométrica das portas traseiras 60/40 da Fiat Doblò (doblo.obj)
   static readonly DOOR_HINGE_X = -0.735;      // Dobradiça porta direita (40%, passageiro)
@@ -62,6 +65,14 @@ export class AirConditionerSystem {
     this.group.add(this.contentGroup);
 
     this.build();
+  }
+
+  /**
+   * Aplica a película (VLT %) no vidro da porta traseira esquerda
+   */
+  setWindowTint(vltPercent: number) {
+    this.windowTintVlt = vltPercent;
+    if (this.doorGlassMat) applyWindowTintToMaterial(this.doorGlassMat, vltPercent);
   }
 
   private clampDoorAngle(deg?: number): number {
@@ -334,12 +345,15 @@ export class AirConditionerSystem {
       roughness: 0.25
     });
     const doorGlassMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
+      color: 0x9cc3d9,
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.25,
+      depthWrite: false,
       roughness: 0.08,
-      metalness: 0.75
+      metalness: 0.0
     });
+    applyWindowTintToMaterial(doorGlassMat, this.windowTintVlt);
+    this.doorGlassMat = doorGlassMat;
     const offWhiteMat = new THREE.MeshStandardMaterial({
       color: 0xe2e8f0,
       roughness: 0.38,

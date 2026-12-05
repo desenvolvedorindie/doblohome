@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { InternalBoxItem } from '../../../types';
-import { getBoxThickness, isBoxSlideTray, getBoxVerticalWallPresence } from '../BoxGeometryHelpers';
+import { getBoxThickness, isBoxSlideTray, getBoxVerticalWallPresence, applyPanelEdgeTrim } from '../BoxGeometryHelpers';
 
 /**
  * Construtor 3D para Fecho Rápido Toggle Clamp (Trava Rápida de Pressão Ajustável GH-4001)
@@ -308,20 +308,19 @@ export class BoxToggleClampBuilder {
     const innerZFront = l / 2 - tConfig.front;
     const innerZRear = -l / 2 + tConfig.rear;
 
-    // Afastamento das quinas para montagem estrutural no compensado
-    const marginZ = Math.min(0.080, Math.max(0.040, (innerZFront - innerZRear) * 0.12));
-    const zFront = innerZFront - marginZ;
-    const zRear = innerZRear + marginZ;
+    // Calcula limites reais de cada parede após eventuais cortes (panelTrims)
+    const trims = box.panelTrims;
+    const getWallBoundsZ = (face: 'left' | 'right', tWall: number) => {
+      const tr = applyPanelEdgeTrim(face, tWall, h, l, 0, 0, 0, trims);
+      const touchesFloor = (tr.posY - tr.h / 2) <= floorY + 0.015;
+      return { touchesFloor, minZ: tr.posZ - tr.l / 2, maxZ: tr.posZ + tr.l / 2 };
+    };
+    const getWallBoundsX = (face: 'front' | 'rear', tWall: number) => {
+      const tr = applyPanelEdgeTrim(face, w, h, tWall, 0, 0, 0, trims);
+      const touchesFloor = (tr.posY - tr.h / 2) <= floorY + 0.015;
+      return { touchesFloor, minX: tr.posX - tr.w / 2, maxX: tr.posX + tr.w / 2 };
+    };
 
-    const marginX = Math.min(0.065, Math.max(0.035, (innerXLeft - innerXRight) * 0.18));
-    const xLeft = innerXLeft - marginX;
-    const xRight = innerXRight + marginX;
-
-    // Posicionamento nas QUINAS de TODAS as paredes verticais existentes:
-    // Cada parede vertical existente no móvel recebe 2 presilhas Toggle Clamp
-    // posicionadas em suas extremidades/quinas (totalizando até 8 presilhas num móvel completo).
-    // O meio das paredes (z = 0) fica 100% livre (sem interferência com pistão a gás),
-    // e lados sem parede (vazados) nunca recebem presilhas.
     interface ClampPlacement {
       x: number;
       y: number;
@@ -334,34 +333,54 @@ export class BoxToggleClampBuilder {
 
     // 1. Parede Lateral Esquerda (+X)
     if (hasLeft) {
-      clampConfigs.push(
-        { x: innerXLeft - 0.002, y: clampY, z: zFront, rotY: -Math.PI / 2, cornerLabel: 'Lateral Esquerda • Quina Dianteira' },
-        { x: innerXLeft - 0.002, y: clampY, z: zRear, rotY: -Math.PI / 2, cornerLabel: 'Lateral Esquerda • Quina Traseira' }
-      );
+      const b = getWallBoundsZ('left', tConfig.left);
+      const spanZ = b.maxZ - b.minZ;
+      if (b.touchesFloor && spanZ >= 0.06) {
+        const mZ = Math.min(0.080, Math.max(0.030, spanZ * 0.14));
+        clampConfigs.push(
+          { x: innerXLeft - 0.002, y: clampY, z: b.maxZ - mZ, rotY: -Math.PI / 2, cornerLabel: 'Lateral Esquerda • Quina Dianteira' },
+          { x: innerXLeft - 0.002, y: clampY, z: b.minZ + mZ, rotY: -Math.PI / 2, cornerLabel: 'Lateral Esquerda • Quina Traseira' }
+        );
+      }
     }
 
     // 2. Parede Lateral Direita (-X)
     if (hasRight) {
-      clampConfigs.push(
-        { x: innerXRight + 0.002, y: clampY, z: zFront, rotY: Math.PI / 2, cornerLabel: 'Lateral Direita • Quina Dianteira' },
-        { x: innerXRight + 0.002, y: clampY, z: zRear, rotY: Math.PI / 2, cornerLabel: 'Lateral Direita • Quina Traseira' }
-      );
+      const b = getWallBoundsZ('right', tConfig.right);
+      const spanZ = b.maxZ - b.minZ;
+      if (b.touchesFloor && spanZ >= 0.06) {
+        const mZ = Math.min(0.080, Math.max(0.030, spanZ * 0.14));
+        clampConfigs.push(
+          { x: innerXRight + 0.002, y: clampY, z: b.maxZ - mZ, rotY: Math.PI / 2, cornerLabel: 'Lateral Direita • Quina Dianteira' },
+          { x: innerXRight + 0.002, y: clampY, z: b.minZ + mZ, rotY: Math.PI / 2, cornerLabel: 'Lateral Direita • Quina Traseira' }
+        );
+      }
     }
 
     // 3. Parede Frontal (+Z)
     if (hasFront) {
-      clampConfigs.push(
-        { x: xLeft, y: clampY, z: innerZFront - 0.002, rotY: Math.PI, cornerLabel: 'Parede Frontal • Quina Esquerda' },
-        { x: xRight, y: clampY, z: innerZFront - 0.002, rotY: Math.PI, cornerLabel: 'Parede Frontal • Quina Direita' }
-      );
+      const b = getWallBoundsX('front', tConfig.front);
+      const spanX = b.maxX - b.minX;
+      if (b.touchesFloor && spanX >= 0.06) {
+        const mX = Math.min(0.065, Math.max(0.025, spanX * 0.18));
+        clampConfigs.push(
+          { x: b.maxX - mX, y: clampY, z: innerZFront - 0.002, rotY: Math.PI, cornerLabel: 'Parede Frontal • Quina Esquerda' },
+          { x: b.minX + mX, y: clampY, z: innerZFront - 0.002, rotY: Math.PI, cornerLabel: 'Parede Frontal • Quina Direita' }
+        );
+      }
     }
 
     // 4. Parede Traseira (-Z)
     if (hasRear) {
-      clampConfigs.push(
-        { x: xLeft, y: clampY, z: innerZRear + 0.002, rotY: 0, cornerLabel: 'Parede Traseira • Quina Esquerda' },
-        { x: xRight, y: clampY, z: innerZRear + 0.002, rotY: 0, cornerLabel: 'Parede Traseira • Quina Direita' }
-      );
+      const b = getWallBoundsX('rear', tConfig.rear);
+      const spanX = b.maxX - b.minX;
+      if (b.touchesFloor && spanX >= 0.06) {
+        const mX = Math.min(0.065, Math.max(0.025, spanX * 0.18));
+        clampConfigs.push(
+          { x: b.maxX - mX, y: clampY, z: innerZRear + 0.002, rotY: 0, cornerLabel: 'Parede Traseira • Quina Esquerda' },
+          { x: b.minX + mX, y: clampY, z: innerZRear + 0.002, rotY: 0, cornerLabel: 'Parede Traseira • Quina Direita' }
+        );
+      }
     }
 
     if (clampConfigs.length === 0) {
