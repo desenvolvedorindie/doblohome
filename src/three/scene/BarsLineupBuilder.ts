@@ -1,40 +1,66 @@
+// Frações radiais padrão dos 6 ilhós/ganchos ao longo de cada borda das hastes do toldo 270°
+const AWNING_HOOK_FRACTIONS = [0.08, 0.26, 0.44, 0.62, 0.80, 0.96];
+
 // Cria geometria prismática em cunha/setor cônico para os gomos radiais de alfaiataria do toldo 270°
-function createAwningWedgeGeometry(wNarrow: number, wWide: number, lengthL: number, heightH: number): THREE.BufferGeometry {
+// Quando withEyeletHoles = true, recorta os 12 furos circulares reais dos ilhós (6 em cada borda inclinada)
+function createAwningWedgeGeometry(
+  wNarrow: number,
+  wWide: number,
+  lengthL: number,
+  heightH: number,
+  withEyeletHoles: boolean = false
+): { geometry: THREE.BufferGeometry; eyeletPositions: Array<{ x: number; z: number }> } {
   const hw1 = wNarrow / 2;
   const hw2 = wWide / 2;
-  const hh = heightH / 2;
   const L = lengthL;
+  const eyeletPositions: Array<{ x: number; z: number }> = [];
 
-  // 8 vértices no prisma trapezoidal:
-  const positions: number[] = [
-    // Face Superior (+Y)
-    -hw1, hh, 0,    hw2, hh, L,    hw1, hh, 0,
-    -hw1, hh, 0,   -hw2, hh, L,    hw2, hh, L,
-    // Face Inferior (-Y)
-    -hw1, -hh, 0,   hw1, -hh, 0,    hw2, -hh, L,
-    -hw1, -hh, 0,   hw2, -hh, L,   -hw2, -hh, L,
-    // Borda Frontal Externa (z = L)
-    -hw2,  hh, L,   hw2, -hh, L,    hw2,  hh, L,
-    -hw2,  hh, L,  -hw2, -hh, L,    hw2, -hh, L,
-    // Borda Traseira Pivô (z = 0)
-    -hw1,  hh, 0,   hw1,  hh, 0,    hw1, -hh, 0,
-    -hw1,  hh, 0,   hw1, -hh, 0,   -hw1, -hh, 0,
-    // Borda Lateral Esquerda
-    -hw1,  hh, 0,  -hw1, -hh, 0,   -hw2, -hh, L,
-    -hw1,  hh, 0,  -hw2, -hh, L,   -hw2,  hh, L,
-    // Borda Lateral Direita
-     hw1,  hh, 0,   hw2, -hh, L,    hw1, -hh, 0,
-     hw1,  hh, 0,   hw2,  hh, L,    hw2, -hh, L
-  ];
+  // Shape 2D no plano XY (x = largura, y = comprimento de 0 até L); após rotateX(Math.PI/2) -> z vai de 0 até L
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw1, 0);
+  shape.lineTo(hw1, 0);
+  shape.lineTo(hw2, L);
+  shape.lineTo(-hw2, L);
+  shape.closePath();
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.translate(0, 0, -L / 2);
+  if (withEyeletHoles && L > 0.3) {
+    const holeRadius = 0.0048; // Ø 9.6mm (furo real do ilhós)
+    const acrossInset = 0.012; // 12mm para dentro da borda inclinada (~10mm perpendicular)
+
+    AWNING_HOOK_FRACTIONS.forEach((frac) => {
+      const y = frac * L;
+      const halfW = hw1 + (hw2 - hw1) * frac;
+      if (halfW > acrossInset + holeRadius + 0.004) {
+        const xL = -halfW + acrossInset;
+        const xR = halfW - acrossInset;
+
+        const holeLeft = new THREE.Path();
+        holeLeft.absarc(xL, y, holeRadius, 0, Math.PI * 2, true);
+        shape.holes.push(holeLeft);
+
+        const holeRight = new THREE.Path();
+        holeRight.absarc(xR, y, holeRadius, 0, Math.PI * 2, true);
+        shape.holes.push(holeRight);
+
+        eyeletPositions.push({ x: xL, z: y - L / 2 }, { x: xR, z: y - L / 2 });
+      }
+    });
+  }
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: heightH,
+    bevelEnabled: false,
+    curveSegments: 10
+  });
+  // Extrusão está em Z [0, heightH] e Shape em XY (y ∈ [0, L]).
+  // Rotacionando +90° em X: (x, y, z) -> (x, -z, y), ficando plano no XZ com espessura em Y.
+  geo.rotateX(Math.PI / 2);
+  geo.translate(0, heightH / 2, -L / 2);
   geo.computeVertexNormals();
-  return geo;
+  return { geometry: geo, eyeletPositions };
 }
 
-// Cria a malha do leque hexagonal monobloco 270° do toldo com os gomos encaixados e passadeiras dos 5 braços
+// Cria a malha do leque hexagonal monobloco 270° do toldo com furos reais de ilhós e passadeiras dos 5 braços
 function createAwningHexagonalFanMesh(radius: number, thickness: number, fabricMat: THREE.Material): THREE.Group {
   const group = new THREE.Group();
   const R = radius;
@@ -70,41 +96,68 @@ function createAwningHexagonalFanMesh(radius: number, thickness: number, fabricM
   const cPivot = { x: pivot.x - cx, z: pivot.z - cz };
   const cTips = tips.map((t) => ({ x: t.x - cx, z: t.z - cz }));
 
-  // 1. Malha Principal do Leque Hexagonal
-  const positions: number[] = [];
+  // 1. Malha Principal do Leque Hexagonal em 2D com furos reais de ilhós ao longo das bordas dos 4 gomos
+  const fanShape = new THREE.Shape();
+  fanShape.moveTo(cPivot.x, cPivot.z);
+  cTips.forEach((tip) => fanShape.lineTo(tip.x, tip.z));
+  fanShape.closePath();
 
-  for (let i = 0; i < cTips.length - 1; i++) {
-    const p1 = cTips[i];
-    const p2 = cTips[i + 1];
+  const holeRadius = 0.0048;
+  const perpInset = 0.012;
+  const fanEyeletPositions: Array<{ x: number; z: number }> = [];
 
-    // Face Superior (+Y)
-    positions.push(cPivot.x, hh, cPivot.z,  p1.x, hh, p1.z,  p2.x, hh, p2.z);
-    // Face Inferior (-Y)
-    positions.push(cPivot.x, -hh, cPivot.z,  p2.x, -hh, p2.z,  p1.x, -hh, p1.z);
+  for (let s = 0; s < angles.length - 1; s++) {
+    const a0 = angles[s];
+    const a1 = angles[s + 1];
+    // Vetores unitários ao longo dos 2 braços do setor e perpendiculares apontando para DENTRO do setor
+    const u0x = Math.cos(a0), u0z = Math.sin(a0);
+    const n0x = -Math.sin(a0), n0z = Math.cos(a0); // +90° (para dentro do setor s)
+    const u1x = Math.cos(a1), u1z = Math.sin(a1);
+    const n1x = Math.sin(a1), n1z = -Math.cos(a1); // -90° (para dentro do setor s)
 
-    // Borda Externa do Gomo (entre ponta 1 e ponta 2)
-    positions.push(p1.x,  hh, p1.z,   p1.x, -hh, p1.z,   p2.x,  hh, p2.z);
-    positions.push(p1.x, -hh, p1.z,   p2.x, -hh, p2.z,   p2.x,  hh, p2.z);
+    AWNING_HOOK_FRACTIONS.forEach((frac) => {
+      const r = frac * R;
+      if (r < 0.06) return;
+      const hx0 = cPivot.x + u0x * r + n0x * perpInset;
+      const hz0 = cPivot.z + u0z * r + n0z * perpInset;
+      const hx1 = cPivot.x + u1x * r + n1x * perpInset;
+      const hz1 = cPivot.z + u1z * r + n1z * perpInset;
+
+      const h0 = new THREE.Path();
+      h0.absarc(hx0, hz0, holeRadius, 0, Math.PI * 2, true);
+      fanShape.holes.push(h0);
+      fanEyeletPositions.push({ x: hx0, z: hz0 });
+
+      const h1 = new THREE.Path();
+      h1.absarc(hx1, hz1, holeRadius, 0, Math.PI * 2, true);
+      fanShape.holes.push(h1);
+      fanEyeletPositions.push({ x: hx1, z: hz1 });
+    });
   }
 
-  // Borda do Braço 0 (Pivô -> Ponta 0)
-  const tip0 = cTips[0];
-  positions.push(cPivot.x,  hh, cPivot.z,   tip0.x,  hh, tip0.z,   cPivot.x, -hh, cPivot.z);
-  positions.push(tip0.x,   hh, tip0.z,    tip0.x, -hh, tip0.z,   cPivot.x, -hh, cPivot.z);
-
-  // Borda do Braço 4 (Pivô -> Ponta 4)
-  const tip4 = cTips[cTips.length - 1];
-  positions.push(tip4.x,   hh, tip4.z,    cPivot.x,  hh, cPivot.z,  tip4.x, -hh, tip4.z);
-  positions.push(cPivot.x,  hh, cPivot.z,   cPivot.x, -hh, cPivot.z,  tip4.x, -hh, tip4.z);
-
-  const fanGeo = new THREE.BufferGeometry();
-  fanGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const fanGeo = new THREE.ExtrudeGeometry(fanShape, {
+    depth: H,
+    bevelEnabled: false,
+    curveSegments: 8
+  });
+  fanGeo.rotateX(Math.PI / 2);
+  fanGeo.translate(0, hh, 0);
   fanGeo.computeVertexNormals();
 
   const mainMesh = new THREE.Mesh(fanGeo, fabricMat);
   mainMesh.castShadow = true;
   mainMesh.receiveShadow = true;
   group.add(mainMesh);
+
+  // Anéis de latão dos ilhós emoldurando cada furo real no leque
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.9, roughness: 0.25 });
+  const eyeletRingGeo = new THREE.TorusGeometry(0.006, 0.0016, 8, 12);
+  eyeletRingGeo.rotateX(Math.PI / 2);
+  fanEyeletPositions.forEach(({ x, z }) => {
+    const ring = new THREE.Mesh(eyeletRingGeo, brassMat);
+    ring.position.set(x, 0, z);
+    group.add(ring);
+  });
 
   // 2. Bordas Externas em Azul Ciano com contorno preciso
   const edgeGeo = new THREE.EdgesGeometry(fanGeo);
@@ -359,12 +412,18 @@ export class BarsLineupBuilder {
             });
 
             if (item.isHexFan) {
-              // Leque Hexagonal 270° do Toldo Monobloco com peças encaixadas e passadeiras
-              const fanRadius = (item.length + item.width) / 3.25;
-              partObj = createAwningHexagonalFanMesh(fanRadius || 1.70, item.thickness, fabricMat);
+              // Leque Hexagonal 270° do Toldo Monobloco com raio real borda-a-borda
+              const fanRadius = item.fanRadius || (item.length + item.width) / 3.25;
+              partObj = createAwningHexagonalFanMesh(fanRadius || 1.686, item.thickness, fabricMat);
             } else if (item.isWedge) {
-              // Setor cônico / gomo em leque real com vértice estreito no pivô e base larga externa
-              const geo = createAwningWedgeGeometry(0.10, item.width, item.length, item.thickness);
+              // Setor cônico / gomo trapezoidal exato com os 12 furos reais de ilhós + anéis de latão
+              const { geometry: geo, eyeletPositions } = createAwningWedgeGeometry(
+                item.narrowWidth ?? 0.009,
+                item.width,
+                item.length,
+                item.thickness,
+                true
+              );
               const mesh = new THREE.Mesh(geo, fabricMat);
               mesh.castShadow = true;
               mesh.receiveShadow = true;
@@ -375,9 +434,19 @@ export class BarsLineupBuilder {
                 opacity: 0.9
               });
               mesh.add(new THREE.LineSegments(edgeGeo, edgeMat));
+
+              // Anéis de latão emoldurando os furos reais dos ilhós
+              const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.9, roughness: 0.25 });
+              const ringGeo = new THREE.TorusGeometry(0.006, 0.0016, 8, 12);
+              ringGeo.rotateX(Math.PI / 2);
+              eyeletPositions.forEach(({ x, z }) => {
+                const ring = new THREE.Mesh(ringGeo, brassMat);
+                ring.position.set(x, 0, z);
+                mesh.add(ring);
+              });
               partObj = mesh;
             } else if (item.isCornerPatch) {
-              const geo = createAwningWedgeGeometry(0.02, item.width, item.length, item.thickness);
+              const { geometry: geo } = createAwningWedgeGeometry(0.02, item.width, item.length, item.thickness, false);
               const mesh = new THREE.Mesh(geo, fabricMat);
               mesh.castShadow = true;
               mesh.receiveShadow = true;
@@ -405,6 +474,7 @@ export class BarsLineupBuilder {
             }
           } else {
             const isRound = item.profileSpec?.includes('Ø');
+            const isBatwingArm = item.awningArmIndex !== undefined;
             const aluMat = new THREE.MeshStandardMaterial({
               color: 0x475569,
               metalness: 0.85,
@@ -414,6 +484,29 @@ export class BarsLineupBuilder {
             if (isRound) {
               geo = new THREE.CylinderGeometry(item.width / 2, item.width / 2, item.length, 16);
               geo.rotateX(Math.PI / 2);
+            } else if (isBatwingArm && item.awningArmIndex === 0) {
+              // 1ª haste fixa 30×30mm com FURO PASSANTE REAL do parafuso do pivô (Ø11mm a 15mm da ponta)
+              const hw = item.width / 2;
+              const hl = item.length / 2;
+              const barShape = new THREE.Shape();
+              barShape.moveTo(-hw, -hl);
+              barShape.lineTo(hw, -hl);
+              barShape.lineTo(hw, hl);
+              barShape.lineTo(-hw, hl);
+              barShape.closePath();
+
+              const pivotHole = new THREE.Path();
+              pivotHole.absarc(0, -hl + 0.015, 0.0055, 0, Math.PI * 2, true);
+              barShape.holes.push(pivotHole);
+
+              geo = new THREE.ExtrudeGeometry(barShape, {
+                depth: item.thickness,
+                bevelEnabled: false,
+                curveSegments: 14
+              });
+              geo.rotateX(Math.PI / 2);
+              geo.translate(0, item.thickness / 2, 0);
+              geo.computeVertexNormals();
             } else {
               geo = new THREE.BoxGeometry(item.width, item.thickness, item.length);
             }
@@ -428,6 +521,52 @@ export class BarsLineupBuilder {
               opacity: 0.85
             });
             mesh.add(new THREE.LineSegments(edgeGeo, edgeMat));
+
+            // Furos de usinagem nas 5 hastes do toldo 270° (furo vertical do pivô Ø11mm + furos laterais Ø4.5mm dos ganchos)
+            if (isBatwingArm) {
+              const holeMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.95, metalness: 0.1 });
+              const rimMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.85, roughness: 0.25 });
+              const armIdx = item.awningArmIndex!;
+              const halfLen = item.length / 2;
+              const pivotZLocal = -halfLen + (armIdx === 0 ? 0.015 : 0.018);
+
+              // Furo vertical passante do parafuso do pivô (Ø11mm) nos tubos redondos (#2 a #5)
+              if (isRound) {
+                const boreGeo = new THREE.CylinderGeometry(0.0055, 0.0055, item.thickness + 0.001, 14);
+                const bore = new THREE.Mesh(boreGeo, holeMat);
+                bore.position.set(0, 0, pivotZLocal);
+                mesh.add(bore);
+
+                const pivotRimGeo = new THREE.TorusGeometry(0.0058, 0.0009, 8, 16);
+                pivotRimGeo.rotateX(Math.PI / 2);
+                [-item.thickness / 2 - 0.0003, item.thickness / 2 + 0.0003].forEach((ry) => {
+                  const rim = new THREE.Mesh(pivotRimGeo, rimMat);
+                  rim.position.set(0, ry, pivotZLocal);
+                  mesh.add(rim);
+                });
+              }
+
+              // Furos laterais Ø4.5mm dos 6 ganchos (haste 0: 1 lado; hastes 1..3: 2 lados; haste 4: 1 lado)
+              const hookSides = armIdx === 0 ? [1] : armIdx === 4 ? [-1] : [-1, 1];
+              const hookHoleGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 0.003, 10);
+              hookHoleGeo.rotateZ(Math.PI / 2);
+              const hookRimGeo = new THREE.TorusGeometry(0.0025, 0.0006, 6, 12);
+              hookRimGeo.rotateY(Math.PI / 2);
+
+              AWNING_HOOK_FRACTIONS.forEach((frac) => {
+                const hz = -halfLen + frac * item.length;
+                hookSides.forEach((sDir) => {
+                  const sx = sDir * (item.width / 2);
+                  const hBore = new THREE.Mesh(hookHoleGeo, holeMat);
+                  hBore.position.set(sx - sDir * 0.001, 0, hz);
+                  mesh.add(hBore);
+
+                  const hRim = new THREE.Mesh(hookRimGeo, rimMat);
+                  hRim.position.set(sx + sDir * 0.0004, 0, hz);
+                  mesh.add(hRim);
+                });
+              });
+            }
 
             partObj = mesh;
           }

@@ -342,6 +342,26 @@ export const SidebarAwningSection: React.FC = () => {
               </div>
             </div>
 
+            {/* Botão para Ocultar / Mostrar a Capa (Estojo) do Toldo */}
+            <button
+              type="button"
+              className={`btn-compact ${awning.hideCover ? 'active accent-amber' : ''}`}
+              onClick={() => setAwning({ hideCover: !awning.hideCover })}
+              style={{
+                width: '100%',
+                fontSize: '10.5px',
+                padding: '6px 10px',
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px'
+              }}
+              title="Oculta ou exibe a capa/estojo do toldo no 3D para visualizar pivô, rolimãs, arruelas e suportes"
+            >
+              <span>{awning.hideCover ? '👁️ Mostrar Capa do Toldo' : '👁️ Ocultar Capa do Toldo'}</span>
+            </button>
+
             {/* Cor da Lona Ripstop */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 4px', fontSize: '10px', color: '#94a3b8' }}>
               <span>🎨 Cor da Lona Impermeável:</span>

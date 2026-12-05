@@ -1411,10 +1411,10 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
                ──────────────────────────────────────────────────────── */}
             <g transform="translate(480, 430)">
               <text x="0" y="0" fontSize="11" fontWeight="800" fill={textColor}>
-                4. PLANO DE CORTE DO TECIDO — {isContinuous ? 'PEÇA ÚNICA CONTÍNUA 270° MONOBLOCO' : '5 GOMOS RADIAIS'} (ESC. 1:20)
+                4. PLANO DE CORTE DO TECIDO — {isContinuous ? 'PEÇA ÚNICA CONTÍNUA 270° MONOBLOCO' : `${fabricCut.sectorCount ?? 4} GOMOS RADIAIS`} (ESC. 1:20)
               </text>
               <text x="0" y="14" fontSize="8.5" fontWeight="600" fill="#64748b">
-                {isContinuous ? 'Corte contínuo 270° • Sem emendas radiais • Túneis passadeiras costurados sob a lona' : `Molde industrial retilíneo • 5 gomos trapezoidais • Cortes retos • Base: ${fabricCut.cutWidthMm}mm`}
+                {isContinuous ? 'Corte contínuo 270° • Sem emendas radiais • Túneis passadeiras costurados sob a lona' : `Molde industrial retilíneo • ${fabricCut.sectorCount ?? 4} gomos trapezoidais (${fabricCut.sectorAngleDeg ?? 67}°) • Base: ${fabricCut.finishedWidthMm}mm (Bruto: ${fabricCut.cutWidthMm}mm)`}
               </text>
 
               {isContinuous ? (
@@ -1539,12 +1539,15 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
                   <circle cx="198" cy="180" r="4" fill="#fbbf24" stroke="#0f172a" strokeWidth="1" />
 
                   {/* Badge com Especificação do Gomo */}
-                  <rect x="60" y="106" width="130" height="28" rx="4" fill={paperBg} stroke={dimColor} strokeWidth="1.2" />
-                  <text x="125" y="118" fontSize="8.5" fontWeight="900" fill={dimColor} textAnchor="middle">
-                    × 5 GOMOS IGUAIS
+                  <rect x="52" y="102" width="146" height="36" rx="4" fill={paperBg} stroke={dimColor} strokeWidth="1.2" />
+                  <text x="125" y="114" fontSize="8.5" fontWeight="900" fill={dimColor} textAnchor="middle">
+                    × {fabricCut.sectorCount ?? 4} GOMOS IGUAIS ({fabricCut.sectorAngleDeg ?? 67}°)
                   </text>
-                  <text x="125" y="129" fontSize="7.5" fontWeight="700" fill={textColor} textAnchor="middle">
-                    R={fabricCut.finishedLengthMm}mm (Bruto: {fabricCut.cutLengthMm}mm)
+                  <text x="125" y="125" fontSize="7" fontWeight="700" fill={textColor} textAnchor="middle">
+                    Lado: {fabricCut.radialEdgeMm ?? fabricCut.finishedLengthMm}mm • Pivô: {fabricCut.innerChordMm ?? 9}mm
+                  </text>
+                  <text x="125" y="134" fontSize="6.8" fontWeight="600" fill="#64748b" textAnchor="middle">
+                    Base: {fabricCut.finishedWidthMm}mm (Bruto: {fabricCut.cutWidthMm}mm)
                   </text>
                 </g>
               )}

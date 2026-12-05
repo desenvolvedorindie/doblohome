@@ -58,6 +58,11 @@ export interface AwningFabricCutPiece {
   sectorCount?: number;
   sectorRadiusMm?: number;
   sectorAngleDeg?: number;
+  innerChordMm?: number;
+  radialEdgeMm?: number;
+  trapezoidHeightMm?: number;
+  armPitchYMm?: number;
+  armRadiusMm?: number;
   eyeletsQty: number;
   reinforcementPatchesQty: number;
   hemmingInstructions: string;
@@ -184,6 +189,111 @@ export function computeAwningLinearBarPlan(
  * Extrai todas as dimensões, lista de peças de alumínio, ferragens/acessórios e planos de corte lineares
  * exclusivos para o Toldo Overland (Asa de Morcego 270° ou Traseiro Reto).
  */
+/**
+ * Calcula a geometria real planificada (2D) de cada gomo do Toldo Asa de Morcego 270°,
+ * refletindo exatamente a malha 3D borda-a-borda de AwningSystem.ts:
+ * - 5 hastes horizontais (Ø 24mm, raio 12mm) a 0°, 67.5°, 135°, 202.5°, 270° -> 4 gomos
+ * - Degrau vertical de armPitchYMm (26mm = 24mm tubo + 2mm arruela) entre hastes vizinhas
+ * - Tecido conectando a borda externa de um cilindro diretamente à borda do cilindro vizinho
+ */
+export function computeBatwingSectorGeometry(
+  extensionMm: number,
+  armRadiusMm: number = 12,
+  armPitchYMm: number = 26
+) {
+  const sectorCount = 4;
+  const deltaTheta = (Math.PI * 3) / 8; // 67.5°
+  const rStartMm = Math.min(extensionMm * 0.02, 15);
+  const tStart = rStartMm / Math.max(100, extensionMm);
+  const steps = 20;
+
+  // Braço A em θ = 0 (eixo +Z, y = 0) e Braço B em θ = 67.5° (y = armPitchYMm)
+  const axA = 0, azA = 1;
+  const axB = Math.sin(deltaTheta), azB = Math.cos(deltaTheta);
+
+  const edgePoint = (
+    cxA: number, cyA: number, czA: number, uX: number, uZ: number,
+    cxB: number, cyB: number, czB: number
+  ) => {
+    const dx = cxB - cxA;
+    const dy = cyB - cyA;
+    const dz = czB - czA;
+    const proj = dx * uX + dz * uZ;
+    let rx = dx - proj * uX;
+    let ry = dy;
+    let rz = dz - proj * uZ;
+    const len = Math.hypot(rx, ry, rz) || 1;
+    rx /= len; ry /= len; rz /= len;
+    return { x: cxA + rx * armRadiusMm, y: cyA + ry * armRadiusMm, z: czA + rz * armRadiusMm };
+  };
+
+  let radialEdgeMm = 0;
+  let innerChordMm = 0;
+  let outerChordMm = 0;
+  let sectorAreaMm2 = 0;
+  let prevA: { x: number; y: number; z: number } | null = null;
+  let prevB: { x: number; y: number; z: number } | null = null;
+
+  const dist3 = (p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }) =>
+    Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+
+  const triArea = (
+    p: { x: number; y: number; z: number },
+    q: { x: number; y: number; z: number },
+    r: { x: number; y: number; z: number }
+  ) => {
+    const ux = q.x - p.x, uy = q.y - p.y, uz = q.z - p.z;
+    const vx = r.x - p.x, vy = r.y - p.y, vz = r.z - p.z;
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    return 0.5 * Math.hypot(cx, cy, cz);
+  };
+
+  for (let s = 0; s <= steps; s++) {
+    const u = s / steps;
+    const t = tStart + (1 - tStart) * (u * u);
+    const r = t * extensionMm;
+
+    const cAx = 0, cAy = 0, cAz = r;
+    const cBx = axB * r, cBy = armPitchYMm, cBz = azB * r;
+
+    const eA = edgePoint(cAx, cAy, cAz, axA, azA, cBx, cBy, cBz);
+    const eB = edgePoint(cBx, cBy, cBz, axB, azB, cAx, cAy, cAz);
+
+    if (s === 0) innerChordMm = dist3(eA, eB);
+    if (s === steps) outerChordMm = dist3(eA, eB);
+
+    if (prevA && prevB) {
+      radialEdgeMm += dist3(prevA, eA);
+      sectorAreaMm2 += triArea(prevA, prevB, eB) + triArea(prevA, eB, eA);
+    }
+    prevA = eA;
+    prevB = eB;
+  }
+
+  const halfDiff = (outerChordMm - innerChordMm) / 2;
+  const trapezoidHeightMm = Math.sqrt(Math.max(1, radialEdgeMm * radialEdgeMm - halfDiff * halfDiff));
+  const unfoldedAngleDeg = +(
+    (2 * Math.asin(Math.min(1, halfDiff / Math.max(1, radialEdgeMm))) * 180) / Math.PI
+  ).toFixed(1);
+  const sectorNetAreaM2 = sectorAreaMm2 / 1_000_000;
+  const totalNetAreaM2 = +(sectorNetAreaM2 * sectorCount).toFixed(2);
+
+  return {
+    sectorCount,
+    armRadiusMm,
+    armPitchYMm,
+    innerChordMm: Math.round(innerChordMm),
+    outerChordMm: Math.round(outerChordMm),
+    radialEdgeMm: Math.round(radialEdgeMm),
+    trapezoidHeightMm: Math.round(trapezoidHeightMm),
+    unfoldedAngleDeg,
+    sectorNetAreaM2: +sectorNetAreaM2.toFixed(3),
+    totalNetAreaM2
+  };
+}
+
 export function extractAwningHardwareStats(config?: Partial<AwningConfig>): AwningHardwareStats {
   const enabled = config?.enabled ?? true;
   const type: AwningType = config?.type === 'rear' ? 'rear' : 'batwing_270';
@@ -239,40 +349,40 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
     // 1. TOLDO ASA DE MORCEGO 270° (EXPEDIÇÃO OVERLAND)
     // ---------------------------------------------------------
 
-    // 1.1 Perfil Calha Base Estrutural (Backbone Longitudinal no Rack)
-    const backboneLengthMm = lengthMm; // 2000mm
+    // 1.1 1ª Haste Fixa Estrutural 30×30mm (Backbone Longitudinal Fixo no Rack — prende o 1º gomo c/ ganchos)
+    const backboneLengthMm = lengthMm; // ex: 1750mm
     profileItems.push({
       key: 'awning_backbone',
-      label: 'Calha Base Estrutural (Backbone de Fixação)',
-      spec: 'Perfil Estrutural U Alumínio 50x30x2.5mm',
-      profileType: 'channel_u',
-      dimensionsMm: '50 × 30 mm (Parede 2.5mm)',
+      label: '1ª Haste Fixa Estrutural 30×30mm (Backbone)',
+      spec: 'Barra Quadrada Alumínio/Ferro 30x30mm (Furo Pivô Ø11mm + 6 Furos Ganchos)',
+      profileType: 'rectangular_tube',
+      dimensionsMm: '30 × 30 mm (Parede 2.0mm)',
       lengthMm: backboneLengthMm,
       lengthM: +(backboneLengthMm / 1000).toFixed(3),
       qty: 1,
       totalLengthM: +(backboneLengthMm / 1000).toFixed(3),
-      weightKgPerMeter: 0.98,
-      totalWeightKg: +(0.98 * (backboneLengthMm / 1000)).toFixed(2),
-      purpose: 'Viga dorsal de apoio fixada na longarina lateral do rack para ancoragem do pivô e da lona recolhida',
+      weightKgPerMeter: 0.72,
+      totalWeightKg: +(0.72 * (backboneLengthMm / 1000)).toFixed(2),
+      purpose: '1ª haste fixa longitudinal no rack com furo do pivô e 6 ganchos a 90° para engate dos ilhós do tecido',
       color: COLORS.backbone
     });
 
-    // 1.2 Braços Radiais Articulados em Tubo Redondo (5 braços cobrindo 270°)
-    const radialArmLengthMm = extensionMm; // 2200mm
-    const radialArmQty = 5;
+    // 1.2 4 Braços Radiais Articulados em Tubo Redondo Ø24mm (2ª a 5ª hastes cobrindo 270°)
+    const radialArmLengthMm = extensionMm; // ex: 1700mm
+    const radialArmQty = 4;
     profileItems.push({
       key: 'awning_radial_arms',
       label: 'Braços Radiais Articulados (Leque 270°)',
-      spec: 'Tubo Redondo Alumínio Estrutural Ø25mm (Parede 2.0mm)',
+      spec: 'Tubo Redondo Alumínio Estrutural Ø24mm (Parede 2.0mm)',
       profileType: 'round_tube',
-      dimensionsMm: 'Ø 25 mm ext. (Parede 2.0mm)',
+      dimensionsMm: 'Ø 24 mm ext. (Parede 2.0mm)',
       lengthMm: radialArmLengthMm,
       lengthM: +(radialArmLengthMm / 1000).toFixed(3),
       qty: radialArmQty,
       totalLengthM: +((radialArmLengthMm * radialArmQty) / 1000).toFixed(3),
       weightKgPerMeter: 0.40,
       totalWeightKg: +(0.40 * (radialArmLengthMm * radialArmQty / 1000)).toFixed(2),
-      purpose: '5 hastes radiais redondas articuladas no pivô central cobrindo a lateral e traseira completa da van',
+      purpose: '4 hastes radiais redondas articuladas no pivô central cobrindo a lateral e traseira completa da van',
       color: COLORS.arms
     });
 
@@ -358,13 +468,43 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
       },
       {
         key: 'awning_arm_pivot_bolts',
-        label: 'Parafusos Pivotantes M8 com Porcas Parlock de Travamento',
-        spec: 'Parafuso Inox M8x50mm c/ Arruelas de Teflon + Porca Auto-travante',
-        qty: 5,
+        label: 'Parafuso Central do Pivô M10×220mm com Porca Parlock',
+        spec: 'Parafuso Sextavado Inox A2 M10×220mm + Porca Auto-travante M10',
+        qty: 1,
         unit: 'cj',
         material: 'Aço Inoxidável 304',
         group: 'hardware',
-        notes: 'Eixos horizontais de fixação dos 5 braços radiais no mancal central'
+        notes: 'Eixo vertical único que atravessa todas as 5 hastes radiais, rolimãs e arruelas no pivô'
+      },
+      {
+        key: 'awning_pivot_washers',
+        label: 'Arruelas Lisas Inox M10 (Base e Entre Hastes)',
+        spec: 'Arruela Lisa Inox A2 M10 (Ø26mm × 2.0mm)',
+        qty: 6,
+        unit: 'pç',
+        material: 'Aço Inoxidável 304',
+        group: 'hardware',
+        notes: '1 arruela na base (sobre a barra 30×60mm) + 4 nos vãos entre hastes + 1 no topo'
+      },
+      {
+        key: 'awning_fabric_eyelets',
+        label: 'Ilhós de Latão para Fixação do Tecido',
+        spec: 'Ilhós Latão Náutico Ø15,6mm ext. / Furo Ø9,6mm c/ Arruela de Cravação',
+        qty: 48,
+        unit: 'pç',
+        material: 'Latão Náutico Anti-Corrosão',
+        group: 'anchoring',
+        notes: '6 ilhós por borda ao longo das 8 bordas dos 4 gomos radiais (fixação completa nos ganchos a 90°)'
+      },
+      {
+        key: 'awning_fabric_hooks',
+        label: 'Ganchos em "J" 90° de Fixação da Lona nas Hastes',
+        spec: 'Gancho J Inox Ø3,2mm (Ângulo 90° perpendicular à barra 30×30mm e tubos Ø24mm)',
+        qty: 48,
+        unit: 'pç',
+        material: 'Aço Inoxidável 304',
+        group: 'hardware',
+        notes: 'Engate direto a 90° nos 48 ilhós do tecido (6 na 1ª haste fixa + 36 nas 3 hastes centrais + 6 na traseira)'
       },
       {
         key: 'awning_pole_twist_locks',
@@ -399,64 +539,81 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
     );
 
     const isContinuous = config?.fabricPattern === 'continuous';
+    const sectorGeom = computeBatwingSectorGeometry(extensionMm, 12, 26);
+    const hemmingMarginMm = 40;
+    const seamAllowanceMm = 30;
+    // Área bruta considera margem de bainha perimetral (+80mm nas dimensões de corte)
+    const grossScale = ((extensionMm + hemmingMarginMm * 2) / Math.max(100, extensionMm)) ** 2;
+    const continuousGrossAreaM2 = +(sectorGeom.totalNetAreaM2 * grossScale * 1.05).toFixed(2);
+    const sectorsGrossAreaM2 = +(sectorGeom.totalNetAreaM2 * grossScale * 1.12).toFixed(2);
 
     const fabricCut: AwningFabricCutPiece = isContinuous
       ? {
         fabricType: 'Tecido Acrílico Náutico Impermeável UV50+',
         color: 'Coyote Sand / Areia Overland',
         patternType: 'continuous',
-        cutWidthMm: (extensionMm + 80) * 2,
-        cutLengthMm: extensionMm + 80,
+        cutWidthMm: (extensionMm + hemmingMarginMm * 2) * 2,
+        cutLengthMm: extensionMm + hemmingMarginMm * 2,
         finishedWidthMm: extensionMm * 2,
         finishedLengthMm: extensionMm,
-        hemmingMarginMm: 40,
+        hemmingMarginMm,
         seamAllowanceMm: 0,
-        grossAreaM2: 11.8,
-        netAreaM2: 9.1,
+        grossAreaM2: continuousGrossAreaM2,
+        netAreaM2: sectorGeom.totalNetAreaM2,
         sectorCount: 1,
-        sectorRadiusMm: extensionMm + 80,
+        sectorRadiusMm: extensionMm + hemmingMarginMm * 2,
         sectorAngleDeg: 270,
-        eyeletsQty: 8,
+        innerChordMm: sectorGeom.innerChordMm,
+        radialEdgeMm: sectorGeom.radialEdgeMm,
+        trapezoidHeightMm: sectorGeom.trapezoidHeightMm,
+        armPitchYMm: sectorGeom.armPitchYMm,
+        armRadiusMm: sectorGeom.armRadiusMm,
+        eyeletsQty: 48,
         reinforcementPatchesQty: 6,
-        hemmingInstructions: 'Bainha perimetral dupla 20mm + 20mm pespontada c/ fio poliamida nº 40 em todo o perímetro 270°. Costura de 5 fitas passadeiras/túneis sob o tecido para abraçar os 5 braços radiais. 100% estanque contra chuva (zero costuras nas uniões dos braços).',
-        cuttingNotes: `Corte contínuo inteiriço em leque de 270° (Monobloco sem emendas radiais). Traçado com compasso de raio R=${extensionMm + 80}mm a partir do vértice do mancal. Elimina as 4 costuras francesas radiais e o risco de gotejamento.`
+        hemmingInstructions: `Bainha perimetral dupla 20mm + 20mm pespontada c/ fio poliamida nº 40 em todo o perímetro 270°. Costura de 5 fitas passadeiras/túneis sob o tecido para abraçar os 5 braços radiais (Ø24mm, degrau 26mm no pivô). Base externa por setor: ${sectorGeom.outerChordMm}mm.`,
+        cuttingNotes: `Corte contínuo inteiriço em leque de 270° (Monobloco sem emendas radiais). 4 setores entre 5 hastes (lado radial real borda-a-borda: ${sectorGeom.radialEdgeMm}mm, base externa ${sectorGeom.outerChordMm}mm, ângulo planificado ${sectorGeom.unfoldedAngleDeg}°).`
       }
       : {
         fabricType: 'Tecido Acrílico Náutico Impermeável UV50+',
         color: 'Coyote Sand / Areia Overland',
         patternType: 'batwing_sectors',
-        cutWidthMm: 1650,
-        cutLengthMm: extensionMm + 80,
-        finishedWidthMm: 1570,
+        cutWidthMm: sectorGeom.outerChordMm + hemmingMarginMm * 2,
+        cutLengthMm: extensionMm + hemmingMarginMm * 2,
+        finishedWidthMm: sectorGeom.outerChordMm,
         finishedLengthMm: extensionMm,
-        hemmingMarginMm: 40,
-        seamAllowanceMm: 30,
-        grossAreaM2: 11.2,
-        netAreaM2: 9.1,
-        sectorCount: 5,
-        sectorRadiusMm: extensionMm + 80,
-        sectorAngleDeg: 54,
-        eyeletsQty: 8,
+        hemmingMarginMm,
+        seamAllowanceMm,
+        grossAreaM2: sectorsGrossAreaM2,
+        netAreaM2: sectorGeom.totalNetAreaM2,
+        sectorCount: sectorGeom.sectorCount,
+        sectorRadiusMm: extensionMm + hemmingMarginMm * 2,
+        sectorAngleDeg: sectorGeom.unfoldedAngleDeg,
+        innerChordMm: sectorGeom.innerChordMm,
+        radialEdgeMm: sectorGeom.radialEdgeMm,
+        trapezoidHeightMm: sectorGeom.trapezoidHeightMm,
+        armPitchYMm: sectorGeom.armPitchYMm,
+        armRadiusMm: sectorGeom.armRadiusMm,
+        eyeletsQty: 48,
         reinforcementPatchesQty: 6,
-        hemmingInstructions: 'Bainha perimetral dupla 20mm + 20mm pespontada c/ fio poliamida nº 40. Costura francesa reforçada (30mm) unindo os 5 gomos radiais.',
-        cuttingNotes: `Corte em leque de 5 gomos triangulares com raio de corte de ${extensionMm + 80}mm. Triângulos de reforço em PVC náutico 650g/m² no mancal do pivô e terminais dos braços.`
+        hemmingInstructions: `Bainha perimetral dupla 20mm + 20mm pespontada c/ fio poliamida nº 40. Fixação borda-a-borda em cada tubo Ø24mm com costura reforçada (${seamAllowanceMm}mm) nos ${sectorGeom.sectorCount} gomos trapezoidais.`,
+        cuttingNotes: `Corte em ${sectorGeom.sectorCount} gomos trapezoidais idênticos (entre 5 hastes horizontais com degrau de ${sectorGeom.armPitchYMm}mm): base externa ${sectorGeom.outerChordMm}mm, base no pivô ${sectorGeom.innerChordMm}mm, lado radial ${sectorGeom.radialEdgeMm}mm (altura do trapézio ${sectorGeom.trapezoidHeightMm}mm, ângulo planificado ${sectorGeom.unfoldedAngleDeg}°).`
       };
 
     fittings.push({
       key: 'awning_cut_fabric_panel',
       label: isContinuous
         ? 'Lona Cortada Toldo 270° (Peça Única Contínua - Monobloco)'
-        : 'Lona Cortada Toldo 270° (5 Gomos Radiais)',
+        : `Lona Cortada Toldo 270° (${sectorGeom.sectorCount} Gomos Radiais)`,
       spec: isContinuous
         ? `${fabricCut.fabricType} • Corte Inteiro R=${fabricCut.cutLengthMm}mm (270° Contínuo)`
-        : `${fabricCut.fabricType} • Corte: 5× gomos R=${fabricCut.cutLengthMm}mm`,
+        : `${fabricCut.fabricType} • Corte: ${sectorGeom.sectorCount}× gomos ${fabricCut.finishedWidthMm}×${sectorGeom.radialEdgeMm}mm (${sectorGeom.unfoldedAngleDeg}°)`,
       qty: 1,
       unit: 'cj',
       material: 'Tecido Acrílico Náutico + Ilhoses Latão Ø12mm',
       group: 'anchoring',
       notes: isContinuous
-        ? `Área acabada: ${fabricCut.netAreaM2} m² (Corte inteiro contínuo de 270° sem emendas entre gomos). 100% impermeável e estanque, com 5 túneis/passadeiras para os braços radiais.`
-        : `Área acabada: ${fabricCut.netAreaM2} m² (5 gomos radiais cobrindo 270°). Inclui bainhas duplas, ${fabricCut.eyeletsQty} ilhoses e reforços triangulares em PVC.`
+        ? `Área acabada real 3D: ${fabricCut.netAreaM2} m² (Corte inteiro contínuo de 270° sem emendas entre gomos). 100% impermeável e estanque, com 5 túneis/passadeiras para os braços radiais.`
+        : `Área acabada real 3D: ${fabricCut.netAreaM2} m² (${sectorGeom.sectorCount} gomos trapezoidais borda-a-borda cobrindo 270°). Inclui bainhas duplas, ${fabricCut.eyeletsQty} ilhoses e reforços triangulares em PVC.`
     });
     effectiveFabricCut = fabricCut;
   } else {

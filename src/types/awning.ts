@@ -12,4 +12,5 @@ export interface AwningConfig {
   openProgress?: number;     // Progresso de abertura de 0.0 a 1.0 (abertura progressiva via slider)
   fabricColor: string;       // Cor da lona impermeável (ex: '#c2b280', '#374151', '#4b5320', '#18181b')
   fabricPattern?: AwningFabricPattern; // Padrão de corte do tecido: 'continuous' (Corte Inteiro Monobloco) ou 'batwing_sectors' (5 Gomos)
+  hideCover?: boolean;       // Oculta a capa/estojo do toldo no 3D para inspecionar pivô, rolimãs e suportes
 }

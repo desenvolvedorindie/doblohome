@@ -535,14 +535,14 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span style={{ fontSize: '16px' }}>📐</span>
               <strong style={{ fontSize: '11px', color: '#fbbf24' }}>
-                Desenho Técnico do Padrão de Corte da Lona ({stats.fabricCut.patternType === 'continuous' ? 'Monobloco 270° em Peça Única' : stats.fabricCut.patternType === 'batwing_sectors' ? 'Gomo Trapezoidal 54°' : 'Painel Retangular Reto'})
+                Desenho Técnico do Padrão de Corte da Lona ({stats.fabricCut.patternType === 'continuous' ? 'Monobloco 270° em Peça Única' : stats.fabricCut.patternType === 'batwing_sectors' ? `Gomo Trapezoidal ${stats.fabricCut.sectorAngleDeg ?? 67}°` : 'Painel Retangular Reto'})
               </strong>
             </div>
             <span style={{ fontSize: '9.5px', color: '#94a3b8' }}>
               {stats.fabricCut.patternType === 'continuous'
                 ? '5 Braços Radiais • 4 Setores Unidos • Zero Emendas no Corpo'
                 : stats.fabricCut.patternType === 'batwing_sectors'
-                  ? '5 Gomos Avulsos c/ Costura Francesa 30mm'
+                  ? `${stats.fabricCut.sectorCount ?? 4} Gomos Avulsos Borda-a-Borda c/ Costura ${stats.fabricCut.seamAllowanceMm ?? 30}mm`
                   : 'Corte Retilíneo c/ Bainha 40mm'}
             </span>
           </div>
@@ -659,11 +659,14 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
                 <line x1="270" y1="45" x2="355" y2="202" stroke="#ea580c" strokeWidth="1.2" strokeDasharray="4,2.5" />
                 <line x1="185" y1="202" x2="355" y2="202" stroke="#ea580c" strokeWidth="1.2" strokeDasharray="4,2.5" />
                 <circle cx="270" cy="30" r="10" fill="rgba(239, 68, 68, 0.45)" stroke="#ef4444" strokeWidth="1.2" />
-                <text x="270" y="130" fill="#fef08a" fontSize="10" fontWeight="800" textAnchor="middle">
-                  Molde de 1 Gomo Radial (54°) • Cortar 5 peças
+                <text x="270" y="125" fill="#fef08a" fontSize="10" fontWeight="800" textAnchor="middle">
+                  Molde de 1 Gomo Radial ({stats.fabricCut.sectorAngleDeg ?? 67}°) • Cortar {stats.fabricCut.sectorCount ?? 4} peças
                 </text>
-                <text x="270" y="150" fill="#38bdf8" fontSize="8.5" textAnchor="middle">
-                  Sobreposição Francesa 30mm em ambas as laterais
+                <text x="270" y="145" fill="#38bdf8" fontSize="8.5" textAnchor="middle">
+                  Base: {stats.fabricCut.finishedWidthMm}mm • Pivô: {stats.fabricCut.innerChordMm ?? 9}mm • Lado: {stats.fabricCut.radialEdgeMm ?? stats.fabricCut.finishedLengthMm}mm
+                </text>
+                <text x="270" y="162" fill="#94a3b8" fontSize="8" textAnchor="middle">
+                  Fixação borda-a-borda em tubos Ø{((stats.fabricCut.armRadiusMm ?? 12) * 2)}mm (degrau {stats.fabricCut.armPitchYMm ?? 26}mm no pivô)
                 </text>
               </svg>
             ) : (
@@ -687,7 +690,7 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
         <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <strong style={{ fontSize: '11px', color: '#38bdf8' }}>
-              ✂️ Lista Executiva de Peças e Moldes do Tecido ({stats.fabricCut.patternType === 'continuous' ? '1 Lona Contínua 270° + 5 Fitas Passadeiras + Reforços' : stats.fabricCut.patternType === 'batwing_sectors' ? '5 Gomos Radiais + Reforço' : '1 Painel Principal + 4 Reforços'}):
+              ✂️ Lista Executiva de Peças e Moldes do Tecido ({stats.fabricCut.patternType === 'continuous' ? '1 Lona Contínua 270° + 5 Fitas Passadeiras + Reforços' : stats.fabricCut.patternType === 'batwing_sectors' ? `${stats.fabricCut.sectorCount ?? 4} Gomos Radiais + Reforço` : '1 Painel Principal + 4 Reforços'}):
             </strong>
             {setViewMode && setPartsFilter && (
               <button

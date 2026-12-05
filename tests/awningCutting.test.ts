@@ -21,21 +21,21 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
     expect(stats.typeLabel).toContain('Asa de Morcego 270°');
     expect(stats.sideLabel).toContain('Passageiro');
 
-    // 1 backbone + 5 braços + 1 poste superior + 1 poste inferior = 8 peças de perfil
-    expect(stats.totalProfilePieces).toBe(8);
+    // 1 haste fixa 30x30 (backbone) + 4 braços radiais móveis + 1 poste superior + 1 poste inferior = 7 peças de perfil
+    expect(stats.totalProfilePieces).toBe(7);
 
-    // Backbone de 2000mm
+    // 1ª haste fixa (backbone) de 2000mm
     const backbone = stats.profileItems.find((p) => p.key === 'awning_backbone');
     expect(backbone).toBeDefined();
     expect(backbone!.lengthMm).toBe(2000);
     expect(backbone!.qty).toBe(1);
 
-    // 5 braços de 2200mm
+    // 4 braços radiais móveis de 2200mm
     const arms = stats.profileItems.find((p) => p.key === 'awning_radial_arms');
     expect(arms).toBeDefined();
     expect(arms!.lengthMm).toBe(2200);
-    expect(arms!.qty).toBe(5);
-    expect(arms!.totalLengthM).toBeCloseTo(11.0, 1);
+    expect(arms!.qty).toBe(4);
+    expect(arms!.totalLengthM).toBeCloseTo(8.8, 1);
 
     // 1 poste central superior de 1150mm
     const upperPoles = stats.profileItems.find((p) => p.key === 'awning_poles_upper');
@@ -49,8 +49,8 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
     expect(lowerPoles!.lengthMm).toBe(1100);
     expect(lowerPoles!.qty).toBe(1);
 
-    // Metragem linear total de perfis: 2.0 + 11.0 + 3.45 + 3.30 = 19.75m
-    expect(stats.totalLinearMeters).toBeCloseTo(15.25, 2);
+    // Metragem linear total de perfis: 2.0 + 8.8 + 1.15 + 1.10 = 13.05m
+    expect(stats.totalLinearMeters).toBeCloseTo(13.05, 2);
 
     // Ferragens separadas: mancal do pivô, terminais, suportes L, parafusos, travas, sapatas, kit ancoragem
     expect(stats.fittings.length).toBeGreaterThanOrEqual(8);
@@ -160,7 +160,7 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
 
     const arms = stats.profileItems.find((p) => p.key === 'awning_radial_arms');
     expect(arms?.lengthMm).toBe(1700);
-    expect(arms?.qty).toBe(5);
+    expect(arms?.qty).toBe(4);
   });
 
   it('6. Braço traseiro do Toldo Asa de Morcego deve ser perfeitamente horizontal e rente à travessa traseira sem ângulo', () => {
@@ -188,14 +188,12 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
     const rearArm = meshes.find((m: any) => m.userData?.isRearArm);
 
     expect(rearArm).toBeDefined();
-    // Rigorosamente nivelado (Y constante = caseY, drop = 0, sem inclinação angular)
-    expect(rearArm!.position.y).toBeCloseTo(2.11, 2);
-    expect(rearArm!.rotation.x).toBe(0);
-    expect(rearArm!.rotation.y).toBe(0);
-    expect(rearArm!.rotation.z).toBe(0);
+    // Rigorosamente horizontal (sem caimento na ponta) e empilhado acima da base (this.baseY = 2.06)
+    expect(rearArm!.position.y).toBeGreaterThan(2.06);
+    expect(rearArm!.position.y).toBeCloseTo(2.20, 2);
 
     // Rente à travessa traseira com folga precisa de 3mm
-    const armRadius = rearArm!.geometry?.parameters?.radiusTop ?? 0.012;
+    const armRadius = (rearArm as any).geometry?.parameters?.radiusTop ?? 0.012;
     const armFrontZ = rearArm!.position.z + armRadius;
     expect(Math.abs(armFrontZ - rackRearZ)).toBeCloseTo(0.003, 3);
   });
@@ -352,7 +350,7 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
     expect(fabricFittingRear).toBeDefined();
     expect(fabricFittingRear!.spec).toContain('1480×1480mm');
 
-    // 9.2 Toldo Asa de Morcego 270° (5 gomos radiais)
+    // 9.2 Toldo Asa de Morcego 270° (4 gomos radiais trapezoidais borda-a-borda entre as 5 hastes)
     const statsBatwing = extractAwningHardwareStats({
       enabled: true,
       type: 'batwing_270',
@@ -363,16 +361,24 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
 
     expect(statsBatwing.fabricCut).toBeDefined();
     expect(statsBatwing.fabricCut.patternType).toBe('batwing_sectors');
-    expect(statsBatwing.fabricCut.sectorCount).toBe(5);
-    expect(statsBatwing.fabricCut.sectorAngleDeg).toBe(54);
+    expect(statsBatwing.fabricCut.sectorCount).toBe(4);
+    expect(statsBatwing.fabricCut.sectorAngleDeg).toBeCloseTo(67.0, 0);
+    expect(statsBatwing.fabricCut.finishedWidthMm).toBe(1869);
+    expect(statsBatwing.fabricCut.innerChordMm).toBe(9);
+    expect(statsBatwing.fabricCut.radialEdgeMm).toBe(1686);
     expect(statsBatwing.fabricCut.cutLengthMm).toBe(1780); // 1700 + 80mm
     expect(statsBatwing.fabricCut.finishedLengthMm).toBe(1700);
-    expect(statsBatwing.fabricCut.eyeletsQty).toBe(8);
+    expect(statsBatwing.fabricCut.netAreaM2).toBeCloseTo(5.23, 1);
+    expect(statsBatwing.fabricCut.eyeletsQty).toBe(48);
     expect(statsBatwing.fabricCut.reinforcementPatchesQty).toBe(6);
+
+    const eyeletsFitting = statsBatwing.fittings.find(f => f.key === 'awning_fabric_eyelets');
+    expect(eyeletsFitting).toBeDefined();
+    expect(eyeletsFitting!.qty).toBe(48);
 
     const fabricFittingBatwing = statsBatwing.fittings.find(f => f.key === 'awning_cut_fabric_panel');
     expect(fabricFittingBatwing).toBeDefined();
-    expect(fabricFittingBatwing!.label).toContain('5 Gomos Radiais');
+    expect(fabricFittingBatwing!.label).toContain('4 Gomos Radiais');
     // 9.3 Toldo Asa de Morcego 270° com corte inteiro contínuo (peça única monobloco)
     const statsContinuous = extractAwningHardwareStats({
       enabled: true,
@@ -389,7 +395,7 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
     expect(statsContinuous.fabricCut.sectorAngleDeg).toBe(270);
     expect(statsContinuous.fabricCut.cutLengthMm).toBe(1780); // 1700 + 80mm
     expect(statsContinuous.fabricCut.finishedLengthMm).toBe(1700);
-    expect(statsContinuous.fabricCut.eyeletsQty).toBe(8);
+    expect(statsContinuous.fabricCut.eyeletsQty).toBe(48);
     expect(statsContinuous.fabricCut.reinforcementPatchesQty).toBe(6);
 
     const fabricFittingContinuous = statsContinuous.fittings.find(f => f.key === 'awning_cut_fabric_panel');

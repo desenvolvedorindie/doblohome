@@ -21,6 +21,9 @@ export interface LineupItem {
   isWedge?: boolean;
   isCornerPatch?: boolean;
   isHexFan?: boolean;
+  narrowWidth?: number;
+  fanRadius?: number;
+  awningArmIndex?: number;
   pvcFittingType?: 'elbow_90' | 'tee_90' | 'cap' | 'pipe';
   isMetalonCap?: boolean;
   capProfileSize?: 30 | 40;

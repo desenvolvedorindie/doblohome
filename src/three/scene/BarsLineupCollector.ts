@@ -582,19 +582,31 @@ export class BarsLineupCollector {
               : 0.028;
 
         for (let i = 0; i < p.qty; i++) {
-          const suffix = p.qty > 1 ? ` #${i + 1}` : '';
+          const isBatwingBackbone = awningStats.type === 'batwing_270' && p.key === 'awning_backbone';
+          const isBatwingRadialArm = awningStats.type === 'batwing_270' && p.key === 'awning_radial_arms';
+          const armIdx = isBatwingBackbone ? 0 : (isBatwingRadialArm ? i + 1 : undefined);
+          const itemWidth = isBatwingBackbone ? 0.030 : (isBatwingRadialArm ? 0.024 : pWidthM);
+          const itemThick = isBatwingBackbone ? 0.030 : (isBatwingRadialArm ? 0.024 : pThickM);
+          const itemSpec = isBatwingBackbone
+            ? 'Barra Quadrada Fixa 30×30mm (Furo Pivô Ø11mm + 6 Furos Ganchos)'
+            : isBatwingRadialArm
+              ? `Tubo Redondo Alumínio Ø24mm (Furo Pivô Ø11mm + ${armIdx! < 4 ? '12' : '6'} Furos Ganchos)`
+              : p.spec;
+          const suffix = p.qty > 1 ? ` #${isBatwingRadialArm ? i + 2 : i + 1}` : '';
+
           awningItems.push({
             sourceMesh: null,
             type: 'awning',
             length: pLenM,
-            width: pWidthM,
-            thickness: pThickM,
-            thicknessMm: Math.round(pThickM * 1000),
-            area: +(pLenM * pWidthM).toFixed(3),
-            name: `${p.label}${suffix}`,
-            profileSpec: p.spec,
+            width: itemWidth,
+            thickness: itemThick,
+            thicknessMm: Math.round(itemThick * 1000),
+            area: +(pLenM * itemWidth).toFixed(3),
+            name: isBatwingBackbone ? '1ª Haste Fixa 30×30mm (Base do Tecido)' : `${p.label}${suffix}`,
+            profileSpec: itemSpec,
             material: 'Alumínio Estrutural Anodizado',
-            colorHex: 0xf59e0b
+            colorHex: 0xf59e0b,
+            ...(armIdx !== undefined ? { awningArmIndex: armIdx } : {})
           });
         }
       });
@@ -619,24 +631,30 @@ export class BarsLineupCollector {
 
       if (isBatwing) {
         const armRadiusM = (fc.finishedLengthMm || fc.cutLengthMm || 1700) / 1000;
+        const radialEdgeM = (fc.radialEdgeMm || fc.finishedLengthMm || 1700) / 1000;
+        const innerChordM = (fc.innerChordMm || 9) / 1000;
+        const outerChordM = (fc.finishedWidthMm || 1869) / 1000;
+        const trapHeightM = (fc.trapezoidHeightMm || Math.round(radialEdgeM * 1000 * Math.cos((33.5 * Math.PI) / 180))) / 1000;
+        const sectorAngleLabel = fc.sectorAngleDeg ?? 67;
 
         if (isContinuous) {
           // LONA MONOBLOCO 270° EM FORMATO HEXAGONAL (PEÇA ÚNICA COM 5 BRAÇOS / 4 GOMOS ENCAIXADOS)
-          const spanWidthM = +(armRadiusM * (1 + Math.cos(Math.PI / 4))).toFixed(3);
-          const spanLengthM = +(armRadiusM * (1 + Math.sin((Math.PI * 3) / 8))).toFixed(3);
+          const spanWidthM = +(radialEdgeM * (1 + Math.cos(Math.PI / 4))).toFixed(3);
+          const spanLengthM = +(radialEdgeM * (1 + Math.sin((Math.PI * 3) / 8))).toFixed(3);
 
           fabricItems.push({
             sourceMesh: null,
             type: 'awning',
             isFabric: true,
             isHexFan: true,
+            fanRadius: radialEdgeM,
             length: spanLengthM,
             width: spanWidthM,
             thickness: 0.003,
             thicknessMm: 3,
             area: fc.netAreaM2,
             name: 'Lona Contínua 270° Monobloco (Hexagonal Peça Única)',
-            profileSpec: `Leque Hexagonal 270° • Raio ${Math.round(armRadiusM * 1000)}mm (5 Braços Radiais / 4 Gomos Encaixados)`,
+            profileSpec: `Leque Hexagonal 270° • Lado Radial ${Math.round(radialEdgeM * 1000)}mm • Base/Setor ${Math.round(outerChordM * 1000)}mm (5 Braços / 4 Gomos)`,
             material: fc.fabricType,
             colorHex: 0x0284c7
           });
@@ -677,20 +695,22 @@ export class BarsLineupCollector {
             colorHex: 0xef4444
           });
         } else {
-          // 4 GOMOS RADIAIS ENCAIXADOS EM FORMATO HEXAGONAL (BATWING SECTORS)
-          for (let i = 0; i < 4; i++) {
+          // 4 GOMOS RADIAIS TRAPEZOIDAIS ENCAIXADOS EM FORMATO HEXAGONAL (EXATO 3D BORDA-A-BORDA)
+          const count = fc.sectorCount || 4;
+          for (let i = 0; i < count; i++) {
             fabricItems.push({
               sourceMesh: null,
               type: 'awning',
               isFabric: true,
               isWedge: true,
-              length: armRadiusM,
-              width: fc.cutWidthMm / 1000,
+              narrowWidth: innerChordM,
+              length: trapHeightM,
+              width: outerChordM,
               thickness: 0.003,
               thicknessMm: 3,
-              area: +(fc.netAreaM2 / 4).toFixed(3),
-              name: `Gomo Radial #${i + 1} (Encaixe Hexagonal 270°)`,
-              profileSpec: `Setor 67.5° • R=${Math.round(armRadiusM * 1000)}mm (Bainha ${fc.hemmingMarginMm}mm)`,
+              area: +(fc.netAreaM2 / count).toFixed(3),
+              name: `Gomo Radial #${i + 1} (Trapézio Real 3D Borda-a-Borda)`,
+              profileSpec: `Setor ${sectorAngleLabel}° • Base ${Math.round(outerChordM * 1000)}×${Math.round(innerChordM * 1000)}mm • Lado ${Math.round(radialEdgeM * 1000)}mm`,
               material: fc.fabricType,
               colorHex: 0x0284c7
             });
