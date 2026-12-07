@@ -248,7 +248,7 @@ export const SidebarCargoBoxSection: React.FC = () => {
                     onChange={(e) => setCargoBoxTelescopic(e.target.checked)}
                     style={{ accentColor: '#38bdf8', width: '15px', height: '15px', cursor: 'pointer' }}
                   />
-                  <span>Torres Telescópicas de Elevação</span>
+                  <span>Torres Telescópicas (Subir/Descer)</span>
                 </label>
                 <span style={{
                   fontSize: '9.5px',
@@ -258,7 +258,7 @@ export const SidebarCargoBoxSection: React.FC = () => {
                   color: cargoBox.isTelescopic !== false ? '#38bdf8' : '#94a3b8',
                   fontWeight: 700
                 }}>
-                  {cargoBox.isTelescopic !== false ? '↕ Telescópica' : '🔒 Fixa'}
+                  {cargoBox.isTelescopic !== false ? '↕ Telescópica' : '🔒 Fixa (Mín. Altura)'}
                 </span>
               </div>
 
@@ -291,6 +291,20 @@ export const SidebarCargoBoxSection: React.FC = () => {
                         value={curLiftMm}
                         onChange={(e) => setCargoBoxVerticalLift(parseFloat(e.target.value))}
                       />
+                      <div className="slider-actions" style={{ marginTop: '4px' }}>
+                        <button
+                          className={`btn-compact ${curLiftMm === 0 ? 'active' : ''}`}
+                          onClick={() => setCargoBoxVerticalLift(0)}
+                        >
+                          ⬇ Baixar (0 mm)
+                        </button>
+                        <button
+                          className={`btn-compact ${curLiftMm >= maxLiftMm ? 'active' : ''}`}
+                          onClick={() => setCargoBoxVerticalLift(maxLiftMm)}
+                        >
+                          ⬆ Curso Máx. (+{maxLiftMm} mm)
+                        </button>
+                      </div>
                     </div>
                   );
                 })()

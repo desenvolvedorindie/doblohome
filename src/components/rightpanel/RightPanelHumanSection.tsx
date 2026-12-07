@@ -112,7 +112,7 @@ export const RightPanelHumanSection: React.FC = () => {
           style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#38bdf8' }}
         >
           <PersonStandingIcon size={14} />
-          <span>BONECOS DE ESCALA HUMANA</span>
+          <span>PESSOAS (ESCALA HUMANA)</span>
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span
@@ -144,8 +144,8 @@ export const RightPanelHumanSection: React.FC = () => {
             <PersonStandingIcon size={14} />
             <span>
               {humanFigureVisible
-                ? `Bonecos Visíveis no 3D (${humanFigures.length})`
-                : 'Exibir Bonecos na Cena 3D'}
+                ? `Pessoas Visíveis no 3D (${humanFigures.length})`
+                : 'Exibir Pessoas na Cena 3D'}
             </span>
           </span>
           <div className="toggle-indicator" />
@@ -173,10 +173,10 @@ export const RightPanelHumanSection: React.FC = () => {
               borderColor: 'rgba(56, 189, 248, 0.35)',
               color: '#38bdf8',
             }}
-            title="Adicionar mais um boneco de referência (máximo de 3 bonecos simultâneos)"
+            title="Adicionar mais uma pessoa de referência (máximo de 3 pessoas simultâneas)"
           >
             <PlusIcon size={13} />
-            <span>Adicionar Boneco de Referência ({humanFigures.length}/3)</span>
+            <span>Adicionar Pessoa ({humanFigures.length}/3)</span>
           </button>
         </div>
       )}
@@ -193,7 +193,7 @@ export const RightPanelHumanSection: React.FC = () => {
           }}
         >
           <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-            Propriedades dos bonecos:
+            Propriedades das pessoas:
           </span>
           <div style={{ display: 'flex', gap: '6px' }}>
             <button
@@ -292,10 +292,29 @@ export const RightPanelHumanSection: React.FC = () => {
                         color: genderOpt.color,
                         letterSpacing: '0.2px',
                         whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
                       }}
                     >
-                      #{idx + 1} {genderOpt.label}
+                      #{idx + 1} {fig.label || genderOpt.label}
                     </span>
+                    {fig.isOwner && (
+                      <span
+                        style={{
+                          fontSize: '9px',
+                          fontWeight: 700,
+                          padding: '1px 5px',
+                          borderRadius: '4px',
+                          background: 'rgba(245, 158, 11, 0.18)',
+                          border: '1px solid rgba(245, 158, 11, 0.45)',
+                          color: '#fbbf24',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0,
+                        }}
+                      >
+                        Proprietário
+                      </span>
+                    )}
                     <span style={{ fontSize: '10px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                       ({idx === 0 ? 'Frente' : idx === 1 ? 'Meio' : 'Atrás'})
                     </span>

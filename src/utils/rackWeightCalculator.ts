@@ -245,7 +245,7 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
   const maxLiftM = isTelescopic ? Math.max(0.06, boxH - 0.10) : 0;
   const liftM = isTelescopic ? Math.min(maxLiftM, Math.max(0, (cargoBox?.verticalLiftMm || 0) / 1000)) : 0;
   const upperRackBaseY = cargoBox?.enabled
-    ? VAN_ROOF_BASE_Y + PROFILE_40 / 2 + boxH + 0.023 + PROFILE_40 / 2 + liftM
+    ? VAN_ROOF_BASE_Y + PROFILE_40 / 2 + boxH - 0.007 + PROFILE_40 / 2 + liftM
     : VAN_ROOF_BASE_Y;
 
   const slidingLevelsCount = (l1Slides ? 1 : 0) + (l2Slides ? 1 : 0);
@@ -275,7 +275,7 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
       towers40M = 4 * Math.max(0.18, boxH);
       towers30M = 4 * (Math.max(0.18, boxH) + 0.02);
     } else {
-      towers40M = 4 * (boxH + 0.023);
+      towers40M = 4 * Math.max(0.18, boxH - 0.015);
     }
   }
 

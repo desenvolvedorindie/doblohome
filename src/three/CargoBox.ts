@@ -292,7 +292,8 @@ export class CargoBoxSystem {
     const { effectiveL, effectiveW, boxCenterZ } = this.getEffectiveBoxDimensions(nominalL, nominalW);
 
     const topOfBoxY = this.baseY + this.PROFILE_SIZE / 2 + boxH + 0.015;
-    const gapAboveBoxM = 0.008;
+    // Rebaixa o quadro superior em 30mm (gapAboveBoxM = -0.022): quadro 40x40 abraça o topo do baú e a face inferior da placa solar mantém ~18mm livres
+    const gapAboveBoxM = -0.022;
     const pivotElevationY = topOfBoxY + gapAboveBoxM + this.PROFILE_SIZE / 2 + liftM;
     const pivotX = (this.config.hingeSide === 'driver' ? -1 : 1) * (this.SUBCHASSIS_WIDTH / 2 - this.PROFILE_SIZE / 2);
 
@@ -369,7 +370,8 @@ export class CargoBoxSystem {
     const maxLiftM = isTelescopic ? Math.max(0.06, boxH - 0.10) : 0;
     const liftM = isTelescopic ? Math.min(maxLiftM, Math.max(0, (this.config.verticalLiftMm || 0) / 1000)) : 0;
     const topOfBoxY = this.baseY + this.PROFILE_SIZE / 2 + boxH + 0.015;
-    const gapAboveBoxM = 0.008;
+    // Rebaixa o quadro superior em 30mm (gapAboveBoxM = -0.022): quadro 40x40 abraça o topo do baú e a face inferior da placa solar mantém ~18mm livres
+    const gapAboveBoxM = -0.022;
     const pivotElevationY = topOfBoxY + gapAboveBoxM + this.PROFILE_SIZE / 2 + liftM;
     const pivotX = (isDriver ? -1 : 1) * (this.SUBCHASSIS_WIDTH / 2 - this.PROFILE_SIZE / 2);
     const outwardSign = isDriver ? -1 : 1;

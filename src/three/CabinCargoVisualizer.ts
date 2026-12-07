@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CabinCargoItem } from '../types';
 import { resolveCabinCargoCoordsM } from '../utils/installedItemsWeightCalculator';
 import { PopMotorcycleBuilder, POP_110I_SPECS } from './PopMotorcycleBuilder';
-import { MotoRampBuilder, MOTO_RAMP_SPECS, MotoRampDisplayMode } from './MotoRampBuilder';
+import { MotoTrailerBuilder, MOTO_TRAILER_SPECS } from './MotoTrailerBuilder';
 import { FLOOR_Y } from './boxes/BoxGeometryHelpers';
 
 /** Reconhece itens de moto cadastrados nas cargas da cabine (Pop 100/110i, Biz 110i/125, etc.). */
@@ -21,28 +21,25 @@ export function isPopMotorcycleItem(item: Pick<CabinCargoItem, 'name' | 'categor
   return false;
 }
 
-/** Reconhece itens de rampa de embarque de moto cadastrados nas cargas da cabine. */
-export function isMotoRampItem(item: Pick<CabinCargoItem, 'name'>): boolean {
-  return /\brampa\b/i.test((item.name || '').trim());
-}
-
 /** Retorna true quando o item de carga interna possui modelo 3D associado. */
 export function hasCabinCargo3DVisual(item: Pick<CabinCargoItem, 'name' | 'category'>): boolean {
-  return isPopMotorcycleItem(item) || isMotoRampItem(item);
+  return isPopMotorcycleItem(item);
 }
 
 /**
- * Desenha em 3D, em escala real, as cargas internas reconhecidas (Honda Pop 100/110i / Biz e Rampa),
+ * Desenha em 3D, em escala real, as cargas internas reconhecidas (Honda Pop 100/110i / Biz),
  * posicionadas conforme as coordenadas cadastradas no modal de cargas da cabine.
  */
 export class CabinCargoVisualizer {
   group: THREE.Group;
   visibleByMode = true;
-  rampMode: MotoRampDisplayMode = 'deployed';
+  motoOnTrailer = true;
   private items: CabinCargoItem[] = [];
   private gridOffset = { x: 0, y: 0, z: 0 };
   private gridLengthM = 1.7;
   private isAssembledView = false;
+
+  private glbRequested = false;
 
   constructor() {
     this.group = new THREE.Group();
@@ -54,6 +51,7 @@ export class CabinCargoVisualizer {
       const child = this.group.children[0];
       this.group.remove(child);
       child.traverse((obj: any) => {
+        if (obj.userData?.isSharedGlbAsset) return;
         if (obj.geometry) obj.geometry.dispose();
         if (obj.material) {
           if (Array.isArray(obj.material)) obj.material.forEach((m: any) => m.dispose());
@@ -79,75 +77,76 @@ export class CabinCargoVisualizer {
     this.build();
   }
 
-  setRampMode(mode: MotoRampDisplayMode) {
-    if (this.rampMode === mode) return;
-    this.rampMode = mode;
-    this.build();
-  }
-
   setItems(items: CabinCargoItem[] | undefined) {
     this.items = items || [];
     this.build();
+  }
+
+  hasActiveTrailer(): boolean {
+    return this.motoOnTrailer && this.items.some((it) => it.enabled !== false && isPopMotorcycleItem(it));
   }
 
   private build() {
     this.clear();
     this.group.position.set(this.gridOffset.x, this.gridOffset.y, this.gridOffset.z);
 
-    // 1. Motos (Pop 100 / 110i / Biz)
+    // 1. Motos (Pop 100 / 110i / Biz) + Reboque simples na traseira da Doblò (quando na vista montada)
     const motos = this.items.filter((it) => it.enabled !== false && isPopMotorcycleItem(it));
+    const useTrailer = this.isAssembledView && this.motoOnTrailer && motos.length > 0;
+    const trailerHitchZ = -2.06 - this.gridOffset.z;
+    const trailerBaseX = -this.gridOffset.x;
+    const trailerBaseY = -this.gridOffset.y;
+
+    if (useTrailer) {
+      const trailer = MotoTrailerBuilder.build();
+      trailer.position.set(trailerBaseX, trailerBaseY, trailerHitchZ);
+      this.group.add(trailer);
+    }
+
+    if (motos.length > 0 && !PopMotorcycleBuilder.getCachedGlbClone() && !this.glbRequested && typeof window !== 'undefined' && typeof fetch === 'function') {
+      this.glbRequested = true;
+      PopMotorcycleBuilder.loadGlbModel().then((loaded) => {
+        if (loaded) {
+          this.build();
+        }
+      });
+    }
+
     motos.forEach((item, idx) => {
       const coords = resolveCabinCargoCoordsM(item);
       const qty = Math.max(1, Math.min(2, Math.round(item.quantity || 1)));
 
       for (let q = 0; q < qty; q++) {
-        const moto = PopMotorcycleBuilder.build();
-        // Convenção de pesos: +X = passageiro; na cena 3D: +X = motorista (inverte o eixo lateral)
-        const x = -coords.x + (qty === 2 ? (q === 0 ? 0.2 : -0.2) : 0);
-        // coords.y é a altura do CG; apoia a moto no assoalho (ou sobre ele se elevada)
-        const groundY = Math.max(FLOOR_Y, coords.y - POP_110I_SPECS.cgHeightM);
-        moto.position.set(x, groundY, coords.z);
-        moto.name = `PopMotorcycle_${item.id}_${q}`;
-        moto.userData = {
-          ...moto.userData,
-          name: `${item.name || POP_110I_SPECS.name} (3D)`,
-          capacity: `${item.weightKg} kg · Z:${Math.round(coords.z * 1000)} X:${Math.round(coords.x * 1000)} mm`,
-          cabinCargoItemId: item.id,
-          motoIndex: idx,
-        };
-        this.group.add(moto);
-      }
-    });
-
-    // 2. Rampas dobráveis de alumínio para embarque
-    const ramps = this.items.filter((it) => it.enabled !== false && isMotoRampItem(it));
-    ramps.forEach((item, idx) => {
-      const coords = resolveCabinCargoCoordsM(item);
-      const qty = Math.max(1, Math.min(2, Math.round(item.quantity || 1)));
-      const anchorZ = this.isAssembledView ? -2.03 : -this.gridLengthM;
-
-      for (let q = 0; q < qty; q++) {
-        const ramp = MotoRampBuilder.build({
-          mode: this.rampMode,
-          topHeightM: FLOOR_Y + this.gridOffset.y,
-        });
-        const x = -coords.x + (qty === 2 ? (q === 0 ? 0.18 : -0.18) : 0);
-
-        if (this.rampMode === 'folded') {
-          ramp.position.set(x, FLOOR_Y, coords.z);
+        const moto = PopMotorcycleBuilder.getCachedGlbClone() || PopMotorcycleBuilder.build();
+        if (useTrailer) {
+          // Moto posicionada diretamente sobre a calha central do reboque simples
+          const tx = trailerBaseX + (qty === 2 ? (q === 0 ? 0.22 : -0.22) : 0);
+          moto.position.set(tx, trailerBaseY + MOTO_TRAILER_SPECS.deckY, trailerHitchZ + MOTO_TRAILER_SPECS.motoCenterZ);
+          moto.name = `PopMotorcycle_${item.id}_${q}`;
+          moto.userData = {
+            ...moto.userData,
+            name: `${item.name || POP_110I_SPECS.name} (No Reboque 3D)`,
+            capacity: `${item.weightKg} kg · Reboque traseiro simples`,
+            cabinCargoItemId: item.id,
+            motoIndex: idx,
+            onTrailer: true,
+          };
         } else {
-          ramp.position.set(x, FLOOR_Y - MOTO_RAMP_SPECS.railHeightM / 2, anchorZ);
+          // Convenção de pesos: +X = passageiro; na cena 3D: +X = motorista (inverte o eixo lateral)
+          const x = -coords.x + (qty === 2 ? (q === 0 ? 0.2 : -0.2) : 0);
+          // coords.y é a altura do CG; apoia a moto no assoalho (ou sobre ele se elevada)
+          const groundY = Math.max(FLOOR_Y, coords.y - POP_110I_SPECS.cgHeightM);
+          moto.position.set(x, groundY, coords.z);
+          moto.name = `PopMotorcycle_${item.id}_${q}`;
+          moto.userData = {
+            ...moto.userData,
+            name: `${item.name || POP_110I_SPECS.name} (3D)`,
+            capacity: `${item.weightKg} kg · Z:${Math.round(coords.z * 1000)} X:${Math.round(coords.x * 1000)} mm`,
+            cabinCargoItemId: item.id,
+            motoIndex: idx,
+          };
         }
-
-        ramp.name = `MotoRamp_${item.id}_${q}`;
-        ramp.userData = {
-          ...ramp.userData,
-          name: `${item.name || MOTO_RAMP_SPECS.name} (${this.rampMode === 'deployed' ? 'Armada 3D' : 'Dobrada 3D'})`,
-          capacity: `${item.weightKg} kg · ${this.rampMode === 'deployed' ? 'Encaixada p/ embarque' : 'Dobrada 930mm'}`,
-          cabinCargoItemId: item.id,
-          rampIndex: idx,
-        };
-        this.group.add(ramp);
+        this.group.add(moto);
       }
     });
 

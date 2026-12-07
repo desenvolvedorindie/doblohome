@@ -9,8 +9,11 @@ import { PvcPipesTab } from './PvcPipesTab';
 import { AwningHardwareTab } from './AwningHardwareTab';
 import { CorkPiecesTab } from './CorkPiecesTab';
 import { AirConditionerCutTab } from './AirConditionerCutTab';
+import { MotoTrailerCutTab } from './MotoTrailerCutTab';
 import { extractCorkStats } from '../../utils/corkUtils';
 import { extractAirConditionerCutStats } from '../../utils/airConditionerCuttingUtils';
+import { extractMotoTrailerCutStats } from '../../utils/motoTrailerCuttingUtils';
+import { isPopMotorcycleItem } from '../../three/CabinCargoVisualizer';
 import {
   extractWoodCutGroups,
   extractBarStats,
@@ -30,6 +33,7 @@ export type CuttingTabId =
   | 'pvc_pipes'
   | 'awning_hardware'
   | 'air_conditioner'
+  | 'trailer_pieces'
   | 'cork_pieces';
 
 interface CuttingPlanSidePanelProps {
@@ -63,6 +67,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
     setWaterTankEnabled,
     awning,
     airConditioner,
+    cabinCargoItems,
     setAirConditioner,
     isCorkVisible,
     toggleCorkVisibility,
@@ -73,7 +78,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
   const [internalActiveTab, setActiveTabState] = useState<CuttingTabId>(() => {
     try {
       const v = localStorage.getItem('doblo_cutting_active_tab');
-      if (v === 'cutting_plan' || v === 'wood_pieces' || v === 'upholstery_pieces' || v === 'metal_bars' || v === 'pvc_pipes' || v === 'awning_hardware' || v === 'air_conditioner' || v === 'cork_pieces') return v;
+      if (v === 'cutting_plan' || v === 'wood_pieces' || v === 'upholstery_pieces' || v === 'metal_bars' || v === 'pvc_pipes' || v === 'awning_hardware' || v === 'air_conditioner' || v === 'trailer_pieces' || v === 'cork_pieces') return v;
     } catch { }
     return 'cutting_plan';
   });
@@ -160,7 +165,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         if (mounted && savedCollapsed !== undefined && savedCollapsed !== null) setIsCollapsedState(savedCollapsed);
 
         const savedTab = await dbGet<CuttingTabId>('doblo_cutting_active_tab');
-        if (mounted && savedTab && ['cutting_plan', 'wood_pieces', 'upholstery_pieces', 'metal_bars', 'pvc_pipes', 'awning_hardware', 'air_conditioner', 'cork_pieces'].includes(savedTab)) {
+        if (mounted && savedTab && ['cutting_plan', 'wood_pieces', 'upholstery_pieces', 'metal_bars', 'pvc_pipes', 'awning_hardware', 'air_conditioner', 'trailer_pieces', 'cork_pieces'].includes(savedTab)) {
           setActiveTabState(savedTab);
         }
       } catch { }
@@ -239,13 +244,23 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
     });
   }, [sceneManager, activePanelPreset, level1, level2, stackLevels]);
 
+  // Extração de estatísticas da estrutura do reboque 1 moto
+  const trailerEnabled = useMemo(() => {
+    return (cabinCargoItems || []).some((it) => it.enabled !== false && isPopMotorcycleItem(it));
+  }, [cabinCargoItems]);
+
+  const trailerStats = useMemo(() => {
+    return extractMotoTrailerCutStats(trailerEnabled);
+  }, [trailerEnabled]);
+
   const totalAllPieces =
     woodStats.totalPieces +
     barStats.totalPieces +
     corkStats.totalPieces +
     (waterTank.enabled ? pvcStats.totalPieces : 0) +
     (awning.enabled ? awningStats.totalProfilePieces + awningFabricPiecesCount : 0) +
-    (airConditioner.enabled ? acCutStats.totalAllCutPieces : 0);
+    (airConditioner.enabled ? acCutStats.totalAllCutPieces : 0) +
+    (trailerEnabled ? trailerStats.totalAllPieces : 0);
 
   // Inclui as peças de corte de tecido/lona no otimizador de plano de corte 2D
   const allCutGroups = useMemo(() => {
@@ -325,6 +340,8 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
       if (partsFilter !== 'awning') setPartsFilter('awning');
     } else if (activeTab === 'air_conditioner') {
       if (partsFilter !== 'air_conditioner') setPartsFilter('air_conditioner');
+    } else if (activeTab === 'trailer_pieces') {
+      if (partsFilter !== 'trailer') setPartsFilter('trailer');
     } else if (activeTab === 'cork_pieces') {
       if (partsFilter !== 'cork') setPartsFilter('cork');
     } else if (activeTab === 'cutting_plan') {
@@ -708,6 +725,31 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         </button>
 
         <button
+          className={`btn-compact ${activeTab === 'trailer_pieces' ? 'active primary' : ''}`}
+          onClick={() => setActiveTab('trailer_pieces')}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '11px',
+            padding: '6px 10px',
+            fontWeight: 700,
+            borderRadius: '6px',
+            opacity: trailerEnabled ? 1 : 0.72
+          }}
+          title="Lista de corte e peças da estrutura do reboque simples para 1 moto"
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span>🏍️</span>
+            <span>Reboque 1 Moto ({trailerStats.totalAllPieces})</span>
+          </span>
+          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+            Calha {trailerStats.railLengthMm}mm
+          </span>
+        </button>
+
+        <button
           className={`btn-compact ${activeTab === 'cork_pieces' ? 'active accent-amber' : ''}`}
           onClick={() => setActiveTab('cork_pieces')}
           style={{
@@ -760,6 +802,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
               else if (activeTab === 'pvc_pipes') setPartsFilter('pvc');
               else if (activeTab === 'awning_hardware') setPartsFilter('awning');
               else if (activeTab === 'air_conditioner') setPartsFilter('air_conditioner');
+              else if (activeTab === 'trailer_pieces') setPartsFilter('trailer');
               else if (activeTab === 'cork_pieces') setPartsFilter('cork');
               else {
                 const isFoam = activeGroupKey.includes('Espuma') || (woodStats.cutGroups.find((g) => g.key === activeGroupKey)?.isUpholstery ?? false);
@@ -852,6 +895,15 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
             setActiveGroupKey('🛡️ Chapa ACM 6mm (Ar Condicionado) • 6mm');
             setActiveTab('cutting_plan');
           }}
+        />
+      )}
+
+      {activeTab === 'trailer_pieces' && (
+        <MotoTrailerCutTab
+          trailerStats={trailerStats}
+          flashToast={flashToast}
+          setPartsFilter={setPartsFilter}
+          setViewMode={setViewMode}
         />
       )}
 

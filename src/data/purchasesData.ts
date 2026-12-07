@@ -1,0 +1,809 @@
+import {
+  PurchaseCategory,
+  PurchaseItem,
+  PurchasesSavedState,
+} from '../types/purchases';
+import { InstalledWeightItem } from '../utils/weightCalculator';
+import { ProjectMetadata } from '../types/project';
+import { InternalBoxItem, InternalGridConfig } from '../types/internalBoxes';
+import { CableBomItem, ElectricalBomSummary } from '../utils/electrical/bomAndFuseSync';
+import { HydraulicBomSummary } from '../utils/hydraulicCalculations';
+import { WoodGroupByCategory, ProfileSummary } from '../utils/woodUtils';
+import { PvcCuttingPlanResult } from '../utils/pvcUtils';
+import { AwningHardwareStats } from '../utils/awningHardwareUtils';
+
+const STORAGE_PREFIX = 'doblo_purchases_v1_';
+
+export function getEffectivePurchasedQty(
+  item: Pick<PurchaseItem, 'quantity' | 'purchased' | 'purchasedQty'>
+): number {
+  const totalQty = Math.max(0, Number(item.quantity) || 0);
+  if (typeof item.purchasedQty === 'number' && Number.isFinite(item.purchasedQty)) {
+    return Math.min(totalQty, Math.max(0, +item.purchasedQty.toFixed(2)));
+  }
+  return item.purchased ? totalQty : 0;
+}
+
+export function loadPurchasesState(projectId: string): PurchasesSavedState {
+  try {
+    const raw = localStorage.getItem(`${STORAGE_PREFIX}${projectId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.items)) {
+        const normalizedItems = parsed.items.map((it: any) => ({
+          ...it,
+          category: it?.category === 'estrutura' ? 'marcenaria' : it?.category,
+        }));
+        return {
+          items: normalizedItems,
+          hiddenSourceIds: Array.isArray(parsed.hiddenSourceIds)
+            ? parsed.hiddenSourceIds
+            : [],
+          updatedAt: parsed.updatedAt || new Date().toISOString(),
+        };
+      }
+    }
+  } catch {
+    // ignora erro de leitura
+  }
+  return {
+    items: [],
+    hiddenSourceIds: [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function savePurchasesState(
+  projectId: string,
+  state: PurchasesSavedState
+): void {
+  try {
+    localStorage.setItem(
+      `${STORAGE_PREFIX}${projectId}`,
+      JSON.stringify({
+        ...state,
+        updatedAt: new Date().toISOString(),
+      })
+    );
+  } catch {
+    // ignora erro de cota
+  }
+}
+
+function normalizeForMatch(s: string): string {
+  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[-_]/g, ' ');
+}
+
+function classifyInstalledItemCategory(item: InstalledWeightItem): PurchaseCategory {
+  if (
+    item.id.startsWith('chest_item_') ||
+    item.id.startsWith('cargo_box_item_') ||
+    item.id.startsWith('cabin_item_')
+  ) {
+    return 'diversos';
+  }
+
+  const text = `${item.name} ${item.specification || ''}`.toLowerCase();
+
+  if (
+    item.id === 'ac_metalon_frame' ||
+    item.id === 'ac_acm_panel' ||
+    text.includes('caixa estrutural') ||
+    text.includes('caixa metalon') ||
+    text.includes('suporte ac') ||
+    text.includes('chapas de acm')
+  ) {
+    return 'estrutura_ac';
+  }
+
+  if (
+    item.category === 'electrical' ||
+    text.includes('painel solar') ||
+    text.includes('placa solar') ||
+    text.includes('fotovoltaic') ||
+    text.includes('painéis') ||
+    text.includes('paineis') ||
+    text.includes('bateria') ||
+    text.includes('mppt') ||
+    text.includes('b2b') ||
+    text.includes('usina') ||
+    text.includes('inversor') ||
+    text.includes('fita led') ||
+    text.includes('iluminação')
+  ) {
+    return 'eletrica';
+  }
+
+  if (
+    text.includes('fogão') ||
+    text.includes('fogareiro') ||
+    text.includes('pia') ||
+    text.includes('torneira') ||
+    text.includes('botijão') ||
+    text.includes('gás') ||
+    text.includes('dispensador') ||
+    text.includes('tábua de corte')
+  ) {
+    return 'cozinha';
+  }
+
+  if (
+    item.category === 'water' ||
+    text.includes('caixa d') ||
+    text.includes('reservatório') ||
+    text.includes('porta potti') ||
+    text.includes('bomba') ||
+    text.includes('seaflo') ||
+    text.includes('vaso')
+  ) {
+    return 'hidraulica';
+  }
+
+  if (
+    text.includes('geladeira') ||
+    text.includes('fridge') ||
+    text.includes('ar-condicionado') ||
+    text.includes('ar condicionado') ||
+    text.includes('climatizador') ||
+    text.includes('ventilador') ||
+    text.includes('airfryer') ||
+    text.includes('sanduicheira') ||
+    text.includes('liquidificador') ||
+    text.includes('panela') ||
+    text.includes('tv ') ||
+    text.includes('monitor') ||
+    text.includes('micro-ondas')
+  ) {
+    return 'eletrodomestico';
+  }
+
+  if (
+    text.includes('colchão') ||
+    text.includes('espuma') ||
+    text.includes('aquablock') ||
+    text.includes('cama')
+  ) {
+    return 'quarto';
+  }
+
+  if (
+    item.id.startsWith('rack_') ||
+    item.id.startsWith('sliding_trays') ||
+    item.id.startsWith('roof_') ||
+    text.includes('rack') ||
+    text.includes('cantoneira') ||
+    text.includes('trilho') ||
+    text.includes('corrediça') ||
+    text.includes('presilha')
+  ) {
+    return 'estrutura_rack';
+  }
+
+  if (
+    item.category === 'furniture' ||
+    text.includes('módulo') ||
+    text.includes('armário') ||
+    text.includes('gaveta') ||
+    text.includes('teto') ||
+    text.includes('forro')
+  ) {
+    return 'marcenaria';
+  }
+
+  return 'diversos';
+}
+
+export interface ApplianceLike {
+  id: string;
+  name: string;
+  qty?: number;
+  watts?: number;
+}
+
+export interface SyncPurchasesParams {
+  savedState: PurchasesSavedState;
+  currentProject: ProjectMetadata | null;
+  weightItems: InstalledWeightItem[];
+  appliances?: ApplianceLike[];
+  internalBoxes?: InternalBoxItem[];
+  internalGrid?: InternalGridConfig;
+  electricalCables?: CableBomItem[];
+  electricalBom?: ElectricalBomSummary | null;
+  hydraulicBom?: HydraulicBomSummary | null;
+  woodGroups?: WoodGroupByCategory[];
+  barProfiles?: ProfileSummary[];
+  pvcTankPlan?: PvcCuttingPlanResult | null;
+  awningStats?: AwningHardwareStats | null;
+  activePanelPresetName?: string;
+}
+
+/**
+ * Sincroniza os itens já adicionados no projeto (veículo, 3D, elétrica, hidráulica, módulos, cargas)
+ * com a lista de compras, preservando preços, status "Comprado", observações e itens manuais.
+ */
+export function syncProjectItemsToPurchases({
+  savedState,
+  currentProject,
+  weightItems,
+  appliances = [],
+  internalBoxes = [],
+  internalGrid,
+  electricalCables = [],
+  electricalBom,
+  hydraulicBom,
+  woodGroups = [],
+  barProfiles = [],
+  pvcTankPlan,
+  awningStats,
+  activePanelPresetName,
+}: SyncPurchasesParams): PurchaseItem[] {
+  const hiddenSet = new Set(savedState.hiddenSourceIds);
+  const existingBySource = new Map<string, PurchaseItem>();
+  const manualItems: PurchaseItem[] = [];
+
+  for (const item of savedState.items) {
+    if (item.sourceId) {
+      existingBySource.set(item.sourceId, item);
+    } else {
+      manualItems.push(item);
+    }
+  }
+
+  const syncedItems: PurchaseItem[] = [];
+  const seenSourceIds = new Set<string>();
+
+  const upsertSynced = (
+    candidate: Omit<PurchaseItem, 'id' | 'purchased' | 'unitPrice'> & {
+      defaultPrice?: number;
+      defaultPurchased?: boolean;
+    }
+  ) => {
+    const sourceId = candidate.sourceId!;
+    if (seenSourceIds.has(sourceId)) return;
+    seenSourceIds.add(sourceId);
+
+    const existing = existingBySource.get(sourceId);
+    if (existing) {
+      const nextPrice =
+        sourceId === 'project_vehicle' && currentProject?.vehicleValue !== undefined
+          ? currentProject.vehicleValue
+          : existing.unitPrice;
+      const shouldAutoCheckVehicle =
+        sourceId === 'project_vehicle' &&
+        !existing.purchased &&
+        existing.unitPrice === 0 &&
+        nextPrice > 0;
+      const nextQty = candidate.quantity;
+      const rawPurchasedQty =
+        typeof existing.purchasedQty === 'number' && Number.isFinite(existing.purchasedQty)
+          ? Math.min(nextQty, Math.max(0, existing.purchasedQty))
+          : shouldAutoCheckVehicle || existing.purchased
+            ? nextQty
+            : 0;
+      const nextPurchased = shouldAutoCheckVehicle
+        ? true
+        : nextQty > 0 && rawPurchasedQty >= nextQty;
+
+      syncedItems.push({
+        ...existing,
+        name: candidate.name,
+        category: candidate.category,
+        weightKg: candidate.weightKg,
+        quantity: nextQty,
+        unit: candidate.unit,
+        purchased: nextPurchased,
+        purchasedQty: rawPurchasedQty,
+        unitPrice: nextPrice,
+      });
+    } else {
+      syncedItems.push({
+        id: `pur_${sourceId}`,
+        sourceId,
+        isAutoSynced: true,
+        name: candidate.name,
+        category: candidate.category,
+        essential: candidate.essential,
+        weightKg: candidate.weightKg,
+        purchased: candidate.defaultPurchased ?? false,
+        quantity: candidate.quantity,
+        unit: candidate.unit,
+        unitPrice: candidate.defaultPrice ?? 0,
+        notes: candidate.notes,
+      });
+    }
+  };
+
+  // 1. Veículo base vindo da Configuração (0. Configuração)
+  if (currentProject) {
+    const vehicleLabel = [
+      currentProject.vehicleModel?.trim() || 'Fiat Doblò',
+      currentProject.vehicleYear ? String(currentProject.vehicleYear) : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    upsertSynced({
+      sourceId: 'project_vehicle',
+      name: vehicleLabel,
+      category: 'veiculo',
+      essential: true,
+      quantity: 1,
+      defaultPrice: currentProject.vehicleValue ?? 0,
+      defaultPurchased: true,
+      notes: 'Veículo base (sincronizado da Configuração)',
+    });
+  }
+
+  // 2. Itens instalados no projeto (calculados pelo balanço de pesos)
+  // Os módulos em si (caixas, estrados, aéreos, assoalho) não entram como produto pronto:
+  // entram as chapas de madeira por material e espessura em `woodGroups`.
+  const isModuleWoodStructureItem = (wId: string) =>
+    wId === 'floor_base_plywood' ||
+    wId.startsWith('box_') ||
+    wId.startsWith('bed_') ||
+    wId.startsWith('upper_cabinet_') ||
+    wId.startsWith('rear_shelf_');
+
+  // Agrupa Condensadora Externa + Evaporadora Interna do Ar Condicionado em um único item de compra
+  const acExt = weightItems.find((w) => w.id === 'ac_external_unit');
+  const acInt = weightItems.find((w) => w.id === 'ac_internal_unit');
+  if (acExt || acInt) {
+    const baseName = (acExt?.name || acInt?.name || 'Ar Condicionado')
+      .replace(/\s*—\s*(Condensadora Externa|Evaporadora Interna)/gi, '')
+      .trim();
+    const totalAcWeight = +((acExt?.totalWeightKg || 0) + (acInt?.totalWeightKg || 0)).toFixed(2);
+    upsertSynced({
+      sourceId: 'weight_ac_unit',
+      name: baseName,
+      category: 'eletrodomestico',
+      essential: true,
+      weightKg: totalAcWeight > 0 ? totalAcWeight : undefined,
+      quantity: 1,
+      notes: 'Conjunto completo (Condensadora + Evaporadora)',
+    });
+  }
+
+  for (const wItem of weightItems) {
+    if (wItem.category === 'occupants') continue;
+    if (wItem.id === 'water_liquid' || wItem.id === 'underbody_water_liquid') continue;
+    if (wItem.id === 'water_tank_tubes') continue;
+    if (wItem.id === 'awning' && awningStats?.enabled) continue;
+    if (wItem.id === 'ac_external_unit' || wItem.id === 'ac_internal_unit') continue;
+
+    if (wItem.id === 'electrical_cables_busbars') {
+      upsertSynced({
+        sourceId: 'elec_copper_cables_35mm',
+        name: 'Cabeamento de Cobre 35mm²',
+        category: 'eletrica',
+        essential: true,
+        weightKg: 2.2,
+        quantity: 1,
+        notes: 'Chicotes automotivos anti-chama 35mm²',
+      });
+      upsertSynced({
+        sourceId: 'elec_mega_midi_holders',
+        name: 'Porta-fusíveis MEGA/MIDI & Disjuntores',
+        category: 'eletrica',
+        essential: true,
+        weightKg: 0.8,
+        quantity: 1,
+        notes: 'Proteção principal do banco de baterias',
+      });
+      continue;
+    }
+    if (wItem.id === 'rack_base_frame' || (barProfiles.length > 0 && wItem.id === 'sliding_trays_slides')) continue;
+    if (isModuleWoodStructureItem(wItem.id)) continue;
+
+    if (wItem.id === 'rack_hardware') {
+      upsertSynced({
+        sourceId: 'rack_hw_u_clamps',
+        name: 'Presilhas em U c/ Parafusos M8 Inox',
+        category: 'estrutura_rack',
+        essential: true,
+        weightKg: 1.4,
+        quantity: 4,
+        notes: 'Fixação do rack nas longarinas da Doblò',
+      });
+      upsertSynced({
+        sourceId: 'rack_hw_cork',
+        name: 'Filetes de Cortiça Emborrachada',
+        category: 'estrutura_rack',
+        essential: true,
+        weightKg: 0.4,
+        quantity: 1,
+        notes: 'Apoio e isolamento entre rack e teto',
+      });
+
+      const hasTiltingHardware =
+        wItem.name.toLowerCase().includes('dobradiç') || wItem.totalWeightKg > 2.0;
+      if (hasTiltingHardware) {
+        upsertSynced({
+          sourceId: 'rack_hw_hinges',
+          name: 'Dobradiças Inox 304 (Rack)',
+          category: 'estrutura_rack',
+          essential: true,
+          weightKg: 0.8,
+          quantity: 2,
+          notes: 'Articulação basculante do rack',
+        });
+        upsertSynced({
+          sourceId: 'rack_hw_gas_struts',
+          name: 'Pistões a Gás (Rack)',
+          category: 'estrutura_rack',
+          essential: true,
+          weightKg: 1.2,
+          quantity: 2,
+          notes: 'Sustentação basculante do rack',
+        });
+        upsertSynced({
+          sourceId: 'rack_hw_toggle_clamps',
+          name: 'Fechos Toggle Clamp (Rack)',
+          category: 'estrutura_rack',
+          essential: true,
+          weightKg: 0.5,
+          quantity: 2,
+          notes: 'Trava rápida do basculante',
+        });
+        const epdmKg = +Math.max(0.5, wItem.totalWeightKg - 4.3).toFixed(1);
+        upsertSynced({
+          sourceId: 'rack_hw_epdm_pins',
+          name: 'Sapatas EPDM / Pinos de Travamento',
+          category: 'estrutura_rack',
+          essential: true,
+          weightKg: epdmKg,
+          quantity: 1,
+          notes: 'Apoio e travamento do rack',
+        });
+      }
+      continue;
+    }
+    const sourceId = `weight_${wItem.id}`;
+    const cat = classifyInstalledItemCategory(wItem);
+    const itemName =
+      wItem.id === 'solar_panels' && activePanelPresetName?.trim()
+        ? activePanelPresetName.trim()
+        : wItem.name;
+    upsertSynced({
+      sourceId,
+      name: itemName,
+      category: cat,
+      essential: !wItem.isOptionalOrVariable,
+      weightKg: wItem.totalWeightKg > 0 ? +wItem.totalWeightKg.toFixed(2) : undefined,
+      quantity: Math.max(1, Math.round(wItem.quantity || 1)),
+      notes: wItem.specification || undefined,
+    });
+  }
+
+  // 2a. Madeiras por tipo e espessura (chapas necessárias para os módulos)
+  for (const wg of woodGroups) {
+    const isFoam =
+      wg.woodMaterial.toLowerCase().includes('espuma') ||
+      wg.pieces.some((p) => p.isUpholstery);
+    if (isFoam) continue;
+
+    const densityKgM3 = wg.woodMaterial.includes('MDF')
+      ? 750
+      : wg.woodMaterial.includes('Pinus') || wg.woodMaterial.includes('Maciça')
+        ? 500
+        : 620;
+    const approxKg = +(wg.totalAreaM2 * (wg.thicknessMm / 1000) * densityKgM3).toFixed(1);
+
+    upsertSynced({
+      sourceId: `wood_sheet_${wg.key}`,
+      name: `Chapa ${wg.woodMaterial} ${wg.thicknessMm}mm`,
+      category: 'marcenaria',
+      essential: true,
+      weightKg: approxKg > 0 ? approxKg : undefined,
+      quantity: Math.max(1, wg.estimatedSheets),
+      notes: `${wg.estimatedSheets} chapa${wg.estimatedSheets === 1 ? '' : 's'} • ${wg.totalAreaM2.toFixed(2)} m² (${wg.totalPieces} peças) — preço por chapa`,
+    });
+  }
+
+  // 2a-bis. Barras metálicas / alumínio do Rack, Subchassi, Torres e Bandejas (barras de 6m)
+  for (const prof of barProfiles) {
+    const barsQty = Math.max(1, prof.bars6m || Math.ceil((prof.totalMeters || 0) / 6));
+    upsertSynced({
+      sourceId: `metal_bar_${prof.profileSpec}`,
+      name: `Barra 6m — ${prof.profileSpec}`,
+      category: 'estrutura_rack',
+      essential: true,
+      quantity: barsQty,
+      notes: `${prof.totalMeters.toFixed(1)}m (${prof.pieces} peças) — preço por barra de 6m`,
+    });
+  }
+
+  // 2b. Mesa dinette central (caso não esteja nos itens de peso)
+  const hasAnyCentralTable =
+    Boolean(internalGrid?.centralTable?.enabled) ||
+    internalBoxes.some((b) => Boolean(b.hasCentralTable));
+  if (hasAnyCentralTable) {
+    upsertSynced({
+      sourceId: 'module_central_table',
+      name: 'Mesa Dinette Central c/ Pedestal Náutico',
+      category: 'marcenaria',
+      essential: false,
+      weightKg: 4.5,
+      quantity: 1,
+      notes: 'Tampo + pedestal removível',
+    });
+  }
+
+  // 2c. Itens da Elétrica 2D (Fios/Cabos, Conectores, Fusíveis, Interruptores/Disjuntores e Equipamentos)
+  const cablesToSync = electricalBom?.cables ?? electricalCables;
+  for (const cable of cablesToSync) {
+    const meters = +Math.max(0.1, cable.totalMeters || 0).toFixed(2);
+    upsertSynced({
+      sourceId: `elec_cable_${cable.polarity}_${cable.gaugeMm2}`,
+      name: `Cabo ${cable.gaugeMm2}mm² (${cable.polarityLabel})`,
+      category: 'eletrica',
+      essential: true,
+      quantity: meters,
+      unit: 'm',
+      notes: `${cable.totalMeters.toFixed(1)}m (${cable.wireCount} trecho${cable.wireCount === 1 ? '' : 's'}) — preço por metro`,
+    });
+  }
+
+  if (electricalBom) {
+    for (const conn of electricalBom.connectors) {
+      upsertSynced({
+        sourceId: `elec_conn_${conn.key}`,
+        name: conn.gaugeMm2 ? `${conn.label} (${conn.gaugeMm2}mm²)` : conn.label,
+        category: 'eletrica',
+        essential: true,
+        quantity: Math.max(1, conn.qty),
+        notes: 'Conector / Terminal (Elétrica)',
+      });
+    }
+
+    for (const fuse of electricalBom.fuses) {
+      upsertSynced({
+        sourceId: `elec_fuse_${fuse.amps}`,
+        name: `Fusível ${fuse.amps}A (${fuse.colorName})`,
+        category: 'eletrica',
+        essential: true,
+        quantity: Math.max(1, fuse.qty),
+        notes: 'Proteção (Elétrica)',
+      });
+    }
+
+    for (const sw of electricalBom.switchesAndBreakers) {
+      upsertSynced({
+        sourceId: `elec_sw_${sw.key}`,
+        name: sw.ratedAmps ? `${sw.label} (${sw.ratedAmps}A)` : sw.label,
+        category: 'eletrica',
+        essential: true,
+        quantity: Math.max(1, sw.qty),
+        notes: sw.kind === 'breaker' ? 'Disjuntor (Elétrica)' : 'Interruptor / Chave (Elétrica)',
+      });
+    }
+
+    const existingElecNorm = syncedItems.map((i) => normalizeForMatch(i.name));
+    const isSystemFixedInWeight = (key: string) =>
+      key.startsWith('sys_alternator_') ||
+      key.startsWith('sys_solar_panels_') ||
+      key.startsWith('sys_mppt_') ||
+      key.startsWith('sys_battery_') ||
+      key.startsWith('sys_b2b_') ||
+      key.startsWith('sys_usina_') ||
+      key.startsWith('sys_inverter_') ||
+      key.startsWith('sys_air_conditioner_') ||
+      key.startsWith('sys_water_pump_');
+
+    const hasKeywordOverlap = (list: string[], labelNorm: string, keywords: string[]) =>
+      keywords.some(
+        (kw) => labelNorm.includes(kw) && list.some((existing) => existing.includes(kw))
+      );
+
+    for (const eq of electricalBom.equipment) {
+      if (isSystemFixedInWeight(eq.key)) continue;
+      const norm = normalizeForMatch(eq.label);
+      const alreadySynced =
+        existingElecNorm.some((n) => n.includes(norm) || norm.includes(n)) ||
+        hasKeywordOverlap(existingElecNorm, norm, [
+          'bateria',
+          'mppt',
+          'b2b',
+          'usina',
+          'inversor',
+          'geladeira',
+          'ar condicionado',
+          'bomba',
+        ]);
+      if (alreadySynced) continue;
+
+      upsertSynced({
+        sourceId: `elec_eq_${eq.key}`,
+        name: eq.label,
+        category: 'eletrica',
+        essential: true,
+        quantity: Math.max(1, eq.qty),
+        notes: eq.detail ? `${eq.detail} (Elétrica)` : 'Elétrica',
+      });
+    }
+  }
+
+  // 2d. Itens da Hidráulica (Mangueiras/Tubos, Engates Rápidos e Componentes)
+  if (hydraulicBom) {
+    for (const pipe of hydraulicBom.pipes) {
+      const meters = +Math.max(0.1, pipe.totalMeters || 0).toFixed(2);
+      upsertSynced({
+        sourceId: `hyd_pipe_${pipe.fluidType}_${pipe.material}_${pipe.diameterMm}`,
+        name: `Mangueira/Tubo ${pipe.materialLabel} ${pipe.diameterLabel} (${pipe.fluidLabel})`,
+        category: 'hidraulica',
+        essential: true,
+        quantity: meters,
+        unit: 'm',
+        notes: `${pipe.totalMeters.toFixed(1)}m (${pipe.segmentCount} trecho${pipe.segmentCount === 1 ? '' : 's'}) — preço por metro`,
+      });
+    }
+
+    if (hydraulicBom.estimatedPushConnectors > 0) {
+      upsertSynced({
+        sourceId: 'hyd_push_connectors',
+        name: 'Engates Rápidos / Conexões Hidráulicas',
+        category: 'hidraulica',
+        essential: true,
+        quantity: hydraulicBom.estimatedPushConnectors,
+        notes: 'Estimado pelos trechos do diagrama hidráulico',
+      });
+    }
+
+    const existingHydNorm = syncedItems.map((i) => normalizeForMatch(i.name));
+    for (const comp of hydraulicBom.components) {
+      const norm = normalizeForMatch(comp.label);
+      const alreadySynced =
+        existingHydNorm.some((n) => n.includes(norm) || norm.includes(n)) ||
+        [
+          'caixa d',
+          'reservatorio',
+          'porta potti',
+          'bomba',
+          'torneira',
+          'cuba',
+          'pia',
+          'garrafao',
+          'galao',
+        ].some(
+          (kw) => norm.includes(kw) && existingHydNorm.some((e) => e.includes(kw))
+        );
+      if (alreadySynced) continue;
+
+      upsertSynced({
+        sourceId: `hyd_comp_${comp.key}`,
+        name: comp.label,
+        category: 'hidraulica',
+        essential: true,
+        quantity: Math.max(1, comp.qty),
+        notes: comp.detail ? `${comp.detail} (Hidráulica)` : 'Hidráulica',
+      });
+    }
+  }
+
+  // 2d-bis. Reservatório Tubular PVC separado (tubos + conexões individuais)
+  if (pvcTankPlan?.enabled) {
+    if (pvcTankPlan.totalLinearMeters > 0) {
+      upsertSynced({
+        sourceId: `pvc_tank_pipe_${pvcTankPlan.diameterMm}`,
+        name: `Tubo PVC Série R Ø${pvcTankPlan.diameterMm}mm (Reservatório)`,
+        category: 'hidraulica',
+        essential: true,
+        quantity: +pvcTankPlan.totalLinearMeters.toFixed(2),
+        unit: 'm',
+        notes: `${pvcTankPlan.plan6m.length} barra${pvcTankPlan.plan6m.length === 1 ? '' : 's'} de 6m • preço por metro`,
+      });
+    }
+    for (const fit of pvcTankPlan.fittings) {
+      upsertSynced({
+        sourceId: `pvc_tank_fit_${fit.key}`,
+        name: fit.label,
+        category: 'hidraulica',
+        essential: true,
+        quantity: Math.max(1, fit.qty),
+        unit: fit.unit && fit.unit !== 'un' ? fit.unit : undefined,
+        notes: fit.spec,
+      });
+    }
+  }
+
+  // 2e. Toldo Asa de Morcego / Traseiro separado (perfis, ferragens e lona)
+  if (awningStats?.enabled) {
+    for (const prof of awningStats.profileItems) {
+      const meters = +Math.max(0.1, prof.totalLengthM || 0).toFixed(2);
+      upsertSynced({
+        sourceId: `awning_prof_${prof.key}`,
+        name: prof.label,
+        category: 'estrutura_toldo',
+        essential: true,
+        weightKg: prof.totalWeightKg > 0 ? +prof.totalWeightKg.toFixed(2) : undefined,
+        quantity: meters,
+        unit: 'm',
+        notes: `${prof.spec} (${prof.qty} peça${prof.qty === 1 ? '' : 's'}) — preço por metro`,
+      });
+    }
+
+    for (const fit of awningStats.fittings) {
+      upsertSynced({
+        sourceId: `awning_fit_${fit.key}`,
+        name: fit.label,
+        category: 'estrutura_toldo',
+        essential: true,
+        quantity: Math.max(1, fit.qty),
+        unit: fit.unit && fit.unit !== 'un' ? fit.unit : undefined,
+        notes: fit.spec,
+      });
+    }
+
+    if (awningStats.fabricCut) {
+      upsertSynced({
+        sourceId: 'awning_fabric',
+        name: `Lona Impermeável do Toldo (${awningStats.fabricCut.fabricType})`,
+        category: 'estrutura_toldo',
+        essential: true,
+        weightKg: awningStats.fabricWeightKg > 0 ? +awningStats.fabricWeightKg.toFixed(2) : undefined,
+        quantity: 1,
+        notes: `${awningStats.fabricCut.grossAreaM2.toFixed(2)} m² (área bruta c/ bainha)`,
+      });
+    }
+  }
+
+  // 3. Cargas elétricas / eletrodomésticos configurados no Editor de Cargas
+  const existingNamesNorm = syncedItems.map((i) => normalizeForMatch(i.name));
+  const applianceKeywords = ['geladeira', 'fridge', 'ar condicionado', 'bomba', 'garrafao', 'galao'];
+  for (const app of appliances) {
+    const cleanName = (app.name || '').trim();
+    if (!cleanName) continue;
+    const lower = cleanName.toLowerCase();
+    const norm = normalizeForMatch(cleanName);
+    // Evita duplicar geladeira/ar-condicionado/bomba já vindos do projeto 3D
+    const alreadyInProject =
+      existingNamesNorm.some((n) => n.includes(norm) || norm.includes(n)) ||
+      applianceKeywords.some(
+        (kw) => norm.includes(kw) && existingNamesNorm.some((n) => n.includes(kw))
+      );
+    if (alreadyInProject) continue;
+
+    const isEletrica =
+      lower.includes('led') ||
+      lower.includes('ilumina') ||
+      lower.includes('roteador') ||
+      lower.includes('carregador') ||
+      lower.includes('usb');
+
+    upsertSynced({
+      sourceId: `appliance_${app.id}`,
+      name: cleanName,
+      category: isEletrica ? 'eletrica' : 'eletrodomestico',
+      essential: true,
+      quantity: Math.max(1, Math.round(app.qty || 1)),
+      notes: app.watts ? `${app.watts}W (Editor de Cargas)` : 'Editor de Cargas',
+    });
+  }
+
+  return [...syncedItems, ...manualItems];
+}
+
+export function exportPurchasesToCsv(items: PurchaseItem[]): string {
+  const header = ['Categoria', 'Descrição', 'Tipo', 'Peso (KG)', 'Comprado', 'Qtd Comprada', 'Qtd', 'Preço Unitário', 'Total', 'Obs'];
+  const rows = items.map((item) => {
+    const total = (item.quantity || 0) * (item.unitPrice || 0);
+    const boughtQty = getEffectivePurchasedQty(item);
+    const statusLabel = item.purchased
+      ? 'Sim'
+      : boughtQty > 0
+        ? `Parcial (${boughtQty}/${item.quantity})`
+        : 'Não';
+    return [
+      item.category,
+      `"${(item.name || '').replace(/"/g, '""')}"`,
+      item.essential ? 'Essencial' : 'Não Essencial',
+      item.weightKg !== undefined ? String(item.weightKg).replace('.', ',') : '',
+      statusLabel,
+      String(boughtQty).replace('.', ','),
+      String(item.quantity || 1).replace('.', ','),
+      item.unitPrice.toFixed(2).replace('.', ','),
+      total.toFixed(2).replace('.', ','),
+      `"${(item.notes || '').replace(/"/g, '""')}"`,
+    ].join(';');
+  });
+  return [header.join(';'), ...rows].join('\n');
+}

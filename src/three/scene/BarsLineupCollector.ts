@@ -4,6 +4,7 @@ import { InternalBoxesBuilder } from '../InternalBoxesBuilder';
 import { extractPvcCutStats } from '../../utils/pvcUtils';
 import { extractAwningHardwareStats } from '../../utils/awningHardwareUtils';
 import { extractAirConditionerCutStats } from '../../utils/airConditionerCuttingUtils';
+import { extractMotoTrailerCutStats } from '../../utils/motoTrailerCuttingUtils';
 import { sanitizeUpholsteryLabel } from '../../utils/woodUtils';
 
 export class BarsLineupCollector {
@@ -11,7 +12,8 @@ export class BarsLineupCollector {
     solarSystem: any,
     internalBoxesBuilder: any,
     airConditionerConfig?: any,
-    woodGroupMode: 'module' | 'category' = 'category'
+    woodGroupMode: 'module' | 'category' = 'category',
+    trailerEnabled: boolean = false
   ): {
     sortedWoodRows: LineupRowGroup[];
     sortedUpholsteryRows: LineupRowGroup[];
@@ -20,12 +22,14 @@ export class BarsLineupCollector {
     sortedAwningRows: LineupRowGroup[];
     sortedCorkRows: LineupRowGroup[];
     sortedAcRows: LineupRowGroup[];
+    sortedTrailerRows: LineupRowGroup[];
     metalItems: LineupItem[];
     woodItems: LineupItem[];
     upholsteryItems: LineupItem[];
     awningItems: LineupItem[];
     corkItems: LineupItem[];
     acItems: LineupItem[];
+    trailerItems: LineupItem[];
     totalPvc: number;
     metalonCapItems: LineupItem[];
   } {
@@ -782,6 +786,37 @@ export class BarsLineupCollector {
           items: fabricItems
         });
       }
+
+      // ─── 3. ILHÓS DE LATÃO NÁUTICO PARA FIXAÇÃO DA LONA (PEÇAS 3D INDIVIDUAIS) ───
+      const eyeletsCount = fc.eyeletsQty || (isBatwing ? 48 : 4);
+      if (eyeletsCount > 0) {
+        const eyeletItems: LineupItem[] = [];
+        for (let i = 0; i < eyeletsCount; i++) {
+          eyeletItems.push({
+            sourceMesh: null,
+            type: 'awning',
+            isAwningEyelet: true,
+            length: 0.0156,
+            width: 0.0156,
+            thickness: 0.004,
+            thicknessMm: 4,
+            area: 0.0002,
+            name: `Ilhós Latão Náutico #${i + 1}`,
+            profileSpec: 'Ø15,6mm ext. / Furo Ø9,6mm c/ Arruela de Cravação',
+            material: 'Latão Náutico Anti-Corrosão',
+            colorHex: 0xd4af37
+          });
+        }
+        sortedAwningRows.push({
+          key: 'awning_eyelets_row',
+          type: 'awning',
+          title: `🪙 ILHÓS DE LATÃO NÁUTICO DO TOLDO • ${eyeletsCount} UNIDADES`,
+          subtitle: `${eyeletsCount}× Ilhós Ø15,6mm ext. / Furo Ø9,6mm (${isBatwing ? '6 por borda × 8 bordas dos 4 gomos' : '4 cantos da lona'})`,
+          profileSpec: 'Ilhós Latão Náutico Ø15,6mm',
+          colorHex: 0xd4af37,
+          items: eyeletItems
+        });
+      }
     }
 
     // ─── 4. COLETA DOS FILETES E FITAS DE CORTIÇA EMBORRACHADA (1 mm) ───
@@ -912,6 +947,125 @@ export class BarsLineupCollector {
       }
     }
 
+    // ─── 6. COLETA DA ESTRUTURA DO REBOQUE SIMPLES 1 MOTO (POP 110i / ELITE 125 / CG 160) ───
+    const trailerItems: LineupItem[] = [];
+    const sortedTrailerRows: LineupRowGroup[] = [];
+    if (trailerEnabled) {
+      const trStats = extractMotoTrailerCutStats(true);
+
+      const steelLineup: LineupItem[] = [];
+      trStats.steelItems.forEach((st) => {
+        for (let i = 0; i < st.qty; i++) {
+          const lenM = st.lengthMm / 1000;
+          const widM = st.widthMm / 1000;
+          const thkM = st.thicknessMm / 1000;
+          const li: LineupItem = {
+            sourceMesh: null,
+            type: 'trailer',
+            trailerPartKind: st.kind,
+            length: lenM,
+            width: widM,
+            thickness: thkM,
+            thicknessMm: st.thicknessMm,
+            area: +(lenM * widM).toFixed(3),
+            name: st.qty > 1 ? `${st.label} #${i + 1}` : st.label,
+            profileSpec: st.profileSpec,
+            material: st.material,
+            colorHex: 0x10b981,
+          };
+          steelLineup.push(li);
+          trailerItems.push(li);
+        }
+      });
+
+      if (steelLineup.length > 0) {
+        steelLineup.sort((a, b) => b.length - a.length);
+        sortedTrailerRows.push({
+          key: 'trailer_steel_row',
+          type: 'trailer',
+          title: '🏍️ REBOQUE 1 MOTO • PERFIS ESTRUTURAIS DE AÇO',
+          subtitle: `${trStats.totalSteelPieces} barras/tubos • ${trStats.totalSteelLinearM.toFixed(2)} m lineares • ${trStats.steelWeightKg.toFixed(1)} kg`,
+          profileSpec: 'Perfis Metalon & Tubos Aço Carbono',
+          colorHex: 0x10b981,
+          items: steelLineup,
+        });
+      }
+
+      const plateLineup: LineupItem[] = [];
+      trStats.plateItems.forEach((pl) => {
+        for (let i = 0; i < pl.qty; i++) {
+          const lenM = pl.lengthMm / 1000;
+          const widM = pl.widthMm / 1000;
+          const thkM = pl.thicknessMm / 1000;
+          const li: LineupItem = {
+            sourceMesh: null,
+            type: 'trailer',
+            trailerPartKind: 'galv_plate',
+            length: lenM,
+            width: widM,
+            thickness: thkM,
+            thicknessMm: pl.thicknessMm,
+            area: +(lenM * widM).toFixed(3),
+            name: pl.qty > 1 ? `${pl.label} #${i + 1}` : pl.label,
+            profileSpec: pl.profileSpec,
+            material: pl.material,
+            colorHex: 0x94a3b8,
+          };
+          plateLineup.push(li);
+          trailerItems.push(li);
+        }
+      });
+
+      if (plateLineup.length > 0) {
+        sortedTrailerRows.push({
+          key: 'trailer_rail_row',
+          type: 'trailer',
+          title: `🏍️ REBOQUE 1 MOTO • CALHA CENTRAL GALVANIZADA (${trStats.railLengthMm} MM)`,
+          subtitle: `${trStats.totalPlatePieces} chapas dobradas • Comporta Pop 110i (1,86m), Elite 125 (1,83m) e CG 160 (2,03m)`,
+          profileSpec: 'Chapa Galvanizada 2,5 mm',
+          colorHex: 0x38bdf8,
+          items: plateLineup,
+        });
+      }
+
+      const hwLineup: LineupItem[] = [];
+      trStats.hardwareItems.forEach((hw) => {
+        for (let i = 0; i < hw.qty; i++) {
+          const lenM = hw.lengthMm / 1000;
+          const widM = hw.widthMm / 1000;
+          const thkM = hw.thicknessMm / 1000;
+          const li: LineupItem = {
+            sourceMesh: null,
+            type: 'trailer',
+            trailerPartKind: hw.kind,
+            length: lenM,
+            width: widM,
+            thickness: thkM,
+            thicknessMm: hw.thicknessMm,
+            area: +(lenM * widM).toFixed(3),
+            name: hw.qty > 1 ? `${hw.label} #${i + 1}` : hw.label,
+            profileSpec: hw.profileSpec,
+            material: hw.material,
+            colorHex: 0x34d399,
+          };
+          hwLineup.push(li);
+          trailerItems.push(li);
+        }
+      });
+
+      if (hwLineup.length > 0) {
+        sortedTrailerRows.push({
+          key: 'trailer_hardware_row',
+          type: 'trailer',
+          title: '🏍️ REBOQUE 1 MOTO • RODAGEM, ENGATE & SINALIZAÇÃO',
+          subtitle: `${trStats.totalHardwarePieces} componentes • 2× Rodas Aro 13" · 2× Para-lamas · Munheca Ø50mm · 4× Argolas · 2× Lanternas`,
+          profileSpec: 'Componentes do Reboque',
+          colorHex: 0x34d399,
+          items: hwLineup,
+        });
+      }
+    }
+
     return {
       sortedWoodRows,
       sortedUpholsteryRows,
@@ -920,12 +1074,14 @@ export class BarsLineupCollector {
       sortedAwningRows,
       sortedCorkRows,
       sortedAcRows,
+      sortedTrailerRows,
       metalItems,
       woodItems,
       upholsteryItems,
       awningItems,
       corkItems,
       acItems,
+      trailerItems,
       totalPvc,
       metalonCapItems
     };

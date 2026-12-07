@@ -14,7 +14,7 @@ import { InternalBoxesRuler } from './boxes/InternalBoxesRuler';
 import { SceneRaycaster } from './scene/SceneRaycaster';
 import { BarsLineupBuilder } from './scene/BarsLineupBuilder';
 import { SceneCameraManager } from './scene/SceneCameraManager';
-import { SceneEnvironment } from './scene/SceneEnvironment';
+import { SceneEnvironment, SceneEnvRefs } from './scene/SceneEnvironment';
 import { HumanFigureBuilder } from './HumanFigureBuilder';
 import { AirConditionerSystem } from './AirConditionerSystem';
 import { UnderbodyWaterTankSystem } from './UnderbodyWaterTankSystem';
@@ -231,8 +231,21 @@ export class SceneManager {
     this.controls = SceneCameraManager.createControls(this.camera, this.renderer.domElement);
   }
 
+  private envRefs: SceneEnvRefs | null = null;
+  private themeObserver: MutationObserver | null = null;
+
   initEnvironment() {
-    SceneEnvironment.createEnvironment(this.scene);
+    this.envRefs = SceneEnvironment.createEnvironment(this.scene);
+    if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+      this.themeObserver = new MutationObserver(() => {
+        const isLight = document.documentElement.classList.contains('light');
+        SceneEnvironment.applyTheme(this.scene, isLight, this.envRefs);
+      });
+      this.themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class']
+      });
+    }
   }
 
   onWindowResize() {
@@ -354,7 +367,7 @@ export class SceneManager {
                 line.name = '__technical_edges';
                 mesh.add(line);
                 mesh.userData.__technicalEdgesLine = line;
-              } catch (_) {}
+              } catch (_) { }
             } else if (mesh.userData.__technicalEdgesLine) {
               mesh.userData.__technicalEdgesLine.visible = true;
             }
@@ -1058,7 +1071,7 @@ export class SceneManager {
         new THREE.Vector3(centerX + camDist * 0.15, camDist * 0.80, centerZ + camDist * 0.90),
         new THREE.Vector3(centerX, 0.05, centerZ)
       );
-    } else if (mode === 'electrical_planar' || mode === 'hydraulic_planar' || mode === 'weights' || mode === 'technical_drawing') {
+    } else if (mode === 'project_config' || mode === 'electrical_planar' || mode === 'hydraulic_planar' || mode === 'weights' || mode === 'purchases' || mode === 'technical_drawing' || mode === 'execution_plan') {
       this.airConditionerSystem.group.visible = false;
       this.underbodyWaterTankSystem.group.visible = false;
       this.barsLineupGroup.visible = false;
@@ -1081,44 +1094,25 @@ export class SceneManager {
   syncCabinCargoVisibility() {
     if (!this.cabinCargoVisualizer) return;
     this.cabinCargoVisualizer.setAssembledView(this.viewMode === 'assembled');
-    this.cabinCargoVisualizer.setModeVisible(this.viewMode === 'assembled' || this.viewMode === 'internal_boxes');
+    // Moto vai no reboque traseiro (vista Montada), não mais dentro do corredor de Módulos
+    this.cabinCargoVisualizer.setModeVisible(this.viewMode === 'assembled');
   }
 
   setCabinCargoItems(items: any[]) {
     if (!this.cabinCargoVisualizer) return;
     this.cabinCargoVisualizer.setItems(items);
     this.syncCabinCargoVisibility();
+    if (this.viewMode === 'bars_lineup') {
+      this.buildBarsLineup(this.currentLineupFilter);
+    }
     if (this.isWireframe) this.applyWireframe();
-  }
-
-  setCabinRampMode(mode: 'deployed' | 'folded') {
-    if (!this.cabinCargoVisualizer) return;
-    this.cabinCargoVisualizer.setRampMode(mode);
-    this.syncCabinCargoVisibility();
-    if (this.isWireframe) this.applyWireframe();
-  }
-
-  focusOnCabinRamp(itemId?: string) {
-    if (!this.cabinCargoVisualizer || this.cabinCargoVisualizer.group.children.length === 0) return;
-    const ramps = this.cabinCargoVisualizer.group.children.filter((c) => c.userData?.isCabinCargoRamp);
-    const targetObj = itemId
-      ? ramps.find((c) => c.userData?.cabinCargoItemId === itemId) || ramps[0]
-      : ramps[0];
-    if (!targetObj) return;
-    this.cabinCargoVisualizer.group.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(targetObj);
-    const center = new THREE.Vector3();
-    box.getCenter(center);
-    const camPos = new THREE.Vector3(center.x + 1.55, Math.max(1.25, center.y + 0.75), center.z - 2.35);
-    SceneCameraManager.restoreFreeOrbitControls(this.camera, this.controls);
-    this.animateCameraTo(camPos, center);
   }
 
   focusOnCabinMoto(itemId?: string) {
     if (!this.cabinCargoVisualizer || this.cabinCargoVisualizer.group.children.length === 0) return;
     const targetObj = itemId
       ? this.cabinCargoVisualizer.group.children.find((c) => c.userData?.cabinCargoItemId === itemId) ||
-        this.cabinCargoVisualizer.group.children[0]
+      this.cabinCargoVisualizer.group.children[0]
       : this.cabinCargoVisualizer.group.children[0];
     if (!targetObj) return;
     this.cabinCargoVisualizer.group.updateMatrixWorld(true);
@@ -1266,8 +1260,8 @@ export class SceneManager {
     return BarsLineupBuilder.createGroupHeaderSprite(title, subtitle, colorHex);
   }
 
-  createBarLengthSprite(rank: number, lengthM: number, widthM: number, areaM2: number, type: 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning', customLabel?: string): THREE.Sprite {
-    return BarsLineupBuilder.createBarLengthSprite(rank, lengthM, widthM, areaM2, type, customLabel);
+  createBarLengthSprite(rank: number, lengthM: number, widthM: number, areaM2: number, type: 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cork' | 'air_conditioner' | 'trailer', customLabel?: string, isFabric?: boolean): THREE.Sprite {
+    return BarsLineupBuilder.createBarLengthSprite(rank, lengthM, widthM, areaM2, type, customLabel, isFabric);
   }
 
   setDimensionsVisible(visible: boolean): void {
@@ -1527,6 +1521,7 @@ export class SceneManager {
     this.isDisposed = true;
     window.removeEventListener('resize', this.onWindowResize);
     this.resizeObserver?.disconnect();
+    this.themeObserver?.disconnect();
     this.resizeObserver = null;
     this.cancelCurrentAnimation();
     this.internalBoxesRuler.dispose();

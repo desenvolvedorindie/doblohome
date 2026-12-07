@@ -4,6 +4,11 @@ import { ViewMode } from '../../types';
 
 const WORKSPACES: Array<{ id: ViewMode; label: string; title: string }> = [
   {
+    id: 'project_config',
+    label: '0. Configuração',
+    title: 'Configurações do Projeto: Proprietários, Valor do Veículo e Ano',
+  },
+  {
     id: 'internal_boxes',
     label: '1. Módulos',
     title: 'Planejamento do Grid Interno, Módulos Camper e Teto/Forro',
@@ -25,18 +30,28 @@ const WORKSPACES: Array<{ id: ViewMode; label: string; title: string }> = [
   },
   {
     id: 'electrical_planar',
-    label: '5. Elétrica 2D',
-    title: 'Esquemático Elétrico Planar 2D (DC/AC, Fusíveis, Cabos)',
+    label: '5. Elétrica',
+    title: 'Esquemático Elétrico Planar (DC/AC, Fusíveis, Cabos)',
   },
   {
     id: 'hydraulic_planar',
-    label: '6. Hidráulica 2D',
-    title: 'Esquemático Hidráulico Planar 2D (Água Fria, Quente, Cinza)',
+    label: '6. Hidráulica',
+    title: 'Esquemático Hidráulico Planar (Água Fria, Quente, Cinza)',
   },
   {
     id: 'weights',
     label: '7. Pesos & Cargas',
     title: 'Balanço de Peso Total e Distribuição de Carga da Fiat Doblò',
+  },
+  {
+    id: 'purchases',
+    label: '8. Compras',
+    title: 'Lista de Compras, Orçamento e Controle de Itens do Projeto',
+  },
+  {
+    id: 'execution_plan',
+    label: '9. Plano de Execução',
+    title: 'Passo a Passo Completo de Construção do Motorhome (Checklist de Obra)',
   },
 ];
 

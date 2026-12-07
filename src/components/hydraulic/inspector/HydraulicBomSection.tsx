@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { calculateHydraulicBom } from '../../../utils/hydraulicCalculations';
 
 type HydraulicBomResult = ReturnType<typeof calculateHydraulicBom>;
@@ -12,8 +12,35 @@ export const HydraulicBomSection: React.FC<HydraulicBomSectionProps> = ({
   bom,
   nodeCount
 }) => {
+  const [bomSearch, setBomSearch] = useState('');
+  const q = bomSearch.trim().toLowerCase();
+
+  const filteredPipes = q
+    ? bom.pipes.filter((p) => `${p.fluidLabel} ${p.materialLabel} ${p.diameterLabel}`.toLowerCase().includes(q))
+    : bom.pipes;
+  const filteredComponents = q
+    ? bom.components.filter((c) => `${c.label} ${c.detail || ''}`.toLowerCase().includes(q))
+    : bom.components;
+
   return (
     <>
+      <input
+        type="text"
+        value={bomSearch}
+        onChange={(e) => setBomSearch(e.target.value)}
+        placeholder="🔎 Filtrar mangueiras, válvulas, tanques..."
+        style={{
+          width: '100%',
+          boxSizing: 'border-box',
+          padding: '6px 9px',
+          borderRadius: '7px',
+          border: '1px solid rgba(148, 163, 184, 0.25)',
+          background: 'rgba(15, 23, 42, 0.85)',
+          color: '#f8fafc',
+          fontSize: '11px',
+          outline: 'none',
+        }}
+      />
       {/* Lista de Mangueiras / Tubos */}
       <div
         style={{
@@ -32,7 +59,7 @@ export const HydraulicBomSection: React.FC<HydraulicBomSectionProps> = ({
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-            {bom.pipes.map((p) => (
+            {filteredPipes.map((p) => (
               <div
                 key={`${p.fluidType}_${p.material}_${p.diameterMm}`}
                 style={{
@@ -117,7 +144,7 @@ export const HydraulicBomSection: React.FC<HydraulicBomSectionProps> = ({
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            {bom.components.map((comp) => (
+            {filteredComponents.map((comp) => (
               <div
                 key={comp.key}
                 style={{

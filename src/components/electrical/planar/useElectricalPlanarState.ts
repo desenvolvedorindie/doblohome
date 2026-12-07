@@ -280,6 +280,24 @@ export function useElectricalPlanarState() {
               nextPorts = nextPorts.map((p) => ({ ...p, maxAmps: tpl.amps }));
               portsChanged = true;
             }
+          } else if (
+            d.catalogId === 'sys_mppt' ||
+            d.catalogId === 'sys_b2b' ||
+            d.catalogId === 'sys_usina' ||
+            d.catalogId === 'sys_inverter'
+          ) {
+            const tplPortMap = new Map(tpl.ports.map((tp) => [tp.id, tp]));
+            const needsPortSync = nextPorts.some((p) => {
+              const tp = tplPortMap.get(p.id);
+              return tp && tp.maxAmps !== undefined && p.maxAmps !== tp.maxAmps;
+            });
+            if (needsPortSync) {
+              nextPorts = nextPorts.map((p) => {
+                const tp = tplPortMap.get(p.id);
+                return tp && tp.maxAmps !== undefined ? { ...p, maxAmps: tp.maxAmps } : p;
+              });
+              portsChanged = true;
+            }
           }
           if (
             portsChanged ||

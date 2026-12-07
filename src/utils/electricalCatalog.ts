@@ -434,6 +434,25 @@ export function buildApplianceTemplate(app: ApplianceItem): ElectricalCatalogTem
   };
 }
 
+export function buildGenericConsumptionTemplate(): ElectricalCatalogTemplate {
+  return {
+    catalogId: 'generic_consumption_dc',
+    label: 'Item Genérico de Consumo',
+    subtitle: 'Renomeie no inspetor (ex: CPAP, Notebook)',
+    category: 'consumption_load',
+    kind: 'generic',
+    icon: '🔌',
+    voltage: 12.8,
+    watts: 60,
+    amps: +(60 / 12.8).toFixed(1),
+    isSource: false,
+    ports: [
+      { id: 'in_pos', label: '+ 12V', polarity: 'pos', side: 'left', direction: 'in' },
+      { id: 'in_neg', label: '- 12V', polarity: 'neg', side: 'left', direction: 'in' }
+    ]
+  };
+}
+
 export function getApplianceIcon(name: string): string {
   const lower = name.toLowerCase();
   if (lower.includes('ar condicionado') || lower.includes('ar-condicionado') || lower.includes('btu')) return '❄️';

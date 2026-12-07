@@ -41,13 +41,16 @@ import { dispatchEditorAction } from '../utils/editorActions';
 type MenuKey = 'arquivo' | 'editar' | 'cadastros' | 'energia' | 'visualizar' | 'ajuda' | null;
 
 const WORKSPACE_SUBTITLES: Record<ViewMode, string> = {
+  project_config: 'Configuração',
   internal_boxes: 'Módulos',
   assembled: 'Doblò',
   bars_lineup: 'Peças & Corte',
   technical_drawing: 'Prancha Técnica',
-  electrical_planar: 'Elétrica 2D',
-  hydraulic_planar: 'Hidráulica 2D',
+  electrical_planar: 'Elétrica',
+  hydraulic_planar: 'Hidráulica',
   weights: 'Pesos & Cargas',
+  purchases: 'Compras',
+  execution_plan: 'Plano de Execução',
 };
 
 export interface HeaderProps {
@@ -641,7 +644,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             {openMenu === 'visualizar' && (
               <div className="ide-menu-dropdown">
-                {(['internal_boxes', 'assembled', 'bars_lineup', 'electrical_planar', 'hydraulic_planar', 'weights'] as ViewMode[]).map((mode) => (
+                {(['project_config', 'internal_boxes', 'assembled', 'bars_lineup', 'technical_drawing', 'electrical_planar', 'hydraulic_planar', 'weights', 'purchases', 'execution_plan'] as ViewMode[]).map((mode) => (
                   <button
                     key={mode}
                     type="button"

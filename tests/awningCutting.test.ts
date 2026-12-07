@@ -390,9 +390,8 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
     });
 
     expect(statsContinuous.fabricCut).toBeDefined();
-    expect(statsContinuous.fabricCut.patternType).toBe('continuous');
-    expect(statsContinuous.fabricCut.sectorCount).toBe(1);
-    expect(statsContinuous.fabricCut.sectorAngleDeg).toBe(270);
+    expect(statsContinuous.fabricCut.patternType).toBe('batwing_sectors');
+    expect(statsContinuous.fabricCut.sectorCount).toBe(4);
     expect(statsContinuous.fabricCut.cutLengthMm).toBe(1780); // 1700 + 80mm
     expect(statsContinuous.fabricCut.finishedLengthMm).toBe(1700);
     expect(statsContinuous.fabricCut.eyeletsQty).toBe(48);
@@ -400,14 +399,13 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
 
     const fabricFittingContinuous = statsContinuous.fittings.find(f => f.key === 'awning_cut_fabric_panel');
     expect(fabricFittingContinuous).toBeDefined();
-    expect(fabricFittingContinuous!.label).toContain('Peça Única Contínua');
+    expect(fabricFittingContinuous!.label).toContain('Gomos Radiais');
 
-    // 9.4 Folha 02 do Desenho Técnico deve ter molde contínuo com 5 marcações radiais de passadeiras
-    expect(statsContinuous.fabricCut.hemmingInstructions).toContain('5 fitas passadeiras/túneis');
-    expect(statsContinuous.fabricCut.cuttingNotes).toContain('270° (Monobloco sem emendas radiais)');
+    expect(statsContinuous.fabricCut.hemmingInstructions).toContain('gomos trapezoidais');
+    expect(statsContinuous.fabricCut.cuttingNotes).toContain('gomos trapezoidais');
   });
 
-  it('10. BarsLineupCollector e BarsLineupBuilder devem renderizar o leque em formato HEXAGONAL para o Toldo 270°', async () => {
+  it('10. BarsLineupCollector e BarsLineupBuilder devem renderizar os gomos radiais de tecido para o Toldo 270°', async () => {
     const { BarsLineupCollector } = await import('../src/three/scene/BarsLineupCollector');
     const { BarsLineupBuilder } = await import('../src/three/scene/BarsLineupBuilder');
 
@@ -431,21 +429,16 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
     const collected = BarsLineupCollector.collect(mockSolarSystem, mockInternalBoxesBuilder);
     const fabricRow = collected.sortedAwningRows.find((r) => r.key === 'awning_fabric_row');
     expect(fabricRow).toBeDefined();
-    expect(fabricRow!.title).toContain('LEQUE HEXAGONAL 270°');
-
-    const hexItem = fabricRow!.items.find((i) => i.isHexFan);
-    expect(hexItem).toBeDefined();
-    expect(hexItem!.name).toContain('Hexagonal');
+    expect(fabricRow!.title).toContain('GOMOS RADIAIS');
+    expect(fabricRow!.items.length).toBeGreaterThanOrEqual(4);
 
     // Constrói na cena 3D do BarsLineupBuilder
     const lineupGroup = new THREE.Group();
     const total = BarsLineupBuilder.build(lineupGroup, mockSolarSystem, mockInternalBoxesBuilder, 'awning');
     expect(total).toBeGreaterThan(0);
 
-    // Deve conter o objeto do leque hexagonal com userData devidamente preenchido
-    const hexFanObj = lineupGroup.children.find((c: any) => c.userData?.name?.includes('Hexagonal'));
-    expect(hexFanObj).toBeDefined();
-    expect(hexFanObj!.userData.isFabric).toBe(true);
-    expect(hexFanObj!.userData.purpose).toContain('hexagonal');
+    // Deve conter os objetos dos gomos radiais com userData.isFabric preenchido
+    const fabricObjs = lineupGroup.children.filter((c: any) => c.userData?.isFabric === true);
+    expect(fabricObjs.length).toBeGreaterThanOrEqual(4);
   });
 });

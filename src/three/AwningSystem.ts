@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AwningConfig } from '../types';
+import { buildMetalonCapMesh } from './metalon/MetalonRectGeometry';
 
 /**
  * Subsistema 3D do Toldo Retrátil Overland para o Rack da Fiat Doblò.
@@ -660,6 +661,12 @@ export class AwningSystem {
     pivotBracket.castShadow = true;
     pivotBracket.receiveShadow = true;
     pivotBracket.userData = { isAwning: true, partLabel: 'Base do Pivô — Barra de Ferro 30×60mm' };
+    // CAP plástico PEAD 30×60mm na ponta externa exposta da barra da base
+    const baseCapMat = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.62, metalness: 0.06 });
+    const baseBarCap = buildMetalonCapMesh(baseBarDepthZ, baseBarH, 0.002, baseCapMat, { centered: false });
+    baseBarCap.position.set(sideSign * (pivotBarSpanX / 2), 0, 0);
+    baseBarCap.rotation.y = sideSign > 0 ? Math.PI / 2 : -Math.PI / 2;
+    pivotBracket.add(baseBarCap);
     this.awningMeshesGroup.add(pivotBracket);
 
     // Parafuso central vertical atravessando a barra 30×60mm da base, 5 hastes (1ª fixa + 4 móveis) e arruelas
@@ -725,13 +732,15 @@ export class AwningSystem {
     fixedArmMesh.position.copy(fixedArmBack).add(fixedArmTip).multiplyScalar(0.5);
     fixedArmMesh.castShadow = true;
     fixedArmMesh.receiveShadow = true;
+    // CAPs plásticos PEAD 30×30mm nas duas pontas da 1ª haste fixa
+    const fixedCapFront = buildMetalonCapMesh(fixedArmSize, fixedArmSize, 0.002, baseCapMat, { centered: false });
+    fixedCapFront.position.set(0, 0, fixedArmMeshLen / 2);
+    fixedArmMesh.add(fixedCapFront);
+    const fixedCapRear = buildMetalonCapMesh(fixedArmSize, fixedArmSize, 0.002, baseCapMat, { centered: false });
+    fixedCapRear.position.set(0, 0, -fixedArmMeshLen / 2);
+    fixedCapRear.rotation.y = Math.PI;
+    fixedArmMesh.add(fixedCapRear);
     this.awningMeshesGroup.add(fixedArmMesh);
-
-    // Tampa de acabamento da ponta da barra 30×30mm
-    const fixedCapGeo = new THREE.BoxGeometry(fixedArmSize + 0.002, fixedArmSize + 0.002, 0.012);
-    const fixedTipMesh = new THREE.Mesh(fixedCapGeo, pivotMat);
-    fixedTipMesh.position.copy(fixedArmTip);
-    this.awningMeshesGroup.add(fixedTipMesh);
 
     // Ganchos metálicos fixados na face externa da barra 30×30mm (visíveis também quando o toldo está fechado)
     const hookFractions = [0.08, 0.26, 0.44, 0.62, 0.80, 0.96];
@@ -846,6 +855,29 @@ export class AwningSystem {
       armMesh.position.copy(armCenter);
       armMesh.lookAt(tipPt);
       armMesh.castShadow = true;
+
+      // CAPs plásticos redondos PEAD Ø24mm nas duas pontas do tubo (pivô e ponta externa)
+      const roundCapFlangeGeo = new THREE.CylinderGeometry(armRadius + 0.0005, armRadius + 0.0005, 0.004, 16);
+      roundCapFlangeGeo.rotateX(Math.PI / 2);
+      const roundCapData = {
+        isAwning: true,
+        isCover: true,
+        isMetalonCap: true,
+        capSizeMm: 24,
+        name: 'Cover / Ponteira Plástica Redonda (Ø24 mm)',
+        partLabel: 'CAP / Ponteira Plástica Redonda (Ø24 mm)',
+        category: '🛡️ Cover / Acabamento',
+        barProfile: 'Ø24 mm (Encaixe Interno)',
+        material: 'Polietileno de Alta Densidade (PEAD)',
+        purpose: 'Ponteira plástica de vedação e acabamento das hastes redondas do toldo'
+      };
+      [-armMeshLen / 2 - 0.002, armMeshLen / 2 + 0.002].forEach((cz) => {
+        const capMesh = new THREE.Mesh(roundCapFlangeGeo, baseCapMat);
+        capMesh.position.set(0, 0, cz);
+        capMesh.userData = { ...roundCapData };
+        armMesh.add(capMesh);
+      });
+
       this.awningMeshesGroup.add(armMesh);
 
       // Poste vertical telescópico central de apoio ao solo (apenas no braço do meio #3 / idx === 2):

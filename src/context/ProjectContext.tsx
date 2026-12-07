@@ -16,6 +16,7 @@ interface ProjectContextType {
   importProject: (file: File) => Promise<string>;
   refreshProjects: () => Promise<ProjectMetadata[]>;
   saveCurrentProjectState: (data: ProjectData) => Promise<void>;
+  updateCurrentProjectMetadata: (updates: Partial<ProjectMetadata>) => Promise<void>;
 }
 
 const ProjectContext = createContext<ProjectContextType | null>(null);
@@ -183,6 +184,15 @@ export const ProjectProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
   };
 
+  const updateCurrentProjectMetadata = async (updates: Partial<ProjectMetadata>): Promise<void> => {
+    if (!currentProject) return;
+    const updated = await ProjectManager.updateProjectMetadata(currentProject.id, updates);
+    if (updated) {
+      setCurrentProject(updated);
+      setProjectList((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    }
+  };
+
   // Filtra objetos completos dos projetos recentes na ordem dos IDs recentes
   const recentProjects = recentProjectIds
     .map((id) => projectList.find((p) => p.id === id))
@@ -204,6 +214,7 @@ export const ProjectProvider: React.FC<{ children: ReactNode }> = ({ children })
         importProject,
         refreshProjects,
         saveCurrentProjectState,
+        updateCurrentProjectMetadata,
       }}
     >
       {children}

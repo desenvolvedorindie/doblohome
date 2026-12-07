@@ -656,7 +656,7 @@ export function calculateElectricalBom(
                   ? `${d.watts}W @ ${d.voltage}V`
                   : `${d.voltage}V`;
 
-    const eqKey = `${d.catalogId}_${detail}`;
+    const eqKey = `${d.catalogId}_${d.label}_${detail}`;
     const existingEq = equipMap.get(eqKey);
     if (existingEq) {
       existingEq.qty += 1;

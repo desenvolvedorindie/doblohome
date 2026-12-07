@@ -10,6 +10,7 @@ import { SidebarCargoBoxSection } from './sidebar/SidebarCargoBoxSection';
 import { SidebarWaterTankSection } from './sidebar/SidebarWaterTankSection';
 import { SidebarAwningSection } from './sidebar/SidebarAwningSection';
 import { SidebarAirConditionerSection } from './sidebar/SidebarAirConditionerSection';
+import { SidebarMotoSection } from './sidebar/SidebarMotoSection';
 import { SidebarElectricalSection } from './sidebar/SidebarElectricalSection';
 import { SidebarResizer } from './layout/SidebarResizer';
 import {
@@ -51,7 +52,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
   const [assembledTab, setAssembledTab] = useState<AssembledLeftTab>('all');
   const [cuttingTab, setCuttingTab] = useState<CuttingTabId>('cutting_plan');
 
-  if (viewMode === 'electrical_planar' || viewMode === 'hydraulic_planar' || viewMode === 'weights' || viewMode === 'technical_drawing') {
+  if (viewMode === 'project_config' || viewMode === 'electrical_planar' || viewMode === 'hydraulic_planar' || viewMode === 'weights' || viewMode === 'purchases' || viewMode === 'technical_drawing' || viewMode === 'execution_plan') {
     return null;
   }
 
@@ -240,6 +241,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
             >
               <span style={{ fontSize: '15px' }}>⛺</span>
             </button>
+            <button
+              type="button"
+              onClick={() => handleTabClick('trailer_pieces', cuttingTab, setCuttingTab)}
+              className={`ide-activity-btn left ${isVisible && cuttingTab === 'trailer_pieces' ? 'active' : ''}`}
+              title="Peças & Estrutura do Reboque 1 Moto"
+            >
+              <span style={{ fontSize: '15px' }}>🏍️</span>
+            </button>
           </>
         )}
       </div>
@@ -290,6 +299,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
                       <SidebarCargoBoxSection />
                       <SidebarWaterTankSection />
                       <SidebarAwningSection />
+                      <SidebarMotoSection />
                     </>
                   )}
                   {(assembledTab === 'all' || assembledTab === 'accessories' || assembledTab === 'electrical') && (

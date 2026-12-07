@@ -507,6 +507,36 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
         notes: 'Engate direto a 90° nos 48 ilhós do tecido (6 na 1ª haste fixa + 36 nas 3 hastes centrais + 6 na traseira)'
       },
       {
+        key: 'awning_caps_round_24',
+        label: 'CAP / Ponteira Plástica Redonda Ø24mm (Hastes Móveis)',
+        spec: 'Ponteira Interna PEAD Preta Ø24mm c/ Flange de Acabamento',
+        qty: 8,
+        unit: 'pç',
+        material: 'Polietileno de Alta Densidade (PEAD)',
+        group: 'hardware',
+        notes: '2 tampões por haste nas 4 hastes redondas Ø24mm (vedação contra água e acabamento)'
+      },
+      {
+        key: 'awning_caps_square_30',
+        label: 'CAP / Ponteira Plástica Quadrada 30×30mm (1ª Haste Fixa)',
+        spec: 'Ponteira Interna PEAD Preta 30×30mm c/ Aletas de Retenção',
+        qty: 2,
+        unit: 'pç',
+        material: 'Polietileno de Alta Densidade (PEAD)',
+        group: 'hardware',
+        notes: 'Vedação das 2 pontas da 1ª haste fixa 30×30mm'
+      },
+      {
+        key: 'awning_caps_rect_30x60',
+        label: 'CAP / Ponteira Plástica Retangular 30×60mm (Base do Pivô)',
+        spec: 'Ponteira Interna PEAD Preta 30×60mm c/ Aletas de Retenção',
+        qty: 1,
+        unit: 'pç',
+        material: 'Polietileno de Alta Densidade (PEAD)',
+        group: 'hardware',
+        notes: 'Acabamento da ponta externa da barra de ferro 30×60mm da base do pivô'
+      },
+      {
         key: 'awning_pole_twist_locks',
         label: 'Trava Rápida de Ajuste Telescópico Central (Twist-Lock)',
         spec: 'Anel Expansor de Poliacetal c/ Rosca ou Abraçadeira Rápida M6',
@@ -538,7 +568,7 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
       }
     );
 
-    const isContinuous = config?.fabricPattern === 'continuous';
+    const isContinuous = false;
     const sectorGeom = computeBatwingSectorGeometry(extensionMm, 12, 26);
     const hemmingMarginMm = 40;
     const seamAllowanceMm = 30;

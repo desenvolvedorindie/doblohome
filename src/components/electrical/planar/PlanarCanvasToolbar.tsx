@@ -6,6 +6,7 @@ import {
 } from '../../../types/electricalPlanar';
 import { ElectricalBomSummary } from '../../../utils/electricalCalculations';
 import { DiagramEditMenu } from '../../layout/DiagramEditMenu';
+import { DiagramNodeSearchBox } from '../../layout/DiagramNodeSearchBox';
 
 interface PlanarCanvasToolbarProps {
   nodesCount: number;
@@ -113,6 +114,14 @@ export const PlanarCanvasToolbar: React.FC<PlanarCanvasToolbarProps> = ({
           {nodesCount} nós · {edgesCount} cabos ·{' '}
           <strong style={{ color: '#f1f5f9' }}>{bomSummary.totalCableMeters}m</strong>
         </span>
+        <div
+          style={{
+            width: '1px',
+            height: '16px',
+            background: 'rgba(148, 163, 184, 0.25)'
+          }}
+        />
+        <DiagramNodeSearchBox placeholder="🔎 Buscar na elétrica..." />
         {bomSummary.overloadedEdgesCount > 0 && (
           <span
             style={{

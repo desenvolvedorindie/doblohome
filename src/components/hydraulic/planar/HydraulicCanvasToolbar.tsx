@@ -2,6 +2,7 @@ import React from 'react';
 import { HydraulicEdgeStyle } from '../../../types/hydraulicPlanar';
 import { calculateHydraulicBom } from '../../../utils/hydraulicCalculations';
 import { DiagramEditMenu } from '../../layout/DiagramEditMenu';
+import { DiagramNodeSearchBox } from '../../layout/DiagramNodeSearchBox';
 
 type HydraulicBomResult = ReturnType<typeof calculateHydraulicBom>;
 
@@ -106,6 +107,14 @@ export const HydraulicCanvasToolbar: React.FC<HydraulicCanvasToolbarProps> = ({
         <span style={{ color: '#94a3b8' }}>
           {nodeCount} nós · {edgeCount} linhas · <strong style={{ color: '#f1f5f9' }}>{bomSummary.totalPipeMeters}m</strong>
         </span>
+        <div
+          style={{
+            width: '1px',
+            height: '16px',
+            background: 'rgba(148, 163, 184, 0.25)'
+          }}
+        />
+        <DiagramNodeSearchBox placeholder="🔎 Buscar na hidráulica..." />
         {bomSummary.overloadedPipesCount > 0 && (
           <span
             style={{

@@ -217,6 +217,7 @@ import { MetalonTubeFactory } from '../MetalonTube';
 import { AluminumExtrusionFactory } from '../AluminumExtrusion';
 import { MaterialLibrary } from '../Materials';
 import { InternalBoxesBuilder } from '../InternalBoxesBuilder';
+import { buildTrapezoidalFenderGroup } from '../MotoTrailerBuilder';
 import { buildGroupJunctionLinesGroup, GroupJunctionSegment3D } from '../boxes/slat-bed/MattressCushionGeometry';
 
 export class BarsLineupBuilder {
@@ -235,6 +236,8 @@ export class BarsLineupBuilder {
     const woodGroupMode: 'module' | 'category' = caller?.woodLineupGroupMode
       ?? (typeof localStorage !== 'undefined' && localStorage.getItem('doblo_wood_view_mode') === 'category' ? 'category' : 'module');
 
+    const hasTrailer = Boolean(caller?.cabinCargoVisualizer?.hasActiveTrailer?.()) || filter === 'trailer';
+
     const {
       sortedWoodRows,
       sortedUpholsteryRows,
@@ -243,14 +246,22 @@ export class BarsLineupBuilder {
       sortedAwningRows,
       sortedCorkRows,
       sortedAcRows,
+      sortedTrailerRows,
       metalItems,
       woodItems,
       upholsteryItems,
       awningItems,
       corkItems,
       acItems,
+      trailerItems,
       totalPvc
-    } = BarsLineupCollector.collect(solarSystem, internalBoxesBuilder, caller?.airConditionerSystem?.config, woodGroupMode);
+    } = BarsLineupCollector.collect(
+      solarSystem,
+      internalBoxesBuilder,
+      caller?.airConditionerSystem?.config,
+      woodGroupMode,
+      hasTrailer
+    );
 
     let activeRows: LineupRowGroup[] = [];
     if (filter === 'wood') {
@@ -267,6 +278,8 @@ export class BarsLineupBuilder {
       activeRows = sortedCorkRows;
     } else if (filter === 'air_conditioner') {
       activeRows = sortedAcRows;
+    } else if (filter === 'trailer') {
+      activeRows = sortedTrailerRows;
     } else {
       activeRows = [
         ...sortedWoodRows,
@@ -275,7 +288,8 @@ export class BarsLineupBuilder {
         ...sortedPvcRows,
         ...sortedAwningRows,
         ...sortedCorkRows,
-        ...sortedAcRows
+        ...sortedAcRows,
+        ...sortedTrailerRows
       ];
     }
 
@@ -288,7 +302,8 @@ export class BarsLineupBuilder {
       const items = row.items;
       if (items.length === 0) return;
 
-      const rowSpanX = items.reduce((sum, it) => sum + it.width, 0) + Math.max(0, items.length - 1) * gapX;
+      const rowGapX = row.key === 'awning_eyelets_row' ? 0.045 : gapX;
+      const rowSpanX = items.reduce((sum, it) => sum + it.width, 0) + Math.max(0, items.length - 1) * rowGapX;
       const rowMaxLen = items.reduce((max, it) => Math.max(max, it.length), 0.1);
       if (rowSpanX > maxRowSpanX) maxRowSpanX = rowSpanX;
 
@@ -311,7 +326,9 @@ export class BarsLineupBuilder {
       // Header 3D da Linha
       const headerColor = row.type === 'upholstery' || row.type === 'air_conditioner'
         ? '#38bdf8'
-        : row.type === 'cork'
+        : row.type === 'trailer'
+          ? '#10b981'
+          : row.type === 'cork'
           ? '#f59e0b'
           : row.type === 'awning'
             ? (row.key === 'awning_fabric_row' ? '#38bdf8' : '#f59e0b')
@@ -331,7 +348,7 @@ export class BarsLineupBuilder {
       let curX = startX;
       items.forEach((item, idx) => {
         const xPos = curX + item.width / 2;
-        curX += item.width + gapX;
+        curX += item.width + rowGapX;
 
         const yPos = item.thickness / 2;
         const zPos = rowBaselineZ + item.length / 2;
@@ -472,19 +489,39 @@ export class BarsLineupBuilder {
               mesh.add(new THREE.LineSegments(edgeGeo, edgeMat));
               partObj = mesh;
             }
+          } else if (item.isAwningEyelet) {
+            // Ilhós de latão náutico 3D (Ø15,6mm externo, furo central vazado Ø9,6mm + arruela de cravação)
+            const eyeletGroup = new THREE.Group();
+            const brassMat = new THREE.MeshStandardMaterial({
+              color: 0xd4af37,
+              metalness: 0.92,
+              roughness: 0.22
+            });
+            const ringGeo = new THREE.TorusGeometry(0.006, 0.0018, 12, 20);
+            ringGeo.rotateX(Math.PI / 2);
+            const topFlange = new THREE.Mesh(ringGeo, brassMat);
+            topFlange.position.y = 0.0008;
+            topFlange.castShadow = true;
+            eyeletGroup.add(topFlange);
+
+            const backWasherGeo = new THREE.TorusGeometry(0.0062, 0.0012, 10, 20);
+            backWasherGeo.rotateX(Math.PI / 2);
+            const backWasher = new THREE.Mesh(backWasherGeo, brassMat);
+            backWasher.position.y = -0.0012;
+            eyeletGroup.add(backWasher);
+
+            partObj = eyeletGroup;
           } else {
-            const isRound = item.profileSpec?.includes('Ø');
             const isBatwingArm = item.awningArmIndex !== undefined;
+            const isFixedSquareBar = isBatwingArm && item.awningArmIndex === 0;
+            const isRound = !isFixedSquareBar && Boolean(item.profileSpec?.includes('Ø'));
             const aluMat = new THREE.MeshStandardMaterial({
               color: 0x475569,
               metalness: 0.85,
               roughness: 0.25
             });
             let geo: THREE.BufferGeometry;
-            if (isRound) {
-              geo = new THREE.CylinderGeometry(item.width / 2, item.width / 2, item.length, 16);
-              geo.rotateX(Math.PI / 2);
-            } else if (isBatwingArm && item.awningArmIndex === 0) {
+            if (isFixedSquareBar) {
               // 1ª haste fixa 30×30mm com FURO PASSANTE REAL do parafuso do pivô (Ø11mm a 15mm da ponta)
               const hw = item.width / 2;
               const hl = item.length / 2;
@@ -507,6 +544,9 @@ export class BarsLineupBuilder {
               geo.rotateX(Math.PI / 2);
               geo.translate(0, item.thickness / 2, 0);
               geo.computeVertexNormals();
+            } else if (isRound) {
+              geo = new THREE.CylinderGeometry(item.width / 2, item.width / 2, item.length, 16);
+              geo.rotateX(Math.PI / 2);
             } else {
               geo = new THREE.BoxGeometry(item.width, item.thickness, item.length);
             }
@@ -568,6 +608,111 @@ export class BarsLineupBuilder {
               });
             }
 
+            partObj = mesh;
+          }
+        } else if (item.type === 'trailer') {
+          const steelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.78, roughness: 0.36 });
+          const galvMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.28 });
+          const kind = item.trailerPartKind || 'steel_bar';
+
+          if (kind === 'wheel') {
+            const grp = new THREE.Group();
+            const r = 0.25;
+            const tireW = 0.145;
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f1115, roughness: 0.92, metalness: 0.04 });
+            const rimMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.88, roughness: 0.24 });
+
+            const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, tireW, 24), tireMat);
+            tire.rotation.z = Math.PI / 2;
+            grp.add(tire);
+            const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.58, r * 0.58, tireW + 0.006, 16), rimMat);
+            rim.rotation.z = Math.PI / 2;
+            grp.add(rim);
+            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, tireW + 0.02, 12), steelMat);
+            hub.rotation.z = Math.PI / 2;
+            grp.add(hub);
+            grp.traverse((c: any) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+            partObj = grp;
+          } else if (kind === 'fender') {
+            const fenderMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.72 });
+            const mudflapMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.92, metalness: 0.05 });
+            const fenderGrp = buildTrapezoidalFenderGroup(1, fenderMat, mudflapMat);
+            const fBox = new THREE.Box3().setFromObject(fenderGrp);
+            const fCenter = fBox.getCenter(new THREE.Vector3());
+            fenderGrp.children.forEach((c: any) => {
+              c.position.sub(fCenter);
+              if (c.isMesh) {
+                c.castShadow = true;
+                c.receiveShadow = true;
+                c.add(new THREE.LineSegments(
+                  new THREE.EdgesGeometry(c.geometry, 25),
+                  new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.8 })
+                ));
+              }
+            });
+            partObj = fenderGrp;
+          } else if (kind === 'leaf_spring') {
+            const grp = new THREE.Group();
+            const springMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.82, roughness: 0.35 });
+            const leafLens = [0.68, 0.56, 0.42];
+            leafLens.forEach((len, idx) => {
+              const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.008, len), springMat);
+              leaf.position.set(0, -idx * 0.009, 0);
+              leaf.castShadow = true;
+              leaf.receiveShadow = true;
+              grp.add(leaf);
+            });
+            const uBolt = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.038, 0.04), galvMat);
+            uBolt.position.set(0, -0.01, 0);
+            grp.add(uBolt);
+            partObj = grp;
+          } else if (kind === 'hitch') {
+            const grp = new THREE.Group();
+            const coupler = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.056, 0.14), galvMat);
+            grp.add(coupler);
+            const ball = new THREE.Mesh(new THREE.SphereGeometry(0.025, 14, 12), galvMat);
+            ball.position.set(0, -0.015, 0.045);
+            grp.add(ball);
+            grp.traverse((c: any) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+            partObj = grp;
+          } else if (kind === 'ring') {
+            const geo = new THREE.TorusGeometry(0.018, 0.004, 8, 16);
+            geo.rotateX(Math.PI / 2);
+            const mesh = new THREE.Mesh(geo, galvMat);
+            mesh.castShadow = true;
+            partObj = mesh;
+          } else if (kind === 'light') {
+            const grp = new THREE.Group();
+            const housing = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.034, 0.11), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 }));
+            grp.add(housing);
+            const red = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.01, 0.06), new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.45 }));
+            red.position.set(0, 0.016, -0.015);
+            grp.add(red);
+            const amber = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.01, 0.032), new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.4 }));
+            amber.position.set(0, 0.016, 0.032);
+            grp.add(amber);
+            partObj = grp;
+          } else if (kind === 'round_steel') {
+            const geo = new THREE.CylinderGeometry(item.width / 2, item.width / 2, item.length, 16);
+            geo.rotateX(Math.PI / 2);
+            const mesh = new THREE.Mesh(geo, steelMat);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.add(new THREE.LineSegments(
+              new THREE.EdgesGeometry(geo, 25),
+              new THREE.LineBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.85 })
+            ));
+            partObj = mesh;
+          } else {
+            const isPlate = kind === 'galv_plate';
+            const geo = new THREE.BoxGeometry(item.width, item.thickness, item.length);
+            const mesh = new THREE.Mesh(geo, isPlate ? galvMat : steelMat);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.add(new THREE.LineSegments(
+              new THREE.EdgesGeometry(geo),
+              new THREE.LineBasicMaterial({ color: isPlate ? 0x38bdf8 : 0x10b981, transparent: true, opacity: 0.85 })
+            ));
             partObj = mesh;
           }
         } else if (item.type === 'air_conditioner') {
@@ -776,6 +921,8 @@ export class BarsLineupBuilder {
                 : item.name.includes('Reforço')
                   ? 'Reforço de ancoragem em PVC Náutico 650g/m² p/ ilhoses latão Ø12mm e articulação do mancal'
                   : 'Painel da lona impermeável do toldo em tecido Tecido Acrílico Náutico resinado PU 3000mm')
+            : item.isAwningEyelet
+            ? 'Ilhós de latão náutico Ø15,6mm (furo Ø9,6mm) cravado na borda da lona para engate nos ganchos a 90°'
             : item.type === 'awning'
             ? 'Perfil de Alumínio Estrutural do Toldo Retrátil Overland'
             : item.isMetalonCap
@@ -786,6 +933,8 @@ export class BarsLineupBuilder {
               : item.pvcFittingType === 'tee_90'
                 ? 'Conexão Tê 90° central com 3 bolsas reforçadas para unir as metades transversais e elevar o bocal de abastecimento'
                 : 'Cover / Vedação estanque final com ponto rosqueado para inspeção, dreno ou bocal de abastecimento')
+            : item.type === 'trailer'
+              ? `Estrutura do Reboque Simples 1 Moto • ${item.profileSpec}`
             : item.type === 'air_conditioner'
               ? (item.isAcmSheet
                   ? 'Chapa ACM 6 mm para fechamento da janela traseira direita / laterais da caixa do ar condicionado'
@@ -807,7 +956,9 @@ export class BarsLineupBuilder {
 
         const customLabel = item.isHexFan
           ? 'Leque Hexagonal 270°'
-          : item.pvcFittingType === 'elbow_90'
+          : item.isAwningEyelet
+            ? `Ø15.6mm`
+            : item.pvcFittingType === 'elbow_90'
           ? 'Joelho 90°'
           : item.pvcFittingType === 'tee_90'
             ? 'Tê 90°'
@@ -842,6 +993,7 @@ export class BarsLineupBuilder {
     barsLineupGroup.userData.upholsteryCount = upholsteryItems.length;
     barsLineupGroup.userData.pvcCount = totalPvc;
     barsLineupGroup.userData.acCount = acItems.length;
+    barsLineupGroup.userData.trailerCount = trailerItems.length;
 
     return totalRendered;
   }
@@ -913,7 +1065,7 @@ export class BarsLineupBuilder {
     lengthM: number,
     widthM: number,
     areaM2: number,
-    type: 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cork' | 'air_conditioner',
+    type: 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cork' | 'air_conditioner' | 'trailer',
     customLabel?: string,
     isFabric?: boolean
   ): THREE.Sprite {
@@ -936,6 +1088,7 @@ export class BarsLineupBuilder {
     const isUpholstery = type === 'upholstery';
     const isPvc = type === 'pvc';
     const isAwning = type === 'awning';
+    const isTrailer = type === 'trailer';
     ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
     ctx.strokeStyle = isWood
       ? 'rgba(245, 158, 11, 0.85)'
@@ -945,17 +1098,19 @@ export class BarsLineupBuilder {
           ? 'rgba(14, 165, 233, 0.85)'
           : isAwning
             ? 'rgba(245, 158, 11, 0.95)'
-            : 'rgba(56, 189, 248, 0.85)';
+            : isTrailer
+              ? 'rgba(16, 185, 129, 0.9)'
+              : 'rgba(56, 189, 248, 0.85)';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.roundRect(4, 4, canvas.width - 8, canvas.height - 8, 10);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = isWood ? '#f59e0b' : isUpholstery ? '#38bdf8' : isPvc ? '#38bdf8' : isAwning ? '#fbbf24' : '#38bdf8';
+    ctx.fillStyle = isWood ? '#f59e0b' : isUpholstery ? '#38bdf8' : isPvc ? '#38bdf8' : isAwning ? '#fbbf24' : isTrailer ? '#34d399' : '#38bdf8';
     ctx.font = 'bold 13.5px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`${isWood ? '🪵' : isUpholstery ? '🛏️' : isPvc ? '💧' : isAwning ? (isFabric ? '🎪' : '⛺') : type === 'air_conditioner' ? '❄️' : '🔩'} #${rank}`, 12, 26);
+    ctx.fillText(`${isWood ? '🪵' : isUpholstery ? '🛏️' : isPvc ? '💧' : isAwning ? (isFabric ? '🎪' : '⛺') : type === 'air_conditioner' ? '❄️' : isTrailer ? '🏍️' : '🔩'} #${rank}`, 12, 26);
 
     ctx.fillStyle = '#f8fafc';
     ctx.font = 'bold 12.5px monospace';

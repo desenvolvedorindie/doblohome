@@ -88,7 +88,7 @@ export const SidebarAwningSection: React.FC = () => {
                 <button
                   type="button"
                   className={`btn-compact ${awning.type === 'batwing_270' ? 'active accent-amber' : ''}`}
-                  onClick={() => setAwning({ type: 'batwing_270', side: awning.side === 'driver' ? 'driver' : 'passenger', lengthMm: 1750, extensionMm: 1700, fabricPattern: awning.fabricPattern || 'continuous' })}
+                  onClick={() => setAwning({ type: 'batwing_270', side: awning.side === 'driver' ? 'driver' : 'passenger', lengthMm: 1750, extensionMm: 1700, fabricPattern: 'batwing_sectors' })}
                   style={{
                     fontSize: '11px',
                     padding: '7px 4px',
@@ -99,43 +99,6 @@ export const SidebarAwningSection: React.FC = () => {
                 </button>
               </div>
             </div>
-
-            {/* Padrão de Corte da Lona (quando for Toldo Asa de Morcego 270°) */}
-            {awning.type === 'batwing_270' && (
-              <div style={{ background: 'rgba(15, 23, 42, 0.45)', borderRadius: '6px', padding: '6px 8px', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#94a3b8', marginBottom: '4px' }}>
-                  <span>Padrão de Corte do Tecido:</span>
-                  <span style={{ color: '#fbbf24', fontWeight: 700 }}>
-                    {awning.fabricPattern === 'batwing_sectors' ? '5 Gomos' : 'Corte Inteiro (1 Peça)'}
-                  </span>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
-                  <button
-                    type="button"
-                    className={`btn-compact ${awning.fabricPattern !== 'batwing_sectors' ? 'active accent-amber' : ''}`}
-                    onClick={() => setAwning({ fabricPattern: 'continuous' })}
-                    style={{ fontSize: '10px', padding: '6px 4px', fontWeight: 700 }}
-                    title="Corte inteiro contínuo do leque de 270°: 100% estanque contra chuva (zero emendas entre gomos) com passadeiras para os 5 braços"
-                  >
-                    ✂️ Corte Inteiro (1 Peça)
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn-compact ${awning.fabricPattern === 'batwing_sectors' ? 'active accent-sky' : ''}`}
-                    onClick={() => setAwning({ fabricPattern: 'batwing_sectors' })}
-                    style={{ fontSize: '10px', padding: '6px 4px', fontWeight: 700 }}
-                    title="5 Gomos Radiais costurados com costura francesa de 30mm"
-                  >
-                    🧩 5 Gomos Radiais
-                  </button>
-                </div>
-                <div style={{ fontSize: '9px', color: '#cbd5e1', marginTop: '4px', lineHeight: 1.35 }}>
-                  {awning.fabricPattern === 'batwing_sectors'
-                    ? '5 gomos triangulares cortados separadamente e unidos por costura francesa dupla.'
-                    : 'Peça única contínua de 270° sem emendas entre os gomos: elimina costuras e vazamentos, braços correm em passadeiras.'}
-                </div>
-              </div>
-            )}
 
             {/* Posição de Montagem no Rack */}
             <div style={{ background: 'rgba(15, 23, 42, 0.4)', borderRadius: '6px', padding: '6px 8px', border: '1px solid rgba(148, 163, 184, 0.15)' }}>

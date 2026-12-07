@@ -60,6 +60,7 @@ export const PanelPresetsModal: React.FC = () => {
   };
 
   const startEdit = (p: SolarPanelPreset) => {
+    if (p.isDefault) return;
     setForm({ ...p } as any);
     setEditingId(p.id);
     setView('edit');
@@ -260,15 +261,17 @@ export const PanelPresetsModal: React.FC = () => {
                         )}
                       </div>
                       <div style={{ display: 'flex', gap: '6px', flexShrink: 0, marginTop: '2px' }}>
-                        <button
-                          onClick={e => { e.stopPropagation(); startEdit(p); }}
-                          style={{ background: 'rgba(59,130,246,0.15)', border: '1px solid rgba(59,130,246,0.4)', color: '#3b82f6', borderRadius: '5px', padding: '4px 9px', fontSize: '11px', cursor: 'pointer' }}
-                        >✏️</button>
                         {!p.isDefault && (
-                          <button
-                            onClick={e => { e.stopPropagation(); removePanelPreset(p.id); }}
-                            style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.35)', color: '#ef4444', borderRadius: '5px', padding: '4px 9px', fontSize: '11px', cursor: 'pointer' }}
-                          >🗑️</button>
+                          <>
+                            <button
+                              onClick={e => { e.stopPropagation(); startEdit(p); }}
+                              style={{ background: 'rgba(59,130,246,0.15)', border: '1px solid rgba(59,130,246,0.4)', color: '#3b82f6', borderRadius: '5px', padding: '4px 9px', fontSize: '11px', cursor: 'pointer' }}
+                            >✏️</button>
+                            <button
+                              onClick={e => { e.stopPropagation(); removePanelPreset(p.id); }}
+                              style={{ background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.35)', color: '#ef4444', borderRadius: '5px', padding: '4px 9px', fontSize: '11px', cursor: 'pointer' }}
+                            >🗑️</button>
+                          </>
                         )}
                       </div>
                     </div>

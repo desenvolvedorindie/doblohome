@@ -3,7 +3,7 @@ import { useSolar } from '../../context/SolarContext';
 import { CabinCargoItem, CabinCargoZone } from '../../types';
 import { CABIN_CARGO_ZONE_META, resolveCabinCargoCoordsM } from '../../utils/installedItemsWeightCalculator';
 import { getInternalLayoutPlanMm } from '../../utils/furnitureWeightCalculator';
-import { isPopMotorcycleItem, isMotoRampItem, hasCabinCargo3DVisual } from '../../three/CabinCargoVisualizer';
+import { isPopMotorcycleItem, hasCabinCargo3DVisual } from '../../three/CabinCargoVisualizer';
 
 interface CabinQuickSuggestion {
   name: string;
@@ -19,51 +19,9 @@ interface CabinQuickSuggestion {
 
 const CABIN_QUICK_SUGGESTIONS: CabinQuickSuggestion[] = [
   {
-    name: 'Moto Honda Pop 100 / 110i',
-    weightKg: 87.0,
-    category: 'Moto / Bike',
-    zone: 'center_aisle',
-    posXMm: 0,
-    posZMm: -600,
-    posYMm: 930,
-    icon: '🛵',
-    notes: 'Abastecida, no corredor entre armários (CG a 450 mm do piso)',
-  },
-  {
-    name: 'Moto Honda Biz 110i / 125',
-    weightKg: 98.0,
-    category: 'Moto / Bike',
-    zone: 'center_aisle',
-    posXMm: 0,
-    posZMm: -600,
-    posYMm: 800,
-    icon: '🛵',
-    notes: 'No corredor central entre armários',
-  },
-  {
-    name: 'Rampa Dobrável de Alumínio p/ Moto',
-    weightKg: 6.5,
-    category: 'Ferramentas',
-    zone: 'center_aisle',
-    posXMm: 0,
-    posZMm: -800,
-    posYMm: 560,
-    icon: '🧰',
-  },
-  {
-    name: 'Kit Cintas Catraca & Trava de Roda',
-    weightKg: 2.5,
-    category: 'Ferramentas',
-    zone: 'center_aisle',
-    posXMm: 0,
-    posZMm: -400,
-    posYMm: 560,
-    icon: '🪢',
-  },
-  {
     name: 'Bicicleta Aro 29 / Dobrável',
     weightKg: 14.0,
-    category: 'Moto / Bike',
+    category: 'Bicicleta / Mobilidade',
     zone: 'center_aisle',
     posXMm: 0,
     posZMm: -650,
@@ -138,7 +96,6 @@ export const CabinCargoItemsModal: React.FC = () => {
     addCabinCargoItem,
     updateCabinCargoItem,
     removeCabinCargoItem,
-    clearCabinCargoItems,
     cargoItemCategories,
     addCargoItemCategory,
     internalGrid,
@@ -164,8 +121,6 @@ export const CabinCargoItemsModal: React.FC = () => {
     setTimeout(() => {
       if (isMoto) {
         sceneManager?.focusOnCabinMoto?.(item.id);
-      } else {
-        sceneManager?.focusOnCabinRamp?.(item.id);
       }
     }, 120);
   };
@@ -178,7 +133,7 @@ export const CabinCargoItemsModal: React.FC = () => {
   const [name, setName] = useState('');
   const [weightKg, setWeightKg] = useState<string>('10.0');
   const [quantity, setQuantity] = useState<number>(1);
-  const [category, setCategory] = useState('Moto / Bike');
+  const [category, setCategory] = useState('Bagagem');
   const [zone, setZone] = useState<CabinCargoZone>('center_aisle');
   const [posXMm, setPosXMm] = useState<number>(0);
   const [posZMm, setPosZMm] = useState<number>(-600);
@@ -190,7 +145,7 @@ export const CabinCargoItemsModal: React.FC = () => {
 
   if (activeModal !== 'cabin-items') return null;
 
-  const items: CabinCargoItem[] = cabinCargoItems || [];
+  const items: CabinCargoItem[] = (cabinCargoItems || []).filter((it) => !isPopMotorcycleItem(it));
   const activeItems = items.filter((it) => it.enabled !== false);
   const totalItemsWeight = activeItems.reduce(
     (sum, it) => sum + (Number(it.weightKg) || 0) * Math.max(1, it.quantity || 1),
@@ -370,7 +325,7 @@ export const CabinCargoItemsModal: React.FC = () => {
             ⚡ Adicionar Sugestões Rápidas (1 clique):
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '6px' }}>
-            {CABIN_QUICK_SUGGESTIONS.map((sug, idx) => (
+            {CABIN_QUICK_SUGGESTIONS.map((sug) => (
               <button
                 key={sug.name}
                 type="button"
@@ -382,8 +337,8 @@ export const CabinCargoItemsModal: React.FC = () => {
                   justifyContent: 'space-between',
                   gap: '6px',
                   padding: '6px 9px',
-                  background: idx === 0 ? 'rgba(249, 115, 22, 0.16)' : 'rgba(30, 41, 59, 0.65)',
-                  border: `1px solid ${idx === 0 ? 'rgba(249, 115, 22, 0.5)' : 'rgba(148, 163, 184, 0.22)'}`,
+                  background: 'rgba(30, 41, 59, 0.65)',
+                  border: '1px solid rgba(148, 163, 184, 0.22)',
                   borderRadius: '6px',
                   textAlign: 'left',
                   cursor: 'pointer',
@@ -394,7 +349,7 @@ export const CabinCargoItemsModal: React.FC = () => {
                   style={{
                     fontSize: '11px',
                     color: '#f1f5f9',
-                    fontWeight: idx === 0 ? 700 : 500,
+                    fontWeight: 500,
                     display: 'flex',
                     alignItems: 'center',
                     gap: '5px',
@@ -406,7 +361,7 @@ export const CabinCargoItemsModal: React.FC = () => {
                   <span>{sug.icon}</span>
                   <span>{sug.name}</span>
                 </span>
-                <span style={{ fontSize: '10.5px', fontWeight: 800, color: idx === 0 ? '#fb923c' : '#38bdf8', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>
+                <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#38bdf8', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>
                   {sug.weightKg}kg
                 </span>
               </button>
@@ -894,7 +849,7 @@ export const CabinCargoItemsModal: React.FC = () => {
               <button
                 type="button"
                 className="btn-compact"
-                onClick={clearCabinCargoItems}
+                onClick={() => items.forEach((it) => removeCabinCargoItem(it.id))}
                 style={{
                   fontSize: '11px',
                   padding: '3px 9px',
@@ -910,7 +865,7 @@ export const CabinCargoItemsModal: React.FC = () => {
 
           {items.length === 0 ? (
             <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '12px' }}>
-              Nenhum item cadastrado no interior da Doblò ainda. Clique em <strong>Moto Honda Pop 100 / 110i</strong> acima ou cadastre um item personalizado.
+              Nenhum item cadastrado no interior da Doblò ainda. Escolha uma sugestão rápida acima ou cadastre um item personalizado.
             </div>
           ) : (
             <div style={{ overflowX: 'auto', maxHeight: '340px', overflowY: 'auto' }}>
@@ -1070,7 +1025,6 @@ export const CabinCargoItemsModal: React.FC = () => {
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             {(() => {
               const motoItem = items.find((it) => isPopMotorcycleItem(it));
-              const rampItem = items.find((it) => isMotoRampItem(it));
               return (
                 <>
                   {motoItem && (
@@ -1088,23 +1042,6 @@ export const CabinCargoItemsModal: React.FC = () => {
                       }}
                     >
                       🛵 Ver {motoItem.name} no 3D
-                    </button>
-                  )}
-                  {rampItem && (
-                    <button
-                      type="button"
-                      className="btn-compact"
-                      onClick={() => handleViewCargoItemIn3D(rampItem)}
-                      style={{
-                        padding: '7px 14px',
-                        fontSize: '12px',
-                        fontWeight: 800,
-                        background: 'rgba(56, 189, 248, 0.16)',
-                        borderColor: 'rgba(56, 189, 248, 0.45)',
-                        color: '#38bdf8',
-                      }}
-                    >
-                      🪜 Ver Rampa no 3D
                     </button>
                   )}
                 </>

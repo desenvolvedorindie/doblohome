@@ -4035,3 +4035,23 @@ html.light .mppt-overload-card strong,
 html.light #mppt-overload-alert strong {
   color: #7f1d1d !important;
 }
+
+.purchases-row {
+  background: transparent;
+  transition: background-color 0.14s ease;
+}
+.purchases-row.purchased {
+  background: rgba(16, 185, 129, 0.05);
+}
+.purchases-row:hover {
+  background: rgba(56, 189, 248, 0.12);
+}
+.purchases-row.purchased:hover {
+  background: rgba(16, 185, 129, 0.14);
+}
+html.light .purchases-row:hover {
+  background: rgba(2, 132, 199, 0.08);
+}
+html.light .purchases-row.purchased:hover {
+  background: rgba(16, 185, 129, 0.14);
+}

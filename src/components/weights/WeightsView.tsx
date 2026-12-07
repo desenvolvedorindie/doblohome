@@ -174,6 +174,7 @@ export const WeightsView: React.FC = () => {
       water: summary.waterTotalKg,
       occupants: summary.occupantsTotalKg,
       cabin_cargo: summary.cabinCargoTotalKg,
+      hitch: summary.hitchTotalKg,
     };
     return map;
   }, [summary]);
@@ -982,6 +983,7 @@ export const WeightsView: React.FC = () => {
                 { id: 'water', label: 'Água & Hidráulica', count: summary.items.filter((i) => i.category === 'water').length },
                 { id: 'occupants', label: 'Pessoas & Ocupantes', count: summary.items.filter((i) => i.category === 'occupants').length },
                 { id: 'cabin_cargo', label: 'Carga no Interior', count: summary.items.filter((i) => i.category === 'cabin_cargo').length },
+                { id: 'hitch', label: 'Engate & Reboque', count: summary.items.filter((i) => i.category === 'hitch').length },
               ].map((cat) => {
                 const isActive = selectedCategory === cat.id;
                 return (
@@ -1522,6 +1524,7 @@ export const WeightsView: React.FC = () => {
                 { label: 'Água & Hidráulica', kg: summary.waterTotalKg, color: '#06b6d4', icon: '💧' },
                 { label: 'Pessoas & Ocupantes', kg: summary.occupantsTotalKg, color: '#ec4899', icon: '👥' },
                 { label: 'Carga no Interior', kg: summary.cabinCargoTotalKg, color: '#f97316', icon: '🚐' },
+                { label: 'Engate & Reboque', kg: summary.hitchTotalKg, color: '#f59e0b', icon: '🪝' },
               ].map((sector) => {
                 const pct = summary.activeTotalKg > 0 ? (sector.kg / summary.activeTotalKg) * 100 : 0;
                 return (

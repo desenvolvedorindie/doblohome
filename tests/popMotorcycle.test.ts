@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { PopMotorcycleBuilder, POP_110I_SPECS } from '../src/three/PopMotorcycleBuilder';
 import { MotoRampBuilder, MOTO_RAMP_SPECS } from '../src/three/MotoRampBuilder';
+import { MotoTrailerBuilder, MOTO_TRAILER_SPECS } from '../src/three/MotoTrailerBuilder';
 import { CabinCargoVisualizer, isPopMotorcycleItem, isMotoRampItem } from '../src/three/CabinCargoVisualizer';
 import { CabinCargoItem } from '../src/types';
 
@@ -120,5 +121,85 @@ describe('Honda Pop 110i 3D', () => {
     const foldedObj = viz.group.getObjectByName('MotoRamp_ramp_1_0')!;
     expect(foldedObj.position.z).toBeCloseTo(-0.8, 3);
     expect(foldedObj.position.y).toBeCloseTo(0.48, 3);
+  });
+
+  it('constrói o reboque simples para 1 moto e move a Pop 110i para cima dele na vista montada', () => {
+    const trailer = MotoTrailerBuilder.build();
+    const tBox = new THREE.Box3().setFromObject(trailer);
+    // Rodas apoiadas no solo (Y = 0)
+    expect(tBox.min.y).toBeCloseTo(0, 2);
+    expect(trailer.getObjectByName('TrailerHitch')).toBeTruthy();
+    expect(trailer.getObjectByName('TrailerChassis')).toBeTruthy();
+    expect(trailer.getObjectByName('TrailerMotoRail')).toBeTruthy();
+    expect(trailer.getObjectByName('TrailerAxle')).toBeTruthy();
+    expect(trailer.getObjectByName('TrailerFenderLeft')).toBeTruthy();
+    expect(trailer.getObjectByName('TrailerFenderRight')).toBeTruthy();
+
+    // Para-lamas apoiados diretamente na face externa das longarinas (±0.45 m), sem flutuar
+    const leftFenderBox = new THREE.Box3().setFromObject(trailer.getObjectByName('TrailerFenderLeft')!);
+    const rightFenderBox = new THREE.Box3().setFromObject(trailer.getObjectByName('TrailerFenderRight')!);
+    expect(leftFenderBox.min.x).toBeCloseTo(MOTO_TRAILER_SPECS.sideRailX + 0.02, 2);
+    expect(rightFenderBox.max.x).toBeCloseTo(-(MOTO_TRAILER_SPECS.sideRailX + 0.02), 2);
+    expect(leftFenderBox.min.y).toBeGreaterThan(0.05);
+
+    const viz = new CabinCargoVisualizer();
+    const popItem: CabinCargoItem = {
+      id: 'pop_trailer',
+      name: 'Moto Honda Pop 110i',
+      weightKg: 87,
+      quantity: 1,
+      zone: 'center_aisle',
+      posXMm: 0,
+      posZMm: -600,
+      posYMm: 930,
+    };
+    viz.setItems([popItem]);
+    viz.setAssembledView(true);
+
+    const trailerObj = viz.group.getObjectByName('MotoTrailer');
+    const motoObj = viz.group.getObjectByName('PopMotorcycle_pop_trailer_0');
+    expect(trailerObj).toBeTruthy();
+    expect(motoObj).toBeTruthy();
+    expect(motoObj!.userData.onTrailer).toBe(true);
+    expect(motoObj!.position.y).toBeCloseTo(MOTO_TRAILER_SPECS.deckY, 3);
+    expect(motoObj!.position.z).toBeCloseTo(-2.06 + MOTO_TRAILER_SPECS.motoCenterZ, 3);
+    expect(viz.hasActiveTrailer()).toBe(true);
+  });
+
+  it('coleta e renderiza toda a estrutura do reboque 1 moto na vista de Peças (BarsLineup)', async () => {
+    const { extractMotoTrailerCutStats } = await import('../src/utils/motoTrailerCuttingUtils');
+    const { BarsLineupCollector } = await import('../src/three/scene/BarsLineupCollector');
+    const { BarsLineupBuilder } = await import('../src/three/scene/BarsLineupBuilder');
+
+    const stats = extractMotoTrailerCutStats(true);
+    expect(stats.railLengthMm).toBe(2150);
+    expect(stats.totalSteelPieces).toBe(10); // 2 longarinas paralelas + 2 braços A + 2 travessas + 1 travessa diant + 1 ponteira + 1 engate + 1 eixo
+    expect(stats.totalPlatePieces).toBe(6);  // 1 piso + 2 abas laterais + 1 berço trava-roda + 2 chapas traseiras
+    expect(stats.totalHardwarePieces).toBe(13); // 2 rodas + 2 para-lamas trapezoidais + 2 feixes mola + 1 munheca + 4 argolas + 2 lanternas
+    expect(stats.totalAllPieces).toBe(29);
+
+    const mockSolarSystem = { group: new THREE.Group(), stackLevels: 1 };
+    const mockInternalBoxesBuilder = { group: new THREE.Group() };
+
+    const collected = BarsLineupCollector.collect(
+      mockSolarSystem,
+      mockInternalBoxesBuilder,
+      undefined,
+      'category',
+      true
+    );
+    expect(collected.sortedTrailerRows.length).toBe(3);
+    expect(collected.trailerItems.length).toBe(29);
+
+    const lineupGroup = new THREE.Group();
+    const total = BarsLineupBuilder.build(
+      lineupGroup,
+      mockSolarSystem,
+      mockInternalBoxesBuilder,
+      'trailer',
+      { cabinCargoVisualizer: { hasActiveTrailer: () => true } }
+    );
+    expect(total).toBe(29);
+    expect(lineupGroup.userData.trailerCount).toBe(29);
   });
 });

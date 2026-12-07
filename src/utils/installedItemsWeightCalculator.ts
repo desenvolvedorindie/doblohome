@@ -24,6 +24,8 @@ import { DEFAULT_STOVE_PRESETS } from '../data/stovePresets';
 import { DEFAULT_BATTERY_PRESETS } from '../data/batteryPresets';
 import { DEFAULT_MPPT_PRESETS } from '../data/mpptPresets';
 import { loadWaterPumpPresets, loadActiveWaterPumpPresetId } from '../data/waterPumpPresets';
+import { isPopMotorcycleItem } from '../three/CabinCargoVisualizer';
+import { extractMotoTrailerCutStats } from './motoTrailerCuttingUtils';
 import { loadInverterPresets, loadActiveInverterPresetId } from '../data/inverterPresets';
 import { DEFAULT_B2B_PRESETS } from '../data/b2bPresets';
 import { getWaterJugPresetById } from '../data/waterJugPresets';
@@ -747,6 +749,30 @@ export function calculateInstalledItemsAndOccupants(
       const unitKg = Math.max(0, Number(item.weightKg) || 0);
       const totalKg = +(unitKg * qty).toFixed(1);
       if (totalKg <= 0) return;
+
+      if (isPopMotorcycleItem(item)) {
+        const trailerStats = extractMotoTrailerCutStats(true);
+        const combinedTowedKg = +(totalKg + trailerStats.totalWeightKg).toFixed(1);
+        const tonguePct = 0.12; // 12% do conjunto rebocado (moto + reboque) descarregado no engate/guincho traseiro
+        const hitchLoadKg = +(combinedTowedKg * tonguePct).toFixed(1);
+
+        items.push({
+          id: `cabin_item_${item.id}`,
+          name: `Engate / Guincho — ${item.name} + Reboque (12%)`,
+          specification: `Não entra no balanço interno • Rebocado: Moto ${totalKg} kg + Reboque ${trailerStats.totalWeightKg} kg = ${combinedTowedKg} kg (12% = ${hitchLoadKg} kg no engate)`,
+          category: 'hitch',
+          categoryLabel: 'Engate & Reboque',
+          location: 'Engate / Guincho Traseiro (Z:-2060mm, X:0mm)',
+          quantity: qty,
+          unitWeightKg: hitchLoadKg,
+          totalWeightKg: hitchLoadKg,
+          isOptionalOrVariable: true,
+          icon: '🪝',
+          notes: 'Moto e reboque não entram como item do interior; apenas 12% do conjunto rebocado atua verticalmente no engate/guincho traseiro.',
+          coords: { x: 0, y: 0.42, z: -2.06 },
+        });
+        return;
+      }
 
       const zone: CabinCargoZone =
         item.zone && CABIN_CARGO_ZONE_META[item.zone] ? item.zone : 'center_aisle';

@@ -147,7 +147,7 @@ export function useViewAndInspectionActions(
 
   const addHumanFigure = (specifiedType?: HumanFigureGender) => {
     if (humanFigures.length >= 3) {
-      flashToast('⚠️ Limite atingido: máximo de 3 bonecos de referência');
+      flashToast('⚠️ Limite atingido: máximo de 3 pessoas de referência');
       return;
     }
     let nextType: HumanFigureGender = specifiedType || 'woman';
@@ -167,17 +167,17 @@ export function useViewAndInspectionActions(
     };
     const nextList = [...humanFigures, newFig];
     setHumanFigures(nextList);
-    flashToast(`👤 Adicionado boneco: ${DEFAULT_LABELS_BY_TYPE[nextType]} (${newFig.heightM.toFixed(2)}m)`);
+    flashToast(`👤 Adicionada pessoa: ${DEFAULT_LABELS_BY_TYPE[nextType]} (${newFig.heightM.toFixed(2)}m)`);
   };
 
   const removeHumanFigure = (id: string) => {
     if (humanFigures.length <= 1) {
-      flashToast('⚠️ Mínimo de 1 boneco de referência');
+      flashToast('⚠️ Mínimo de 1 pessoa de referência');
       return;
     }
     const nextList = humanFigures.filter(f => f.id !== id);
     setHumanFigures(nextList);
-    flashToast('🗑️ Boneco de referência removido');
+    flashToast('🗑️ Pessoa removida');
   };
 
   const updateHumanFigure = (id: string, updates: Partial<HumanFigureItem>) => {
@@ -186,7 +186,12 @@ export function useViewAndInspectionActions(
       const updated = { ...f, ...updates };
       if (updates.type && !updates.heightM && updates.type !== f.type) {
         updated.heightM = DEFAULT_HEIGHTS_BY_TYPE[updates.type];
-        updated.label = DEFAULT_LABELS_BY_TYPE[updates.type];
+        const isDefaultLabel =
+          !f.label ||
+          Object.values(DEFAULT_LABELS_BY_TYPE).includes(f.label);
+        if (isDefaultLabel) {
+          updated.label = DEFAULT_LABELS_BY_TYPE[updates.type];
+        }
         if (updates.weightKg === undefined) {
           updated.weightKg = estimateHumanFigureWeightKg({ type: updates.type, heightM: updated.heightM });
         }
@@ -618,6 +623,8 @@ export function useViewAndInspectionActions(
         flashToast('💧 Modo 6: Planejamento Hidráulico Planar (2D)');
       } else if (mode === 'weights') {
         flashToast('⚖️ Modo 7: Balanço de Peso Total e Distribuição de Carga');
+      } else if (mode === 'execution_plan') {
+        flashToast('📋 Modo 8: Plano de Execução — Passo a Passo da Obra do Motorhome');
       } else {
         flashToast('🚐 Modo 2: Doblò + Estrutura Solar Completa');
       }

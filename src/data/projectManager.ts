@@ -115,6 +115,28 @@ export class ProjectManager {
   }
 
   /**
+   * Atualiza apenas os metadados de um projeto (proprietários, valor, ano, nome, etc.)
+   */
+  static async updateProjectMetadata(
+    id: string,
+    updates: Partial<ProjectMetadata>
+  ): Promise<ProjectMetadata | null> {
+    const list = await this.getProjectsList();
+    const idx = list.findIndex((p) => p.id === id);
+    if (idx < 0) return null;
+
+    const updated: ProjectMetadata = {
+      ...list[idx],
+      ...updates,
+      id: list[idx].id,
+      updatedAt: new Date().toISOString(),
+    };
+    list[idx] = updated;
+    await this.saveProjectsList(list);
+    return updated;
+  }
+
+  /**
    * Cria um novo projeto
    */
   static async createProject(
@@ -411,6 +433,10 @@ export class ProjectManager {
       panelsCount:
         (importedData.config?.level1?.panels || 0) +
         (importedData.config?.level2?.panels || 0),
+      ...(Array.isArray(parsed.owners) ? { owners: parsed.owners } : {}),
+      ...(typeof parsed.vehicleValue === 'number' ? { vehicleValue: parsed.vehicleValue } : {}),
+      ...(typeof parsed.vehicleYear === 'number' ? { vehicleYear: parsed.vehicleYear } : {}),
+      ...(typeof parsed.vehicleModel === 'string' ? { vehicleModel: parsed.vehicleModel } : {}),
     };
 
     const list = await this.getProjectsList();

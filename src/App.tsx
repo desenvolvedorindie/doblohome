@@ -34,6 +34,9 @@ import { TechnicalDrawingModal, TechnicalDrawingView } from './components/modals
 import { ElectricalPlanarView } from './components/electrical/ElectricalPlanarView';
 import { HydraulicPlanarView } from './components/hydraulic/HydraulicPlanarView';
 import { WeightsView } from './components/weights/WeightsView';
+import { ExecutionPlanView } from './components/execution/ExecutionPlanView';
+import { ProjectConfigView } from './components/config/ProjectConfigView';
+import { PurchasesView } from './components/purchases/PurchasesView';
 
 export const App: React.FC = () => {
   const { viewMode, activeModal, closeModal } = useSolar();
@@ -43,10 +46,13 @@ export const App: React.FC = () => {
   const [rightSidebarVisible, setRightSidebarVisible] = useState<boolean>(true);
 
   const isPlanarMode =
+    viewMode === 'project_config' ||
     viewMode === 'electrical_planar' ||
     viewMode === 'hydraulic_planar' ||
     viewMode === 'weights' ||
-    viewMode === 'technical_drawing';
+    viewMode === 'purchases' ||
+    viewMode === 'technical_drawing' ||
+    viewMode === 'execution_plan';
 
   const toggleLeftSidebar = () => setLeftSidebarVisible((v) => !v);
   const toggleRightSidebar = () => setRightSidebarVisible((v) => !v);
@@ -114,7 +120,10 @@ export const App: React.FC = () => {
                 onToggleLeftSidebar={toggleLeftSidebar}
               />
             )}
+            {viewMode === 'project_config' && <ProjectConfigView />}
             {viewMode === 'weights' && <WeightsView />}
+            {viewMode === 'purchases' && <PurchasesView />}
+            {viewMode === 'execution_plan' && <ExecutionPlanView />}
           </div>
 
           <BarTooltip />

@@ -1,7 +1,7 @@
 import { ProjectData, ProjectTemplate } from '../types/project';
 import { SavedConfig } from '../types/solar';
 import { DEFAULT_INTERNAL_GRID, INTERNAL_BOXES_PRESETS } from './internalBoxesPresets';
-import { loadActivePresetId } from './solarPanelPresets';
+import { DEFAULT_PANEL_PRESET_ID } from './solarPanelPresets';
 import { loadActiveCargoPresetId } from './cargoBoxPresets';
 import { loadActiveFridgePresetId } from './fridgePresets';
 import { loadActivePortaPottiPresetId } from './portaPottiPresets';
@@ -60,7 +60,7 @@ export function getDefaultProjectConfig(): SavedConfig {
     offsetY: -0.14,
     expansionProgress: 0,
     b2bEngineHours: 2.5,
-    panelPresetId: loadActivePresetId(),
+    panelPresetId: DEFAULT_PANEL_PRESET_ID,
     cargoBoxPresetId: loadActiveCargoPresetId(),
     fridgePresetId: loadActiveFridgePresetId(),
     portaPottiPresetId: loadActivePortaPottiPresetId(),

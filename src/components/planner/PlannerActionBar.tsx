@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useSolar } from '../../context/SolarContext';
-import { isPopMotorcycleItem, isMotoRampItem } from '../../three/CabinCargoVisualizer';
-import { MotoRampDisplayMode } from '../../three/MotoRampBuilder';
 
 interface PlannerActionBarProps {
   onRequestClear?: () => void;
@@ -28,25 +26,14 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
     toggleFloor3D,
     showMattress,
     setShowMattress,
-    cabinCargoItems,
-    addCabinCargoItem,
-    updateCabinCargoItem,
-    viewMode,
-    setAirConditioner,
-    openModal,
-    flashToast,
   } = useSolar();
 
   const [wallsGhost, setWallsGhost] = useState<boolean>(
     () => Boolean(sceneManager?.internalBoxesBuilder?.ghostWalls)
   );
-  const [rampMode, setRampMode] = useState<MotoRampDisplayMode>(
-    () => sceneManager?.cabinCargoVisualizer?.rampMode || 'deployed'
-  );
 
   useEffect(() => {
     setWallsGhost(Boolean(sceneManager?.internalBoxesBuilder?.ghostWalls));
-    setRampMode(sceneManager?.cabinCargoVisualizer?.rampMode || 'deployed');
   }, [sceneManager]);
 
   useEffect(
@@ -604,201 +591,6 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
               {wallsGhost ? 'Paredes Translúcidas: ON (Ver Tudo)' : 'Ocultar Paredes (Ver Só Componentes)'}
             </span>
           </button>
-
-          {/* Atalho direto 3D da Honda Pop 110i no corredor */}
-          {(() => {
-            const motoItems = (cabinCargoItems || []).filter((it) => isPopMotorcycleItem(it));
-            const activeMoto = motoItems.find((it) => it.enabled !== false);
-            const firstMoto = activeMoto || motoItems[0];
-
-            const handleFocusOrAddMoto = () => {
-              if (!firstMoto) {
-                addCabinCargoItem({
-                  name: 'Moto Honda Pop 100 / 110i',
-                  weightKg: 87,
-                  quantity: 1,
-                  category: 'Moto / Bike',
-                  zone: 'center_aisle',
-                  posXMm: 0,
-                  posZMm: -600,
-                  posYMm: 930,
-                  notes: 'Adicionada para visualização 3D no corredor',
-                  enabled: true,
-                });
-              } else if (firstMoto.enabled === false) {
-                updateCabinCargoItem(firstMoto.id, { enabled: true });
-              }
-
-              if (viewMode === 'internal_boxes' && internalGrid.ceiling?.visibleIn3D !== false) {
-                setInternalGrid((prev) => ({
-                  ...prev,
-                  ceiling: { ...(prev.ceiling || ({} as any)), visibleIn3D: false },
-                }));
-              }
-              if (viewMode === 'assembled') {
-                setAirConditioner({ doorOpenAngleDeg: 90, leftDoorOpenAngleDeg: 90 });
-              }
-              setTimeout(() => {
-                sceneManager?.focusOnCabinMoto?.(firstMoto?.id);
-              }, 90);
-              flashToast?.('🛵 Moto Pop 110i em 3D focada no corredor');
-            };
-
-            return (
-              <div style={{ display: 'flex', gap: '4px', width: '100%' }}>
-                <button
-                  type="button"
-                  onClick={handleFocusOrAddMoto}
-                  className="btn-compact"
-                  style={{
-                    ...getToggleButtonStyle(Boolean(activeMoto)),
-                    flex: 1,
-                  }}
-                  title={
-                    activeMoto
-                      ? 'Foca a câmera direto na Moto Pop 110i em 3D no corredor (abre portas traseiras / oculta teto se necessário)'
-                      : 'Adiciona ou ativa a Moto Honda Pop 110i em 3D no corredor da Doblò'
-                  }
-                >
-                  <span>🛵</span>
-                  <span>
-                    {activeMoto
-                      ? 'Pop 110i 3D: Visível (Focar)'
-                      : firstMoto
-                        ? 'Ativar Pop 110i no 3D'
-                        : 'Adicionar Pop 110i (3D)'}
-                  </span>
-                </button>
-                {firstMoto && (
-                  <button
-                    type="button"
-                    onClick={() => updateCabinCargoItem(firstMoto.id, { enabled: firstMoto.enabled === false })}
-                    className="btn-compact"
-                    style={{
-                      padding: '0 9px',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      color: activeMoto ? '#fbbf24' : '#34d399',
-                    }}
-                    title={activeMoto ? 'Ocultar moto do 3D e do cálculo de peso' : 'Ativar moto'}
-                  >
-                    {activeMoto ? '🙈' : '👁️'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => openModal('cabin-items')}
-                  className="btn-compact"
-                  style={{ padding: '0 9px', fontSize: '11px', fontWeight: 700 }}
-                  title="Ajustar posição X / Y / Z da Pop 110i nas Cargas Internas"
-                >
-                  ⚙️
-                </button>
-              </div>
-            );
-          })()}
-
-          {/* Atalho direto 3D da Rampa Dobrável de Alumínio */}
-          {(() => {
-            const rampItems = (cabinCargoItems || []).filter((it) => isMotoRampItem(it));
-            const activeRamp = rampItems.find((it) => it.enabled !== false);
-            const firstRamp = activeRamp || rampItems[0];
-
-            const handleFocusOrAddRamp = () => {
-              if (!firstRamp) {
-                addCabinCargoItem({
-                  name: 'Rampa Dobrável de Alumínio p/ Moto',
-                  weightKg: 6.5,
-                  quantity: 1,
-                  category: 'Ferramentas',
-                  zone: 'center_aisle',
-                  posXMm: 0,
-                  posZMm: -800,
-                  posYMm: 560,
-                  notes: 'Rampa de alumínio para embarque da moto',
-                  enabled: true,
-                });
-              } else if (firstRamp.enabled === false) {
-                updateCabinCargoItem(firstRamp.id, { enabled: true });
-              }
-
-              if (viewMode === 'assembled') {
-                setAirConditioner({ doorOpenAngleDeg: 90, leftDoorOpenAngleDeg: 90 });
-              }
-              setTimeout(() => {
-                sceneManager?.focusOnCabinRamp?.(firstRamp?.id);
-              }, 90);
-              flashToast?.(`🪜 Rampa 3D ${rampMode === 'deployed' ? 'armada na traseira' : 'dobrada no piso'}`);
-            };
-
-            const handleToggleRampMode = () => {
-              const nextMode: MotoRampDisplayMode = rampMode === 'deployed' ? 'folded' : 'deployed';
-              setRampMode(nextMode);
-              sceneManager?.setCabinRampMode?.(nextMode);
-              flashToast?.(nextMode === 'deployed' ? '🪜 Rampa armada para embarque' : '📦 Rampa dobrada (930 mm)');
-            };
-
-            return (
-              <div style={{ display: 'flex', gap: '4px', width: '100%' }}>
-                <button
-                  type="button"
-                  onClick={handleFocusOrAddRamp}
-                  className="btn-compact"
-                  style={{
-                    ...getToggleButtonStyle(Boolean(activeRamp)),
-                    flex: 1,
-                  }}
-                  title={
-                    activeRamp
-                      ? 'Foca a câmera na Rampa de Alumínio 3D na traseira da Doblò'
-                      : 'Adiciona ou ativa a Rampa Dobrável de Alumínio em 3D'
-                  }
-                >
-                  <span>🪜</span>
-                  <span>
-                    {activeRamp
-                      ? `Rampa 3D: ${rampMode === 'deployed' ? 'Armada' : 'Dobrada'}`
-                      : firstRamp
-                        ? 'Ativar Rampa no 3D'
-                        : 'Adicionar Rampa (3D)'}
-                  </span>
-                </button>
-                {activeRamp && (
-                  <button
-                    type="button"
-                    onClick={handleToggleRampMode}
-                    className="btn-compact"
-                    style={{
-                      padding: '0 8px',
-                      fontSize: '10.5px',
-                      fontWeight: 700,
-                      color: '#38bdf8',
-                      borderColor: 'rgba(56, 189, 248, 0.35)',
-                    }}
-                    title={rampMode === 'deployed' ? 'Dobrar rampa (930 mm) sobre o piso' : 'Armar rampa na traseira para subir a moto'}
-                  >
-                    {rampMode === 'deployed' ? '📦' : '🪜'}
-                  </button>
-                )}
-                {firstRamp && (
-                  <button
-                    type="button"
-                    onClick={() => updateCabinCargoItem(firstRamp.id, { enabled: firstRamp.enabled === false })}
-                    className="btn-compact"
-                    style={{
-                      padding: '0 9px',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      color: activeRamp ? '#fbbf24' : '#34d399',
-                    }}
-                    title={activeRamp ? 'Ocultar rampa do 3D e do peso' : 'Ativar rampa'}
-                  >
-                    {activeRamp ? '🙈' : '👁️'}
-                  </button>
-                )}
-              </div>
-            );
-          })()}
 
           {onRequestClear && (
             <button

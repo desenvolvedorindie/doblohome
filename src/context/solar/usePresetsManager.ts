@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SolarPanelPreset, CargoBoxPreset, FridgePreset, PortaPottiPreset, StovePreset, SinkPreset, BatteryPreset, MpptPreset, B2bPreset, WaterPumpPreset, InverterPreset } from '../../types';
 import {
+  DEFAULT_PANEL_PRESET_ID,
   loadPanelPresets,
   savePanelPresets,
   loadActivePresetId,
@@ -89,7 +90,10 @@ export function usePresetsManager(
   // Presets de Placas Solares
   const [panelPresets, setPanelPresetsState] = useState<SolarPanelPreset[]>(() => loadPanelPresets());
   const [activePanelPresetId, setActivePanelPresetIdState] = useState<string>(() => loadActivePresetId());
-  const activePanelPreset = panelPresets.find(p => p.id === activePanelPresetId) || panelPresets[0];
+  const activePanelPreset =
+    panelPresets.find(p => p.id === activePanelPresetId) ||
+    panelPresets.find(p => p.id === DEFAULT_PANEL_PRESET_ID) ||
+    panelPresets[0];
 
   // Presets de Baús de Teto
   const [cargoBoxPresets, setCargoBoxPresetsState] = useState<CargoBoxPreset[]>(() => loadCargoBoxPresets());

@@ -2,6 +2,12 @@ import { SavedConfig } from './solar';
 import { InternalBoxItem, InternalGridConfig } from './internalBoxes';
 import { PartsGroupFilter } from './structure';
 
+export interface ProjectOwner {
+  id: string;
+  name: string;
+  role?: string;
+}
+
 export interface ProjectMetadata {
   id: string;
   name: string;
@@ -12,6 +18,10 @@ export interface ProjectMetadata {
   modulesCount: number;
   panelsCount: number;
   tags?: string[];
+  owners?: ProjectOwner[];
+  vehicleValue?: number;
+  vehicleYear?: number;
+  vehicleModel?: string;
 }
 
 export interface ProjectData {

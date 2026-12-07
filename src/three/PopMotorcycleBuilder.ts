@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+export const POP_110I_GLB_URL = '/assets/pop110es/Pop110iES.glb';
 
 /**
  * Honda Pop 110i (underbone / "cub" de pisada baixa) — modelo procedural 3D.
@@ -31,6 +34,102 @@ export interface PopMotorcycleOptions {
 }
 
 export class PopMotorcycleBuilder {
+  private static glbTemplate: THREE.Group | null = null;
+  private static glbLoadPromise: Promise<THREE.Group | null> | null = null;
+
+  /** Retorna um clone pronto do modelo GLB da Pop 110i ES se já estiver em cache. */
+  static getCachedGlbClone(): THREE.Group | null {
+    if (!this.glbTemplate) return null;
+    const clone = this.glbTemplate.clone(true);
+    clone.name = 'PopMotorcycle';
+    clone.userData = { ...this.glbTemplate.userData, applianceRoot: clone };
+    clone.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) {
+        o.userData = { ...o.userData, isSharedGlbAsset: true, applianceRoot: clone };
+      }
+    });
+    return clone;
+  }
+
+  /** Carrega (uma única vez, com cache) o modelo 3D real /assets/pop110es/Pop110iES.glb normalizado em escala 1:1. */
+  static loadGlbModel(url: string = POP_110I_GLB_URL): Promise<THREE.Group | null> {
+    if (this.glbTemplate) return Promise.resolve(this.getCachedGlbClone());
+    if (
+      typeof window === 'undefined' ||
+      !/^https?:/i.test(window.location?.protocol || '') ||
+      /jsdom/i.test(window.navigator?.userAgent || '')
+    ) {
+      return Promise.resolve(null);
+    }
+    if (this.glbLoadPromise) {
+      return this.glbLoadPromise.then(() => this.getCachedGlbClone());
+    }
+
+    const loader = new GLTFLoader();
+    this.glbLoadPromise = new Promise((resolve) => {
+      loader.load(
+        url,
+        (gltf) => {
+          const raw = gltf.scene;
+          const wrapper = new THREE.Group();
+          wrapper.name = 'PopMotorcycle';
+
+          // No Pop110iES.glb, a frente (guidão/Dianteira001) aponta em +X e a placa traseira em -X.
+          // Rotacionamos -90° em Y para alinhar a frente em +Z (mesma convenção do reboque e da Doblò).
+          raw.rotation.y = -Math.PI / 2;
+          raw.updateMatrixWorld(true);
+
+          const rawBox = new THREE.Box3().setFromObject(raw);
+          const rawSize = rawBox.getSize(new THREE.Vector3());
+          const targetLength = POP_110I_SPECS.lengthM; // 1.86 m
+          if (rawSize.z > 0.01) {
+            const s = targetLength / rawSize.z;
+            raw.scale.setScalar(s);
+          }
+          raw.updateMatrixWorld(true);
+
+          // Centraliza em X e Z e apoia os pneus na calha (desconto de 17 cm para compensar folga/cavalete inferior do GLB)
+          const scaledBox = new THREE.Box3().setFromObject(raw);
+          const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
+          raw.position.set(-scaledCenter.x, -scaledBox.min.y - 0.17, -scaledCenter.z);
+
+          raw.traverse((o) => {
+            if ((o as THREE.Mesh).isMesh) {
+              o.castShadow = true;
+              o.receiveShadow = true;
+              o.userData = { ...o.userData, isSharedGlbAsset: true };
+            }
+          });
+
+          wrapper.add(raw);
+          // Não incluir referência circular (applianceRoot: wrapper) no template, pois Object3D.clone() faz JSON.stringify(userData)
+          wrapper.userData = {
+            isAppliance: true,
+            isCabinCargoMoto: true,
+            isGlbPopModel: true,
+            name: 'Honda Pop 110i ES 2025 (3D)',
+            category: '🛵 Carga • Moto',
+            barProfile: `${Math.round(POP_110I_SPECS.lengthM * 1000)} × ${Math.round(POP_110I_SPECS.widthM * 1000)} × ${Math.round(POP_110I_SPECS.heightM * 1000)} mm · Entre-eixos ${Math.round(POP_110I_SPECS.wheelbaseM * 1000)} mm`,
+            material: 'Honda Pop 110i ES 2025 · Modelo GLB 3D (by DevanirGrau)',
+            capacity: `${POP_110I_SPECS.weightKg} kg`,
+            purpose: 'Honda Pop 110i ES 2025 em escala real 1:1.',
+          };
+
+          this.glbTemplate = wrapper;
+          resolve(wrapper);
+        },
+        undefined,
+        (err) => {
+          console.warn('[PopMotorcycleBuilder] Falha ao carregar Pop110iES.glb, mantendo fallback procedural:', err);
+          this.glbLoadPromise = null;
+          resolve(null);
+        }
+      );
+    });
+
+    return this.glbLoadPromise.then(() => this.getCachedGlbClone());
+  }
+
   static build(options: PopMotorcycleOptions = {}): THREE.Group {
     const bodyColor = options.bodyColor ?? 0xc8102e;
     const lightsOn = options.lightsOn ?? true;

@@ -13,6 +13,7 @@ const CATEGORY_STYLE: Record<WeightCategory, { label: string; color: string; ico
   water: { label: 'Água', color: '#06b6d4', icon: '💧' },
   occupants: { label: 'Ocupantes', color: '#ec4899', icon: '👥' },
   cabin_cargo: { label: 'Interior', color: '#f97316', icon: '🚐' },
+  hitch: { label: 'Engate & Reboque', color: '#f59e0b', icon: '🪝' },
 };
 
 const ALL_CATEGORIES: WeightCategory[] = [
@@ -23,6 +24,7 @@ const ALL_CATEGORIES: WeightCategory[] = [
   'water',
   'occupants',
   'cabin_cargo',
+  'hitch',
 ];
 
 const VEHICLE_BASE_CG = { x: 0.0, y: 0.62, z: 0.12, massKg: 1250 };
@@ -77,6 +79,7 @@ export const CenterOfGravityAxesChart: React.FC<CenterOfGravityAxesChartProps> =
     water: true,
     occupants: true,
     cabin_cargo: true,
+    hitch: true,
   });
   const [inspectedItemId, setInspectedItemId] = useState<string | null>(null);
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);

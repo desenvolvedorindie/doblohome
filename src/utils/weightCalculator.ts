@@ -32,7 +32,7 @@ import { calculateUnderbodyWaterTankStats } from './underbodyWaterTankUtils';
 import { calculateInstalledItemsAndOccupants } from './installedItemsWeightCalculator';
 import { extractAirConditionerCutStats } from './airConditionerCuttingUtils';
 
-export type WeightCategory = 'roof' | 'furniture' | 'electrical' | 'appliances' | 'water' | 'occupants' | 'cabin_cargo';
+export type WeightCategory = 'roof' | 'furniture' | 'electrical' | 'appliances' | 'water' | 'occupants' | 'cabin_cargo' | 'hitch';
 
 export interface InstalledWeightItem {
   id: string;
@@ -133,6 +133,7 @@ export interface WeightBalanceSummary {
   waterTotalKg: number;
   occupantsTotalKg: number;
   cabinCargoTotalKg: number;
+  hitchTotalKg: number;
 
   // Limites da Fiat Doblò
   dobloBaseMassKg: number;     // 1250 kg (Tara vazia)
@@ -476,6 +477,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
   let waterTotalKg = 0;
   let occupantsTotalKg = 0;
   let cabinCargoTotalKg = 0;
+  let hitchTotalKg = 0;
 
   items.forEach((item) => {
     activeTotalKg += item.totalWeightKg;
@@ -488,6 +490,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     if (item.category === 'water') waterTotalKg += item.totalWeightKg;
     if (item.category === 'occupants') occupantsTotalKg += item.totalWeightKg;
     if (item.category === 'cabin_cargo') cabinCargoTotalKg += item.totalWeightKg;
+    if (item.category === 'hitch') hitchTotalKg += item.totalWeightKg;
 
     // Cálculo Seco vs Cheio
     if (item.id === 'water_liquid') {
@@ -513,6 +516,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
   waterTotalKg = +waterTotalKg.toFixed(1);
   occupantsTotalKg = +occupantsTotalKg.toFixed(1);
   cabinCargoTotalKg = +cabinCargoTotalKg.toFixed(1);
+  hitchTotalKg = +hitchTotalKg.toFixed(1);
   totalDryKg = +totalDryKg.toFixed(1);
   totalFullKg = +totalFullKg.toFixed(1);
   activeTotalKg = +activeTotalKg.toFixed(1);
@@ -768,6 +772,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     waterTotalKg,
     occupantsTotalKg,
     cabinCargoTotalKg,
+    hitchTotalKg,
     dobloBaseMassKg: vehicleBaseMassKg,
     dobloPayloadLimitKg,
     dobloPbtLimitKg: vehicleBaseMassKg + dobloPayloadLimitKg,

@@ -120,7 +120,7 @@ export const DEFAULT_SOLAR_PANEL_PRESETS: SolarPanelPreset[] = [
   },
   {
     id: 'inohouse-160w-frame',
-    name: 'Placa Solar 160W Monocristalino INMETRO Inohouse',
+    name: 'Placa Solar 160w Monocristalino Nacional Inmetro Inohouse',
     brand: 'Inohouse',
     model: 'INOHOUSE-160W',
     powerWatts: 160,
@@ -357,8 +357,10 @@ export function resetPanelPresets(): SolarPanelPreset[] {
   return defaults;
 }
 
+export const DEFAULT_PANEL_PRESET_ID = 'inohouse-160w-frame';
+
 let memoryPanelPresets: SolarPanelPreset[] = [...DEFAULT_SOLAR_PANEL_PRESETS];
-let memoryActivePresetId: string = DEFAULT_SOLAR_PANEL_PRESETS[0].id;
+let memoryActivePresetId: string = DEFAULT_PANEL_PRESET_ID;
 
 // Inicialização síncrona a partir do localStorage para evitar atraso de renderização
 if (typeof window !== 'undefined' && window.localStorage) {
@@ -372,7 +374,7 @@ if (typeof window !== 'undefined' && window.localStorage) {
     if (rawActive) {
       if (rawActive === 'flex-200w-inmetro') memoryActivePresetId = 'inohouse-200w';
       else if (rawActive === 'resun-150w-frame') memoryActivePresetId = 'ztroon-150w-ztp150mi';
-      else if (rawActive && LEGACY_DEFAULT_IDS.has(rawActive)) memoryActivePresetId = 'inohouse-100w';
+      else if (rawActive && LEGACY_DEFAULT_IDS.has(rawActive)) memoryActivePresetId = DEFAULT_PANEL_PRESET_ID;
       else if (rawActive) memoryActivePresetId = rawActive;
     }
   } catch {}
@@ -388,7 +390,7 @@ if (typeof window !== 'undefined') {
 
   dbGet<string>(ACTIVE_PRESET_KEY).then((id) => {
     if (id === 'flex-200w-inmetro') memoryActivePresetId = 'inohouse-200w';
-    else if (id && LEGACY_DEFAULT_IDS.has(id)) memoryActivePresetId = 'inohouse-100w';
+    else if (id && LEGACY_DEFAULT_IDS.has(id)) memoryActivePresetId = DEFAULT_PANEL_PRESET_ID;
     else if (id) memoryActivePresetId = id;
   }).catch(() => {});
 }

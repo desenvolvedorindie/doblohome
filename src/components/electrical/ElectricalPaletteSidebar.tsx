@@ -6,6 +6,7 @@ import {
 import {
   buildApplianceTemplate,
   buildCustomTemplate,
+  buildGenericConsumptionTemplate,
   buildSystemFixedTemplates
 } from '../../utils/electricalCatalog';
 import { useSolar } from '../../context/SolarContext';
@@ -63,7 +64,10 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
     activeWaterPumpPreset,
     activeInverterPreset
   );
-  const loadTemplates = appliances.map((app) => buildApplianceTemplate(app));
+  const loadTemplates = [
+    buildGenericConsumptionTemplate(),
+    ...appliances.map((app) => buildApplianceTemplate(app))
+  ];
 
   const q = search.trim().toLowerCase();
   const filterList = (list: ElectricalCatalogTemplate[]) =>

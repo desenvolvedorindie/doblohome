@@ -6,7 +6,6 @@ export const RightPanelAccessorySection: React.FC = () => {
     cargoBox,
     setCargoBoxEnabled,
     setCargoBoxVerticalLift,
-    setCargoBoxTelescopic,
     setTiltAngle,
     setBoxLidAngle,
     tiltSolarRack,
@@ -175,105 +174,47 @@ export const RightPanelAccessorySection: React.FC = () => {
                 </div>
               </div>
 
-              {/* 3. Abertura Vertical / Ajuste de Altura do Vão (Torres Telescópicas vs Fixas) */}
-              {(() => {
-                const isTelescopic = (cargoBox.isTelescopic !== false);
-                const maxLiftMm = isTelescopic ? Math.max(60, Math.floor(((cargoBox.height || 330) - 100) / 10) * 10) : 0;
-                const curLiftMm = isTelescopic ? Math.min(maxLiftMm, cargoBox.verticalLiftMm || 0) : 0;
+              {/* 3. Abertura Vertical (exibido apenas quando Torres Telescópicas estiverem ativadas no Painel Esquerdo) */}
+              {cargoBox.isTelescopic !== false && (() => {
+                const maxLiftMm = Math.max(60, Math.floor(((cargoBox.height || 330) - 100) / 10) * 10);
+                const curLiftMm = Math.min(maxLiftMm, cargoBox.verticalLiftMm || 0);
                 return (
                   <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '8px' }}>
-                    {/* Checkbox Torres Telescópicas de Elevação */}
-                    <div
-                      className="sub-item-card"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '5px 8px',
-                        borderRadius: '5px',
-                        marginBottom: '8px',
-                      }}
-                    >
-                      <label style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        cursor: 'pointer',
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        color: 'inherit',
-                        userSelect: 'none'
-                      }}>
-                        <input
-                          type="checkbox"
-                          checked={isTelescopic}
-                          onChange={(e) => setCargoBoxTelescopic(e.target.checked)}
-                          style={{ accentColor: '#38bdf8', width: '15px', height: '15px', cursor: 'pointer' }}
-                        />
-                        <span>Torres Telescópicas (Subir/Descer)</span>
-                      </label>
-                      <span style={{
-                        fontSize: '9.5px',
-                        padding: '2px 6px',
-                        borderRadius: '4px',
-                        background: isTelescopic ? 'rgba(56, 189, 248, 0.15)' : 'rgba(148, 163, 184, 0.12)',
-                        color: isTelescopic ? '#38bdf8' : '#94a3b8',
-                        fontWeight: 700
-                      }}>
-                        {isTelescopic ? '↕ Telescópica' : '🔒 Fixa (Mín. Altura)'}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '2px' }}>
+                      <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>↕ Abertura Vertical (Altura Vão):</span>
+                      <span style={{ fontFamily: 'var(--font-mono)', color: '#38bdf8', fontWeight: 800 }}>
+                        +{curLiftMm} / {maxLiftMm} mm
                       </span>
                     </div>
-
-                    {isTelescopic ? (
-                      <>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '2px' }}>
-                          <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>↕ Abertura Vertical (Altura Vão):</span>
-                          <span style={{ fontFamily: 'var(--font-mono)', color: '#38bdf8', fontWeight: 800 }}>
-                            +{curLiftMm} / {maxLiftMm} mm
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: '#94a3b8', marginBottom: '4px' }}>
-                          <span>Barra 30×30 ({cargoBox.height + 20}mm, engaste mín. 90mm)</span>
-                          <span style={{ color: '#4ade80', fontWeight: 700 }}>
-                            Vão: {cargoBox.height + curLiftMm + 8} mm
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          className="custom-slider"
-                          min="0"
-                          max={maxLiftMm}
-                          step="10"
-                          value={curLiftMm}
-                          onChange={(e) => setCargoBoxVerticalLift(parseFloat(e.target.value))}
-                        />
-                        <div className="slider-actions">
-                          <button
-                            className={`btn-compact ${curLiftMm === 0 ? 'active' : ''}`}
-                            onClick={() => setCargoBoxVerticalLift(0)}
-                          >
-                            ⬇ Baixar (0 mm)
-                          </button>
-                          <button
-                            className={`btn-compact ${curLiftMm >= maxLiftMm ? 'active' : ''}`}
-                            onClick={() => setCargoBoxVerticalLift(maxLiftMm)}
-                          >
-                            ⬆ Curso Máx. (+{maxLiftMm} mm)
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <div style={{
-                        fontSize: '10px',
-                        color: '#94a3b8',
-                        background: 'rgba(15, 23, 42, 0.5)',
-                        padding: '6px 8px',
-                        borderRadius: '4px',
-                        borderLeft: '3px solid #38bdf8'
-                      }}>
-                        🔒 <strong>Torres Fixas Selecionadas:</strong> Perfil monobloco fixo no limite mínimo de altura (vão livre rente de 8mm sobre a tampa). Economiza peso e garante a menor altura do conjunto.
-                      </div>
-                    )}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: '#94a3b8', marginBottom: '4px' }}>
+                      <span>Barra 30×30 ({cargoBox.height + 20}mm, engaste mín. 90mm)</span>
+                      <span style={{ color: '#4ade80', fontWeight: 700 }}>
+                        Vão: {cargoBox.height + curLiftMm + 8} mm
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      className="custom-slider"
+                      min="0"
+                      max={maxLiftMm}
+                      step="10"
+                      value={curLiftMm}
+                      onChange={(e) => setCargoBoxVerticalLift(parseFloat(e.target.value))}
+                    />
+                    <div className="slider-actions">
+                      <button
+                        className={`btn-compact ${curLiftMm === 0 ? 'active' : ''}`}
+                        onClick={() => setCargoBoxVerticalLift(0)}
+                      >
+                        ⬇ Baixar (0 mm)
+                      </button>
+                      <button
+                        className={`btn-compact ${curLiftMm >= maxLiftMm ? 'active' : ''}`}
+                        onClick={() => setCargoBoxVerticalLift(maxLiftMm)}
+                      >
+                        ⬆ Curso Máx. (+{maxLiftMm} mm)
+                      </button>
+                    </div>
                   </div>
                 );
               })()}

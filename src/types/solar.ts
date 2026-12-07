@@ -24,6 +24,8 @@ export interface HumanFigureItem {
   heightM: number;
   weightKg?: number;
   label?: string;
+  isOwner?: boolean;
+  role?: string;
   includeInWeight?: boolean;
   /** 'standing' = em pé ao lado da Doblò (padrão) | 'seated' = sentado dentro do carro */
   pose?: 'standing' | 'seated';

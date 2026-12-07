@@ -422,28 +422,6 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                         </select>
                       </div>
 
-                      <div>
-                        <label style={{ display: 'block', fontSize: '10.5px', color: '#e2e8f0', marginBottom: '4px', fontWeight: 700 }}>
-                          Divisão das Placas:
-                        </label>
-                        <select
-                          value={ceilingCfg.sheetPanels || 'single'}
-                          onChange={(e) => setCeiling({ sheetPanels: e.target.value as any })}
-                          style={{
-                            width: '100%',
-                            padding: '5px 8px',
-                            borderRadius: '6px',
-                            background: '#0f172a',
-                            color: '#ffffff',
-                            border: '1px solid rgba(148, 163, 184, 0.3)',
-                            fontSize: '11px'
-                          }}
-                        >
-                          <option value="single">Chapa Única Inteira ({ceilingW} × {ceilingL} mm)</option>
-                          <option value="split_longitudinal">Bipartida Longitudinal (2 Chapas {Math.round(ceilingW / 2)} × {ceilingL} mm)</option>
-                          <option value="split_transverse">Tripartida Transversal (3 Painéis {ceilingW} × {Math.round(ceilingL / 3)} mm)</option>
-                        </select>
-                      </div>
                     </div>
                   </div>
                 )}

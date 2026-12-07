@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { FUSE_COLOR_TABLE } from '../../../types/electricalPlanar';
 import { ElectricalBomSummary } from '../../../utils/electricalCalculations';
 import { ConnectorIllustration } from '../schematic/ConnectorIllustration';
@@ -14,8 +14,44 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
   nodesCount
 }) => {
   const iconScale = useElectricalIconScale();
+  const [bomSearch, setBomSearch] = useState('');
+  const q = bomSearch.trim().toLowerCase();
+
+  const filteredCables = q
+    ? bom.cables.filter((c) => `${c.polarityLabel} ${c.gaugeMm2}mm`.toLowerCase().includes(q))
+    : bom.cables;
+  const filteredConnectors = q
+    ? bom.connectors.filter((c) => `${c.label} ${c.shortLabel} ${c.gaugeMm2 || ''}`.toLowerCase().includes(q))
+    : bom.connectors;
+  const filteredSwitches = q
+    ? bom.switchesAndBreakers.filter((s) => `${s.label} ${s.ratedAmps || ''}a`.toLowerCase().includes(q))
+    : bom.switchesAndBreakers;
+  const filteredFuses = q
+    ? bom.fuses.filter((f) => `${f.amps}a ${f.colorName}`.toLowerCase().includes(q))
+    : bom.fuses;
+  const filteredEquipment = q
+    ? bom.equipment.filter((eq) => `${eq.label} ${eq.detail || ''}`.toLowerCase().includes(q))
+    : bom.equipment;
+
   return (
     <>
+      <input
+        type="text"
+        value={bomSearch}
+        onChange={(e) => setBomSearch(e.target.value)}
+        placeholder="🔎 Filtrar cabos, conectores, fusíveis..."
+        style={{
+          width: '100%',
+          boxSizing: 'border-box',
+          padding: '6px 9px',
+          borderRadius: '7px',
+          border: '1px solid rgba(148, 163, 184, 0.25)',
+          background: 'rgba(15, 23, 42, 0.85)',
+          color: '#f8fafc',
+          fontSize: '11px',
+          outline: 'none',
+        }}
+      />
       {/* Lista de Cabos */}
       <div
         style={{
@@ -34,7 +70,7 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-            {bom.cables.map((c) => (
+            {filteredCables.map((c) => (
               <div
                 key={`${c.polarity}_${c.gaugeMm2}`}
                 style={{
@@ -100,7 +136,7 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            {bom.connectors.map((conn) => (
+            {filteredConnectors.map((conn) => (
               <div
                 key={conn.key}
                 style={{
@@ -161,7 +197,7 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
             🔘 Chaves, Interruptores &amp; Disjuntores ({bom.totalSwitchesAndBreakers} un)
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            {bom.switchesAndBreakers.map((sb) => (
+            {filteredSwitches.map((sb) => (
               <div
                 key={sb.key}
                 style={{
@@ -235,7 +271,7 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
           </div>
         ) : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-            {bom.fuses.map((f) => (
+            {filteredFuses.map((f) => (
               <div
                 key={f.amps}
                 style={{
@@ -284,7 +320,7 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            {bom.equipment.map((eq) => (
+            {filteredEquipment.map((eq) => (
               <div
                 key={eq.key}
                 style={{
