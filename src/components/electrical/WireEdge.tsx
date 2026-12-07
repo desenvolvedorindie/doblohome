@@ -136,7 +136,9 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
     target,
     targetHandle: targetHandleId
   });
-  const isWireHighlighted = hovered || Boolean(selected) || isPortHighlighted;
+  const isWireHighlighted = hoveredPort
+    ? isPortHighlighted
+    : hovered || Boolean(selected);
   const isDimmedByPortHover = Boolean(hoveredPort) && !isWireHighlighted;
   const edgeStyle = data?.edgeStyle || 'smoothstep';
 
@@ -314,6 +316,9 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
               }}
             />
             {isOverloaded && <span>⚠️</span>}
+            {Boolean(data?.excludeFromBom) && (
+              <span title="Cabo não contabilizado na lista de compras (BOM)">🚫</span>
+            )}
             <span>
               {data?.customLabel
                 ? data.customLabel

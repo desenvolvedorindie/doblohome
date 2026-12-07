@@ -481,6 +481,7 @@ export function calculateElectricalBom(
     const d = edge.data;
     if (!d) continue;
     if (d.isOverloaded) overloadedEdgesCount++;
+    if (d.excludeFromBom) continue;
 
     const length = d.lengthMeters || 1.5;
     totalCableMeters += length;

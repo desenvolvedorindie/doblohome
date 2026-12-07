@@ -437,6 +437,7 @@ export class ProjectManager {
       ...(typeof parsed.vehicleValue === 'number' ? { vehicleValue: parsed.vehicleValue } : {}),
       ...(typeof parsed.vehicleYear === 'number' ? { vehicleYear: parsed.vehicleYear } : {}),
       ...(typeof parsed.vehicleModel === 'string' ? { vehicleModel: parsed.vehicleModel } : {}),
+      ...(Array.isArray(parsed.referenceLinks) ? { referenceLinks: parsed.referenceLinks } : {}),
     };
 
     const list = await this.getProjectsList();

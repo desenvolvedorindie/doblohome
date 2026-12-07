@@ -1,7 +1,6 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { SlideDirection, PanelOrientation } from '../../types';
-import { useRackWeightAndHeight } from '../rightpanel/useRackWeightAndHeight';
 
 export const SidebarSolarSection: React.FC = () => {
   const {
@@ -30,22 +29,8 @@ export const SidebarSolarSection: React.FC = () => {
     toggleCorkVisibility,
   } = useSolar();
 
-  const { rackWidthStats } = useRackWeightAndHeight();
-
   const panelW = activePanelPreset.powerWatts;
   const panelCmW = Math.round(activePanelPreset.width * 100);
-  const panelCmL = Math.round(activePanelPreset.length * 100);
-  const totalPanelsCount = level1.panels + (stackLevels === 2 ? level2.panels : 0);
-  const totalNominalWatts = totalPanelsCount * panelW;
-  const mpptLimitWatts = 720;
-  const mpptPeakLimitWatts = 864;
-  const isSolarOverLimit = totalNominalWatts > mpptLimitWatts;
-  const isSolarOverPeak = totalNominalWatts > mpptPeakLimitWatts;
-  const mpptUsageNominalPct = Math.round((totalNominalWatts / mpptLimitWatts) * 100);
-  const mpptOverNominalPct = Math.max(0, Math.round(((totalNominalWatts - mpptLimitWatts) / mpptLimitWatts) * 100));
-  const mpptRemainingNominalPct = Math.max(0, Math.round(((mpptLimitWatts - totalNominalWatts) / mpptLimitWatts) * 100));
-  const mpptRemainingWatts = Math.max(0, mpptLimitWatts - totalNominalWatts);
-  const mpptOverPeakPct = Math.max(0, Math.round(((totalNominalWatts - mpptPeakLimitWatts) / mpptPeakLimitWatts) * 100));
 
   return (
       <div className="panel-section">
@@ -489,144 +474,6 @@ export const SidebarSolarSection: React.FC = () => {
             </div>
           </div>
         )}
-
-        {/* Limite de Largura do Carro (Doblò) vs Largura das Placas e Bagageiro */}
-        <div
-          id="sidebar-vehicle-width-check"
-          className="vehicle-width-check-card"
-          style={{
-            borderRadius: '8px',
-            padding: '9px 10px',
-            fontSize: '11px',
-            lineHeight: 1.4,
-            background: rackWidthStats.isAboveLimit
-              ? 'rgba(239, 68, 68, 0.12)'
-              : rackWidthStats.pctOfLimit > 90
-                ? 'rgba(245, 158, 11, 0.12)'
-                : 'rgba(56, 189, 248, 0.08)',
-            border: `1px solid ${
-              rackWidthStats.isAboveLimit
-                ? 'rgba(239, 68, 68, 0.45)'
-                : rackWidthStats.pctOfLimit > 90
-                  ? 'rgba(245, 158, 11, 0.4)'
-                  : 'rgba(56, 189, 248, 0.25)'
-            }`,
-            marginBottom: '10px'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <span
-              style={{
-                fontWeight: 700,
-                color: rackWidthStats.isAboveLimit
-                  ? '#f87171'
-                  : rackWidthStats.pctOfLimit > 90
-                    ? '#fbbf24'
-                    : '#38bdf8'
-              }}
-            >
-              {rackWidthStats.isAboveLimit
-                ? `🚨 Limite Largura Excedido (+${rackWidthStats.pctAbove}%)`
-                : `📏 Limite de Largura da Doblò (${rackWidthStats.pctOfLimit}%)`}
-            </span>
-            <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontWeight: 800,
-                fontSize: '11px',
-                color: rackWidthStats.isAboveLimit
-                  ? '#fca5a5'
-                  : rackWidthStats.pctOfLimit > 90
-                    ? '#fbbf24'
-                    : '#34d399'
-              }}
-            >
-              {(rackWidthStats.effectiveWidthMm / 1000).toFixed(2)}m / 1,72m ({rackWidthStats.pctOfLimit}%)
-            </span>
-          </div>
-
-          {/* Barrinha de porcentagem da largura máxima do carro */}
-          <div
-            style={{
-              height: '7px',
-              background: 'rgba(255, 255, 255, 0.1)',
-              borderRadius: '4px',
-              overflow: 'hidden',
-              margin: '6px 0 5px 0'
-            }}
-          >
-            <div
-              style={{
-                height: '100%',
-                width: `${Math.min(100, rackWidthStats.pctOfLimit)}%`,
-                background: rackWidthStats.isAboveLimit
-                  ? 'linear-gradient(90deg, #ef4444, #dc2626)'
-                  : rackWidthStats.pctOfLimit > 90
-                    ? 'linear-gradient(90deg, #f59e0b, #d97706)'
-                    : 'linear-gradient(90deg, #10b981, #06b6d4)',
-                borderRadius: '4px',
-                transition: 'width 0.3s ease'
-              }}
-            />
-          </div>
-
-          <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-            {rackWidthStats.isAboveLimit ? (
-              <span style={{ color: '#fca5a5' }}>
-                O conjunto de placas/bagageiro excede em <strong>+{rackWidthStats.diffCm} cm</strong> a largura máxima da carroceria da Fiat Doblò (1,72m - CONTRAN Res. 349/2010).
-              </span>
-            ) : (
-              <span>
-                Largura no teto: <strong>{rackWidthStats.effectiveWidthCm} cm</strong>. Margem livre lateral:{' '}
-                <strong style={{ color: '#34d399' }}>{rackWidthStats.marginSideCm} cm de cada lado</strong> até a linha da lataria (CONTRAN máx 1,72m).
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Resumo de Potência Total Instalada vs Limite do Controlador/Inversor MPPT 60A */}
-        <div
-          id="sidebar-mppt-power-check"
-          className={`mppt-power-check-card ${isSolarOverLimit ? 'over-limit' : 'normal'}`}
-          style={{
-            borderRadius: '8px',
-            padding: '9px 10px',
-            fontSize: '11px',
-            lineHeight: 1.4
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-            <span className="mppt-check-title" style={{ fontWeight: 700 }}>
-              {isSolarOverLimit
-                ? `🚨 Limite MPPT Excedido (+${mpptOverNominalPct}%)`
-                : `✅ MPPT: ${mpptRemainingNominalPct}% livre (${mpptUsageNominalPct}% em uso)`}
-            </span>
-            <span
-              className="mppt-check-badge"
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontWeight: 800,
-                fontSize: '11px'
-              }}
-            >
-              {totalNominalWatts}W / {mpptLimitWatts}W ({mpptUsageNominalPct}%)
-            </span>
-          </div>
-          {isSolarOverLimit ? (
-            <div className="mppt-check-desc" style={{ fontSize: '10.5px' }}>
-              As <strong>{totalPanelsCount} placas de {panelW}W</strong> somam <strong>{totalNominalWatts}W</strong>, ficando{' '}
-              <strong>+{mpptOverNominalPct}% acima</strong> (<strong>+{totalNominalWatts - mpptLimitWatts}W</strong>) da capacidade nominal do MPPT Kingbo 60A em 12V (720W nom. / 864W pico @ 14.4V).
-              {isSolarOverPeak
-                ? ` Ultrapassa também em +${mpptOverPeakPct}% (+${totalNominalWatts - mpptPeakLimitWatts}W) o teto absoluto de 864W — haverá corte de corrente (clipping em 60A) ou exigirá 2º MPPT!`
-                : ` No teto de absorção (864W @ 14.4V), ainda restam ${Math.max(0, Math.round(((mpptPeakLimitWatts - totalNominalWatts) / mpptPeakLimitWatts) * 100))}% (${mpptPeakLimitWatts - totalNominalWatts}W) de margem.`}
-            </div>
-          ) : (
-            <div className="mppt-check-desc" style={{ fontSize: '10.5px' }}>
-              Em uso: <strong>{mpptUsageNominalPct}%</strong> ({totalNominalWatts}W) • Capacidade livre disponível:{' '}
-              <strong>{mpptRemainingNominalPct}% ({mpptRemainingWatts}W)</strong> do total nominal de {mpptLimitWatts}W.
-            </div>
-          )}
-        </div>
       </div>
 
   );

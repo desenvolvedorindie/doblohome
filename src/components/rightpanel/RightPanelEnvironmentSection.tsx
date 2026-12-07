@@ -39,8 +39,6 @@ export const RightPanelEnvironmentSection: React.FC = () => {
     setQuadView,
     isWireframe,
     toggleWireframe,
-    rulerState,
-    toggleRuler,
     showWeldBeads,
     toggleWeldBeads,
   } = useSolar();
@@ -227,15 +225,6 @@ export const RightPanelEnvironmentSection: React.FC = () => {
           <div className="toggle-indicator"></div>
         </button>
         <button
-          className={`toggle-btn ${rulerState?.isActive ? 'active' : ''}`}
-          id="toggle-ruler"
-          onClick={toggleRuler}
-          title="Alternar régua 3D para medições de cotas e distâncias (Atalho: T)"
-        >
-          <span>📏 Régua 3D (T)</span>
-          <div className="toggle-indicator"></div>
-        </button>
-        <button
           className={`toggle-btn ${isWireframe ? 'active' : ''}`}
           id="toggle-wireframe"
           onClick={toggleWireframe}
@@ -287,32 +276,6 @@ export const RightPanelEnvironmentSection: React.FC = () => {
           title="Vista lateral esquerda (ou perfil): mostra a peça vista pela lateral esquerda"
         >
           📏 Perfil Esquerdo
-        </button>
-        <button
-          className={`cam-btn ${activeCameraPreset === 'driver' ? 'active' : ''}`}
-          onClick={() => { setCameraPreset('driver'); setQuadView(false); }}
-          style={{
-            gridColumn: 'span 4',
-            background: activeCameraPreset === 'driver' ? 'rgba(245, 158, 11, 0.25)' : 'rgba(245, 158, 11, 0.12)',
-            borderColor: 'rgba(245, 158, 11, 0.45)',
-            color: '#fbbf24',
-            fontWeight: 800,
-          }}
-          title="Câmera fixa na posição dos olhos do motorista dentro da Doblò (arraste para olhar ao redor)"
-        >
-          🪑 Visão Fixa do Motorista (Banco Dianteiro)
-        </button>
-        <button
-          className={`cam-btn ${activeCameraPreset === 'panels' ? 'active' : ''}`}
-          onClick={() => { setCameraPreset('panels'); setQuadView(false); }}
-          style={{
-            gridColumn: 'span 4',
-            background: 'rgba(56, 189, 248, 0.12)',
-            borderColor: 'rgba(56, 189, 248, 0.35)',
-            color: '#38bdf8',
-          }}
-        >
-          🔬 Inspecionar Perfil T-Slot 40x40
         </button>
       </div>
 

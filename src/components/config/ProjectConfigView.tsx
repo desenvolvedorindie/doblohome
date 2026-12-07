@@ -10,11 +10,17 @@ import {
   CheckCircle2,
   FolderKanban,
   Crown,
+  Link2,
+  ExternalLink,
+  Pencil,
+  Check,
+  X,
 } from 'lucide-react';
 import { useProject } from '../../context/ProjectContext';
 import { useSolar } from '../../context/SolarContext';
 import {
   HumanFigureGender,
+  ProjectReferenceLink,
   estimateHumanFigureWeightKg,
 } from '../../types';
 
@@ -34,6 +40,33 @@ const GENDER_OPTIONS: { type: HumanFigureGender; label: string; icon: string }[]
   { type: 'child', label: 'Criança', icon: '🧒' },
 ];
 
+const LINK_CATEGORY_OPTIONS = [
+  'Veículo',
+  'Elétrica',
+  'Hidráulica',
+  'Marcenaria',
+  'Toldo',
+  'Inspiração',
+  'Manual / PDF',
+  'Outro',
+];
+
+const normalizeReferenceUrl = (rawUrl: string): string => {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+};
+
+const extractDomainLabel = (rawUrl: string): string => {
+  try {
+    const parsed = new URL(normalizeReferenceUrl(rawUrl));
+    return parsed.hostname.replace(/^www\./i, '');
+  } catch {
+    return rawUrl;
+  }
+};
+
 export const ProjectConfigView: React.FC = () => {
   const { currentProject, updateCurrentProjectMetadata } = useProject();
   const {
@@ -48,6 +81,16 @@ export const ProjectConfigView: React.FC = () => {
   const [vehicleModel, setVehicleModel] = useState('');
   const [vehicleValueInput, setVehicleValueInput] = useState('');
   const [vehicleYearInput, setVehicleYearInput] = useState('');
+
+  const [newLinkTitle, setNewLinkTitle] = useState('');
+  const [newLinkUrl, setNewLinkUrl] = useState('');
+  const [newLinkCategory, setNewLinkCategory] = useState('Inspiração');
+  const [newLinkNotes, setNewLinkNotes] = useState('');
+  const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
+  const [editLinkTitle, setEditLinkTitle] = useState('');
+  const [editLinkUrl, setEditLinkUrl] = useState('');
+  const [editLinkCategory, setEditLinkCategory] = useState('Inspiração');
+  const [editLinkNotes, setEditLinkNotes] = useState('');
 
   useEffect(() => {
     if (!currentProject) return;
@@ -84,6 +127,62 @@ export const ProjectConfigView: React.FC = () => {
     () => humanFigures.filter((f) => f.isOwner),
     [humanFigures]
   );
+
+  const referenceLinks = currentProject?.referenceLinks || [];
+
+  const handleAddReferenceLink = (e: React.FormEvent) => {
+    e.preventDefault();
+    const normalizedUrl = normalizeReferenceUrl(newLinkUrl);
+    if (!normalizedUrl) return;
+    const title = newLinkTitle.trim() || extractDomainLabel(normalizedUrl);
+    const nextLinks: ProjectReferenceLink[] = [
+      ...referenceLinks,
+      {
+        id: `ref_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        title,
+        url: normalizedUrl,
+        category: newLinkCategory || 'Outro',
+        notes: newLinkNotes.trim() || undefined,
+      },
+    ];
+    updateCurrentProjectMetadata({ referenceLinks: nextLinks }).catch(() => {});
+    setNewLinkTitle('');
+    setNewLinkUrl('');
+    setNewLinkNotes('');
+  };
+
+  const handleStartEditLink = (link: ProjectReferenceLink) => {
+    setEditingLinkId(link.id);
+    setEditLinkTitle(link.title);
+    setEditLinkUrl(link.url);
+    setEditLinkCategory(link.category || 'Outro');
+    setEditLinkNotes(link.notes || '');
+  };
+
+  const handleSaveEditLink = () => {
+    if (!editingLinkId) return;
+    const normalizedUrl = normalizeReferenceUrl(editLinkUrl);
+    if (!normalizedUrl) return;
+    const nextLinks = referenceLinks.map((link) =>
+      link.id === editingLinkId
+        ? {
+            ...link,
+            title: editLinkTitle.trim() || extractDomainLabel(normalizedUrl),
+            url: normalizedUrl,
+            category: editLinkCategory || 'Outro',
+            notes: editLinkNotes.trim() || undefined,
+          }
+        : link
+    );
+    updateCurrentProjectMetadata({ referenceLinks: nextLinks }).catch(() => {});
+    setEditingLinkId(null);
+  };
+
+  const handleRemoveReferenceLink = (id: string) => {
+    const nextLinks = referenceLinks.filter((link) => link.id !== id);
+    updateCurrentProjectMetadata({ referenceLinks: nextLinks }).catch(() => {});
+    if (editingLinkId === id) setEditingLinkId(null);
+  };
 
   const hasUnsavedChanges = useMemo(() => {
     if (!currentProject) return false;
@@ -624,6 +723,322 @@ export const ProjectConfigView: React.FC = () => {
             </div>
           </section>
         </div>
+
+        {/* Links de Referência do Projeto */}
+        <section style={{ ...panelStyle, padding: '14px 16px' }}>
+          <div style={panelHeaderStyle}>
+            <Link2 size={16} color="#38bdf8" />
+            <h2 style={{ ...panelTitleStyle, fontSize: 14 }}>
+              Links de Referência ({referenceLinks.length})
+            </h2>
+          </div>
+          <p style={{ ...panelHintStyle, margin: '0 0 10px', fontSize: 11.5 }}>
+            Manuais, vídeos, anúncios, esquemas ou inspirações do projeto.
+          </p>
+
+          <form
+            onSubmit={handleAddReferenceLink}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(140px, 1.1fr) minmax(180px, 1.7fr) minmax(115px, 0.7fr) minmax(130px, 1fr) auto',
+              gap: 8,
+              alignItems: 'end',
+              marginBottom: 10,
+            }}
+          >
+            <div>
+              <label style={miniLabelStyle}>Título</label>
+              <input
+                type="text"
+                value={newLinkTitle}
+                onChange={(e) => setNewLinkTitle(e.target.value)}
+                placeholder="Ex: Vídeo do toldo"
+                style={{ ...inputStyle, padding: '6px 9px', fontSize: 12.5 }}
+              />
+            </div>
+            <div>
+              <label style={miniLabelStyle}>URL / Link *</label>
+              <input
+                type="text"
+                value={newLinkUrl}
+                onChange={(e) => setNewLinkUrl(e.target.value)}
+                placeholder="https://..."
+                style={{ ...inputStyle, padding: '6px 9px', fontSize: 12.5 }}
+              />
+            </div>
+            <div>
+              <label style={miniLabelStyle}>Categoria</label>
+              <select
+                value={newLinkCategory}
+                onChange={(e) => setNewLinkCategory(e.target.value)}
+                style={{ ...inputStyle, padding: '6px 9px', fontSize: 12.5 }}
+              >
+                {LINK_CATEGORY_OPTIONS.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={miniLabelStyle}>Observação</label>
+              <input
+                type="text"
+                value={newLinkNotes}
+                onChange={(e) => setNewLinkNotes(e.target.value)}
+                placeholder="Opcional"
+                style={{ ...inputStyle, padding: '6px 9px', fontSize: 12.5 }}
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={!newLinkUrl.trim()}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '6px 11px',
+                borderRadius: 7,
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                background: newLinkUrl.trim() ? 'rgba(56, 189, 248, 0.16)' : 'rgba(15, 23, 42, 0.45)',
+                color: newLinkUrl.trim() ? '#38bdf8' : 'var(--text-muted)',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: newLinkUrl.trim() ? 'pointer' : 'not-allowed',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Plus size={14} />
+              Adicionar
+            </button>
+          </form>
+
+          {referenceLinks.length === 0 ? (
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 8,
+                border: '1px dashed rgba(148, 163, 184, 0.22)',
+                background: 'rgba(15, 23, 42, 0.35)',
+                color: 'var(--text-muted)',
+                fontSize: 12,
+                textAlign: 'center',
+              }}
+            >
+              Nenhum link salvo ainda.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+              {referenceLinks.map((link) => {
+                const isEditing = editingLinkId === link.id;
+                const safeHref = normalizeReferenceUrl(link.url);
+                return (
+                  <div
+                    key={link.id}
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      padding: '7px 10px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(148, 163, 184, 0.16)',
+                      background: 'rgba(15, 23, 42, 0.5)',
+                    }}
+                  >
+                    {isEditing ? (
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: '1fr 1.4fr 130px 1fr auto',
+                          gap: 8,
+                          width: '100%',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <input
+                          type="text"
+                          value={editLinkTitle}
+                          onChange={(e) => setEditLinkTitle(e.target.value)}
+                          placeholder="Título"
+                          style={inputStyle}
+                        />
+                        <input
+                          type="text"
+                          value={editLinkUrl}
+                          onChange={(e) => setEditLinkUrl(e.target.value)}
+                          placeholder="https://..."
+                          style={inputStyle}
+                        />
+                        <select
+                          value={editLinkCategory}
+                          onChange={(e) => setEditLinkCategory(e.target.value)}
+                          style={inputStyle}
+                        >
+                          {LINK_CATEGORY_OPTIONS.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          value={editLinkNotes}
+                          onChange={(e) => setEditLinkNotes(e.target.value)}
+                          placeholder="Observação"
+                          style={inputStyle}
+                        />
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button
+                            type="button"
+                            onClick={handleSaveEditLink}
+                            title="Salvar link"
+                            style={{
+                              padding: '7px 10px',
+                              borderRadius: 6,
+                              border: '1px solid rgba(34, 197, 94, 0.45)',
+                              background: 'rgba(34, 197, 94, 0.16)',
+                              color: '#4ade80',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <Check size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingLinkId(null)}
+                            title="Cancelar edição"
+                            style={{
+                              padding: '7px 10px',
+                              borderRadius: 6,
+                              border: '1px solid rgba(148, 163, 184, 0.25)',
+                              background: 'rgba(15, 23, 42, 0.7)',
+                              color: 'var(--text-muted)',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, flex: 1 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <a
+                              href={safeHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{
+                                color: '#38bdf8',
+                                fontWeight: 600,
+                                fontSize: 13.5,
+                                textDecoration: 'none',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                              }}
+                            >
+                              <span>{link.title}</span>
+                              <ExternalLink size={13} />
+                            </a>
+                            {link.category && (
+                              <span
+                                style={{
+                                  fontSize: 10.5,
+                                  fontWeight: 600,
+                                  padding: '2px 7px',
+                                  borderRadius: 999,
+                                  background: 'rgba(56, 189, 248, 0.12)',
+                                  border: '1px solid rgba(56, 189, 248, 0.28)',
+                                  color: '#7dd3fc',
+                                }}
+                              >
+                                {link.category}
+                              </span>
+                            )}
+                            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                              {extractDomainLabel(link.url)}
+                            </span>
+                          </div>
+                          {link.notes && (
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                              {link.notes}
+                            </div>
+                          )}
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <a
+                            href={safeHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Abrir link em nova aba"
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: 6,
+                              border: '1px solid rgba(56, 189, 248, 0.3)',
+                              background: 'rgba(56, 189, 248, 0.1)',
+                              color: '#38bdf8',
+                              fontSize: 12,
+                              fontWeight: 600,
+                              textDecoration: 'none',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                            }}
+                          >
+                            <ExternalLink size={13} />
+                            Abrir
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditLink(link)}
+                            title="Editar link"
+                            style={{
+                              padding: '6px 8px',
+                              borderRadius: 6,
+                              border: '1px solid rgba(148, 163, 184, 0.25)',
+                              background: 'rgba(15, 23, 42, 0.7)',
+                              color: 'var(--text-muted)',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <Pencil size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveReferenceLink(link.id)}
+                            title="Remover link"
+                            style={{
+                              padding: '6px 8px',
+                              borderRadius: 6,
+                              border: '1px solid rgba(239, 68, 68, 0.3)',
+                              background: 'rgba(239, 68, 68, 0.1)',
+                              color: '#f87171',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

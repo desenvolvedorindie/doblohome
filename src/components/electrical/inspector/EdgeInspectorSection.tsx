@@ -175,9 +175,39 @@ export const EdgeInspectorSection: React.FC<EdgeInspectorSectionProps> = ({
         </label>
 
         {/* Comprimento (m) */}
-        <label style={{ display: 'block', fontSize: '10px', color: '#94a3b8', marginBottom: '8px' }}>
-          Comprimento do Cabo (metros):{' '}
-          <strong style={{ color: '#f8fafc' }}>{selectedEdge.data?.lengthMeters ?? 1.5} m</strong>
+        <div style={{ fontSize: '10px', color: '#94a3b8', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+            <span>
+              Comprimento do Cabo (metros):{' '}
+              <strong style={{ color: '#f8fafc' }}>{selectedEdge.data?.lengthMeters ?? 1.5} m</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateEdgeData(selectedEdge.id, (prev) => ({
+                  ...prev,
+                  excludeFromBom: !prev.excludeFromBom
+                }))
+              }
+              style={{
+                padding: '2px 7px',
+                borderRadius: '5px',
+                fontSize: '9.5px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                border: selectedEdge.data?.excludeFromBom
+                  ? '1px solid rgba(245, 158, 11, 0.55)'
+                  : '1px solid rgba(148, 163, 184, 0.25)',
+                background: selectedEdge.data?.excludeFromBom
+                  ? 'rgba(245, 158, 11, 0.18)'
+                  : 'rgba(15, 23, 42, 0.65)',
+                color: selectedEdge.data?.excludeFromBom ? '#fbbf24' : '#94a3b8'
+              }}
+              title="Quando ativado, este cabo e seus conectores não são contabilizados na lista de compras (BOM)"
+            >
+              {selectedEdge.data?.excludeFromBom ? '🚫 Não contabilizado' : 'Não contabilizar'}
+            </button>
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
             <input
               type="range"
@@ -219,7 +249,7 @@ export const EdgeInspectorSection: React.FC<EdgeInspectorSectionProps> = ({
               }}
             />
           </div>
-        </label>
+        </div>
 
         {/* Corrente (A) Automática vs Manual */}
         <div

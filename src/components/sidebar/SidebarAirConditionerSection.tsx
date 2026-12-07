@@ -16,8 +16,6 @@ export const SidebarAirConditionerSection: React.FC = () => {
     addAppliance,
     updateAppliance,
     removeAppliance,
-    openModal,
-    setViewMode,
     flashToast,
   } = useSolar();
 
@@ -244,27 +242,6 @@ export const SidebarAirConditionerSection: React.FC = () => {
                   🗑️
                 </button>
               )}
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
-              <button
-                type="button"
-                className="btn-compact"
-                onClick={() => setViewMode('electrical_planar')}
-                style={{ fontSize: '10px', padding: '4px 6px' }}
-                title="Abrir diagrama Elétrica 2D com o Ar Condicionado 12V (cabo 12mm²)"
-              >
-                ⚡ Abrir Elétrica 2D
-              </button>
-              <button
-                type="button"
-                className="btn-compact"
-                onClick={() => openModal('loads')}
-                style={{ fontSize: '10px', padding: '4px 6px' }}
-                title="Abrir calculadora completa de cargas e autonomia"
-              >
-                🔋 Ver Cargas
-              </button>
             </div>
           </div>
 

@@ -267,6 +267,7 @@ export interface ElectricalEdgeData {
   targetConnector?: ElectricalConnectorType;
   isManualSourceConnector?: boolean;
   isManualTargetConnector?: boolean;
+  excludeFromBom?: boolean;
   [key: string]: unknown;
 }
 

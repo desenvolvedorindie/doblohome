@@ -8,6 +8,14 @@ export interface ProjectOwner {
   role?: string;
 }
 
+export interface ProjectReferenceLink {
+  id: string;
+  title: string;
+  url: string;
+  category?: string;
+  notes?: string;
+}
+
 export interface ProjectMetadata {
   id: string;
   name: string;
@@ -22,6 +30,7 @@ export interface ProjectMetadata {
   vehicleValue?: number;
   vehicleYear?: number;
   vehicleModel?: string;
+  referenceLinks?: ProjectReferenceLink[];
 }
 
 export interface ProjectData {

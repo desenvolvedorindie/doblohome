@@ -13,7 +13,6 @@ export const LoadsModal: React.FC = () => {
     addAppliance,
     updateAppliance,
     removeAppliance,
-    moveAppliance,
     reorderAppliances,
     resetAppliances
   } = useSolar();
@@ -285,48 +284,12 @@ export const LoadsModal: React.FC = () => {
                   }}
                 >
                   <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
-                      <span
-                        title="Arraste para reordenar"
-                        style={{ color: '#64748b', cursor: 'grab', marginRight: '3px', fontSize: '12px' }}
-                      >
-                        ⠿
-                      </span>
-                      <button
-                        type="button"
-                        disabled={index === 0}
-                        onClick={() => moveAppliance(app.id, 'up')}
-                        title="Mover para cima"
-                        style={{
-                          background: 'rgba(255,255,255,0.06)',
-                          border: '1px solid rgba(255,255,255,0.12)',
-                          color: index === 0 ? '#475569' : '#cbd5e1',
-                          borderRadius: '4px',
-                          padding: '1px 5px',
-                          fontSize: '10px',
-                          cursor: index === 0 ? 'default' : 'pointer'
-                        }}
-                      >
-                        ▲
-                      </button>
-                      <button
-                        type="button"
-                        disabled={index === appliances.length - 1}
-                        onClick={() => moveAppliance(app.id, 'down')}
-                        title="Mover para baixo"
-                        style={{
-                          background: 'rgba(255,255,255,0.06)',
-                          border: '1px solid rgba(255,255,255,0.12)',
-                          color: index === appliances.length - 1 ? '#475569' : '#cbd5e1',
-                          borderRadius: '4px',
-                          padding: '1px 5px',
-                          fontSize: '10px',
-                          cursor: index === appliances.length - 1 ? 'default' : 'pointer'
-                        }}
-                      >
-                        ▼
-                      </button>
-                    </div>
+                    <span
+                      title="Arraste para reordenar"
+                      style={{ color: '#64748b', cursor: 'grab', fontSize: '13px', display: 'inline-block', padding: '2px 4px' }}
+                    >
+                      ⠿
+                    </span>
                   </td>
                   <td style={{ textAlign: 'center' }}>
                     <input

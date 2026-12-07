@@ -18,9 +18,6 @@ export const SidebarCargoBoxSection: React.FC = () => {
   } = useSolar();
 
   const cargoItems = cargoBox.items || [];
-  const totalItemsWeight = cargoItems.reduce((sum, it) => sum + (it.weightKg * (it.quantity || 1)), 0);
-  const maxLoadKg = activeCargoBoxPreset?.maxLoadKg ?? 50;
-  const isOverloaded = totalItemsWeight > maxLoadKg;
 
   return (
       <div className="panel-section">
@@ -93,57 +90,6 @@ export const SidebarCargoBoxSection: React.FC = () => {
                 <span>🛡️ {activeCargoBoxPreset.volumeLiters} Litros</span>
                 <span>⛓️ Dobradiças e torres inox</span>
                 <span>💨 Amortecedores a gás (65°)</span>
-              </div>
-            </div>
-
-            {/* Carga & Itens Cadastrados no Baú */}
-            <div
-              style={{
-                marginTop: '8px',
-                padding: '8px 10px',
-                background: isOverloaded ? 'rgba(239, 68, 68, 0.15)' : 'rgba(15, 23, 42, 0.7)',
-                border: `1px solid ${isOverloaded ? 'rgba(239, 68, 68, 0.45)' : 'rgba(56, 189, 248, 0.3)'}`,
-                borderRadius: '8px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '6px'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: isOverloaded ? '#f87171' : '#38bdf8', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  <span>🎒</span>
-                  <span>Carga Cadastrada no Baú:</span>
-                </span>
-                <span style={{ fontSize: '11px', fontWeight: 900, color: isOverloaded ? '#f87171' : '#f8fafc', fontFamily: 'var(--font-mono)' }}>
-                  {totalItemsWeight.toFixed(1)} kg <small style={{ color: '#94a3b8', fontSize: '9.5px' }}>/ {maxLoadKg} kg</small>
-                </span>
-              </div>
-
-              {/* Barra de Carga */}
-              <div style={{ width: '100%', height: '6px', background: 'rgba(30, 41, 59, 0.8)', borderRadius: '3px', overflow: 'hidden' }}>
-                <div
-                  style={{
-                    height: '100%',
-                    width: `${Math.min(100, (totalItemsWeight / (maxLoadKg || 50)) * 100)}%`,
-                    background: isOverloaded ? '#ef4444' : totalItemsWeight / (maxLoadKg || 50) > 0.8 ? '#f59e0b' : '#10b981',
-                    borderRadius: '3px',
-                    transition: 'width 0.3s ease'
-                  }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '10px', color: '#94a3b8' }}>
-                  {cargoItems.length} {cargoItems.length === 1 ? 'item cadastrado' : 'itens cadastrados'}
-                </span>
-                <button
-                  type="button"
-                  className="btn-compact primary"
-                  onClick={() => openModal('cargo-items')}
-                  style={{ fontSize: '10px', padding: '3px 8px', fontWeight: 700 }}
-                >
-                  🎒 Gerenciar Itens &rarr;
-                </button>
               </div>
             </div>
 

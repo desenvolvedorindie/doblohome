@@ -372,15 +372,6 @@ export function syncProjectItemsToPurchases({
 
     if (wItem.id === 'electrical_cables_busbars') {
       upsertSynced({
-        sourceId: 'elec_copper_cables_35mm',
-        name: 'Cabeamento de Cobre 35mm²',
-        category: 'eletrica',
-        essential: true,
-        weightKg: 2.2,
-        quantity: 1,
-        notes: 'Chicotes automotivos anti-chama 35mm²',
-      });
-      upsertSynced({
         sourceId: 'elec_mega_midi_holders',
         name: 'Porta-fusíveis MEGA/MIDI & Disjuntores',
         category: 'eletrica',
