@@ -369,6 +369,7 @@ export function syncProjectItemsToPurchases({
     if (wItem.id === 'water_tank_tubes') continue;
     if (wItem.id === 'awning' && awningStats?.enabled) continue;
     if (wItem.id === 'ac_external_unit' || wItem.id === 'ac_internal_unit') continue;
+    if (wItem.id === 'electrical_2d_cables' || wItem.id === 'electrical_2d_protection') continue;
 
     if (wItem.id === 'electrical_cables_busbars') {
       upsertSynced({

@@ -31,6 +31,7 @@ import { calculateRackWeightItems } from './rackWeightCalculator';
 import { calculateUnderbodyWaterTankStats } from './underbodyWaterTankUtils';
 import { calculateInstalledItemsAndOccupants } from './installedItemsWeightCalculator';
 import { extractAirConditionerCutStats } from './airConditionerCuttingUtils';
+import type { ElectricalBomSummary } from './electrical/bomAndFuseSync';
 
 export type WeightCategory = 'roof' | 'furniture' | 'electrical' | 'appliances' | 'water' | 'occupants' | 'cabin_cargo' | 'hitch';
 
@@ -209,6 +210,7 @@ export interface WeightCalculatorParams {
   isUnderbodyWaterFull?: boolean;
   isPortaPottiFull?: boolean;
   isCargoBoxFull?: boolean;
+  electricalBom?: ElectricalBomSummary | null;
 }
 
 export function calculateWeightBalance(params: WeightCalculatorParams): WeightBalanceSummary {
@@ -254,6 +256,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     isUnderbodyWaterFull,
     isPortaPottiFull = false,
     isCargoBoxFull = true,
+    electricalBom,
   } = params;
 
   const items: InstalledWeightItem[] = [];
@@ -322,6 +325,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     humanFigures,
     includeOccupants,
     cabinCargoItems,
+    electricalBom,
   });
 
   items.push(...installedResult.items);
@@ -399,27 +403,6 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
       icon: '❄️',
       notes: 'Unidade evaporadora interna, painel digital, controle remoto, mangueiras frigoríficas e dreno',
       coords: { x: acX, y: +(1.42 + offsetYM).toFixed(3), z: -1.93 }
-    });
-  }
-
-  // Estepe externo na porta esquerda traseira (lado motorista = -X na convenção de CG)
-  if (airConditioner && airConditioner.leftDoorEnabled !== false && airConditioner.spareTireEnabled !== false) {
-    const spareKg = +(airConditioner.spareTireWeightKg || 18.5).toFixed(1);
-    items.push({
-      id: 'rear_left_spare_tire',
-      name: airConditioner.spareTireHasCover
-        ? 'Estepe Externo Doblò Adventure (205/70 R15 c/ Capa)'
-        : 'Estepe Externo Doblò Adventure (Pneu 205/70 R15 + Roda)',
-      specification: 'Ø 650 × 205 mm · Aro 15" + Suporte Metálico na Porta Esquerda (60%)',
-      category: 'cabin_cargo',
-      categoryLabel: 'Acessórios & Estepe Traseiro',
-      location: 'Porta Esquerda Traseira (Externa)',
-      quantity: 1,
-      unitWeightKg: spareKg,
-      totalWeightKg: spareKg,
-      icon: '🛞',
-      notes: 'Fixado na parte inferior da porta esquerda traseira (estilo Adventure); atua como contrapeso lateral ao Ar Condicionado da porta direita',
-      coords: { x: -0.24, y: 0.84, z: -2.21 }
     });
   }
 

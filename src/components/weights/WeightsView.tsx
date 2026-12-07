@@ -1,10 +1,14 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useSolar } from '../../context/SolarContext';
+import { useProject } from '../../context/ProjectContext';
 import { calculateWeightBalance, WeightCategory } from '../../utils/weightCalculator';
 import { estimateHumanFigureWeightKg } from '../../types/solar';
 import { SearchIcon, ScaleIcon } from '../layout/IdeIcons';
 import { CenterOfGravityAxesChart } from './CenterOfGravityAxesChart';
 import { SsfRiskDetailModal } from './SsfRiskDetailModal';
+import { dbGet } from '../../data/db';
+import { STORAGE_KEY_DIAGRAM } from '../electrical/planar/planarNodeNormalizers';
+import { ElectricalBomSummary, calculateElectricalBom } from '../../utils/electrical/bomAndFuseSync';
 
 export const WeightsView: React.FC = () => {
   const {
@@ -59,10 +63,31 @@ export const WeightsView: React.FC = () => {
     setIncludeOccupantsInWeight: setIncludeOccupants,
   } = useSolar();
 
+  const { currentProject } = useProject();
   const [activeMainTab, setActiveMainTab] = useState<'list' | 'axes' | 'kpis'>('list');
   const [showSsfModal, setShowSsfModal] = useState<boolean>(false);
   const [selectedCategory, setSelectedCategory] = useState<WeightCategory | 'all'>('all');
   const [search, setSearch] = useState<string>('');
+  const [electricalBom, setElectricalBom] = useState<ElectricalBomSummary | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    dbGet<{ nodes?: any[]; edges?: any[] }>(STORAGE_KEY_DIAGRAM)
+      .then((diagram) => {
+        if (!active) return;
+        if (diagram && Array.isArray(diagram.nodes) && Array.isArray(diagram.edges)) {
+          setElectricalBom(calculateElectricalBom(diagram.nodes, diagram.edges));
+        } else {
+          setElectricalBom(null);
+        }
+      })
+      .catch(() => {
+        if (active) setElectricalBom(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentProject?.id]);
 
   const summary = useMemo(() => {
     return calculateWeightBalance({
@@ -107,6 +132,7 @@ export const WeightsView: React.FC = () => {
       isUnderbodyWaterFull,
       isPortaPottiFull,
       isCargoBoxFull,
+      electricalBom,
     });
   }, [
     structureMaterial,
@@ -150,6 +176,7 @@ export const WeightsView: React.FC = () => {
     isUnderbodyWaterFull,
     isPortaPottiFull,
     isCargoBoxFull,
+    electricalBom,
   ]);
 
   const filteredItems = useMemo(() => {

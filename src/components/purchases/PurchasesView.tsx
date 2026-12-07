@@ -181,6 +181,7 @@ export const PurchasesView: React.FC = () => {
       isUnderbodyWaterFull: isUnderbodyWaterWeightFull,
       isPortaPottiFull: isPortaPottiWeightFull,
       isCargoBoxFull: isCargoBoxWeightFull,
+      electricalBom,
     });
   }, [
     structureMaterial,
@@ -222,6 +223,7 @@ export const PurchasesView: React.FC = () => {
     isUnderbodyWaterWeightFull,
     isPortaPottiWeightFull,
     isCargoBoxWeightFull,
+    electricalBom,
   ]);
 
   const woodGroups = useMemo(() => {

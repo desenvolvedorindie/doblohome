@@ -30,6 +30,7 @@ import { loadInverterPresets, loadActiveInverterPresetId } from '../data/inverte
 import { DEFAULT_B2B_PRESETS } from '../data/b2bPresets';
 import { getWaterJugPresetById } from '../data/waterJugPresets';
 import type { InstalledWeightItem } from './weightCalculator';
+import type { ElectricalBomSummary } from './electrical/bomAndFuseSync';
 
 const FLOOR_Y = 0.48;
 
@@ -167,6 +168,7 @@ export interface InstalledItemsWeightParams {
   humanFigures?: HumanFigureItem[];
   includeOccupants?: boolean;
   cabinCargoItems?: CabinCargoItem[];
+  electricalBom?: ElectricalBomSummary | null;
 }
 
 export interface InstalledItemsWeightResult {
@@ -208,6 +210,7 @@ export function calculateInstalledItemsAndOccupants(
     humanFigures,
     includeOccupants = true,
     cabinCargoItems,
+    electricalBom,
   } = params;
 
   const items: InstalledWeightItem[] = [];
@@ -488,20 +491,78 @@ export function calculateInstalledItemsAndOccupants(
     });
   }
 
-  // Chicotes Elétricos, Disjuntores & Barramentos
-  items.push({
-    id: 'electrical_cables_busbars',
-    name: 'Cabeamento de Cobre 35mm² & Barramentos',
-    specification: 'Chicotes automotivos anti-chama, porta-fusíveis MEGA/MIDI e disjuntores',
-    category: 'electrical',
-    categoryLabel: 'Sistema Elétrico',
-    location: 'Passagens e Dutos',
-    quantity: 1,
-    unitWeightKg: 4.2,
-    totalWeightKg: 4.2,
-    icon: '🧵',
-    coords: primaryElecCoords || { x: -0.20, y: 0.68, z: -0.45 },
-  });
+  // Chicotes Elétricos, Disjuntores & Barramentos (calculados a partir da Elétrica 2D)
+  if (electricalBom) {
+    if (electricalBom.cables.length > 0) {
+      const totalMeters = +electricalBom.cables
+        .reduce((sum, c) => sum + (c.totalMeters || 0), 0)
+        .toFixed(1);
+      // Peso aproximado do cabo automotivo flexível de cobre + isolação PVC (~0.012 kg/m por mm²)
+      const cablesKg = Math.max(
+        0.1,
+        +electricalBom.cables
+          .reduce((sum, c) => sum + (c.totalMeters || 0) * Math.max(0.5, c.gaugeMm2 || 2.5) * 0.012, 0)
+          .toFixed(2)
+      );
+      const uniqueGauges = Array.from(new Set(electricalBom.cables.map((c) => `${c.gaugeMm2}mm²`))).join(', ');
+
+      items.push({
+        id: 'electrical_2d_cables',
+        name: 'Cabeamento Elétrico (Elétrica 2D)',
+        specification: `${totalMeters} m totais (${uniqueGauges}) · Cobre flexível + isolação`,
+        category: 'electrical',
+        categoryLabel: 'Sistema Elétrico',
+        location: 'Passagens e Dutos',
+        quantity: 1,
+        unitWeightKg: cablesKg,
+        totalWeightKg: cablesKg,
+        icon: '🧵',
+        coords: primaryElecCoords || { x: -0.20, y: 0.68, z: -0.45 },
+      });
+    }
+
+    const equipCount = electricalBom.equipment.reduce((s, e) => s + e.qty, 0);
+    const sbCount = electricalBom.switchesAndBreakers.reduce((s, sb) => s + sb.qty, 0);
+    const fuseCount = electricalBom.fuses.reduce((s, f) => s + f.qty, 0);
+    const connCount = electricalBom.connectors.reduce((s, c) => s + c.qty, 0);
+
+    if (equipCount + sbCount + fuseCount + connCount > 0) {
+      const equipKg = electricalBom.equipment.reduce((s, e) => {
+        const low = `${e.key} ${e.label}`.toLowerCase();
+        const unit =
+          low.includes('busbar') || low.includes('barramento')
+            ? 0.35
+            : low.includes('fuse_box') || low.includes('fusíveis')
+              ? 0.25
+              : 0.2;
+        return s + e.qty * unit;
+      }, 0);
+      const sbKg = sbCount * 0.15;
+      const fuseKg = fuseCount * 0.01;
+      const connKg = connCount * 0.015;
+      const totalProtKg = Math.max(0.1, +(equipKg + sbKg + fuseKg + connKg).toFixed(2));
+
+      const parts: string[] = [];
+      if (equipCount > 0) parts.push(`${equipCount} barramentos/distrib.`);
+      if (sbCount > 0) parts.push(`${sbCount} disjuntores/chaves`);
+      if (fuseCount > 0) parts.push(`${fuseCount} fusíveis`);
+      if (connCount > 0) parts.push(`${connCount} terminais`);
+
+      items.push({
+        id: 'electrical_2d_protection',
+        name: 'Barramentos, Disjuntores & Conectores (Elétrica 2D)',
+        specification: parts.join(' · '),
+        category: 'electrical',
+        categoryLabel: 'Sistema Elétrico',
+        location: 'Quadro Elétrico',
+        quantity: 1,
+        unitWeightKg: totalProtKg,
+        totalWeightKg: totalProtKg,
+        icon: '🛡️',
+        coords: primaryElecCoords || { x: -0.20, y: 0.68, z: -0.45 },
+      });
+    }
+  }
 
   // ==========================================
   // 4. ELETRODOMÉSTICOS & EQUIPAMENTOS NOS MÓDULOS
