@@ -40,8 +40,42 @@ export const PlanarIdeLayout: React.FC<PlanarIdeLayoutProps> = ({
   rightContent,
   canvasContent,
 }) => {
-  const [leftWidth, setLeftWidth] = useState(300);
-  const [rightWidth, setRightWidth] = useState(340);
+  const [leftWidth, setLeftWidthState] = useState<number>(() => {
+    try {
+      const saved = window.localStorage.getItem('doblo_planar_left_width');
+      if (saved) return Number(saved) || 300;
+    } catch {
+      // ignora erro de localStorage
+    }
+    return 300;
+  });
+  const [rightWidth, setRightWidthState] = useState<number>(() => {
+    try {
+      const saved = window.localStorage.getItem('doblo_planar_right_width');
+      if (saved) return Number(saved) || 340;
+    } catch {
+      // ignora erro de localStorage
+    }
+    return 340;
+  });
+
+  const setLeftWidth = (w: number) => {
+    setLeftWidthState(w);
+    try {
+      window.localStorage.setItem('doblo_planar_left_width', String(w));
+    } catch {
+      // ignora erro de localStorage
+    }
+  };
+
+  const setRightWidth = (w: number) => {
+    setRightWidthState(w);
+    try {
+      window.localStorage.setItem('doblo_planar_right_width', String(w));
+    } catch {
+      // ignora erro de localStorage
+    }
+  };
 
   const selectRightTab = (tab: 'inspector' | 'bom') => {
     if (!rightSidebarVisible) {
@@ -75,7 +109,7 @@ export const PlanarIdeLayout: React.FC<PlanarIdeLayoutProps> = ({
             type="button"
             onClick={onToggleLeftSidebar}
             className={`ide-activity-collapse-btn ${leftSidebarVisible ? 'open' : ''}`}
-            title={leftSidebarVisible ? 'Recolher Catálogo' : 'Expandir Catálogo'}
+            title={leftSidebarVisible ? 'Recolher Catálogo (Alt+1)' : 'Expandir Catálogo (Alt+1)'}
           >
             {leftSidebarVisible ? <ChevronsLeftIcon size={14} /> : <ChevronsRightIcon size={14} />}
           </button>
@@ -138,7 +172,7 @@ export const PlanarIdeLayout: React.FC<PlanarIdeLayoutProps> = ({
             type="button"
             onClick={onToggleRightSidebar}
             className={`ide-activity-collapse-btn ${rightSidebarVisible ? 'open' : ''}`}
-            title={rightSidebarVisible ? 'Recolher Inspetor' : 'Expandir Inspetor'}
+            title={rightSidebarVisible ? 'Recolher Inspetor (Alt+2)' : 'Expandir Inspetor (Alt+2)'}
           >
             {rightSidebarVisible ? <ChevronsRightIcon size={14} /> : <ChevronsLeftIcon size={14} />}
           </button>

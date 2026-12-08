@@ -1,3 +1,4 @@
+import type { ShowerTentConfig } from './showerTent';
 import type {
   StackLevels,
   SlideDirection,
@@ -223,6 +224,7 @@ export interface SavedConfig {
   waterTank?: WaterTankConfig;
   underbodyWaterTank?: UnderbodyWaterTankConfig;
   awning?: AwningConfig;
+  showerTent?: ShowerTentConfig;
   airConditioner?: AirConditionerConfig;
   offsetZ?: number;
   offsetY?: number;

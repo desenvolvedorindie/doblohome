@@ -27,8 +27,8 @@ describe('Caixa d\'Água no Espaço do Step (Sob o Assoalho da Doblò Adventure)
     expect(stats.grossLiters).toBe(66);
     expect(stats.usableLiters).toBeCloseTo(60.1, 1);
     expect(stats.topYM).toBe(UNDERBODY_TANK_LIMITS.topYM);
-    expect(stats.bottomYM).toBeCloseTo(0.245, 3);
-    expect(stats.groundClearanceMm).toBe(245);
+    expect(stats.bottomYM).toBeCloseTo(0.165, 3);
+    expect(stats.groundClearanceMm).toBe(165);
     expect(stats.dryWeightKg).toBeGreaterThan(4);
     expect(stats.fullWeightKg).toBeCloseTo(stats.dryWeightKg + stats.usableLiters, 1);
   });
@@ -60,9 +60,9 @@ describe('Caixa d\'Água no Espaço do Step (Sob o Assoalho da Doblò Adventure)
 
     system.group.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(body!);
-    // Deve ficar abaixo do assoalho (0.465m) e acima do solo (> 0.20m)
+    // Deve ficar abaixo do assoalho (0.465m) e acima do solo (> 0.14m)
     expect(box.max.y).toBeLessThanOrEqual(0.465);
-    expect(box.min.y).toBeGreaterThan(0.20);
+    expect(box.min.y).toBeGreaterThan(0.14);
     // Deve ficar entre o eixo traseiro (~ -1.35m) e o para-choque (~ -2.05m)
     expect(box.max.z).toBeLessThan(-1.35);
     expect(box.min.z).toBeGreaterThan(-2.05);

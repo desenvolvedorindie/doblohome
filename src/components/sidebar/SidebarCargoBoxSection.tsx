@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
+import { CollapsiblePanel } from '../layout/CollapsiblePanel';
 
 export const SidebarCargoBoxSection: React.FC = () => {
   const {
@@ -20,9 +21,10 @@ export const SidebarCargoBoxSection: React.FC = () => {
   const cargoItems = cargoBox.items || [];
 
   return (
-      <div className="panel-section">
-        <div className="section-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
-          <span>🧰 BAÚ DE TETO / BAGAGEIRO</span>
+      <CollapsiblePanel
+        id="sidebar-cargo-box"
+        title={<span>🧰 BAÚ DE TETO / BAGAGEIRO</span>}
+        actions={
           <div style={{ display: 'flex', gap: '4px' }}>
             <button
               className="btn-compact"
@@ -58,7 +60,8 @@ export const SidebarCargoBoxSection: React.FC = () => {
               {cargoBox.enabled ? '✅ Ativado' : '❌ Desativado'}
             </button>
           </div>
-        </div>
+        }
+      >
 
         {cargoBox.enabled && (
           <>
@@ -269,7 +272,7 @@ export const SidebarCargoBoxSection: React.FC = () => {
             </div>
           </>
         )}
-      </div>
+      </CollapsiblePanel>
 
   );
 };

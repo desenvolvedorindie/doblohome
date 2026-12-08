@@ -11,11 +11,13 @@ import {
   CargoBoxConfig,
   WaterTankConfig,
   AwningConfig,
+  ShowerTentConfig,
   RackLayerMask
 } from '../types';
 import { CargoBoxSystem } from './CargoBox';
 import { MotionPlan, TrayDimensions } from './SolarTrayBuilder';
 import { AwningSystem } from './AwningSystem';
+import { ShowerTentSystem } from './ShowerTentSystem';
 import { MaterialLibrary } from './Materials';
 import { WeldBeadBuilder } from './WeldBead';
 import {
@@ -23,6 +25,7 @@ import {
   DEFAULT_CARGO_BOX_CONFIG,
   DEFAULT_WATER_TANK_CONFIG,
   DEFAULT_AWNING_CONFIG,
+  DEFAULT_SHOWER_TENT_CONFIG,
   DEFAULT_LEVEL1_CONFIG,
   DEFAULT_LEVEL2_CONFIG,
   MIN_RACK_WIDTH_M
@@ -86,6 +89,8 @@ export class SolarSystem {
   waterTankGroup: THREE.Group;
   awningConfig: AwningConfig;
   awningSystem: AwningSystem;
+  showerTentConfig: ShowerTentConfig;
+  showerTentSystem: ShowerTentSystem;
 
   fixedFrameGroup: THREE.Group;
   upperLayerGroup: THREE.Group;
@@ -136,6 +141,7 @@ export class SolarSystem {
     this.cargoBoxConfig = { ...DEFAULT_CARGO_BOX_CONFIG };
     this.waterTankConfig = { ...DEFAULT_WATER_TANK_CONFIG };
     this.awningConfig = { ...DEFAULT_AWNING_CONFIG };
+    this.showerTentConfig = { ...DEFAULT_SHOWER_TENT_CONFIG };
     this.PANEL_SPECS = { ...DEFAULT_PANEL_SPECS };
 
     const curBaseY = this.currentBaseY;
@@ -193,6 +199,16 @@ export class SolarSystem {
       initialRackL
     );
     this.group.add(this.awningSystem.group);
+
+    this.showerTentSystem = new ShowerTentSystem(
+      this.showerTentConfig,
+      this.awningConfig.side,
+      this.BASE_Y,
+      this.RACK_OFFSET_Z,
+      initialRackW,
+      initialRackL
+    );
+    this.group.add(this.showerTentSystem.group);
 
     this.buildSystem();
   }
@@ -630,6 +646,26 @@ export class SolarSystem {
       this.awningSystem.rackWidth = rackW;
       this.awningSystem.rackLength = rackL;
       this.awningSystem.setConfig(this.awningConfig);
+    }
+    if (this.showerTentSystem) {
+      this.showerTentSystem.setConfig(this.showerTentConfig, this.awningConfig.side);
+    }
+  }
+
+  setShowerTentConfig(config: Partial<ShowerTentConfig>) {
+    this.showerTentConfig = { ...this.showerTentConfig, ...config };
+    if (this.showerTentSystem) {
+      const rackW = (this.cargoBoxConfig && this.cargoBoxConfig.enabled && this.cargoBoxSystem)
+        ? this.cargoBoxSystem.subchassisWidth
+        : MIN_RACK_WIDTH_M;
+      const rackL = (this.cargoBoxConfig && this.cargoBoxConfig.enabled && this.cargoBoxSystem)
+        ? this.cargoBoxSystem.subchassisLength
+        : 1.80;
+      this.showerTentSystem.baseY = this.BASE_Y;
+      this.showerTentSystem.rackOffsetZ = this.RACK_OFFSET_Z;
+      this.showerTentSystem.rackWidth = rackW;
+      this.showerTentSystem.rackLength = rackL;
+      this.showerTentSystem.setConfig(this.showerTentConfig, this.awningConfig.side);
     }
   }
 

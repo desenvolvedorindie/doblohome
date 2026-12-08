@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { METALON_COLOR_PRESETS, getMetalonGauge } from '../../types';
 import { calculateWeldedJoints } from '../../utils/weldedJointsUtils';
+import { CollapsiblePanel } from '../layout/CollapsiblePanel';
 
 export const SidebarStructureSection: React.FC = () => {
   const {
@@ -35,16 +36,18 @@ export const SidebarStructureSection: React.FC = () => {
   }, [sceneManager, rackJointType, structureMaterial, slideRailType]);
 
   return (
-      <div className="panel-section">
-        <div className="section-label">
-          <span>⚙️ MATERIAL DA ESTRUTURA</span>
+      <CollapsiblePanel
+        id="sidebar-structure"
+        title={<span>⚙️ MATERIAL DA ESTRUTURA</span>}
+        actions={
           <span
             id="structure-weight-badge"
             style={{ color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}
           >
             {structureMaterial === 'aluminum_tube' ? '12.0 kg (Metalon Alumínio)' : structureMaterial === 'aluminum' ? '18.5 kg (Alumínio T-Slot)' : '42.0 kg (Ferro)'}
           </span>
-        </div>
+        }
+      >
         <div className="material-toggle-container">
           <button
             className={`mat-toggle-btn ${structureMaterial === 'aluminum_tube' ? 'active' : ''}`}
@@ -572,7 +575,7 @@ export const SidebarStructureSection: React.FC = () => {
             </div>
           )}
         </div>
-      </div>
+      </CollapsiblePanel>
 
   );
 };

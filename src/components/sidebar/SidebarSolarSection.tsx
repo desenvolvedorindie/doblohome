@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { SlideDirection, PanelOrientation } from '../../types';
+import { CollapsiblePanel } from '../layout/CollapsiblePanel';
 
 export const SidebarSolarSection: React.FC = () => {
   const {
@@ -33,9 +34,10 @@ export const SidebarSolarSection: React.FC = () => {
   const panelCmW = Math.round(activePanelPreset.width * 100);
 
   return (
-      <div className="panel-section">
-        <div className="section-label">
-          <span>⚡ SISTEMA SOLAR {activePanelPreset.hasAluminumFrame ? 'C/ MOLDURA' : 'FLEXÍVEL'} ({panelW}W)</span>
+      <CollapsiblePanel
+        id="sidebar-solar"
+        title={<span>⚡ SISTEMA SOLAR {activePanelPreset.hasAluminumFrame ? 'C/ MOLDURA' : 'FLEXÍVEL'} ({panelW}W)</span>}
+        actions={
           <div style={{ display: 'flex', gap: '4px' }}>
             <button
               className={`btn-compact ${isPanelsVisible ? 'secondary' : 'warning'}`}
@@ -54,7 +56,8 @@ export const SidebarSolarSection: React.FC = () => {
               ☀️ Presets
             </button>
           </div>
-        </div>
+        }
+      >
 
         {/* Seletor Rápido de Presets de Placas */}
         <div style={{ marginBottom: '8px' }}>
@@ -474,7 +477,7 @@ export const SidebarSolarSection: React.FC = () => {
             </div>
           </div>
         )}
-      </div>
+      </CollapsiblePanel>
 
   );
 };

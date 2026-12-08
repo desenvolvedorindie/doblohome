@@ -7,7 +7,7 @@ import { ViewMode } from '../../types';
 const WORKSPACE_NAMES: Record<ViewMode, string> = {
   project_config: '0. Configuração',
   internal_boxes: '1. Módulos',
-  assembled: '2. Doblò + Estrutura',
+  assembled: '2. Doblò',
   bars_lineup: '3. Peças & Corte',
   technical_drawing: '4. Prancha Técnica',
   electrical_planar: '5. Elétrica',

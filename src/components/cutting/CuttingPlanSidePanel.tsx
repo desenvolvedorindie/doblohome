@@ -7,6 +7,7 @@ import { UpholsteryPiecesTab } from './UpholsteryPiecesTab';
 import { MetalBarsTab } from './MetalBarsTab';
 import { PvcPipesTab } from './PvcPipesTab';
 import { AwningHardwareTab } from './AwningHardwareTab';
+import { ShowerTentTab } from './ShowerTentTab';
 import { CorkPiecesTab } from './CorkPiecesTab';
 import { AirConditionerCutTab } from './AirConditionerCutTab';
 import { MotoTrailerCutTab } from './MotoTrailerCutTab';
@@ -23,6 +24,7 @@ import {
 import { calculateWeldedJoints } from '../../utils/weldedJointsUtils';
 import { extractPvcCutStats } from '../../utils/pvcUtils';
 import { extractAwningHardwareStats } from '../../utils/awningHardwareUtils';
+import { extractShowerTentHardwareStats } from '../../utils/showerTentHardwareUtils';
 import { API_URL } from '../../sync/config';
 
 export type CuttingTabId =
@@ -32,6 +34,7 @@ export type CuttingTabId =
   | 'metal_bars'
   | 'pvc_pipes'
   | 'awning_hardware'
+  | 'shower_tent'
   | 'air_conditioner'
   | 'trailer_pieces'
   | 'cork_pieces';
@@ -66,6 +69,8 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
     waterTank,
     setWaterTankEnabled,
     awning,
+    showerTent,
+    setShowerTent,
     airConditioner,
     cabinCargoItems,
     setAirConditioner,
@@ -78,7 +83,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
   const [internalActiveTab, setActiveTabState] = useState<CuttingTabId>(() => {
     try {
       const v = localStorage.getItem('doblo_cutting_active_tab');
-      if (v === 'cutting_plan' || v === 'wood_pieces' || v === 'upholstery_pieces' || v === 'metal_bars' || v === 'pvc_pipes' || v === 'awning_hardware' || v === 'air_conditioner' || v === 'trailer_pieces' || v === 'cork_pieces') return v;
+      if (v === 'cutting_plan' || v === 'wood_pieces' || v === 'upholstery_pieces' || v === 'metal_bars' || v === 'pvc_pipes' || v === 'awning_hardware' || v === 'shower_tent' || v === 'air_conditioner' || v === 'trailer_pieces' || v === 'cork_pieces') return v;
     } catch { }
     return 'cutting_plan';
   });
@@ -165,7 +170,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         if (mounted && savedCollapsed !== undefined && savedCollapsed !== null) setIsCollapsedState(savedCollapsed);
 
         const savedTab = await dbGet<CuttingTabId>('doblo_cutting_active_tab');
-        if (mounted && savedTab && ['cutting_plan', 'wood_pieces', 'upholstery_pieces', 'metal_bars', 'pvc_pipes', 'awning_hardware', 'air_conditioner', 'trailer_pieces', 'cork_pieces'].includes(savedTab)) {
+        if (mounted && savedTab && ['cutting_plan', 'wood_pieces', 'upholstery_pieces', 'metal_bars', 'pvc_pipes', 'awning_hardware', 'shower_tent', 'air_conditioner', 'trailer_pieces', 'cork_pieces'].includes(savedTab)) {
           setActiveTabState(savedTab);
         }
       } catch { }
@@ -223,6 +228,10 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
   const awningStats = useMemo(() => {
     return extractAwningHardwareStats(awning);
   }, [awning.enabled, awning.type, awning.side, awning.lengthMm, awning.extensionMm, awning.fabricPattern]);
+
+  const showerTentStats = useMemo(() => {
+    return extractShowerTentHardwareStats(showerTent, awning.side);
+  }, [showerTent.enabled, showerTent.widthMm, showerTent.extensionMm, awning.side]);
 
   const awningFabricPiecesCount = awning.enabled
     ? (awningStats.fabricCut.patternType === 'batwing_sectors' ? 5 : 1)
@@ -338,6 +347,8 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
       if (partsFilter !== 'pvc') setPartsFilter('pvc');
     } else if (activeTab === 'awning_hardware') {
       if (partsFilter !== 'awning') setPartsFilter('awning');
+    } else if (activeTab === 'shower_tent') {
+      if (partsFilter !== 'shower_tent') setPartsFilter('shower_tent');
     } else if (activeTab === 'air_conditioner') {
       if (partsFilter !== 'air_conditioner') setPartsFilter('air_conditioner');
     } else if (activeTab === 'trailer_pieces') {
@@ -449,7 +460,9 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
                     ? '💧'
                     : activeTab === 'awning_hardware'
                       ? '⛺'
-                      : activeTab === 'cork_pieces'
+                      : activeTab === 'shower_tent'
+                        ? '🚿'
+                        : activeTab === 'cork_pieces'
                         ? '🪵'
                         : '📐'}
           </span>
@@ -465,8 +478,10 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
                       ? "Lista de Corte & Tubulação PVC (Caixa d'Água)"
                       : activeTab === 'awning_hardware'
                         ? 'Plano de Corte Separado da Ferragem do Toldo'
-                        : activeTab === 'cork_pieces'
-                          ? 'Lista de Peças & Filetes de Cortiça (1 mm)'
+                        : activeTab === 'shower_tent'
+                          ? 'Banheiro Dobrável Overland (Lado Oposto ao Toldo)'
+                          : activeTab === 'cork_pieces'
+                          ? 'Lista de Peças & Filetes de Cortiça Emborrachada'
                           : 'Plano de Corte & Otimização 2D'}
             </h3>
             <span style={{ fontSize: '10.5px', color: '#94a3b8' }}>
@@ -480,7 +495,9 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
                       ? 'Tubos Soldáveis PVC U • Joelhos 90° • Joelhos & Tampões'
                       : activeTab === 'awning_hardware'
                         ? 'Perfis de Alumínio • Braços Radiais • Postes Telescópicos • Mancal 270°'
-                        : activeTab === 'cork_pieces'
+                        : activeTab === 'shower_tent'
+                          ? '2 Braços Dobráveis 90° • Cortina c/ Alças 150mm • Bolsa PVC 1000D'
+                          : activeTab === 'cork_pieces'
                           ? 'Cortiça Emborrachada 1mm • Assentamento de Placas • Isolamento Galvânico & Anti-Atrito'
                           : 'Guillotine 2D • CorteCloud • Perfis do Rack • Canos PVC U • Toldo • Cortiça'}
             </span>
@@ -700,6 +717,33 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         </button>
 
         <button
+          className={`btn-compact ${activeTab === 'shower_tent' ? 'active primary' : ''}`}
+          onClick={() => setActiveTab('shower_tent')}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '11px',
+            padding: '6px 10px',
+            fontWeight: 700,
+            borderRadius: '6px',
+            opacity: showerTent.enabled ? 1 : 0.65,
+            borderColor: activeTab === 'shower_tent' ? '#38bdf8' : undefined,
+            color: activeTab === 'shower_tent' ? '#7dd3fc' : undefined
+          }}
+          title="Peças, perfis, cortina e bolsa do banheiro dobrável (lado oposto ao toldo)"
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span>🚿</span>
+            <span>Banheiro {showerTent.enabled ? `(${showerTentStats.totalProfilePieces + showerTentStats.fabricItems.reduce((a, b) => a + b.qty, 0)})` : '(Off)'}</span>
+          </span>
+          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+            Lado Oposto
+          </span>
+        </button>
+
+        <button
           className={`btn-compact ${activeTab === 'air_conditioner' ? 'active primary' : ''}`}
           onClick={() => setActiveTab('air_conditioner')}
           style={{
@@ -801,6 +845,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
               else if (activeTab === 'metal_bars') setPartsFilter('metal');
               else if (activeTab === 'pvc_pipes') setPartsFilter('pvc');
               else if (activeTab === 'awning_hardware') setPartsFilter('awning');
+              else if (activeTab === 'shower_tent') setPartsFilter('shower_tent');
               else if (activeTab === 'air_conditioner') setPartsFilter('air_conditioner');
               else if (activeTab === 'trailer_pieces') setPartsFilter('trailer');
               else if (activeTab === 'cork_pieces') setPartsFilter('cork');
@@ -879,6 +924,16 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         <AwningHardwareTab
           awning={awning}
           flashToast={flashToast}
+          setPartsFilter={setPartsFilter}
+          setViewMode={setViewMode}
+        />
+      )}
+
+      {activeTab === 'shower_tent' && (
+        <ShowerTentTab
+          showerTent={showerTent}
+          awningSide={awning.side}
+          setShowerTentEnabled={(enabled) => setShowerTent({ enabled })}
           setPartsFilter={setPartsFilter}
           setViewMode={setViewMode}
         />

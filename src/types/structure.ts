@@ -55,7 +55,7 @@ export function getMetalonColorLabel(color?: string): string {
 }
 
 export type ViewMode = 'project_config' | 'internal_boxes' | 'assembled' | 'bars_lineup' | 'technical_drawing' | 'electrical_planar' | 'hydraulic_planar' | 'weights' | 'purchases' | 'execution_plan';
-export type PartsGroupFilter = 'all' | 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'cork' | 'air_conditioner' | 'trailer' | 'cutting';
+export type PartsGroupFilter = 'all' | 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'shower_tent' | 'cork' | 'air_conditioner' | 'trailer' | 'cutting';
 
 export interface BarMeasurementData {
   name: string;
@@ -81,6 +81,8 @@ export interface BarMeasurementData {
   weldType?: string;
   isCargoBox?: boolean;
   isCorkGasket?: boolean;
+  barThickness?: number;
+  thicknessMm?: number;
   weightText?: string;
   voltage?: string;
   capacity?: string;

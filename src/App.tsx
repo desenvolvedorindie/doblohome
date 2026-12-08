@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useSolar } from './context/SolarContext';
 import { useProject } from './context/ProjectContext';
 import { useAppTheme } from './hooks/useAppTheme';
@@ -42,8 +42,22 @@ export const App: React.FC = () => {
   const { viewMode, activeModal, closeModal } = useSolar();
   const { currentProject } = useProject();
   const { theme, setTheme } = useAppTheme();
-  const [leftSidebarVisible, setLeftSidebarVisible] = useState<boolean>(true);
-  const [rightSidebarVisible, setRightSidebarVisible] = useState<boolean>(true);
+  const [leftSidebarVisible, setLeftSidebarVisible] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('doblo_left_sidebar_visible');
+      return saved === 'false' ? false : true;
+    } catch {
+      return true;
+    }
+  });
+  const [rightSidebarVisible, setRightSidebarVisible] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('doblo_right_sidebar_visible');
+      return saved === 'false' ? false : true;
+    } catch {
+      return true;
+    }
+  });
 
   const isPlanarMode =
     viewMode === 'project_config' ||
@@ -54,8 +68,45 @@ export const App: React.FC = () => {
     viewMode === 'technical_drawing' ||
     viewMode === 'execution_plan';
 
-  const toggleLeftSidebar = () => setLeftSidebarVisible((v) => !v);
-  const toggleRightSidebar = () => setRightSidebarVisible((v) => !v);
+  const toggleLeftSidebar = useCallback(() => {
+    setLeftSidebarVisible((v) => {
+      const next = !v;
+      try {
+        window.localStorage.setItem('doblo_left_sidebar_visible', String(next));
+      } catch {
+        // ignora erro de localStorage
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleRightSidebar = useCallback(() => {
+    setRightSidebarVisible((v) => {
+      const next = !v;
+      try {
+        window.localStorage.setItem('doblo_right_sidebar_visible', String(next));
+      } catch {
+        // ignora erro de localStorage
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        if (e.code === 'Digit1') {
+          e.preventDefault();
+          toggleLeftSidebar();
+        } else if (e.code === 'Digit2') {
+          e.preventDefault();
+          toggleRightSidebar();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [toggleLeftSidebar, toggleRightSidebar]);
 
   return (
     <div className="ide-app-shell">

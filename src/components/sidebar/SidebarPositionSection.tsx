@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
+import { CollapsiblePanel } from '../layout/CollapsiblePanel';
 
 export const SidebarPositionSection: React.FC = () => {
   const {
@@ -16,10 +17,10 @@ export const SidebarPositionSection: React.FC = () => {
 
   return (
     <>
-      <div className="panel-section">
-        <div className="section-label">
-          <span>📍 POSIÇÃO DO RACK NO TETO</span>
-        </div>
+      <CollapsiblePanel
+        id="sidebar-rack-position"
+        title={<span>📍 POSIÇÃO DO RACK NO TETO</span>}
+      >
 
         {/* Slider Z: Frente ↔ Traseira */}
         <div className="rack-pos-row">
@@ -101,12 +102,14 @@ export const SidebarPositionSection: React.FC = () => {
             </button>
           </div>
         )}
-      </div>
+      </CollapsiblePanel>
 
       {/* 8. Posição dos Armazenadores & Caixas Internas dentro da Doblò */}
-      <div className="panel-section" style={{ borderLeft: '3px solid #f59e0b' }}>
-        <div className="section-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
-          <span style={{ color: '#f59e0b' }}>📦 POSIÇÃO DAS CAIXAS NA DOBLÒ</span>
+      <CollapsiblePanel
+        id="sidebar-boxes-position"
+        style={{ borderLeft: '3px solid #f59e0b' }}
+        title={<span style={{ color: '#f59e0b' }}>📦 POSIÇÃO DAS CAIXAS NA DOBLÒ</span>}
+        actions={
           <div style={{ display: 'flex', gap: '4px' }}>
             <button
               className="btn-compact"
@@ -130,7 +133,8 @@ export const SidebarPositionSection: React.FC = () => {
               ✏️ Modo Grid ➔
             </button>
           </div>
-        </div>
+        }
+      >
 
         {/* Sliders de Posição Tridimensional do Conjunto */}
         {/* Slider Z: Frente ↔ Traseira */}
@@ -221,7 +225,7 @@ export const SidebarPositionSection: React.FC = () => {
           </div>
         )}
 
-      </div>
+      </CollapsiblePanel>
     </>
   );
 };

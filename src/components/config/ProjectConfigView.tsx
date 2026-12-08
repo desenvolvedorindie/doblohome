@@ -74,7 +74,46 @@ export const ProjectConfigView: React.FC = () => {
     addHumanFigure,
     removeHumanFigure,
     updateHumanFigure,
+    internalGrid,
+    setInternalGrid,
   } = useSolar();
+
+  const updateVanSpace = (updates: Partial<{ widthMm: number; lengthMm: number; heightMm: number; interiorHeightMm: number; floorThicknessMm: number }>) => {
+    setInternalGrid((prev) => {
+      const nextW = updates.widthMm !== undefined
+        ? Math.max(500, Math.min(3000, Math.round(updates.widthMm) || 1200))
+        : prev.widthMm;
+      const nextL = updates.lengthMm !== undefined
+        ? Math.max(500, Math.min(4000, Math.round(updates.lengthMm) || 1700))
+        : prev.lengthMm;
+      const nextH = updates.heightMm !== undefined
+        ? Math.max(200, Math.min(1200, Math.round(updates.heightMm) || 400))
+        : prev.heightMm;
+      const prevInteriorH = prev.interiorHeightMm ?? (1240 + (prev.ceiling?.heightOffsetMm ?? 0));
+      const nextInteriorH = updates.interiorHeightMm !== undefined
+        ? Math.max(800, Math.min(2500, Math.round(updates.interiorHeightMm) || 1240))
+        : prevInteriorH;
+      const nextFloorT = updates.floorThicknessMm !== undefined
+        ? Math.max(6, Math.min(30, Math.round(updates.floorThicknessMm) || 15))
+        : prev.floorThicknessMm;
+      return {
+        ...prev,
+        widthMm: nextW,
+        lengthMm: nextL,
+        heightMm: nextH,
+        interiorHeightMm: nextInteriorH,
+        floorThicknessMm: nextFloorT,
+        ceiling: prev.ceiling
+          ? {
+              ...prev.ceiling,
+              widthMm: nextW,
+              lengthMm: nextL,
+              heightOffsetMm: nextInteriorH - 1240
+            }
+          : undefined,
+      };
+    });
+  };
 
   const [projectName, setProjectName] = useState('');
   const [description, setDescription] = useState('');
@@ -723,6 +762,99 @@ export const ProjectConfigView: React.FC = () => {
             </div>
           </section>
         </div>
+
+        {/* Espaço Total da Van (Dimensões da Área de Carga & Assoalho) */}
+        <section style={{ ...panelStyle, padding: '14px 16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 6 }}>
+            <div style={panelHeaderStyle}>
+              <span style={{ fontSize: 16 }}>📐</span>
+              <h2 style={{ ...panelTitleStyle, fontSize: 14 }}>
+                Espaço Total da Van (Área de Carga &amp; Assoalho)
+              </h2>
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 11.5, padding: '3px 9px', borderRadius: 6, background: 'rgba(56, 189, 248, 0.14)', border: '1px solid rgba(56, 189, 248, 0.35)', color: '#7dd3fc', fontWeight: 700 }}>
+                Área: {((internalGrid.widthMm * internalGrid.lengthMm) / 1_000_000).toFixed(2)} m²
+              </span>
+              <span style={{ fontSize: 11.5, padding: '3px 9px', borderRadius: 6, background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.35)', color: '#34d399', fontWeight: 700 }}>
+                Volume Interno: {Math.round((internalGrid.widthMm * internalGrid.lengthMm * (internalGrid.interiorHeightMm ?? (1240 + (internalGrid.ceiling?.heightOffsetMm ?? 0)))) / 1_000_000)} L
+              </span>
+            </div>
+          </div>
+          <p style={{ ...panelHintStyle, margin: '0 0 12px', fontSize: 11.5 }}>
+            Ajuste a largura, comprimento e altura interna disponível na van (sincronizado com a Planta 2D do Assoalho e Teto).
+          </p>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 12 }}>
+            <div>
+              <label style={fieldLabelStyle}>Largura Total (mm)</label>
+              <input
+                type="number"
+                min={500}
+                max={3000}
+                step={10}
+                value={internalGrid.widthMm}
+                onChange={(e) => updateVanSpace({ widthMm: Number(e.target.value) })}
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label style={fieldLabelStyle}>Comprimento Total (mm)</label>
+              <input
+                type="number"
+                min={500}
+                max={4000}
+                step={10}
+                value={internalGrid.lengthMm}
+                onChange={(e) => updateVanSpace({ lengthMm: Number(e.target.value) })}
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label style={fieldLabelStyle}>Altura Interna da Doblò / Van (mm)</label>
+              <input
+                type="number"
+                min={800}
+                max={2500}
+                step={10}
+                value={internalGrid.interiorHeightMm ?? (1240 + (internalGrid.ceiling?.heightOffsetMm ?? 0))}
+                onChange={(e) => updateVanSpace({ interiorHeightMm: Number(e.target.value) })}
+                style={inputStyle}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Presets rápidos:</span>
+            {[
+              { label: 'Fiat Doblò (1200×1700×1240)', w: 1200, l: 1700, ih: 1240 },
+              { label: 'Fiorino / Partner (1100×1500×1200)', w: 1100, l: 1500, ih: 1200 },
+              { label: 'Kombi / Van Média (1500×2400×1400)', w: 1500, l: 2400, ih: 1400 },
+              { label: 'Sprinter / Ducato (1750×3200×1900)', w: 1750, l: 3200, ih: 1900 },
+            ].map((p) => {
+              const active = internalGrid.widthMm === p.w && internalGrid.lengthMm === p.l;
+              return (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => updateVanSpace({ widthMm: p.w, lengthMm: p.l, interiorHeightMm: p.ih })}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    border: active ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
+                    background: active ? 'rgba(56, 189, 248, 0.18)' : 'rgba(15, 23, 42, 0.55)',
+                    color: active ? '#7dd3fc' : '#cbd5e1',
+                  }}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
         {/* Links de Referência do Projeto */}
         <section style={{ ...panelStyle, padding: '14px 16px' }}>

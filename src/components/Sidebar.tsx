@@ -47,7 +47,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
   const { viewMode, internalBoxes } = useSolar();
   const hasUpperCabinets = internalBoxes.some((b) => b.upperCabinet);
 
-  const [widths, setWidths] = useState(DEFAULT_WIDTHS);
+  const [widths, setWidths] = useState<Record<'internal_boxes' | 'assembled' | 'bars_lineup', number>>(() => {
+    try {
+      const saved = window.localStorage.getItem('doblo_left_sidebar_widths');
+      if (saved) return { ...DEFAULT_WIDTHS, ...JSON.parse(saved) };
+    } catch {
+      // ignora erro de localStorage
+    }
+    return DEFAULT_WIDTHS;
+  });
   const [boxesTab, setBoxesTab] = useState<InternalBoxesLeftTab>('all');
   const [assembledTab, setAssembledTab] = useState<AssembledLeftTab>('all');
   const [cuttingTab, setCuttingTab] = useState<CuttingTabId>('cutting_plan');
@@ -59,10 +67,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
   const modeKey = viewMode as 'internal_boxes' | 'assembled' | 'bars_lineup';
   const currentWidth = widths[modeKey] ?? 370;
   const setWidth = (w: number) =>
-    setWidths((prev) => ({
-      ...prev,
-      [modeKey]: w,
-    }));
+    setWidths((prev) => {
+      const next = { ...prev, [modeKey]: w };
+      try {
+        window.localStorage.setItem('doblo_left_sidebar_widths', JSON.stringify(next));
+      } catch {
+        // ignora erro de localStorage
+      }
+      return next;
+    });
 
   function handleTabClick<T>(
     tab: T,
@@ -104,7 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
           type="button"
           onClick={onToggleVisible}
           className={`ide-activity-collapse-btn ${isVisible ? 'open' : ''}`}
-          title={isVisible ? 'Recolher Painel Esquerdo' : 'Expandir Painel Esquerdo'}
+          title={isVisible ? 'Recolher Painel Esquerdo (Alt+1)' : 'Expandir Painel Esquerdo (Alt+1)'}
         >
           {isVisible ? <ChevronsLeftIcon size={14} /> : <ChevronsRightIcon size={14} />}
         </button>

@@ -133,6 +133,28 @@ export const RightPanelWeightChips: React.FC<RightPanelWeightChipsProps> = ({
           </span>
         </div>
 
+        {/* 5b. Banheiro Dobrável (Lado Oposto) */}
+        {rackWeightStats.showerTentEnabled && (
+          <div
+            style={{
+              background: 'rgba(56, 189, 248, 0.08)',
+              border: '1px solid rgba(56, 189, 248, 0.25)',
+              borderRadius: '6px',
+              padding: '5px 7px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '1px'
+            }}
+          >
+            <span style={{ fontSize: '9px', color: '#7dd3fc' }}>
+              🚿 Banheiro ({awning.side === 'driver' ? 'Passageiro' : 'Motorista'}):
+            </span>
+            <span style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+              {rackWeightStats.showerTentWeight} kg
+            </span>
+          </div>
+        )}
+
         {/* 6. Ferragens & Pistões a Gás */}
         <div
           style={{

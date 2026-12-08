@@ -1,5 +1,6 @@
 export * from './structure';
 export * from './awning';
+export * from './showerTent';
 export * from './airConditioner';
 export * from './internalBoxes';
 export * from './electronics';

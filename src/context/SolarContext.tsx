@@ -135,6 +135,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setWaterTankState: cargoAndEquipMgr.setWaterTankState,
     setUnderbodyWaterTankState: cargoAndEquipMgr.setUnderbodyWaterTankState,
     setAwningState: cargoAndEquipMgr.setAwningState,
+    setShowerTentState: cargoAndEquipMgr.setShowerTentState,
     setAirConditionerState: cargoAndEquipMgr.setAirConditionerState,
     setIsWaterWeightFullState: cargoAndEquipMgr.setIsWaterWeightFullState,
     setIsUnderbodyWaterWeightFullState: cargoAndEquipMgr.setIsUnderbodyWaterWeightFullState,
@@ -225,6 +226,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     sceneManager.solarSystem.setCargoBox(cargoAndEquipMgr.cargoBox);
     sceneManager.solarSystem.setWaterTank(cargoAndEquipMgr.waterTank);
     sceneManager.solarSystem.setAwningConfig(cargoAndEquipMgr.awning);
+    sceneManager.solarSystem.setShowerTentConfig(cargoAndEquipMgr.showerTent);
     if (sceneManager.setAirConditionerConfig) {
       sceneManager.setAirConditionerConfig(cargoAndEquipMgr.airConditioner);
     }
@@ -429,10 +431,11 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   useEffect(() => {
     if (!sceneManager) return;
     sceneManager.solarSystem.setAwningConfig(cargoAndEquipMgr.awning);
+    sceneManager.solarSystem.setShowerTentConfig(cargoAndEquipMgr.showerTent);
     if (sceneManager.viewMode === 'bars_lineup') {
       sceneManager.buildBarsLineup();
     }
-  }, [sceneManager, cargoAndEquipMgr.awning]);
+  }, [sceneManager, cargoAndEquipMgr.awning, cargoAndEquipMgr.showerTent]);
 
   useEffect(() => {
     if (!sceneManager?.setAirConditionerConfig) return;
@@ -518,6 +521,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       waterTank: overrides?.waterTank ?? cargoAndEquipMgr.waterTank,
       underbodyWaterTank: overrides?.underbodyWaterTank ?? cargoAndEquipMgr.underbodyWaterTank,
       awning: overrides?.awning ?? cargoAndEquipMgr.awning,
+      showerTent: overrides?.showerTent ?? cargoAndEquipMgr.showerTent,
       airConditioner: overrides?.airConditioner ?? cargoAndEquipMgr.airConditioner,
       offsetZ: overrides?.offsetZ ?? structureMgr.offsetZ,
       offsetY: overrides?.offsetY ?? structureMgr.offsetY,
@@ -596,6 +600,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         waterTank: cargoAndEquipMgr.waterTank,
         underbodyWaterTank: cargoAndEquipMgr.underbodyWaterTank,
         awning: cargoAndEquipMgr.awning,
+        showerTent: cargoAndEquipMgr.showerTent,
         airConditioner: cargoAndEquipMgr.airConditioner,
         isWaterWeightFull: cargoAndEquipMgr.isWaterWeightFull,
         setIsWaterWeightFull: cargoAndEquipMgr.setIsWaterWeightFull,
@@ -837,6 +842,8 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         focusOnUnderbodyWaterTank: cargoAndEquipMgr.focusOnUnderbodyWaterTank,
         setAwning: cargoAndEquipMgr.setAwning,
         toggleAwningOpen: cargoAndEquipMgr.toggleAwningOpen,
+        setShowerTent: cargoAndEquipMgr.setShowerTent,
+        toggleShowerTentOpen: cargoAndEquipMgr.toggleShowerTentOpen,
         setAirConditioner: cargoAndEquipMgr.setAirConditioner,
         toggleAirConditionerRunning: cargoAndEquipMgr.toggleAirConditionerRunning,
         setB2BEnabled: cargoAndEquipMgr.setB2BEnabled,

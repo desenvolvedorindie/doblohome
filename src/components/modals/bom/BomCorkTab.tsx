@@ -37,7 +37,7 @@ export const BomCorkTab: React.FC<BomCorkTabProps> = ({
       >
         <div>
           <div style={{ fontSize: '13px', fontWeight: 800, color: '#f59e0b', letterSpacing: '0.5px' }}>
-            🪵 LISTA DE MATERIAIS &amp; FITAS DE CORTIÇA EMBORRACHADA (1 mm)
+            🪵 LISTA DE MATERIAIS &amp; FITAS DE CORTIÇA EMBORRACHADA ({Array.from(new Set(corkStats.items.map((i) => i.thicknessMm))).sort((a, b) => a - b).map((t) => `${t} mm`).join(' / ') || '1 mm'})
           </div>
           <div style={{ fontSize: '11px', color: '#cbd5e1', marginTop: '2px' }}>
             Vedações acústicas • Amortecimento de vibração veicular • Isolamento galvânico alumínio-metalon • Juntas anti-atrito

@@ -11,8 +11,8 @@ export const UNDERBODY_TANK_LIMITS = {
   offsetZMaxMm: 80,
   /** Centro Z padrão do vão do step na Doblò Adventure (entre eixo traseiro ~ -1.35m e para-choque ~ -2.05m) */
   baseCenterZM: -1.68,
-  /** Topo do reservatório sob o assoalho traseiro (20mm abaixo do compensado em 0.465m) */
-  topYM: 0.445,
+  /** Topo do reservatório sob o assoalho traseiro (100mm abaixo do compensado em 0.465m, totalmente abaixo das caixas) */
+  topYM: 0.365,
 } as const;
 
 export interface UnderbodyTankPreset {

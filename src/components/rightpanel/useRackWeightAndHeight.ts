@@ -18,6 +18,7 @@ export function useRackWeightAndHeight() {
     cargoBox,
     activeCargoBoxPreset,
     awning,
+    showerTent,
     level1,
     level2,
     isWaterWeightFull,
@@ -54,6 +55,7 @@ export function useRackWeightAndHeight() {
       activeCargoBoxPreset,
       waterTank,
       awning,
+      showerTent,
       isWaterFull: isWaterWeightFull,
       isCargoBoxFull: isCargoBoxWeightFull,
     });
@@ -76,9 +78,10 @@ export function useRackWeightAndHeight() {
     const cargoBoxPotentialItemsKg = rackCalc.cargoBoxPotentialItemsWeightKg;
     const cargoBoxWeight = +(cargoBoxTareKg + cargoBoxItemsKg).toFixed(1);
     const awningWeight = getKg('awning');
+    const showerTentWeight = getKg('shower_tent');
     const hardwareWeight = getKg('rack_hardware');
 
-    const totalDry = +(structureWeight + panelsWeight + pipeWeight + cargoBoxWeight + awningWeight + hardwareWeight).toFixed(1);
+    const totalDry = +(structureWeight + panelsWeight + pipeWeight + cargoBoxWeight + awningWeight + showerTentWeight + hardwareWeight).toFixed(1);
     const totalFull = +(totalDry + waterLiters).toFixed(1);
     const activeTotal = isWaterWeightFull ? totalFull : totalDry;
 
@@ -116,6 +119,8 @@ export function useRackWeightAndHeight() {
       awningEnabled: awning.enabled,
       awningWeight,
       awningType: awning.type,
+      showerTentEnabled: showerTent.enabled,
+      showerTentWeight,
       hardwareWeight,
       totalDry,
       totalFull,
@@ -143,7 +148,8 @@ export function useRackWeightAndHeight() {
     isCargoBoxWeightFull,
     cargoBox,
     activeCargoBoxPreset,
-    awning
+    awning,
+    showerTent
   ]);
 
   // --- ESTIMATIVA DE ALTURA & GABARITO DO CONJUNTO (CONTRAN RES. 955/2022) ---

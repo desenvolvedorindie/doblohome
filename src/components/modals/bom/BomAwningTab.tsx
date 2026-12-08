@@ -343,12 +343,18 @@ export const BomAwningTab: React.FC<BomAwningTabProps> = ({
           </div>
 
           <div style={{ background: 'rgba(2, 6, 23, 0.6)', padding: '8px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <span style={{ color: '#94a3b8', display: 'block', fontSize: '9px' }}>ILHOSES & REFORÇOS</span>
+            <span style={{ color: '#94a3b8', display: 'block', fontSize: '9px' }}>
+              {awningStats.fabricCut.armWrapStrips ? 'TIRAS ENVOLVENTES (2×/TUBO)' : 'ILHOSES & REFORÇOS'}
+            </span>
             <strong style={{ color: '#a78bfa', fontSize: '12px' }}>
-              {awningStats.fabricCut.eyeletsQty}× Latão Ø12mm • {awningStats.fabricCut.reinforcementPatchesQty}× Reforços PVC
+              {awningStats.fabricCut.armWrapStrips
+                ? `${awningStats.fabricCut.armWrapStrips.totalStripsQty}× Tiras (${awningStats.fabricCut.armWrapStrips.roundStripsQty}× ${awningStats.fabricCut.armWrapStrips.roundStripWidthMm}mm + ${awningStats.fabricCut.armWrapStrips.fixedStripsQty}× ${awningStats.fabricCut.armWrapStrips.fixedStripWidthMm}mm)`
+                : `${awningStats.fabricCut.eyeletsQty}× Latão Ø12mm • ${awningStats.fabricCut.reinforcementPatchesQty}× Reforços PVC`}
             </strong>
             <span style={{ color: '#94a3b8', fontSize: '9px', display: 'block', marginTop: '2px' }}>
-              Reforços triangulares soldados/costurados nos cantos
+              {awningStats.fabricCut.armWrapStrips
+                ? `Superior + Inferior envolvem os tubos (abas ${awningStats.fabricCut.armWrapStrips.seamFlangeMm}mm)`
+                : 'Reforços triangulares soldados/costurados nos cantos'}
             </span>
           </div>
 
@@ -469,6 +475,52 @@ export const BomAwningTab: React.FC<BomAwningTabProps> = ({
                       PVC Náutico 650g/m²
                     </td>
                   </tr>
+                  {awningStats.fabricCut.coverCut && (
+                    <>
+                      <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>8</td>
+                        <td style={{ padding: '4px 8px', fontWeight: 700, color: '#cbd5e1' }}>
+                          Capa do Toldo — Corpo Principal
+                        </td>
+                        <td style={{ padding: '4px 8px', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.coverCut.bodyCutWidthMm} × {awningStats.fabricCut.coverCut.bodyCutLengthMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#38bdf8' }}>
+                          Estojo {awningStats.fabricCut.coverCut.caseWidthMm}×{awningStats.fabricCut.coverCut.caseHeightMm}mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#cbd5e1' }}>
+                          Aba zíper 50mm + Zíper nº 10 ({awningStats.fabricCut.coverCut.zipperLengthMm}mm)
+                        </td>
+                        <td style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>
+                          1 un
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>
+                          Lona PVC 1000D Preta
+                        </td>
+                      </tr>
+                      <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>9</td>
+                        <td style={{ padding: '4px 8px', fontWeight: 700, color: '#cbd5e1' }}>
+                          Capa do Toldo — Tampas Laterais
+                        </td>
+                        <td style={{ padding: '4px 8px', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.coverCut.endCapCutWidthMm} × {awningStats.fabricCut.coverCut.endCapCutHeightMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#38bdf8' }}>
+                          {awningStats.fabricCut.coverCut.caseWidthMm} × {awningStats.fabricCut.coverCut.caseHeightMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#cbd5e1' }}>
+                          Costura 20mm nas 4 bordas
+                        </td>
+                        <td style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.coverCut.endCapsQty} un
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>
+                          Lona PVC 1000D Preta
+                        </td>
+                      </tr>
+                    </>
+                  )}
                   <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
                     <td style={{ padding: '4px 8px', color: '#94a3b8' }}>8</td>
                     <td style={{ padding: '4px 8px', fontWeight: 700, color: '#f87171' }}>
@@ -490,34 +542,126 @@ export const BomAwningTab: React.FC<BomAwningTabProps> = ({
                       PVC Náutico 650g/m²
                     </td>
                   </tr>
+                  {awningStats.fabricCut.coverCut && (
+                    <>
+                      <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>8</td>
+                        <td style={{ padding: '4px 8px', fontWeight: 700, color: '#cbd5e1' }}>
+                          Capa do Toldo — Corpo Principal
+                        </td>
+                        <td style={{ padding: '4px 8px', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.coverCut.bodyCutWidthMm} × {awningStats.fabricCut.coverCut.bodyCutLengthMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#38bdf8' }}>
+                          Estojo {awningStats.fabricCut.coverCut.caseWidthMm}×{awningStats.fabricCut.coverCut.caseHeightMm}mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#cbd5e1' }}>
+                          Aba zíper 50mm + Zíper nº 10 ({awningStats.fabricCut.coverCut.zipperLengthMm}mm)
+                        </td>
+                        <td style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>
+                          1 un
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>
+                          Lona PVC 1000D Preta
+                        </td>
+                      </tr>
+                      <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>9</td>
+                        <td style={{ padding: '4px 8px', fontWeight: 700, color: '#cbd5e1' }}>
+                          Capa do Toldo — Tampas Laterais
+                        </td>
+                        <td style={{ padding: '4px 8px', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.coverCut.endCapCutWidthMm} × {awningStats.fabricCut.coverCut.endCapCutHeightMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#38bdf8' }}>
+                          {awningStats.fabricCut.coverCut.caseWidthMm} × {awningStats.fabricCut.coverCut.caseHeightMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#cbd5e1' }}>
+                          Costura 20mm nas 4 bordas
+                        </td>
+                        <td style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.coverCut.endCapsQty} un
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>
+                          Lona PVC 1000D Preta
+                        </td>
+                      </tr>
+                    </>
+                  )}
                 </>
               ) : awningStats.fabricCut.patternType === 'batwing_sectors' ? (
                 <>
-                  {[1, 2, 3, 4, 5].map((idx) => (
+                  {[1, 2, 3, 4].map((idx) => (
                     <tr key={idx} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
                       <td style={{ padding: '4px 8px', color: '#94a3b8' }}>{idx}</td>
                       <td style={{ padding: '4px 8px', fontWeight: 700, color: '#f8fafc' }}>
-                        Gomo Radial #{idx} (Setor 54°)
+                        Gomo Radial #{idx} (Setor {awningStats.fabricCut.sectorAngleDeg ?? 67}°)
                       </td>
                       <td style={{ padding: '4px 8px', fontWeight: 800, color: '#fbbf24' }}>
                         {awningStats.fabricCut.cutWidthMm} × {awningStats.fabricCut.cutLengthMm} mm
                       </td>
                       <td style={{ padding: '4px 8px', color: '#38bdf8' }}>
-                        Raio R = {awningStats.fabricCut.finishedLengthMm} mm
+                        Base {awningStats.fabricCut.finishedWidthMm}mm • Lado {awningStats.fabricCut.radialEdgeMm ?? awningStats.fabricCut.finishedLengthMm}mm
                       </td>
                       <td style={{ padding: '4px 8px', color: '#cbd5e1' }}>
-                        Costura francesa 30mm + Bainha 40mm
+                        Bainha 40mm + Costura nas tiras
                       </td>
                       <td style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>
                         1 un
                       </td>
                       <td style={{ padding: '4px 8px', color: '#34d399' }}>
-                        Oxford Ripstop 600D
+                        Tecido Acrílico Náutico
                       </td>
                     </tr>
                   ))}
+                  {awningStats.fabricCut.armWrapStrips && (
+                    <>
+                      <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>5</td>
+                        <td style={{ padding: '4px 8px', fontWeight: 700, color: '#fbbf24' }}>
+                          Tiras Envolventes Tubos Ø24mm (Sup. + Inf.)
+                        </td>
+                        <td style={{ padding: '4px 8px', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.armWrapStrips.roundStripWidthMm} × {awningStats.fabricCut.armWrapStrips.cutLengthMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#38bdf8' }}>
+                          {awningStats.fabricCut.armWrapStrips.roundArcMm}mm arco + 2×{awningStats.fabricCut.armWrapStrips.seamFlangeMm}mm abas
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#cbd5e1' }}>
+                          Bainha {awningStats.fabricCut.armWrapStrips.endHemMarginMm}mm pontas + Costura dupla
+                        </td>
+                        <td style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.armWrapStrips.roundStripsQty} un
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#34d399' }}>
+                          Tecido Acrílico Náutico
+                        </td>
+                      </tr>
+                      <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>6</td>
+                        <td style={{ padding: '4px 8px', fontWeight: 700, color: '#fbbf24' }}>
+                          Tiras Envolventes Barra 30×30mm (Sup. + Inf.)
+                        </td>
+                        <td style={{ padding: '4px 8px', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.armWrapStrips.fixedStripWidthMm} × {awningStats.fabricCut.armWrapStrips.cutLengthMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#38bdf8' }}>
+                          {awningStats.fabricCut.armWrapStrips.fixedArcMm}mm ½ perím. + 2×{awningStats.fabricCut.armWrapStrips.seamFlangeMm}mm abas
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#cbd5e1' }}>
+                          Bainha {awningStats.fabricCut.armWrapStrips.endHemMarginMm}mm pontas + Costura dupla
+                        </td>
+                        <td style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.armWrapStrips.fixedStripsQty} un
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#34d399' }}>
+                          Tecido Acrílico Náutico
+                        </td>
+                      </tr>
+                    </>
+                  )}
                   <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                    <td style={{ padding: '4px 8px', color: '#94a3b8' }}>6</td>
+                    <td style={{ padding: '4px 8px', color: '#94a3b8' }}>7</td>
                     <td style={{ padding: '4px 8px', fontWeight: 700, color: '#f87171' }}>
                       Reforço do Pivô Central
                     </td>
@@ -537,6 +681,52 @@ export const BomAwningTab: React.FC<BomAwningTabProps> = ({
                       PVC Náutico 650g/m²
                     </td>
                   </tr>
+                  {awningStats.fabricCut.coverCut && (
+                    <>
+                      <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>8</td>
+                        <td style={{ padding: '4px 8px', fontWeight: 700, color: '#cbd5e1' }}>
+                          Capa do Toldo — Corpo Principal
+                        </td>
+                        <td style={{ padding: '4px 8px', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.coverCut.bodyCutWidthMm} × {awningStats.fabricCut.coverCut.bodyCutLengthMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#38bdf8' }}>
+                          Estojo {awningStats.fabricCut.coverCut.caseWidthMm}×{awningStats.fabricCut.coverCut.caseHeightMm}mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#cbd5e1' }}>
+                          Aba zíper 50mm + Zíper nº 10 ({awningStats.fabricCut.coverCut.zipperLengthMm}mm)
+                        </td>
+                        <td style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>
+                          1 un
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>
+                          Lona PVC 1000D Preta
+                        </td>
+                      </tr>
+                      <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>9</td>
+                        <td style={{ padding: '4px 8px', fontWeight: 700, color: '#cbd5e1' }}>
+                          Capa do Toldo — Tampas Laterais
+                        </td>
+                        <td style={{ padding: '4px 8px', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.coverCut.endCapCutWidthMm} × {awningStats.fabricCut.coverCut.endCapCutHeightMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#38bdf8' }}>
+                          {awningStats.fabricCut.coverCut.caseWidthMm} × {awningStats.fabricCut.coverCut.caseHeightMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#cbd5e1' }}>
+                          Costura 20mm nas 4 bordas
+                        </td>
+                        <td style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.coverCut.endCapsQty} un
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>
+                          Lona PVC 1000D Preta
+                        </td>
+                      </tr>
+                    </>
+                  )}
                 </>
               ) : (
                 <>
@@ -582,6 +772,52 @@ export const BomAwningTab: React.FC<BomAwningTabProps> = ({
                       PVC Náutico 650g/m²
                     </td>
                   </tr>
+                  {awningStats.fabricCut.coverCut && (
+                    <>
+                      <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>8</td>
+                        <td style={{ padding: '4px 8px', fontWeight: 700, color: '#cbd5e1' }}>
+                          Capa do Toldo — Corpo Principal
+                        </td>
+                        <td style={{ padding: '4px 8px', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.coverCut.bodyCutWidthMm} × {awningStats.fabricCut.coverCut.bodyCutLengthMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#38bdf8' }}>
+                          Estojo {awningStats.fabricCut.coverCut.caseWidthMm}×{awningStats.fabricCut.coverCut.caseHeightMm}mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#cbd5e1' }}>
+                          Aba zíper 50mm + Zíper nº 10 ({awningStats.fabricCut.coverCut.zipperLengthMm}mm)
+                        </td>
+                        <td style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>
+                          1 un
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>
+                          Lona PVC 1000D Preta
+                        </td>
+                      </tr>
+                      <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>9</td>
+                        <td style={{ padding: '4px 8px', fontWeight: 700, color: '#cbd5e1' }}>
+                          Capa do Toldo — Tampas Laterais
+                        </td>
+                        <td style={{ padding: '4px 8px', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.coverCut.endCapCutWidthMm} × {awningStats.fabricCut.coverCut.endCapCutHeightMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#38bdf8' }}>
+                          {awningStats.fabricCut.coverCut.caseWidthMm} × {awningStats.fabricCut.coverCut.caseHeightMm} mm
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#cbd5e1' }}>
+                          Costura 20mm nas 4 bordas
+                        </td>
+                        <td style={{ padding: '4px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>
+                          {awningStats.fabricCut.coverCut.endCapsQty} un
+                        </td>
+                        <td style={{ padding: '4px 8px', color: '#94a3b8' }}>
+                          Lona PVC 1000D Preta
+                        </td>
+                      </tr>
+                    </>
+                  )}
                 </>
               )}
             </tbody>

@@ -13,6 +13,7 @@ export type RearShelfFinish = 'pine_block' | 'teak' | 'dark_wood' | 'plywood';
 export type ChestHingeDirection = 'front' | 'rear' | 'left' | 'right';
 export type SlatBedDirection = 'left' | 'right' | 'front' | 'rear';
 export type BoxSlideDirection = 'rear' | 'front' | 'left' | 'right';
+export type FloorMountType = 'corner_bracket' | 'clamps'; // Fixação do módulo no piso: 'corner_bracket' (Cantoneira L) ou 'clamps' (Grampos)
 
 export interface BoxSlideDirectionOption {
   direction: BoxSlideDirection;
@@ -641,6 +642,7 @@ export interface InternalBoxItem {
   waterJugFillPercent?: number;  // Nível de água preenchido no garrafão (0 a 100%, padrão 100%)
   waterJugHasCap?: boolean;      // Exibe tampa/lacre azul na boca do garrafão (padrão true)
   isOpen?: boolean;
+  floorMountType?: FloorMountType; // Forma de fixação do módulo no assoalho ('corner_bracket' | 'clamps')
   panels?: BoxPanelsConfig;
   thicknessMm?: number;          // Espessura padrão das chapas de madeira do módulo em mm (padrão: 15mm)
   panelThickness?: BoxPanelThicknessConfig; // Espessura individual por face/parte do módulo
@@ -652,6 +654,7 @@ export interface InternalGridConfig {
   lengthMm: number; // Comprimento total da área de carga (padrão 1700mm)
   widthMm: number;  // Largura total da área de carga (padrão 1200mm)
   heightMm: number; // Altura padrão do estrado/baús (padrão 400mm)
+  interiorHeightMm?: number; // Altura interna total do assoalho ao teto da van em mm (padrão 1240mm Doblò)
   floorThicknessMm?: number; // Espessura da chapa do assoalho base em mm (padrão 15mm)
   hasFloor?: boolean;        // Se false: desativa e omite a chapa do assoalho base (tampo de baixo)
   floorVisibleIn3D?: boolean; // Se false: oculta a chapa do assoalho base no 3D

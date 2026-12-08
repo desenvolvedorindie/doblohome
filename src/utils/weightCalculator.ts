@@ -8,6 +8,7 @@ import {
   WaterTankConfig,
   UnderbodyWaterTankConfig,
   AwningConfig,
+  ShowerTentConfig,
   AirConditionerConfig,
   BatteryPreset,
   MpptPreset,
@@ -184,6 +185,7 @@ export interface WeightCalculatorParams {
   waterTank: WaterTankConfig;
   underbodyWaterTank?: UnderbodyWaterTankConfig;
   awning: AwningConfig;
+  showerTent?: ShowerTentConfig;
   airConditioner?: AirConditionerConfig;
   internalGrid: InternalGridConfig;
   internalBoxes: InternalBoxItem[];
@@ -230,6 +232,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     waterTank,
     underbodyWaterTank,
     awning,
+    showerTent,
     airConditioner,
     internalGrid,
     internalBoxes,
@@ -279,6 +282,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     activeCargoBoxPreset,
     waterTank,
     awning,
+    showerTent,
     isWaterFull,
     isCargoBoxFull,
   });
@@ -354,23 +358,41 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
     });
 
     const acCutStats = extractAirConditionerCutStats(airConditioner);
-    const frameTotalKg = +(acCutStats.metalonWeightKg + acCutStats.hardwareWeightKg).toFixed(2);
     const acmTotalKg = acCutStats.acmWeightKg;
     const depthOffsetM = (acCutStats.boxDepthMm / 1000) / 2;
+    const acBarCoords = { x: acX, y: +(1.36 + offsetYM).toFixed(3), z: +(-2.06 - depthOffsetM).toFixed(3) };
+
+    acCutStats.metalonItems.forEach((bar) => {
+      const unitKg = +(bar.weightKg / Math.max(1, bar.qty)).toFixed(3);
+      items.push({
+        id: `ac_metalon_${bar.id}`,
+        name: `${bar.label} — Metalon Alumínio ${acCutStats.profileSizeMm}×${acCutStats.profileSizeMm} mm (Suporte AC)`,
+        specification: `${bar.profileSpec} · ${bar.lengthMm} mm/un (${(bar.totalLinearMm / 1000).toFixed(2)} m total)`,
+        category: 'appliances',
+        categoryLabel: 'Eletrodomésticos & Climatização',
+        location: 'Porta Direita Traseira (Suporte AC)',
+        quantity: bar.qty,
+        unitWeightKg: unitKg,
+        totalWeightKg: +bar.weightKg.toFixed(2),
+        icon: '🔩',
+        notes: bar.notes,
+        coords: acBarCoords
+      });
+    });
 
     items.push({
-      id: 'ac_reinforcement_frame',
-      name: `Estrutura Caixa Metalon Alumínio ${acCutStats.profileSizeMm}×${acCutStats.profileSizeMm} mm (Suporte AC · ${acCutStats.boxDepthMm} mm)`,
-      specification: `${acCutStats.frameWidthMm}×${acCutStats.frameHeightMm}×${acCutStats.boxDepthMm} mm · ${acCutStats.totalMetalonPieces} barras Alumínio 6063-T5 (${acCutStats.totalMetalonLinearM.toFixed(2)} m · ${acCutStats.metalonWeightKg.toFixed(2)} kg) + Coxins/Parafusos Inox (${acCutStats.hardwareWeightKg.toFixed(2)} kg)`,
+      id: 'ac_metalon_hardware',
+      name: 'Kit Fixação Caixa AC (Coxins, Rebites & Parafusos Inox)',
+      specification: `${acCutStats.hardwareItems.map((h) => `${h.qty}× ${h.label}`).join(' + ')}`,
       category: 'appliances',
       categoryLabel: 'Eletrodomésticos & Climatização',
-      location: 'Porta Direita Traseira (Entre ACM e Condensadora)',
+      location: 'Porta Direita Traseira (Suporte AC)',
       quantity: 1,
-      unitWeightKg: frameTotalKg,
-      totalWeightKg: frameTotalKg,
+      unitWeightKg: +acCutStats.hardwareWeightKg.toFixed(2),
+      totalWeightKg: +acCutStats.hardwareWeightKg.toFixed(2),
       icon: '🔩',
-      notes: `Caixa estrutural em metalon de alumínio ${acCutStats.profileSizeMm}×${acCutStats.profileSizeMm}×${acCutStats.wallThicknessMm.toFixed(1).replace('.', ',')} mm (${acCutStats.metalonKgPerMeter.toFixed(3).replace('.', ',')} kg/m) com profundidade de ${acCutStats.boxDepthMm} mm para alojar fios 12V e mangueiras`,
-      coords: { x: acX, y: +(1.36 + offsetYM).toFixed(3), z: +(-2.06 - depthOffsetM).toFixed(3) }
+      notes: `Ferragens de montagem da estrutura ${acCutStats.profileSizeMm}×${acCutStats.profileSizeMm} mm (Suporte AC · ${acCutStats.boxDepthMm} mm)`,
+      coords: acBarCoords
     });
 
     items.push({

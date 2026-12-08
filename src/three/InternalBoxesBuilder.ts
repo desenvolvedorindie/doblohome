@@ -432,7 +432,9 @@ export class InternalBoxesBuilder {
       }
 
       // --- TRAVAMENTO INSTANTÂNEO DE PISO SEM FERRAMENTAS (FECHO RÁPIDO TOGGLE CLAMP GH-4001) ---
-      this.accessoriesBuilder.buildBoxToggleClamps(boxContainer, boxWM, boxLM, boxHM, box, isSelected);
+      if ((box.floorMountType || 'clamps') === 'clamps') {
+        this.accessoriesBuilder.buildBoxToggleClamps(boxContainer, boxWM, boxLM, boxHM, box, isSelected);
+      }
 
       // --- CANTONEIRAS L INOX 90° (UNIÃO DAS ABAS VERTICAIS DE MARCENARIA C/ NERVURA E 4 FUROS) ---
       this.accessoriesBuilder.buildBoxCornerBrackets(boxContainer, boxWM, boxLM, boxHM, box, isSelected);

@@ -1,4 +1,5 @@
 import { CargoBoxConfig, WaterTankConfig, UnderbodyWaterTankConfig, AwningConfig, PanelOrientation, SlideDirection } from '../../types';
+import { ShowerTentConfig } from '../../types/showerTent';
 
 /** Largura mínima estrutural do rack no teto da Fiat Doblò: 110cm entre centros das longarinas (±0.55m) + 40mm de perfil. */
 export const MIN_RACK_WIDTH_M = 1.14;
@@ -70,6 +71,16 @@ export const DEFAULT_AWNING_CONFIG: AwningConfig = {
   openProgress: 0.0,
   fabricColor: '#374151',
   fabricPattern: 'continuous'
+};
+
+export const DEFAULT_SHOWER_TENT_CONFIG: ShowerTentConfig = {
+  enabled: true,
+  widthMm: 1000,
+  extensionMm: 1000,
+  isOpen: false,
+  openProgress: 0.0,
+  fabricColor: '#374151',
+  hideCover: false
 };
 
 export const DEFAULT_LEVEL1_CONFIG = {

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
+import { CollapsiblePanel } from '../layout/CollapsiblePanel';
 import { useRackWeightAndHeight } from '../rightpanel/useRackWeightAndHeight';
 
 export const SidebarAwningSection: React.FC = () => {
@@ -7,6 +8,9 @@ export const SidebarAwningSection: React.FC = () => {
     awning,
     setAwning,
     toggleAwningOpen,
+    showerTent,
+    setShowerTent,
+    toggleShowerTentOpen,
   } = useSolar();
   const { rackWidthStats } = useRackWeightAndHeight();
 
@@ -18,9 +22,10 @@ export const SidebarAwningSection: React.FC = () => {
   return (
     <>
       {/* 10. Toldo Retrátil Overland (Traseiro ou Asa de Morcego 270°) */}
-      <div className="panel-section">
-        <div className="section-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>⛺ TOLDO RETRÁTIL OVERLAND</span>
+      <CollapsiblePanel
+        id="sidebar-awning"
+        title={<span>⛺ TOLDO RETRÁTIL OVERLAND</span>}
+        actions={
           <span
             style={{
               fontFamily: 'var(--font-mono)',
@@ -30,7 +35,8 @@ export const SidebarAwningSection: React.FC = () => {
           >
             {awning.enabled ? (awning.type === 'batwing_270' ? 'Asa 270°' : 'Dobrável (2 Pivôs)') : 'Desativado'}
           </span>
-        </div>
+        }
+      >
 
         {/* Toggle Ativar / Desativar Toldo */}
         <label
@@ -385,7 +391,153 @@ export const SidebarAwningSection: React.FC = () => {
             </div>
           </div>
         )}
-      </div>
+      </CollapsiblePanel>
+
+      {/* 11. Banheiro Dobrável Overland (Lado Oposto ao Toldo — Dobra Ambos os Lados) */}
+      <CollapsiblePanel
+        id="sidebar-shower-tent"
+        title={<span>🚿 BANHEIRO DOBRÁVEL (LADO OPOSTO)</span>}
+        actions={
+          <span
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: '11px',
+              color: showerTent.enabled ? '#38bdf8' : 'var(--text-muted)'
+            }}
+          >
+            {showerTent.enabled
+              ? (awning.side === 'driver' ? 'Passageiro' : 'Motorista')
+              : 'Desativado'}
+          </span>
+        }
+      >
+        <label
+          className="checkbox-custom"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            cursor: 'pointer',
+            padding: '7px 9px',
+            borderRadius: '6px',
+            background: showerTent.enabled ? 'rgba(14, 165, 233, 0.14)' : 'rgba(15, 23, 42, 0.5)',
+            border: `1px solid ${showerTent.enabled ? 'rgba(56, 189, 248, 0.5)' : 'rgba(100, 116, 139, 0.3)'}`,
+            marginBottom: showerTent.enabled ? '10px' : '0',
+            transition: 'all 0.2s ease'
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={showerTent.enabled}
+            onChange={(e) => setShowerTent({ enabled: e.target.checked })}
+            style={{ width: '15px', height: '15px', cursor: 'pointer', accentColor: 'var(--primary)' }}
+          />
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: '12px', fontWeight: 700, color: showerTent.enabled ? '#f8fafc' : '#cbd5e1' }}>
+              Ativar Banheiro Dobrável Overland
+            </span>
+            <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+              Montado no lado oposto ({awning.side === 'driver' ? 'Passageiro' : 'Motorista'}) • Dobra os 2 lados na bolsa
+            </span>
+          </div>
+        </label>
+
+        {showerTent.enabled && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <button
+              type="button"
+              onClick={toggleShowerTentOpen}
+              style={{
+                width: '100%',
+                padding: '8px 10px',
+                borderRadius: '6px',
+                border: `1px solid ${showerTent.isOpen ? '#f59e0b' : '#10b981'}`,
+                background: showerTent.isOpen
+                  ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(217, 119, 6, 0.2))'
+                  : 'linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(5, 150, 105, 0.2))',
+                color: '#f8fafc',
+                fontSize: '11.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px'
+              }}
+            >
+              {showerTent.isOpen ? '📦 Fechar e Guardar na Bolsa' : '🚿 Abrir Banheiro (90° Ambos os Lados)'}
+            </button>
+
+            <div className="input-group">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 600, color: '#cbd5e1' }}>Abertura dos 2 Braços</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#38bdf8', fontWeight: 700 }}>
+                  {Math.round((showerTent.openProgress ?? (showerTent.isOpen ? 1 : 0)) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={2}
+                value={Math.round((showerTent.openProgress ?? (showerTent.isOpen ? 1 : 0)) * 100)}
+                onChange={(e) => setShowerTent({ openProgress: Number(e.target.value) / 100 })}
+                style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
+              />
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <div>
+                <span style={{ fontSize: '10.5px', color: '#94a3b8', display: 'block', marginBottom: '2px' }}>
+                  Largura Bolsa ({showerTent.widthMm}mm)
+                </span>
+                <input
+                  type="range"
+                  min={800}
+                  max={1300}
+                  step={50}
+                  value={showerTent.widthMm}
+                  onChange={(e) => setShowerTent({ widthMm: Number(e.target.value) })}
+                  style={{ width: '100%', accentColor: '#38bdf8' }}
+                />
+              </div>
+              <div>
+                <span style={{ fontSize: '10.5px', color: '#94a3b8', display: 'block', marginBottom: '2px' }}>
+                  Braços ({showerTent.extensionMm}mm)
+                </span>
+                <input
+                  type="range"
+                  min={800}
+                  max={1300}
+                  step={50}
+                  value={showerTent.extensionMm}
+                  onChange={(e) => setShowerTent({ extensionMm: Number(e.target.value) })}
+                  style={{ width: '100%', accentColor: '#38bdf8' }}
+                />
+              </div>
+            </div>
+
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '11px',
+                color: '#cbd5e1',
+                cursor: 'pointer'
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={!!showerTent.hideCover}
+                onChange={(e) => setShowerTent({ hideCover: e.target.checked })}
+                style={{ accentColor: '#38bdf8' }}
+              />
+              Ocultar bolsa (inspecionar pivôs e braços dobrados)
+            </label>
+          </div>
+        )}
+      </CollapsiblePanel>
     </>
   );
 };

@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { useRackWeightAndHeight } from '../rightpanel/useRackWeightAndHeight';
 import { extractAwningHardwareStats } from '../../utils/awningHardwareUtils';
+import { extractShowerTentHardwareStats } from '../../utils/showerTentHardwareUtils';
+import { extractWoodCutGroups, extractModuleSummaries, ModulePiecesSummary } from '../../utils/woodUtils';
 import { ChevronsLeftIcon, ChevronsRightIcon } from '../layout/IdeIcons';
 
 export interface TechnicalDrawingModalProps {
@@ -33,10 +35,33 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
     slideRailType,
     awning,
     setAwning,
+    showerTent,
+    internalBoxes,
+    sceneManager,
   } = useSolar();
 
   const { rackWidthStats, rackHeightStats, rackWeightStats } = useRackWeightAndHeight();
-  const [activeSheet, setActiveSheet] = useState<'rack' | 'awning'>('rack');
+  const [activeSheet, setActiveSheet] = useState<string>('rack');
+
+  const { cutGroups } = useMemo(
+    () => extractWoodCutGroups(sceneManager),
+    [sceneManager, internalBoxes]
+  );
+  const showerStats = useMemo(
+    () => extractShowerTentHardwareStats(showerTent, awning.side),
+    [showerTent, awning.side]
+  );
+  const moduleSummaries = useMemo(
+    () => extractModuleSummaries(cutGroups, internalBoxes),
+    [cutGroups, internalBoxes]
+  );
+  const totalSheetsCount = 4 + moduleSummaries.modules.length;
+  const activeModule: ModulePiecesSummary | undefined = activeSheet.startsWith('module:')
+    ? moduleSummaries.modules.find((m) => m.moduleId === activeSheet.slice('module:'.length))
+    : undefined;
+  const activeModuleIndex = activeModule
+    ? moduleSummaries.modules.findIndex((m) => m.moduleId === activeModule.moduleId)
+    : -1;
   const [themeMode, setThemeMode] = useState<'blueprint' | 'white'>('white');
   const [drawerOpen, setDrawerOpen] = useState<boolean>(true); // Aberta por padrão para destacar os trilhos de janela e bandeja deslizante
   const [zoomScale, setZoomScale] = useState<number>(1.0);
@@ -192,7 +217,7 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
               🏢 Folha 01: Rack & Bandeja
             </span>
             <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8', fontWeight: 700 }}>
-              FOLHA 1/2
+              FOLHA 1/{totalSheetsCount}
             </span>
           </div>
           <span style={{ fontSize: '9.5px', color: activeSheet === 'rack' ? '#bae6fd' : '#64748b', lineHeight: 1.3 }}>
@@ -224,17 +249,123 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
               ⛺ Folha 02: Toldo & Tecido
             </span>
             <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24', fontWeight: 700 }}>
-              FOLHA 2/2
+              FOLHA 2/{totalSheetsCount}
             </span>
           </div>
           <span style={{ fontSize: '9.5px', color: activeSheet === 'awning' ? '#fde68a' : '#64748b', lineHeight: 1.3 }}>
             Toldo Retrátil 270°, Postes de Solo e Gabarito de Corte da Lona
           </span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSheet('awning_bag')}
+          style={{
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '3px',
+            padding: '8px 10px',
+            borderRadius: '8px',
+            border: activeSheet === 'awning_bag' ? '1.5px solid #10b981' : '1px solid rgba(148, 163, 184, 0.15)',
+            background: activeSheet === 'awning_bag' ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(5, 150, 105, 0.55))' : 'rgba(15, 23, 42, 0.6)',
+            color: activeSheet === 'awning_bag' ? '#ffffff' : '#94a3b8',
+            cursor: 'pointer',
+            textAlign: 'left',
+            boxShadow: activeSheet === 'awning_bag' ? '0 2px 10px rgba(16, 185, 129, 0.35)' : 'none',
+            transition: 'all 0.15s ease'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontWeight: 800, fontSize: '11.5px', color: activeSheet === 'awning_bag' ? '#ffffff' : '#f8fafc' }}>
+              🎒 Folha 03: Bolsa do Toldo
+            </span>
+            <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', fontWeight: 700 }}>
+              FOLHA 3/{totalSheetsCount}
+            </span>
+          </div>
+          <span style={{ fontSize: '9.5px', color: activeSheet === 'awning_bag' ? '#a7f3d0' : '#64748b', lineHeight: 1.3 }}>
+            Planificação da Capa, Cabeceiras, Zíper e Roteiro de Costura
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSheet('shower_tent')}
+          style={{
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '3px',
+            padding: '8px 10px',
+            borderRadius: '8px',
+            border: activeSheet === 'shower_tent' ? '1.5px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.15)',
+            background: activeSheet === 'shower_tent' ? 'linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(2, 132, 199, 0.55))' : 'rgba(15, 23, 42, 0.6)',
+            color: activeSheet === 'shower_tent' ? '#ffffff' : '#94a3b8',
+            cursor: 'pointer',
+            textAlign: 'left',
+            boxShadow: activeSheet === 'shower_tent' ? '0 2px 10px rgba(14, 165, 233, 0.35)' : 'none',
+            transition: 'all 0.15s ease'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontWeight: 800, fontSize: '11.5px', color: activeSheet === 'shower_tent' ? '#ffffff' : '#f8fafc' }}>
+              🚿 Folha 04: Banheiro Dobrável
+            </span>
+            <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8', fontWeight: 700 }}>
+              FOLHA 4/{totalSheetsCount}
+            </span>
+          </div>
+          <span style={{ fontSize: '9.5px', color: activeSheet === 'shower_tent' ? '#bae6fd' : '#64748b', lineHeight: 1.3 }}>
+            2 Braços Dobráveis 90°, Cortina c/ Alças, Bolsa e Peças ({showerStats.totalWeightKg} kg)
+          </span>
+        </button>
+
+        {moduleSummaries.modules.map((mod, mIdx) => {
+          const sheetKey = `module:${mod.moduleId}`;
+          const isAct = activeSheet === sheetKey;
+          const sheetNum = 5 + mIdx;
+          const paddedNum = String(sheetNum).padStart(2, '0');
+          return (
+            <button
+              key={mod.moduleId}
+              type="button"
+              onClick={() => setActiveSheet(sheetKey)}
+              style={{
+                width: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '3px',
+                padding: '7px 10px',
+                borderRadius: '8px',
+                border: isAct ? '1.5px solid #a78bfa' : '1px solid rgba(148, 163, 184, 0.15)',
+                background: isAct ? 'linear-gradient(135deg, rgba(139, 92, 246, 0.35), rgba(109, 40, 217, 0.55))' : 'rgba(15, 23, 42, 0.6)',
+                color: isAct ? '#ffffff' : '#94a3b8',
+                cursor: 'pointer',
+                textAlign: 'left',
+                boxShadow: isAct ? '0 2px 10px rgba(139, 92, 246, 0.35)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
+                <span style={{ fontWeight: 800, fontSize: '11px', color: isAct ? '#ffffff' : '#f8fafc', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  📦 Folha {paddedNum}: {mod.moduleName}
+                </span>
+                <span style={{ fontSize: '8.5px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(167, 139, 250, 0.2)', color: '#c4b5fd', fontWeight: 700, flexShrink: 0 }}>
+                  {sheetNum}/{totalSheetsCount}
+                </span>
+              </div>
+              <span style={{ fontSize: '9px', color: isAct ? '#ddd6fe' : '#64748b', lineHeight: 1.25 }}>
+                {mod.dimensions ? `${mod.dimensions.widthMm}×${mod.dimensions.lengthMm}×${mod.dimensions.heightMm}mm • ` : ''}
+                {mod.totalWoodPieces} pç madeira • {mod.totalConnectors} cant.
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* 3. Posição da Bandeja (Folha 1) ou Info do Toldo (Folha 2) */}
-      {activeSheet === 'rack' ? (
+      {/* 3. Posição da Bandeja (Folha 1) */}
+      {activeSheet === 'rack' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <span style={{ fontSize: '10px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             🔧 Posição da Bandeja Deslizante
@@ -283,32 +414,6 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
             >
               🔓 Aberta ({slideStrokeMm}mm)
             </button>
-          </div>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <span style={{ fontSize: '10px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            ⛺ Configuração do Toldo
-          </span>
-          <div
-            style={{
-              padding: '8px 10px',
-              borderRadius: '6px',
-              background: 'rgba(245, 158, 11, 0.1)',
-              border: '1px solid rgba(245, 158, 11, 0.3)',
-              fontSize: '10.5px',
-              color: '#fbbf24',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '4px'
-            }}
-          >
-            <strong>{isBatwing ? 'Toldo Asa de Morcego 270°' : 'Toldo Traseiro Reto'}</strong>
-            <span style={{ color: '#cbd5e1', fontSize: '9.5px' }}>
-              {isBatwing
-                ? `Lado: ${awningSideLabel} • R = ${awningDepthMm}mm • ${fabricCut.netAreaM2}m²`
-                : `Largura: ${awningWidthMm}mm • Profundidade: ${awningDepthMm}mm`}
-            </span>
           </div>
         </div>
       )}
@@ -1306,12 +1411,12 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
               <circle cx="231" cy="225" r="7" fill="#f59e0b" stroke="#0f172a" strokeWidth="1.5" />
               <circle cx="231" cy="225" r="3" fill="#38bdf8" stroke="#0f172a" strokeWidth="1" />
 
-              {/* Ilhoses de Fixação nos Terminais dos 5 Braços */}
-              <circle cx="231" cy="84" r="3" fill="#fbbf24" stroke="#0f172a" strokeWidth="0.8" />
-              <circle cx="102" cy="172" r="3" fill="#fbbf24" stroke="#0f172a" strokeWidth="0.8" />
-              <circle cx="131" cy="323" r="3" fill="#fbbf24" stroke="#0f172a" strokeWidth="0.8" />
-              <circle cx="283" cy="354" r="3" fill="#fbbf24" stroke="#0f172a" strokeWidth="0.8" />
-              <circle cx="372" cy="225" r="3" fill="#fbbf24" stroke="#0f172a" strokeWidth="0.8" />
+              {/* Tiras Envolventes Costuradas nos 5 Braços (Superior + Inferior) */}
+              <line x1="231" y1="225" x2="231" y2="80" stroke="#0284c7" strokeWidth="6" strokeOpacity="0.35" strokeLinecap="round" />
+              <line x1="231" y1="225" x2="97" y2="169" stroke="#0284c7" strokeWidth="6" strokeOpacity="0.35" strokeLinecap="round" />
+              <line x1="231" y1="225" x2="128" y2="327" stroke="#0284c7" strokeWidth="6" strokeOpacity="0.35" strokeLinecap="round" />
+              <line x1="231" y1="225" x2="286" y2="359" stroke="#0284c7" strokeWidth="6" strokeOpacity="0.35" strokeLinecap="round" />
+              <line x1="231" y1="225" x2="376" y2="225" stroke="#0284c7" strokeWidth="6" strokeOpacity="0.35" strokeLinecap="round" />
 
               {/* Arco Indicador de 270° */}
               <path
@@ -1534,9 +1639,34 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
                     Bainha Dupla 40mm (Corte Reto: {fabricCut.cutWidthMm}mm)
                   </text>
 
-                  {/* Ilhoses de Latão nos Cantos */}
-                  <circle cx="52" cy="180" r="4" fill="#fbbf24" stroke="#0f172a" strokeWidth="1" />
-                  <circle cx="198" cy="180" r="4" fill="#fbbf24" stroke="#0f172a" strokeWidth="1" />
+                  {/* Detalhe: 2 Tiras Envolventes no Tubo Ø24mm (Superior + Inferior, sem Ilhoses) */}
+                  <g transform="translate(260, 45)">
+                    <text x="105" y="0" fontSize="8.5" fontWeight="800" fill="#f59e0b" textAnchor="middle">
+                      DETALHE: 2 TIRAS NO TUBO Ø24 mm
+                    </text>
+                    <circle cx="105" cy="90" r="22" fill="rgba(148, 163, 184, 0.25)" stroke={textColor} strokeWidth="1.8" />
+                    <text x="105" y="93" fontSize="8" fontWeight="800" fill={textColor} textAnchor="middle">Ø24 mm</text>
+
+                    <line x1="15" y1="90" x2="81" y2="90" stroke="#38bdf8" strokeWidth="2.4" />
+                    <line x1="129" y1="90" x2="195" y2="90" stroke="#38bdf8" strokeWidth="2.4" />
+                    <text x="35" y="83" fontSize="7" fontWeight="700" fill="#38bdf8" textAnchor="middle">Gomo A</text>
+                    <text x="175" y="83" fontSize="7" fontWeight="700" fill="#38bdf8" textAnchor="middle">Gomo B</text>
+
+                    <path d="M 55 86 L 80 86 A 25 25 0 0 1 130 86 L 155 86" fill="none" stroke="#f59e0b" strokeWidth="2.3" />
+                    <text x="105" y="54" fontSize="7.5" fontWeight="800" fill="#f59e0b" textAnchor="middle">Tira Superior (80 mm)</text>
+
+                    <path d="M 55 94 L 80 94 A 25 25 0 0 0 130 94 L 155 94" fill="none" stroke="#10b981" strokeWidth="2.3" />
+                    <text x="105" y="132" fontSize="7.5" fontWeight="800" fill="#10b981" textAnchor="middle">Tira Inferior (80 mm)</text>
+
+                    <line x1="60" y1="81" x2="60" y2="99" stroke="#ef4444" strokeWidth="1.1" strokeDasharray="2,1.5" />
+                    <line x1="70" y1="81" x2="70" y2="99" stroke="#ef4444" strokeWidth="1.1" strokeDasharray="2,1.5" />
+                    <line x1="140" y1="81" x2="140" y2="99" stroke="#ef4444" strokeWidth="1.1" strokeDasharray="2,1.5" />
+                    <line x1="150" y1="81" x2="150" y2="99" stroke="#ef4444" strokeWidth="1.1" strokeDasharray="2,1.5" />
+
+                    <text x="105" y="152" fontSize="7" fontWeight="700" fill="#ef4444" textAnchor="middle">
+                      Costura dupla nas abas 20 mm (estanque)
+                    </text>
+                  </g>
 
                   {/* Badge com Especificação do Gomo */}
                   <rect x="52" y="102" width="146" height="36" rx="4" fill={paperBg} stroke={dimColor} strokeWidth="1.2" />
@@ -1615,10 +1745,12 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
                 {awningStats.totalAwningWeightKg} kg ({fabricCut.netAreaM2} m² sombra)
               </text>
 
-              {/* Linha 5: Ilhoses e Norma */}
+              {/* Linha 5: Fixação Estanque e Norma */}
               <text x="14" y="199" fontSize="8" fontWeight="700" fill="#64748b">FIXAÇÃO / ANCORAGEM:</text>
               <text x="14" y="214" fontSize="8.5" fontWeight="800" fill={textColor}>
-                {fabricCut.eyeletsQty}× Ilhoses Latão Ø12mm + 3 Postes
+                {fabricCut.armWrapStrips
+                  ? `${fabricCut.armWrapStrips.totalStripsQty}× Tiras Envolventes (Sup+Inf) + Poste`
+                  : `${fabricCut.eyeletsQty}× Ilhoses Latão Ø12mm + 3 Postes`}
               </text>
 
               <text x="268" y="199" fontSize="8" fontWeight="700" fill="#64748b">FOLHA / NORMA:</text>
@@ -2035,6 +2167,860 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
         </g>
         )
       )}
+      {/* ════════════════════════════════════════════════════════════════
+          FOLHA 03 / 03: BOLSA PROTETORA DO TOLDO (CORTE & COSTURA)
+         ════════════════════════════════════════════════════════════════ */}
+      {activeSheet === 'awning_bag' && (() => {
+        const cc = fabricCut.coverCut || {
+          material: 'Lona PVC 1000D Impermeável UV50+ (Preta)',
+          color: 'Preto Fosco Overland',
+          caseWidthMm: 120,
+          caseHeightMm: 180,
+          caseLengthMm: awningWidthMm,
+          bodyCutWidthMm: 690,
+          bodyCutLengthMm: awningWidthMm + 40,
+          endCapCutWidthMm: 160,
+          endCapCutHeightMm: 220,
+          endCapsQty: 2,
+          zipperLengthMm: awningWidthMm + 200,
+          totalAreaM2: 1.31,
+          notes: ''
+        };
+        const bagSubFill = isWhite ? '#f8fafc' : '#1e293b';
+        const bagHighlight = '#10b981';
+        const bagWarn = '#f59e0b';
+        return (
+          <g id="folha-03-bolsa-toldo">
+            {/* ────────────────────────────────────────────────────────
+                1. PLANIFICAÇÃO DO CORPO PRINCIPAL DA BOLSA (Superior Esquerda)
+               ──────────────────────────────────────────────────────── */}
+            <g transform="translate(45, 45)">
+              <text x="0" y="0" fontSize="11" fontWeight="800" fill={textColor}>
+                1. PLANIFICAÇÃO DO CORPO DA BOLSA / CAPA DO TOLDO (1 PEÇA)
+              </text>
+              <text x="0" y="14" fontSize="8" fontWeight="600" fill="#64748b">
+                Corte bruto: {cc.bodyCutWidthMm} × {cc.bodyCutLengthMm} mm (inclui 20 mm de margem de costura em todas as bordas + aba cobre-zíper 50 mm)
+              </text>
+
+              {/* Retângulo externo de corte bruto (escala ~ 0.25x na largura e 0.35x na altura) */}
+              {/* X: 30..490 (460px = bodyCutLengthMm), Y: 45..265 (220px = bodyCutWidthMm) */}
+              <rect x="30" y="45" width="460" height="220" fill={bagSubFill} stroke={textColor} strokeWidth="1.5" rx="2" />
+
+              {/* Margens de costura de 20mm nas extremidades (esquerda e direita) */}
+              <rect x="30" y="45" width="14" height="220" fill="rgba(245, 158, 11, 0.14)" stroke="none" />
+              <rect x="476" y="45" width="14" height="220" fill="rgba(245, 158, 11, 0.14)" stroke="none" />
+              <line x1="44" y1="45" x2="44" y2="265" stroke={bagWarn} strokeWidth="1" strokeDasharray="4,3" />
+              <line x1="476" y1="45" x2="476" y2="265" stroke={bagWarn} strokeWidth="1" strokeDasharray="4,3" />
+
+              {/* Faixas horizontais da planificação (total 690mm -> 220px, ~0.3188 px/mm) */}
+              {/* 20mm costura topo (6px) | 120mm base (38px) | 180mm costas (57px) | 120mm topo (38px) | 180mm frente (57px) | 50mm aba ziper (17px) | 20mm costura baixo (7px) */}
+              {/* Linha 1: Costura 20mm (y=51) */}
+              <line x1="30" y1="51" x2="490" y2="51" stroke={bagWarn} strokeWidth="0.9" strokeDasharray="4,3" />
+              {/* Linha 2: Dobra Base -> Costas (y=89) */}
+              <line x1="30" y1="89" x2="490" y2="89" stroke="#38bdf8" strokeWidth="1" strokeDasharray="6,3" />
+              {/* Linha 3: Dobra Costas -> Topo (y=146) */}
+              <line x1="30" y1="146" x2="490" y2="146" stroke="#38bdf8" strokeWidth="1" strokeDasharray="6,3" />
+              {/* Linha 4: Dobra Topo -> Frente (y=184) */}
+              <line x1="30" y1="184" x2="490" y2="184" stroke="#38bdf8" strokeWidth="1" strokeDasharray="6,3" />
+              {/* Linha 5: Linha do Zíper -> Aba Cobre-Zíper (y=241) */}
+              <line x1="30" y1="241" x2="490" y2="241" stroke={bagHighlight} strokeWidth="1.6" strokeDasharray="3,2" />
+              {/* Linha 6: Costura 20mm inferior (y=258) */}
+              <line x1="30" y1="258" x2="490" y2="258" stroke={bagWarn} strokeWidth="0.9" strokeDasharray="4,3" />
+
+              {/* Rótulos das faixas */}
+              <text x="260" y="73" fontSize="8.5" fontWeight="700" fill={textColor} textAnchor="middle">
+                FUNDO / BASE ({cc.caseWidthMm} mm)
+              </text>
+              <text x="260" y="114" fontSize="8.5" fontWeight="800" fill="#38bdf8" textAnchor="middle">
+                COSTAS / DORSO FIXO NO RACK ({cc.caseHeightMm} mm)
+              </text>
+              {/* 3 Furos/Passagens dos Suportes L no dorso */}
+              {[105, 260, 415].map((bx, idx) => (
+                <g key={idx}>
+                  <rect x={bx - 8} y="122" width="16" height="8" rx="1.5" fill="none" stroke="#ef4444" strokeWidth="1.1" />
+                  <text x={bx} y="139" fontSize="6.8" fontWeight="700" fill="#ef4444" textAnchor="middle">Suporte L #{idx + 1}</text>
+                </g>
+              ))}
+              <text x="260" y="168" fontSize="8.5" fontWeight="700" fill={textColor} textAnchor="middle">
+                TOPO ({cc.caseWidthMm} mm)
+              </text>
+              <text x="260" y="216" fontSize="8.5" fontWeight="800" fill={bagHighlight} textAnchor="middle">
+                FRENTE / ABERTURA ({cc.caseHeightMm} mm)
+              </text>
+              <text x="260" y="253" fontSize="7.5" fontWeight="800" fill={bagHighlight} textAnchor="middle">
+                ABA COBRE-ZÍPER (50 mm) + ZÍPER Nº 10 ({cc.zipperLengthMm} mm)
+              </text>
+
+              {/* Cota Total Comprimento */}
+              <line x1="30" y1="286" x2="490" y2="286" stroke={dimColor} strokeWidth="1.1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+              <line x1="30" y1="268" x2="30" y2="292" stroke={dimColor} strokeWidth="0.7" />
+              <line x1="490" y1="268" x2="490" y2="292" stroke={dimColor} strokeWidth="0.7" />
+              <rect x="175" y="278" width="170" height="15" fill={paperBg} />
+              <text x="260" y="289" fontSize="8.5" fontWeight="800" fill={dimColor} textAnchor="middle">
+                {cc.bodyCutLengthMm} mm ({cc.caseLengthMm} + 2×20mm)
+              </text>
+
+              {/* Cota Total Largura (Lado Direito) */}
+              <line x1="510" y1="45" x2="510" y2="265" stroke={dimColor} strokeWidth="1.1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+              <line x1="494" y1="45" x2="516" y2="45" stroke={dimColor} strokeWidth="0.7" />
+              <line x1="494" y1="265" x2="516" y2="265" stroke={dimColor} strokeWidth="0.7" />
+              <text x="524" y="152" fontSize="8.5" fontWeight="800" fill={dimColor}>
+                {cc.bodyCutWidthMm} mm
+              </text>
+              <text x="524" y="164" fontSize="7.2" fontWeight="600" fill="#64748b">
+                (corte bruto)
+              </text>
+            </g>
+
+            {/* ────────────────────────────────────────────────────────
+                2. CORTE A-A — SEÇÃO TRANSVERSAL DA BOLSA & ZÍPER (Superior Direita)
+               ──────────────────────────────────────────────────────── */}
+            <g transform="translate(650, 45)">
+              <text x="0" y="0" fontSize="11" fontWeight="800" fill={textColor}>
+                2. CORTE A-A — SEÇÃO TRANSVERSAL DA BOLSA &amp; ZÍPER
+              </text>
+              <text x="0" y="14" fontSize="8" fontWeight="600" fill="#64748b">
+                Visualização do fechamento com zíper nº 10, aba anti-chuva (50 mm) e fixação no suporte em L
+              </text>
+
+              {/* Seção Transversal da Bolsa (Centralizada no quadrante) */}
+              <g transform="translate(120, 48)">
+                <text x="95" y="0" fontSize="8.5" fontWeight="800" fill="#38bdf8" textAnchor="middle">
+                  SEÇÃO DO ESTOJO ({cc.caseWidthMm} × {cc.caseHeightMm} mm)
+                </text>
+                {/* Retângulo interno representando hastes/lona recolhida */}
+                <rect x="40" y="20" width="110" height="150" rx="6" fill="rgba(56, 189, 248, 0.08)" stroke="#64748b" strokeWidth="1" strokeDasharray="3,2" />
+                <text x="95" y="92" fontSize="7.5" fontWeight="700" fill="#64748b" textAnchor="middle">5 Hastes + Lona</text>
+                <text x="95" y="104" fontSize="7.5" fontWeight="700" fill="#64748b" textAnchor="middle">Recolhida</text>
+
+                {/* Capa envolvendo: Costas (esq), Topo, Fundo, Frente (dir) */}
+                <path
+                  d="M 32 15 L 158 15 L 158 175 L 32 175 Z"
+                  fill="none"
+                  stroke={textColor}
+                  strokeWidth="2.4"
+                  rx="4"
+                />
+                {/* Zíper na face direita */}
+                <rect x="155" y="145" width="7" height="18" rx="1.5" fill={bagWarn} stroke="#0f172a" strokeWidth="0.8" />
+                <text x="172" y="157" fontSize="8" fontWeight="800" fill={bagWarn}>Zíper nº 10</text>
+
+                {/* Aba Cobre-Zíper caindo por fora da frente */}
+                <path d="M 158 120 Q 170 125 168 172" fill="none" stroke={bagHighlight} strokeWidth="2.5" />
+                <text x="176" y="132" fontSize="8" fontWeight="800" fill={bagHighlight}>Aba Cobre-Zíper</text>
+                <text x="176" y="143" fontSize="7.2" fontWeight="600" fill="#64748b">(50 mm anti-chuva)</text>
+
+                {/* Suporte L no dorso (esquerda) */}
+                <path d="M 6 100 L 32 100 L 32 130" fill="none" stroke="#ef4444" strokeWidth="2.5" />
+                <text x="-8" y="92" fontSize="7.5" fontWeight="700" fill="#ef4444">Suporte L (Rack)</text>
+
+                {/* Cotas 120 x 180 */}
+                <line x1="32" y1="194" x2="158" y2="194" stroke={dimColor} strokeWidth="1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+                <text x="95" y="207" fontSize="8.5" fontWeight="800" fill={dimColor} textAnchor="middle">{cc.caseWidthMm} mm</text>
+                <line x1="15" y1="15" x2="15" y2="175" stroke={dimColor} strokeWidth="1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+                <text x="8" y="60" fontSize="8" fontWeight="800" fill={dimColor} textAnchor="end">{cc.caseHeightMm} mm</text>
+              </g>
+            </g>
+
+            {/* ────────────────────────────────────────────────────────
+                3. TAMPAS LATERAIS & ROTEIRO DE COSTURA (Inferior Esquerda)
+               ──────────────────────────────────────────────────────── */}
+            <g transform="translate(45, 385)">
+              <text x="0" y="0" fontSize="11" fontWeight="800" fill={textColor}>
+                3. TAMPAS LATERAIS (2× CABECEIRAS) &amp; ROTEIRO DE COSTURA
+              </text>
+              <text x="0" y="14" fontSize="8" fontWeight="600" fill="#64748b">
+                Corte bruto: {cc.endCapCutWidthMm} × {cc.endCapCutHeightMm} mm (Acabado: {cc.caseWidthMm} × {cc.caseHeightMm} mm + 20 mm costura em cada lado)
+              </text>
+
+              {/* Molde da Cabeceira */}
+              <g transform="translate(15, 40)">
+                <rect x="0" y="0" width="120" height="165" fill={bagSubFill} stroke={textColor} strokeWidth="1.5" />
+                <rect x="15" y="15" width="90" height="135" fill="none" stroke={bagWarn} strokeWidth="1.2" strokeDasharray="4,3" />
+                <text x="60" y="76" fontSize="8.5" fontWeight="800" fill={textColor} textAnchor="middle">CABEÇEIRA</text>
+                <text x="60" y="90" fontSize="8" fontWeight="700" fill="#38bdf8" textAnchor="middle">{cc.caseWidthMm} × {cc.caseHeightMm} mm</text>
+                <text x="60" y="104" fontSize="7" fontWeight="700" fill={bagWarn} textAnchor="middle">(Cortar 2 peças)</text>
+                <text x="60" y="144" fontSize="6.8" fontWeight="700" fill={bagWarn} textAnchor="middle">Margem 20mm</text>
+
+                {/* Cotas */}
+                <line x1="0" y1="180" x2="120" y2="180" stroke={dimColor} strokeWidth="1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+                <text x="60" y="193" fontSize="8" fontWeight="800" fill={dimColor} textAnchor="middle">{cc.endCapCutWidthMm} mm</text>
+                <line x1="132" y1="0" x2="132" y2="165" stroke={dimColor} strokeWidth="1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+                <text x="138" y="86" fontSize="8" fontWeight="800" fill={dimColor}>{cc.endCapCutHeightMm} mm</text>
+              </g>
+
+              {/* Roteiro Passo-a-Passo de Costura */}
+              <g transform="translate(215, 42)">
+                <rect x="0" y="0" width="350" height="205" rx="6" fill={bagSubFill} stroke={mainStroke} strokeWidth="1.2" />
+                <text x="12" y="20" fontSize="9" fontWeight="800" fill={bagHighlight}>
+                  🧵 ROTEIRO DE COSTURA INDUSTRIAL (FIO POLIAMIDA Nº 40)
+                </text>
+                <line x1="12" y1="27" x2="338" y2="27" stroke={mainStroke} strokeWidth="0.8" />
+
+                <text x="12" y="45" fontSize="8" fontWeight="800" fill={textColor}>1. CORTE DAS PEÇAS (LONA PVC 1000D):</text>
+                <text x="18" y="58" fontSize="7.5" fontWeight="600" fill="#94a3b8">
+                  • 1× Corpo ({cc.bodyCutWidthMm}×{cc.bodyCutLengthMm} mm) + 2× Cabeceiras ({cc.endCapCutWidthMm}×{cc.endCapCutHeightMm} mm).
+                </text>
+
+                <text x="12" y="79" fontSize="8" fontWeight="800" fill={textColor}>2. COSTURA DO ZÍPER Nº 10 &amp; ABA PROTETORA:</text>
+                <text x="18" y="92" fontSize="7.5" fontWeight="600" fill="#94a3b8">
+                  • Dobrar a aba de 50 mm na borda frontal e pespontar o zíper ({cc.zipperLengthMm} mm)
+                </text>
+                <text x="18" y="103" fontSize="7.5" fontWeight="600" fill="#94a3b8">
+                  com costura dupla reforçada, deixando a aba cair sobre os dentes do zíper.
+                </text>
+
+                <text x="12" y="124" fontSize="8" fontWeight="800" fill={textColor}>3. FECHAMENTO DAS CABECEIRAS (PELO AVESSO):</text>
+                <text x="18" y="137" fontSize="7.5" fontWeight="600" fill="#94a3b8">
+                  • Virar a lona pelo avesso, unir as 2 cabeceiras respeitando 20 mm de margem
+                </text>
+                <text x="18" y="148" fontSize="7.5" fontWeight="600" fill="#94a3b8">
+                  nos 4 lados e passar pesponto duplo travado nos 4 cantos (retângulos).
+                </text>
+
+                <text x="12" y="169" fontSize="8" fontWeight="800" fill={textColor}>4. DESVIRAR &amp; PASSAGEM DOS SUPORTES EM &quot;L&quot;:</text>
+                <text x="18" y="182" fontSize="7.5" fontWeight="600" fill="#94a3b8">
+                  • Desvirar pelo zíper aberto e fazer 3 rasgos reforçados no dorso (costas)
+                </text>
+                <text x="18" y="193" fontSize="7.5" fontWeight="600" fill="#94a3b8">
+                  para fixação nos suportes em L do rack sem rasgar a lona.
+                </text>
+              </g>
+            </g>
+
+            {/* ────────────────────────────────────────────────────────
+                4. CARIMBO TÉCNICO ABNT — FOLHA 03/03 (Inferior Direita)
+               ──────────────────────────────────────────────────────── */}
+            <g transform="translate(650, 520)">
+              <rect x="0" y="0" width="493" height="275" fill={paperBg} stroke={mainStroke} strokeWidth="2" />
+              <line x1="0" y1="42" x2="493" y2="42" stroke={mainStroke} strokeWidth="1.2" />
+              <line x1="0" y1="88" x2="493" y2="88" stroke={mainStroke} strokeWidth="1.2" />
+              <line x1="0" y1="136" x2="493" y2="136" stroke={mainStroke} strokeWidth="1.2" />
+              <line x1="0" y1="184" x2="493" y2="184" stroke={mainStroke} strokeWidth="1.2" />
+              <line x1="0" y1="232" x2="493" y2="232" stroke={mainStroke} strokeWidth="1.2" />
+              <line x1="255" y1="88" x2="255" y2="275" stroke={mainStroke} strokeWidth="1.2" />
+
+              <text x="14" y="19" fontSize="8.5" fontWeight="700" fill="#64748b">PROJETO / CONJUNTO:</text>
+              <text x="14" y="34" fontSize="12" fontWeight="900" fill={textColor}>
+                BOLSA PROTETORA DO TOLDO (CAPA + COSTURA)
+              </text>
+
+              <text x="14" y="58" fontSize="8.5" fontWeight="800" fill={bagHighlight}>MATERIAL &amp; VEDAÇÃO:</text>
+              <text x="14" y="74" fontSize="9.5" fontWeight="900" fill={bagHighlight}>
+                {cc.material} • Zíper nº 10 ({cc.zipperLengthMm} mm)
+              </text>
+
+              <text x="14" y="103" fontSize="8" fontWeight="700" fill="#64748b">CORPO PRINCIPAL (1×):</text>
+              <text x="14" y="119" fontSize="9.5" fontWeight="800" fill={textColor}>
+                {cc.bodyCutWidthMm} × {cc.bodyCutLengthMm} mm
+              </text>
+
+              <text x="268" y="103" fontSize="8" fontWeight="700" fill="#64748b">CABEÇEIRAS LATERAIS (2×):</text>
+              <text x="268" y="119" fontSize="9.5" fontWeight="800" fill={dimColor}>
+                {cc.endCapCutWidthMm} × {cc.endCapCutHeightMm} mm
+              </text>
+
+              <text x="14" y="151" fontSize="8" fontWeight="700" fill="#64748b">ÁREA TOTAL DA CAPA:</text>
+              <text x="14" y="167" fontSize="9.5" fontWeight="800" fill={bagHighlight}>
+                {cc.totalAreaM2} m² (Lona PVC 1000D)
+              </text>
+
+              <text x="268" y="151" fontSize="8" fontWeight="700" fill="#64748b">DIMENSÕES DO ESTOJO:</text>
+              <text x="268" y="167" fontSize="9.5" fontWeight="800" fill={textColor}>
+                {cc.caseWidthMm} × {cc.caseHeightMm} × {cc.caseLengthMm} mm
+              </text>
+
+              <text x="14" y="199" fontSize="8" fontWeight="700" fill="#64748b">MARGEM / LINHA:</text>
+              <text x="14" y="214" fontSize="8.5" fontWeight="800" fill={textColor}>
+                20 mm/borda • Fio Poliamida nº 40
+              </text>
+
+              <text x="268" y="199" fontSize="8" fontWeight="700" fill="#64748b">FOLHA / NORMA:</text>
+              <text x="268" y="214" fontSize="8.5" fontWeight="800" fill={textColor}>
+                03 / 03 • NBR 10067 / ISO 128
+              </text>
+
+              <text x="14" y="256" fontSize="8" fontWeight="600" fill="#64748b">FIAT DOBLÒ • ALFAIATARIA OVERLAND</text>
+              <text x="268" y="256" fontSize="8" fontWeight="800" fill={dimColor}>
+                REV. 2.6 — APROVADO
+              </text>
+            </g>
+          </g>
+        );
+      })()}
+      {/* ════════════════════════════════════════════════════════════════
+          FOLHA 04: BANHEIRO DOBRÁVEL OVERLAND (LADO OPOSTO AO TOLDO)
+         ════════════════════════════════════════════════════════════════ */}
+      {activeSheet === 'shower_tent' && (
+        <g id="folha-04-banheiro-dobravel">
+          {/* 1. VISTA SUPERIOR — DOBRA BILATERAL DOS 2 BRAÇOS (Superior Esquerda) */}
+          <g transform="translate(45, 45)">
+            <text x="0" y="0" fontSize="11" fontWeight="800" fill={textColor}>
+              1. PLANTA DE ARTICULAÇÃO — DOBRA DOS 2 LADOS (ESC. 1:15)
+            </text>
+            <text x="0" y="14" fontSize="8" fontWeight="600" fill="#64748b">
+              Montagem no {showerStats.mountSideLabel} (oposto ao toldo) • Barra 30×30mm + 2× Braços Ø22mm
+            </text>
+
+            <rect x="65" y="45" width="16" height="200" rx="2" fill="#334155" stroke={mainStroke} strokeWidth="1.4" />
+            <text x="52" y="145" fontSize="7.5" fontWeight="800" fill="#64748b" transform="rotate(-90 52 145)" textAnchor="middle">
+              Barra Fixa 30×30mm ({showerStats.widthMm} mm)
+            </text>
+
+            <rect x="48" y="80" width="17" height="10" fill="#ef4444" />
+            <rect x="48" y="200" width="17" height="10" fill="#ef4444" />
+            <text x="38" y="88" fontSize="6.8" fontWeight="700" fill="#ef4444" textAnchor="end">Suporte L</text>
+            <text x="38" y="208" fontSize="6.8" fontWeight="700" fill="#ef4444" textAnchor="end">Suporte L</text>
+
+            <circle cx="73" cy="55" r="5" fill="#f59e0b" stroke={mainStroke} strokeWidth="1.2" />
+            <circle cx="73" cy="235" r="5" fill="#f59e0b" stroke={mainStroke} strokeWidth="1.2" />
+
+            <rect x="85" y="45" width="20" height="200" rx="2" fill="rgba(56, 189, 248, 0.12)" stroke="#38bdf8" strokeWidth="1.1" strokeDasharray="4,3" />
+            <text x="112" y="145" fontSize="7.2" fontWeight="700" fill="#38bdf8">
+              Fechado na Bolsa ({showerStats.bagLengthMm}×110×110mm)
+            </text>
+
+            <rect x="73" y="51" width="190" height="8" rx="2" fill="#1e293b" stroke={mainStroke} strokeWidth="1.2" />
+            <rect x="73" y="231" width="190" height="8" rx="2" fill="#1e293b" stroke={mainStroke} strokeWidth="1.2" />
+
+            <path d="M 110 85 A 38 38 0 0 1 110 55" fill="none" stroke="#f59e0b" strokeWidth="1.3" strokeDasharray="3,2" markerEnd="url(#arrowOrange)" />
+            <path d="M 110 205 A 38 38 0 0 0 110 235" fill="none" stroke="#f59e0b" strokeWidth="1.3" strokeDasharray="3,2" markerEnd="url(#arrowOrange)" />
+
+            <rect x="105" y="62" width="150" height="166" fill="rgba(16, 185, 129, 0.12)" stroke="#10b981" strokeWidth="1.5" strokeDasharray="5,3" />
+            <text x="180" y="142" fontSize="8.5" fontWeight="800" fill="#10b981" textAnchor="middle">
+              CABINE {showerStats.widthMm}×{showerStats.extensionMm}mm
+            </text>
+            <text x="180" y="155" fontSize="7.2" fontWeight="700" fill="#64748b" textAnchor="middle">
+              (Recuo 120mm do carro)
+            </text>
+
+            <line x1="73" y1="262" x2="263" y2="262" stroke={dimColor} strokeWidth="1.1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+            <text x="168" y="275" fontSize="8.5" fontWeight="800" fill={dimColor} textAnchor="middle">
+              Braços: {showerStats.extensionMm} mm (90° ambos os lados)
+            </text>
+          </g>
+
+          {/* 2. ELEVAÇÃO LATERAL — CORTINA SUSPENSA POR ALÇAS (Superior Direita) */}
+          <g transform="translate(650, 45)">
+            <text x="0" y="0" fontSize="11" fontWeight="800" fill={textColor}>
+              2. ELEVAÇÃO — CORTINA SUSPENSA POR ALÇAS &amp; BOLSA
+            </text>
+            <text x="0" y="14" fontSize="8" fontWeight="600" fill="#64748b">
+              4× Alças reguláveis de 150 mm c/ fivelas deixando vão superior de ventilação
+            </text>
+
+            <rect x="30" y="55" width="70" height="22" rx="3" fill="rgba(56, 189, 248, 0.18)" stroke={mainStroke} strokeWidth="1.3" />
+            <text x="65" y="69" fontSize="7.5" fontWeight="800" fill={textColor} textAnchor="middle">Rack Doblò</text>
+
+            <line x1="100" y1="62" x2="290" y2="62" stroke="#1e293b" strokeWidth="5" strokeLinecap="round" />
+            <text x="195" y="53" fontSize="7.5" fontWeight="800" fill={textColor} textAnchor="middle">Braço Ø22mm ({showerStats.extensionMm} mm)</text>
+
+            <line x1="130" y1="62" x2="130" y2="90" stroke="#f59e0b" strokeWidth="3" />
+            <line x1="278" y1="62" x2="278" y2="90" stroke="#f59e0b" strokeWidth="3" />
+            <rect x="125" y="73" width="10" height="6" fill="#0f172a" />
+            <rect x="273" y="73" width="10" height="6" fill="#0f172a" />
+            <text x="295" y="80" fontSize="7.2" fontWeight="800" fill="#f59e0b">Alças 150 mm (4×)</text>
+
+            <rect x="130" y="90" width="148" height="190" fill="rgba(55, 65, 81, 0.28)" stroke={mainStroke} strokeWidth="1.5" />
+            <line x1="204" y1="110" x2="204" y2="275" stroke="#10b981" strokeWidth="1.5" strokeDasharray="4,2" />
+            <text x="204" y="185" fontSize="8" fontWeight="800" fill="#10b981" textAnchor="middle">Porta Zíper</text>
+
+            <line x1="20" y1="286" x2="360" y2="286" stroke="#64748b" strokeWidth="1.4" />
+            <text x="345" y="282" fontSize="7" fontWeight="700" fill="#64748b" textAnchor="end">SOLO</text>
+
+            <line x1="320" y1="90" x2="320" y2="280" stroke={dimColor} strokeWidth="1.1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+            <text x="328" y="188" fontSize="8" fontWeight="800" fill={dimColor}>~{showerStats.curtainDropMm} mm</text>
+          </g>
+
+          {/* 3. PEÇAS DE ALUMÍNIO, FERRAGENS & TECIDO (Inferior Esquerda) */}
+          <g transform="translate(45, 385)">
+            <text x="0" y="0" fontSize="11" fontWeight="800" fill={textColor}>
+              3. LISTA DE PEÇAS, TECIDO DA CABINE &amp; BOLSA ({showerStats.totalWeightKg} kg)
+            </text>
+            <text x="0" y="14" fontSize="8" fontWeight="600" fill="#64748b">
+              Perfis: {showerStats.profilesWeightKg} kg • Ferragens: {showerStats.fittingsWeightKg} kg • Lona + Bolsa: {showerStats.fabricWeightKg} kg ({showerStats.totalFabricAreaM2} m²)
+            </text>
+
+            <rect x="0" y="28" width="560" height="335" rx="6" fill={isWhite ? '#f8fafc' : '#1e293b'} stroke={mainStroke} strokeWidth="1.2" />
+            <rect x="0" y="28" width="560" height="22" rx="6" fill="rgba(56, 189, 248, 0.16)" />
+            <text x="12" y="42" fontSize="8" fontWeight="800" fill={dimColor}>COMPONENTE / PEÇA</text>
+            <text x="340" y="42" fontSize="8" fontWeight="800" fill={dimColor}>MEDIDA / CORTE</text>
+            <text x="515" y="42" fontSize="8" fontWeight="800" fill={dimColor}>QTD</text>
+
+            {[
+              ...showerStats.profileItems.map((p) => ({ name: p.label, spec: `${p.dimensionsMm} × ${p.lengthMm} mm`, qty: `${p.qty}×` })),
+              ...showerStats.fittings.map((f) => ({ name: f.label, spec: f.material, qty: `${f.qty} ${f.unit}` })),
+              ...showerStats.fabricItems.map((fb) => ({ name: fb.label, spec: `${fb.cutWidthMm} × ${fb.cutLengthMm} mm`, qty: `${fb.qty}×` }))
+            ].map((row, rIdx) => {
+              const ry = 66 + rIdx * 26;
+              return (
+                <g key={rIdx}>
+                  <text x="12" y={ry} fontSize="7.6" fontWeight="700" fill={textColor}>{row.name}</text>
+                  <text x="340" y={ry} fontSize="7.5" fontWeight="700" fill="#f59e0b">{row.spec}</text>
+                  <text x="518" y={ry} fontSize="7.8" fontWeight="800" fill="#10b981">{row.qty}</text>
+                  <line x1="10" y1={ry + 7} x2="550" y2={ry + 7} stroke={gridLine} strokeWidth="0.6" />
+                </g>
+              );
+            })}
+          </g>
+
+          {/* 4. CARIMBO TÉCNICO ABNT — BANHEIRO DOBRÁVEL (Inferior Direita) */}
+          <g transform="translate(650, 520)">
+            <rect x="0" y="0" width="493" height="275" fill={paperBg} stroke={mainStroke} strokeWidth="2" />
+            <line x1="0" y1="42" x2="493" y2="42" stroke={mainStroke} strokeWidth="1.2" />
+            <line x1="0" y1="88" x2="493" y2="88" stroke={mainStroke} strokeWidth="1.2" />
+            <line x1="0" y1="136" x2="493" y2="136" stroke={mainStroke} strokeWidth="1.2" />
+            <line x1="0" y1="184" x2="493" y2="184" stroke={mainStroke} strokeWidth="1.2" />
+            <line x1="0" y1="232" x2="493" y2="232" stroke={mainStroke} strokeWidth="1.2" />
+            <line x1="255" y1="88" x2="255" y2="275" stroke={mainStroke} strokeWidth="1.2" />
+
+            <text x="14" y="19" fontSize="8.5" fontWeight="700" fill="#64748b">CONJUNTO / ACESSÓRIO:</text>
+            <text x="14" y="34" fontSize="12" fontWeight="900" fill={textColor}>
+              BANHEIRO DOBRÁVEL OVERLAND (2 PIVÔS)
+            </text>
+
+            <text x="14" y="58" fontSize="8.5" fontWeight="800" fill={dimColor}>POSIÇÃO NO RACK:</text>
+            <text x="14" y="74" fontSize="9.5" fontWeight="900" fill={dimColor}>
+              {showerStats.mountSideLabel} (Oposto ao Toldo)
+            </text>
+
+            <text x="14" y="103" fontSize="8" fontWeight="700" fill="#64748b">CABINE ABERTA (L × P):</text>
+            <text x="14" y="119" fontSize="9.5" fontWeight="800" fill={textColor}>
+              {showerStats.widthMm} × {showerStats.extensionMm} mm
+            </text>
+
+            <text x="268" y="103" fontSize="8" fontWeight="700" fill="#64748b">BOLSA FECHADA:</text>
+            <text x="268" y="119" fontSize="9.5" fontWeight="800" fill={dimColor}>
+              {showerStats.bagLengthMm} × 110 × 110 mm
+            </text>
+
+            <text x="14" y="151" fontSize="8" fontWeight="700" fill="#64748b">PESO TOTAL CONJUNTO:</text>
+            <text x="14" y="167" fontSize="9.5" fontWeight="800" fill="#10b981">
+              {showerStats.totalWeightKg} kg (Alumínio + Lona)
+            </text>
+
+            <text x="268" y="151" fontSize="8" fontWeight="700" fill="#64748b">ÁREA DE TECIDO:</text>
+            <text x="268" y="167" fontSize="9.5" fontWeight="800" fill={textColor}>
+              {showerStats.totalFabricAreaM2} m² (Cabine + Bolsa)
+            </text>
+
+            <text x="14" y="199" fontSize="8" fontWeight="700" fill="#64748b">SUSPENSÃO:</text>
+            <text x="14" y="214" fontSize="8.5" fontWeight="800" fill={textColor}>
+              4× Alças 150 mm c/ Fivelas
+            </text>
+
+            <text x="268" y="199" fontSize="8" fontWeight="700" fill="#64748b">FOLHA / NORMA:</text>
+            <text x="268" y="214" fontSize="8.5" fontWeight="800" fill={textColor}>
+              04 / {String(totalSheetsCount).padStart(2, '0')} • NBR 10067 / ISO 128
+            </text>
+
+            <text x="14" y="256" fontSize="8" fontWeight="600" fill="#64748b">FIAT DOBLÒ • EXPEDIÇÃO OVERLAND</text>
+            <text x="268" y="256" fontSize="8" fontWeight="800" fill={dimColor}>
+              REV. 2.7 — APROVADO
+            </text>
+          </g>
+        </g>
+      )}
+
+      {/* ════════════════════════════════════════════════════════════════
+          FOLHA 05..N: PRANCHA INDIVIDUAL DE MONTAGEM DO MÓDULO
+         ════════════════════════════════════════════════════════════════ */}
+      {activeModule && (() => {
+        const box = internalBoxes.find((b) => b.id === activeModule.moduleId);
+        const dims = activeModule.dimensions || { widthMm: 500, lengthMm: 500, heightMm: 400 };
+        const W = dims.widthMm;
+        const L = dims.lengthMm;
+        const H = dims.heightMm;
+        const maxDim = Math.max(W, L, H, 200);
+        const isoScale = 115 / maxDim;
+        const isoW = Math.max(40, W * isoScale);
+        const isoL = Math.max(40, L * isoScale);
+        const isoH = Math.max(32, H * isoScale);
+        const sheetNum = 5 + activeModuleIndex;
+        const paddedSheet = String(sheetNum).padStart(2, '0');
+        const paddedTotal = String(totalSheetsCount).padStart(2, '0');
+
+        const typeLabels: Record<string, string> = {
+          chest: 'Baú com Tampa Basculante',
+          drawer: 'Gaveteiro com Corrediças Telescópicas',
+          slide_tray: 'Bandeja Corrediça Rasa',
+          slat_bed: box?.bedMode === 'hinged' ? 'Cama Articulada com Dobradiça' : 'Cama Retrátil com Ripas',
+          open: 'Módulo Nicho / Caixote Aberto',
+          vertical_lift: 'Módulo Elevatório Vertical'
+        };
+        const typeLabel = typeLabels[activeModule.moduleType] || activeModule.moduleType;
+
+        // Pontos isométricos (origem na quina inferior frontal)
+        const ox = 250;
+        const oy = 255;
+        const cos30 = 0.866;
+        const sin30 = 0.5;
+        const pt = (x: number, y: number, z: number) => ({
+          x: ox + (x - z) * cos30,
+          y: oy - y + (x + z) * sin30 * -1 + (x + z) * 0
+        });
+        // Projeção isométrica padrão: X para direita-cima, Z para esquerda-cima, Y para cima
+        const iso = (x: number, y: number, z: number) => ({
+          x: +(ox + (x - z) * 0.866).toFixed(1),
+          y: +(oy - y - (x + z) * 0.5).toFixed(1)
+        });
+        const p000 = iso(0, 0, 0);
+        const pW00 = iso(isoW, 0, 0);
+        const p00L = iso(0, 0, isoL);
+        const pW0L = iso(isoW, 0, isoL);
+        const p0H0 = iso(0, isoH, 0);
+        const pWH0 = iso(isoW, isoH, 0);
+        const p0HL = iso(0, isoH, isoL);
+        const pWHL = iso(isoW, isoH, isoL);
+        void pt;
+
+        const modSubFill = isWhite ? '#f8fafc' : '#1e293b';
+        const modAccent = '#8b5cf6';
+        const modWood = '#f59e0b';
+        const modHw = '#10b981';
+
+        const isVerticalLift = activeModule.moduleType === 'vertical_lift';
+        const isDrawer = activeModule.moduleType === 'drawer' || activeModule.moduleType === 'slide_tray';
+        const isBed = activeModule.moduleType === 'slat_bed';
+        const isChest = activeModule.moduleType === 'chest';
+
+        const assemblySteps = [
+          {
+            title: '1. CONFERÊNCIA DAS PEÇAS & PRÉ-FURAÇÃO:',
+            line1: `Separar as ${activeModule.totalWoodPieces} peças de madeira (${activeModule.totalWoodAreaM2.toFixed(2)} m²) conforme tabela ao lado.`,
+            line2: 'Marcar furos guia a 15 mm das bordas e pré-furar com broca Ø3 mm para evitar rachaduras.'
+          },
+          {
+            title: isVerticalLift
+              ? '2. MONTAGEM DA BASE & MECANISMO ELEVATÓRIO:'
+              : '2. ESQUADRO 90° & CANTONEIRAS INOX:',
+            line1: isVerticalLift
+              ? 'Fixar base inferior e laterais no esquadro; NÃO usar cantoneiras internas nas quinas do elevador.'
+              : `Unir piso, laterais e fundo com ${activeModule.totalConnectors}× Cantoneiras L Inox 90° e ${activeModule.totalScrews}× parafusos.`,
+            line2: 'Conferir as diagonais da caixa para garantir esquadro perfeito (diferença máx. 1 mm).'
+          },
+          {
+            title: isDrawer
+              ? '3. CORREDIÇAS TELESCÓPICAS & TRAVAMENTO:'
+              : isBed
+                ? '3. RIPAS / DOBRADIÇAS & PÉS DE APOIO:'
+                : isChest
+                  ? '3. TAMPA SUPERIOR, DOBRADIÇAS & FECHO:'
+                  : '3. ACABAMENTO & FERRAGENS DO MÓDULO:',
+            line1: isDrawer
+              ? `Instalar as corrediças niveladas nas laterais (abertura: ${box?.slideDirection || 'rear'}) e testar o curso completo.`
+              : isBed
+                ? 'Parafusar as ripas fixas/móveis (ou folha articulada) com folga de deslize e alinhar os pés de apoio.'
+                : isChest
+                  ? 'Fixar dobradiças na tampa superior, instalar mão francesa / pistão a gás e alinhar o fecho Push-Lock.'
+                  : 'Instalar ferragens auxiliares, cantoneiras de acabamento e verificar folga livre de abertura.',
+            line2: `Total de ferragens deste módulo: ${activeModule.totalHardware} un. Conferir aperto final sem folgas.`
+          },
+          {
+            title: '4. FIXAÇÃO NO ASSOALHO DA DOBLÒ:',
+            line1: `Posicionar o módulo (${W}×${L}×${H} mm) na grade do assoalho respeitando caixas de roda e portas.`,
+            line2: (box?.floorMountType || 'clamps') === 'clamps'
+              ? 'Ancorar a base no piso naval usando os Grampos Toggle Clamp GH-4001 nas quinas inferiores.'
+              : 'Ancorar a base no piso naval usando 4× Cantoneiras L Inox 90° (26×26×22 mm) com parafusos Inox.'
+          }
+        ];
+
+        const visibleWood = activeModule.woodPieces.slice(0, 7);
+        const hiddenWoodCount = Math.max(0, activeModule.woodPieces.length - visibleWood.length);
+        const hwList = [
+          ...activeModule.connectors.map((c) => ({ name: c.label, spec: c.spec, qty: c.qty })),
+          ...activeModule.hardware.map((h) => ({ name: h.label, spec: h.spec || h.category, qty: h.qty }))
+        ];
+        const visibleHw = hwList.slice(0, 4);
+        const hiddenHwCount = Math.max(0, hwList.length - visibleHw.length);
+
+        return (
+          <g id={`folha-${paddedSheet}-modulo-${activeModule.moduleId}`}>
+            {/* ────────────────────────────────────────────────────────
+                1. VISTA ISOMÉTRICA COTADA & FERRAGENS (Superior Esquerda)
+               ──────────────────────────────────────────────────────── */}
+            <g transform="translate(45, 45)">
+              <text x="0" y="0" fontSize="11" fontWeight="800" fill={textColor}>
+                1. VISTA ISOMÉTRICA DE MONTAGEM — {activeModule.moduleName.toUpperCase()}
+              </text>
+              <text x="0" y="14" fontSize="8" fontWeight="600" fill="#64748b">
+                {typeLabel} • Dimensões externas: {W} × {L} × {H} mm
+              </text>
+
+              {/* Base / Piso do módulo */}
+              <polygon
+                points={`${p000.x},${p000.y} ${pW00.x},${pW00.y} ${pW0L.x},${pW0L.y} ${p00L.x},${p00L.y}`}
+                fill="rgba(245, 158, 11, 0.14)"
+                stroke={mainStroke}
+                strokeWidth="1.2"
+              />
+              {/* Parede Traseira */}
+              <polygon
+                points={`${p00L.x},${p00L.y} ${pW0L.x},${pW0L.y} ${pWHL.x},${pWHL.y} ${p0HL.x},${p0HL.y}`}
+                fill="rgba(56, 189, 248, 0.08)"
+                stroke={mainStroke}
+                strokeWidth="1.3"
+                strokeDasharray="4,2"
+              />
+              {/* Parede Esquerda */}
+              <polygon
+                points={`${p000.x},${p000.y} ${p00L.x},${p00L.y} ${p0HL.x},${p0HL.y} ${p0H0.x},${p0H0.y}`}
+                fill="rgba(56, 189, 248, 0.12)"
+                stroke={mainStroke}
+                strokeWidth="1.5"
+              />
+              {/* Parede Direita */}
+              <polygon
+                points={`${pW00.x},${pW00.y} ${pW0L.x},${pW0L.y} ${pWHL.x},${pWHL.y} ${pWH0.x},${pWH0.y}`}
+                fill="rgba(56, 189, 248, 0.10)"
+                stroke={mainStroke}
+                strokeWidth="1.5"
+              />
+              {/* Parede Frontal */}
+              <polygon
+                points={`${p000.x},${p000.y} ${pW00.x},${pW00.y} ${pWH0.x},${pWH0.y} ${p0H0.x},${p0H0.y}`}
+                fill={isDrawer ? 'rgba(139, 92, 246, 0.18)' : 'rgba(56, 189, 248, 0.14)'}
+                stroke={mainStroke}
+                strokeWidth="1.6"
+              />
+              {/* Tampa Superior (ou Ripas se Cama) */}
+              {isBed ? (
+                [0.2, 0.4, 0.6, 0.8].map((f, rIdx) => {
+                  const s1 = iso(0, isoH, isoL * f);
+                  const s2 = iso(isoW, isoH, isoL * f);
+                  return (
+                    <line
+                      key={rIdx}
+                      x1={s1.x}
+                      y1={s1.y}
+                      x2={s2.x}
+                      y2={s2.y}
+                      stroke={modWood}
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                    />
+                  );
+                })
+              ) : (
+                <polygon
+                  points={`${p0H0.x},${p0H0.y} ${pWH0.x},${pWH0.y} ${pWHL.x},${pWHL.y} ${p0HL.x},${p0HL.y}`}
+                  fill={isChest ? 'rgba(16, 185, 129, 0.18)' : 'rgba(245, 158, 11, 0.10)'}
+                  stroke={mainStroke}
+                  strokeWidth="1.5"
+                />
+              )}
+
+              {/* Marcadores das Cantoneiras L Inox nos cantos */}
+              {!isVerticalLift && activeModule.totalConnectors > 0 && (
+                [p000, pW00, p00L, p0H0, pWH0].map((cp, cIdx) => (
+                  <circle
+                    key={cIdx}
+                    cx={cp.x}
+                    cy={cp.y}
+                    r="3.2"
+                    fill="#ef4444"
+                    stroke={paperBg}
+                    strokeWidth="0.9"
+                  />
+                ))
+              )}
+
+              {/* Cotas Isométricas (W, L, H) */}
+              <line x1={p000.x} y1={p000.y + 16} x2={pW00.x} y2={pW00.y + 16} stroke={dimColor} strokeWidth="1.1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+              <text x={(p000.x + pW00.x) / 2 + 12} y={(p000.y + pW00.y) / 2 + 28} fontSize="8.5" fontWeight="800" fill={dimColor}>
+                L = {W} mm
+              </text>
+
+              <line x1={p000.x - 14} y1={p000.y + 10} x2={p00L.x - 14} y2={p00L.y + 10} stroke={dimColor} strokeWidth="1.1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+              <text x={(p000.x + p00L.x) / 2 - 42} y={(p000.y + p00L.y) / 2 + 22} fontSize="8.5" fontWeight="800" fill={dimColor}>
+                P = {L} mm
+              </text>
+
+              <line x1={pW00.x + 16} y1={pW00.y} x2={pWH0.x + 16} y2={pWH0.y} stroke={dimColor} strokeWidth="1.1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+              <text x={pWH0.x + 22} y={(pW00.y + pWH0.y) / 2 + 3} fontSize="8.5" fontWeight="800" fill={dimColor}>
+                H = {H} mm
+              </text>
+
+              {/* Legenda visual */}
+              <g transform="translate(15, 290)">
+                <circle cx="6" cy="5" r="3.2" fill="#ef4444" />
+                <text x="14" y="8" fontSize="7.5" fontWeight="700" fill={textColor}>
+                  {isVerticalLift
+                    ? 'Elevador vertical (sem cantoneiras internas)'
+                    : `${activeModule.totalConnectors}× Cantoneiras L Inox 90° (${activeModule.totalScrews} parafusos)`}
+                </text>
+              </g>
+            </g>
+
+            {/* ────────────────────────────────────────────────────────
+                2. ROTEIRO DE MONTAGEM PASSO A PASSO (Superior Direita)
+               ──────────────────────────────────────────────────────── */}
+            <g transform="translate(650, 45)">
+              <text x="0" y="0" fontSize="11" fontWeight="800" fill={textColor}>
+                2. DETALHAMENTO DA MONTAGEM PASSO A PASSO
+              </text>
+              <text x="0" y="14" fontSize="8" fontWeight="600" fill="#64748b">
+                Sequência guiada de montagem estrutural, ferragens e fixação no veículo
+              </text>
+
+              <rect x="0" y="28" width="493" height="275" rx="6" fill={modSubFill} stroke={mainStroke} strokeWidth="1.2" />
+              {assemblySteps.map((st, sIdx) => {
+                const sy = 50 + sIdx * 64;
+                return (
+                  <g key={sIdx} transform={`translate(14, ${sy})`}>
+                    <text x="0" y="0" fontSize="8.8" fontWeight="800" fill={modAccent}>
+                      {st.title}
+                    </text>
+                    <text x="8" y="15" fontSize="7.8" fontWeight="600" fill={textColor}>
+                      • {st.line1}
+                    </text>
+                    <text x="8" y="28" fontSize="7.5" fontWeight="600" fill="#64748b">
+                      {st.line2}
+                    </text>
+                    {sIdx < 3 && (
+                      <line x1="0" y1="40" x2="465" y2="40" stroke={gridLine} strokeWidth="0.9" />
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+
+            {/* ────────────────────────────────────────────────────────
+                3. LISTA DE PEÇAS DE MADEIRA & FERRAGENS (Inferior Esquerda)
+               ──────────────────────────────────────────────────────── */}
+            <g transform="translate(45, 385)">
+              <text x="0" y="0" fontSize="11" fontWeight="800" fill={textColor}>
+                3. PEÇAS DE MADEIRA ({activeModule.totalWoodPieces} UN) &amp; FERRAGENS ({activeModule.totalHardware + activeModule.totalConnectors} UN)
+              </text>
+              <text x="0" y="14" fontSize="8" fontWeight="600" fill="#64748b">
+                Área de chapas: {activeModule.totalWoodAreaM2.toFixed(2)} m² • Conferência completa para corte e montagem
+              </text>
+
+              {/* Tabela de Madeira */}
+              <rect x="0" y="26" width="560" height="210" rx="5" fill={modSubFill} stroke={mainStroke} strokeWidth="1.2" />
+              <rect x="0" y="26" width="560" height="20" rx="5" fill="rgba(245, 158, 11, 0.18)" />
+              <text x="10" y="39" fontSize="7.8" fontWeight="800" fill={modWood}>PEÇA DE MADEIRA</text>
+              <text x="315" y="39" fontSize="7.8" fontWeight="800" fill={modWood}>MEDIDAS (mm)</text>
+              <text x="445" y="39" fontSize="7.8" fontWeight="800" fill={modWood}>ESP.</text>
+              <text x="515" y="39" fontSize="7.8" fontWeight="800" fill={modWood}>QTD</text>
+
+              {visibleWood.length === 0 ? (
+                <text x="14" y="68" fontSize="8" fontWeight="600" fill="#64748b">
+                  Nenhuma peça de madeira gerada na cena 3D para este módulo ainda.
+                </text>
+              ) : (
+                visibleWood.map((wp, wIdx) => {
+                  const ry = 60 + wIdx * 22;
+                  const shortLabel = wp.label.length > 44 ? `${wp.label.slice(0, 42)}…` : wp.label;
+                  return (
+                    <g key={wp.key || wIdx}>
+                      <text x="10" y={ry} fontSize="7.6" fontWeight="700" fill={textColor}>{shortLabel}</text>
+                      <text x="315" y={ry} fontSize="7.6" fontWeight="800" fill={dimColor}>
+                        {Math.round(wp.widthMm)} × {Math.round(wp.lengthMm)}
+                      </text>
+                      <text x="445" y={ry} fontSize="7.5" fontWeight="600" fill="#64748b">{wp.thicknessMm} mm</text>
+                      <text x="520" y={ry} fontSize="7.8" fontWeight="800" fill={modWood}>{wp.qty}×</text>
+                      <line x1="8" y1={ry + 6} x2="552" y2={ry + 6} stroke={gridLine} strokeWidth="0.6" />
+                    </g>
+                  );
+                })
+              )}
+              {hiddenWoodCount > 0 && (
+                <text x="10" y="226" fontSize="7.3" fontWeight="700" fill={modWood}>
+                  + {hiddenWoodCount} outra(s) peça(s) de madeira (ver Plano de Corte completo)
+                </text>
+              )}
+
+              {/* Tabela Resumo de Conectores & Ferragens */}
+              <rect x="0" y="248" width="560" height="122" rx="5" fill={modSubFill} stroke={mainStroke} strokeWidth="1.2" />
+              <rect x="0" y="248" width="560" height="20" rx="5" fill="rgba(16, 185, 129, 0.16)" />
+              <text x="10" y="261" fontSize="7.8" fontWeight="800" fill={modHw}>CONECTORES &amp; FERRAGENS DE MONTAGEM</text>
+              <text x="515" y="261" fontSize="7.8" fontWeight="800" fill={modHw}>QTD</text>
+
+              {visibleHw.length === 0 ? (
+                <text x="14" y="290" fontSize="8" fontWeight="600" fill="#64748b">
+                  Sem ferragens adicionais para este módulo.
+                </text>
+              ) : (
+                visibleHw.map((hw, hIdx) => {
+                  const ry = 282 + hIdx * 20;
+                  const hwText = `${hw.name}${hw.spec ? ` (${hw.spec})` : ''}`;
+                  const shortHw = hwText.length > 74 ? `${hwText.slice(0, 72)}…` : hwText;
+                  return (
+                    <g key={hIdx}>
+                      <text x="10" y={ry} fontSize="7.5" fontWeight="600" fill={textColor}>{shortHw}</text>
+                      <text x="520" y={ry} fontSize="7.8" fontWeight="800" fill={modHw}>{hw.qty}×</text>
+                    </g>
+                  );
+                })
+              )}
+              {hiddenHwCount > 0 && (
+                <text x="10" y="362" fontSize="7.2" fontWeight="700" fill={modHw}>
+                  + {hiddenHwCount} outro(s) item(ns) de ferragem
+                </text>
+              )}
+            </g>
+
+            {/* ────────────────────────────────────────────────────────
+                4. CARIMBO TÉCNICO ABNT — MÓDULO (Inferior Direita)
+               ──────────────────────────────────────────────────────── */}
+            <g transform="translate(650, 520)">
+              <rect x="0" y="0" width="493" height="275" fill={paperBg} stroke={mainStroke} strokeWidth="2" />
+              <line x1="0" y1="42" x2="493" y2="42" stroke={mainStroke} strokeWidth="1.2" />
+              <line x1="0" y1="88" x2="493" y2="88" stroke={mainStroke} strokeWidth="1.2" />
+              <line x1="0" y1="136" x2="493" y2="136" stroke={mainStroke} strokeWidth="1.2" />
+              <line x1="0" y1="184" x2="493" y2="184" stroke={mainStroke} strokeWidth="1.2" />
+              <line x1="0" y1="232" x2="493" y2="232" stroke={mainStroke} strokeWidth="1.2" />
+              <line x1="255" y1="88" x2="255" y2="275" stroke={mainStroke} strokeWidth="1.2" />
+
+              <text x="14" y="19" fontSize="8.5" fontWeight="700" fill="#64748b">MÓDULO / CONJUNTO:</text>
+              <text x="14" y="34" fontSize="12" fontWeight="900" fill={textColor}>
+                {activeModule.moduleName.toUpperCase()} — MONTAGEM
+              </text>
+
+              <text x="14" y="58" fontSize="8.5" fontWeight="800" fill={modAccent}>TIPOLOGIA DO MÓDULO:</text>
+              <text x="14" y="74" fontSize="9.5" fontWeight="900" fill={modAccent}>
+                {typeLabel}
+              </text>
+
+              <text x="14" y="103" fontSize="8" fontWeight="700" fill="#64748b">DIMENSÕES (L × P × H):</text>
+              <text x="14" y="119" fontSize="9.5" fontWeight="800" fill={textColor}>
+                {W} × {L} × {H} mm
+              </text>
+
+              <text x="268" y="103" fontSize="8" fontWeight="700" fill="#64748b">PEÇAS DE MADEIRA:</text>
+              <text x="268" y="119" fontSize="9.5" fontWeight="800" fill={dimColor}>
+                {activeModule.totalWoodPieces} pç ({activeModule.totalWoodAreaM2.toFixed(2)} m²)
+              </text>
+
+              <text x="14" y="151" fontSize="8" fontWeight="700" fill="#64748b">CONECTORES INOX 90°:</text>
+              <text x="14" y="167" fontSize="9.5" fontWeight="800" fill={modHw}>
+                {activeModule.totalConnectors} cant. ({activeModule.totalScrews} parafusos)
+              </text>
+
+              <text x="268" y="151" fontSize="8" fontWeight="700" fill="#64748b">FERRAGENS MECÂNICAS:</text>
+              <text x="268" y="167" fontSize="9.5" fontWeight="800" fill={textColor}>
+                {activeModule.totalHardware} itens
+              </text>
+
+              <text x="14" y="199" fontSize="8" fontWeight="700" fill="#64748b">MONTAGEM / ESQUADRO:</text>
+              <text x="14" y="214" fontSize="8.5" fontWeight="800" fill={textColor}>
+                Pré-furo Ø3 mm + Cola/Parafuso
+              </text>
+
+              <text x="268" y="199" fontSize="8" fontWeight="700" fill="#64748b">FOLHA / NORMA:</text>
+              <text x="268" y="214" fontSize="8.5" fontWeight="800" fill={textColor}>
+                {paddedSheet} / {paddedTotal} • NBR 10067 / ISO 128
+              </text>
+
+              <text x="14" y="256" fontSize="8" fontWeight="600" fill="#64748b">FIAT DOBLÒ • MARCENARIA MODULAR</text>
+              <text x="268" y="256" fontSize="8" fontWeight="800" fill={dimColor}>
+                REV. 2.6 — APROVADO
+              </text>
+            </g>
+          </g>
+        );
+      })()}
         </svg>
       </div>
   );
@@ -2347,7 +3333,13 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
               <h2 style={{ margin: 0, fontSize: '14.5px', fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.01em' }}>
                 {activeSheet === 'rack'
                   ? 'Rack de Teto & Bandeja Deslizante'
-                  : `Toldo Retrátil Overland & Plano de Corte (${awningStats.typeLabel})`}
+                  : activeSheet === 'awning'
+                    ? `Toldo Retrátil Overland & Plano de Corte (${awningStats.typeLabel})`
+                    : activeSheet === 'awning_bag'
+                      ? 'Bolsa Protetora do Toldo — Planificação & Roteiro de Costura'
+                      : activeSheet === 'shower_tent'
+                        ? 'Banheiro Dobrável Overland — Articulação Bilateral, Cortina & Bolsa'
+                        : `Montagem do Módulo: ${activeModule?.moduleName || ''}`}
               </h2>
               <span
                 style={{
@@ -2366,8 +3358,14 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
             </div>
             <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>
               {activeSheet === 'rack'
-                ? 'Folha 01/02 • Isométrica Cotada, Corte A-A, Elevação Lateral, Planta Baixa e Trilhos'
-                : 'Folha 02/02 • Isométrica Cotada, Planta de Abertura, Postes de Solo e Gabarito de Corte 2D'}
+                ? `Folha 01/${String(totalSheetsCount).padStart(2, '0')} • Isométrica Cotada, Corte A-A, Elevação Lateral, Planta Baixa e Trilhos`
+                : activeSheet === 'awning'
+                  ? `Folha 02/${String(totalSheetsCount).padStart(2, '0')} • Isométrica Cotada, Planta de Abertura, Postes de Solo e Gabarito de Corte 2D`
+                  : activeSheet === 'awning_bag'
+                    ? `Folha 03/${String(totalSheetsCount).padStart(2, '0')} • Planificação da Capa, Corte Transversal, Cabeceiras, Zíper e Costura`
+                    : activeSheet === 'shower_tent'
+                      ? `Folha 04/${String(totalSheetsCount).padStart(2, '0')} • Dobra dos 2 Lados, Cortina c/ Alças 150mm, Lista de Peças e Bolsa`
+                      : `Folha ${String(5 + activeModuleIndex).padStart(2, '0')}/${String(totalSheetsCount).padStart(2, '0')} • Isométrica, Sequência de Montagem, Lista de Madeira e Ferragens`}
             </div>
           </div>
         </div>
@@ -2421,6 +3419,77 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
             >
               ⛺ Folha 02: Toldo
             </button>
+            <button
+              onClick={() => setActiveSheet('awning_bag')}
+              style={{
+                background: activeSheet === 'awning_bag' ? 'linear-gradient(135deg, #10b981, #059669)' : 'transparent',
+                color: activeSheet === 'awning_bag' ? '#ffffff' : '#94a3b8',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '6px 12px',
+                fontSize: '11.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                boxShadow: activeSheet === 'awning_bag' ? '0 2px 8px rgba(16, 185, 129, 0.45)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+              title="Folha 03: Bolsa Protetora do Toldo (Corte & Costura)"
+            >
+              🎒 Folha 03: Bolsa
+            </button>
+            <button
+              onClick={() => setActiveSheet('shower_tent')}
+              style={{
+                background: activeSheet === 'shower_tent' ? 'linear-gradient(135deg, #0ea5e9, #0284c7)' : 'transparent',
+                color: activeSheet === 'shower_tent' ? '#ffffff' : '#94a3b8',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '6px 12px',
+                fontSize: '11.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                boxShadow: activeSheet === 'shower_tent' ? '0 2px 8px rgba(14, 165, 233, 0.45)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+              title="Folha 04: Banheiro Dobrável Overland (Lado Oposto)"
+            >
+              🚿 Folha 04: Banheiro
+            </button>
+            {moduleSummaries.modules.length > 0 && (
+              <select
+                value={activeSheet.startsWith('module:') ? activeSheet : ''}
+                onChange={(e) => {
+                  if (e.target.value) setActiveSheet(e.target.value);
+                }}
+                style={{
+                  background: activeSheet.startsWith('module:')
+                    ? 'linear-gradient(135deg, #8b5cf6, #6d28d9)'
+                    : 'rgba(15, 23, 42, 0.9)',
+                  color: activeSheet.startsWith('module:') ? '#ffffff' : '#cbd5e1',
+                  border: '1px solid rgba(167, 139, 250, 0.35)',
+                  borderRadius: '6px',
+                  padding: '6px 10px',
+                  fontSize: '11.5px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  maxWidth: '190px'
+                }}
+                title="Selecionar Prancha Técnica de um Módulo"
+              >
+                <option value="" style={{ background: '#0f172a', color: '#94a3b8' }}>
+                  📦 Módulos ({moduleSummaries.modules.length})
+                </option>
+                {moduleSummaries.modules.map((mod, mIdx) => (
+                  <option
+                    key={mod.moduleId}
+                    value={`module:${mod.moduleId}`}
+                    style={{ background: '#0f172a', color: '#f8fafc' }}
+                  >
+                    Folha {String(5 + mIdx).padStart(2, '0')}: {mod.moduleName}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           {/* Toggle Gaveta se Folha 1 */}

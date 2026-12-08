@@ -8,6 +8,7 @@ import { RightPanelEnvironmentSection } from './rightpanel/RightPanelEnvironment
 import { RightPanelElectricalSection } from './rightpanel/RightPanelElectricalSection';
 import { PlannerBoxPropertiesPanel } from './planner/PlannerBoxPropertiesPanel';
 import { SidebarResizer } from './layout/SidebarResizer';
+import { CollapsiblePanel } from './layout/CollapsiblePanel';
 import {
   ChevronsLeftIcon,
   ChevronsRightIcon,
@@ -46,7 +47,15 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onToggleVisible,
 }) => {
   const { viewMode, humanFigureVisible } = useSolar();
-  const [widths, setWidths] = useState(DEFAULT_WIDTHS);
+  const [widths, setWidths] = useState<Record<'internal_boxes' | 'assembled' | 'bars_lineup', number>>(() => {
+    try {
+      const saved = window.localStorage.getItem('doblo_right_sidebar_widths');
+      if (saved) return { ...DEFAULT_WIDTHS, ...JSON.parse(saved) };
+    } catch {
+      // ignora erro de localStorage
+    }
+    return DEFAULT_WIDTHS;
+  });
   const [assembledTab, setAssembledTab] = useState<AssembledRightTab>('all');
 
   if (viewMode === 'project_config' || viewMode === 'electrical_planar' || viewMode === 'hydraulic_planar' || viewMode === 'weights' || viewMode === 'purchases' || viewMode === 'technical_drawing' || viewMode === 'execution_plan') {
@@ -56,10 +65,15 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   const modeKey = viewMode as 'internal_boxes' | 'assembled' | 'bars_lineup';
   const currentWidth = widths[modeKey] ?? 370;
   const setWidth = (w: number) =>
-    setWidths((prev) => ({
-      ...prev,
-      [modeKey]: w,
-    }));
+    setWidths((prev) => {
+      const next = { ...prev, [modeKey]: w };
+      try {
+        window.localStorage.setItem('doblo_right_sidebar_widths', JSON.stringify(next));
+      } catch {
+        // ignora erro de localStorage
+      }
+      return next;
+    });
 
   const handleAssembledTabClick = (tab: AssembledRightTab) => {
     if (!isVisible) {
@@ -112,9 +126,15 @@ export const RightPanel: React.FC<RightPanelProps> = ({
 
             {viewMode === 'bars_lineup' && (
               <>
-                <RightPanelHumanSection />
-                <RightPanelWeightSection />
-                <RightPanelEnvironmentSection />
+                <CollapsiblePanel id="right-lineup-human" title="🧍 BONECO DE REFERÊNCIA">
+                  <RightPanelHumanSection />
+                </CollapsiblePanel>
+                <CollapsiblePanel id="right-lineup-weight" title="⚖️ PESO & ALTURA DO RACK">
+                  <RightPanelWeightSection />
+                </CollapsiblePanel>
+                <CollapsiblePanel id="right-lineup-env" title="☀️ SOL, CLIMA & CÂMERAS">
+                  <RightPanelEnvironmentSection />
+                </CollapsiblePanel>
               </>
             )}
 
@@ -122,22 +142,58 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               <>
                 {/* O Boneco fica em PRIMEIRO LUGAR no topo de Todos, ou na aba dedicada */}
                 {(assembledTab === 'all' || assembledTab === 'human') && (
-                  <RightPanelHumanSection />
+                  assembledTab === 'all' ? (
+                    <CollapsiblePanel id="right-human" title="🧍 BONECO DE REFERÊNCIA">
+                      <RightPanelHumanSection />
+                    </CollapsiblePanel>
+                  ) : (
+                    <RightPanelHumanSection />
+                  )
                 )}
                 {(assembledTab === 'all' || assembledTab === 'expansion') && (
-                  <RightPanelExpansionSection />
+                  assembledTab === 'all' ? (
+                    <CollapsiblePanel id="right-expansion" title="📐 EXPANSÃO & INSPEÇÃO">
+                      <RightPanelExpansionSection />
+                    </CollapsiblePanel>
+                  ) : (
+                    <RightPanelExpansionSection />
+                  )
                 )}
                 {(assembledTab === 'all' || assembledTab === 'accessories') && (
-                  <RightPanelAccessorySection />
+                  assembledTab === 'all' ? (
+                    <CollapsiblePanel id="right-accessories" title="🧰 ACESSÓRIOS, BAÚ & PORTAS">
+                      <RightPanelAccessorySection />
+                    </CollapsiblePanel>
+                  ) : (
+                    <RightPanelAccessorySection />
+                  )
                 )}
                 {(assembledTab === 'all' || assembledTab === 'weight') && (
-                  <RightPanelWeightSection />
+                  assembledTab === 'all' ? (
+                    <CollapsiblePanel id="right-weight" title="⚖️ PESO & ALTURA DO RACK">
+                      <RightPanelWeightSection />
+                    </CollapsiblePanel>
+                  ) : (
+                    <RightPanelWeightSection />
+                  )
                 )}
                 {(assembledTab === 'all' || assembledTab === 'environment') && (
-                  <RightPanelEnvironmentSection />
+                  assembledTab === 'all' ? (
+                    <CollapsiblePanel id="right-environment" title="☀️ SOL, CLIMA & CÂMERAS">
+                      <RightPanelEnvironmentSection />
+                    </CollapsiblePanel>
+                  ) : (
+                    <RightPanelEnvironmentSection />
+                  )
                 )}
                 {(assembledTab === 'all' || assembledTab === 'electrical') && (
-                  <RightPanelElectricalSection />
+                  assembledTab === 'all' ? (
+                    <CollapsiblePanel id="right-electrical" title="🔋 ENERGIA, BATERIA & MPPT">
+                      <RightPanelElectricalSection />
+                    </CollapsiblePanel>
+                  ) : (
+                    <RightPanelElectricalSection />
+                  )
                 )}
               </>
             )}
@@ -151,7 +207,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           type="button"
           onClick={onToggleVisible}
           className={`ide-activity-collapse-btn ${isVisible ? 'open' : ''}`}
-          title={isVisible ? 'Recolher Painel Direito' : 'Expandir Painel Direito'}
+          title={isVisible ? 'Recolher Painel Direito (Alt+2)' : 'Expandir Painel Direito (Alt+2)'}
         >
           {isVisible ? <ChevronsRightIcon size={14} /> : <ChevronsLeftIcon size={14} />}
         </button>

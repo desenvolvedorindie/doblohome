@@ -109,8 +109,11 @@ export function buildTargetHoverPayload(target: THREE.Object3D): BarMeasurementD
       isMetalonCap: d.isMetalonCap,
       isFabric: Boolean(d.isFabric),
       isAwningPart: Boolean(d.isAwningPart),
+      isCorkGasket: Boolean(d.isCorkGasket),
       barLength: d.barLength,
       barWidth: d.barWidth,
+      barThickness: d.barThickness,
+      thicknessMm: d.thicknessMm,
       barProfile: d.profileSpec,
       material: d.material,
       purpose: d.purpose

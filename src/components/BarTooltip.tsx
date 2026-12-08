@@ -261,7 +261,23 @@ export const BarTooltip: React.FC = () => {
               </span>
             </div>
           )}
-          {hoveredBar.barProfile && (
+          {isCork && hoveredBar.barWidth !== undefined && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span style={{ color: '#94a3b8' }}>Largura:</span>
+              <span style={{ fontWeight: 700, color: '#fbbf24', fontFamily: 'monospace', fontSize: '12px' }}>
+                {Math.round(hoveredBar.barWidth * 1000)} mm
+              </span>
+            </div>
+          )}
+          {isCork && (hoveredBar.thicknessMm !== undefined || hoveredBar.barThickness !== undefined) && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span style={{ color: '#94a3b8' }}>Espessura:</span>
+              <span style={{ fontWeight: 700, color: '#10b981', fontFamily: 'monospace', fontSize: '12px' }}>
+                {hoveredBar.thicknessMm ?? Math.max(1, Math.round((hoveredBar.barThickness || 0.001) * 1000))} mm
+              </span>
+            </div>
+          )}
+          {hoveredBar.barProfile && !(isCork && (hoveredBar.thicknessMm !== undefined || hoveredBar.barThickness !== undefined)) && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
               <span style={{ color: '#94a3b8' }}>
                 {hoveredBar.isFabric

@@ -41,7 +41,7 @@ export const CorkPiecesTab: React.FC<CorkPiecesTabProps> = ({
             <span style={{ fontSize: '20px' }}>🪵</span>
             <div>
               <strong style={{ fontSize: '12.5px', color: '#f59e0b' }}>
-                FITAS &amp; FILETES DE CORTIÇA EMBORRACHADA (1 mm)
+                FITAS &amp; FILETES DE CORTIÇA EMBORRACHADA ({Array.from(new Set(corkStats.items.map((i) => i.thicknessMm))).sort((a, b) => a - b).map((t) => `${t} mm`).join(' / ') || '1 mm'})
               </strong>
               <div style={{ fontSize: '10px', color: '#fde68a' }}>
                 Amortecimento Veicular • Isolamento Galvânico Alumínio-Metalon • Juntas Anti-Atrito
@@ -108,6 +108,40 @@ export const CorkPiecesTab: React.FC<CorkPiecesTabProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Quebra separada por espessura */}
+        {(() => {
+          const byThk = new Map<number, { qty: number; meters: number; area: number }>();
+          corkStats.items.forEach((it) => {
+            const cur = byThk.get(it.thicknessMm) || { qty: 0, meters: 0, area: 0 };
+            cur.qty += it.qty;
+            cur.meters += it.totalLengthM;
+            cur.area += it.totalAreaM2;
+            byThk.set(it.thicknessMm, cur);
+          });
+          const entries = Array.from(byThk.entries()).sort((a, b) => a[0] - b[0]);
+          if (entries.length === 0) return null;
+          return (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '2px' }}>
+              {entries.map(([thk, data]) => (
+                <div
+                  key={thk}
+                  style={{
+                    fontSize: '10px',
+                    padding: '4px 8px',
+                    borderRadius: '6px',
+                    background: 'rgba(217, 119, 6, 0.14)',
+                    border: '1px solid rgba(245, 158, 11, 0.35)',
+                    color: '#fde68a',
+                    fontWeight: 700
+                  }}
+                >
+                  🪵 Espessura {thk} mm: {data.qty} pç • {data.meters.toFixed(2)} m • {data.area.toFixed(3)} m²
+                </div>
+              ))}
+            </div>
+          );
+        })()}
       </div>
 
       {/* ─── 2. PLANO DE CORTE LINEAR EM ROLO DE CORTIÇA (1D ROLL CUTTING PLAN) ─── */}

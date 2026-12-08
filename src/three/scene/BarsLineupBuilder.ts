@@ -244,6 +244,7 @@ export class BarsLineupBuilder {
       sortedMetalRows,
       sortedPvcRows,
       sortedAwningRows,
+      sortedShowerTentRows = [],
       sortedCorkRows,
       sortedAcRows,
       sortedTrailerRows,
@@ -274,6 +275,8 @@ export class BarsLineupBuilder {
       activeRows = sortedPvcRows;
     } else if (filter === 'awning') {
       activeRows = sortedAwningRows;
+    } else if (filter === 'shower_tent') {
+      activeRows = sortedShowerTentRows;
     } else if (filter === 'cork') {
       activeRows = sortedCorkRows;
     } else if (filter === 'air_conditioner') {
@@ -287,6 +290,7 @@ export class BarsLineupBuilder {
         ...sortedMetalRows,
         ...sortedPvcRows,
         ...sortedAwningRows,
+        ...sortedShowerTentRows,
         ...sortedCorkRows,
         ...sortedAcRows,
         ...sortedTrailerRows
@@ -433,13 +437,13 @@ export class BarsLineupBuilder {
               const fanRadius = item.fanRadius || (item.length + item.width) / 3.25;
               partObj = createAwningHexagonalFanMesh(fanRadius || 1.686, item.thickness, fabricMat);
             } else if (item.isWedge) {
-              // Setor cônico / gomo trapezoidal exato com os 12 furos reais de ilhós + anéis de latão
-              const { geometry: geo, eyeletPositions } = createAwningWedgeGeometry(
+              // Setor cônico / gomo trapezoidal exato sem furos de ilhós (fixação estanque por tiras envolventes costuradas)
+              const { geometry: geo } = createAwningWedgeGeometry(
                 item.narrowWidth ?? 0.009,
                 item.width,
                 item.length,
                 item.thickness,
-                true
+                false
               );
               const mesh = new THREE.Mesh(geo, fabricMat);
               mesh.castShadow = true;
@@ -451,16 +455,6 @@ export class BarsLineupBuilder {
                 opacity: 0.9
               });
               mesh.add(new THREE.LineSegments(edgeGeo, edgeMat));
-
-              // Anéis de latão emoldurando os furos reais dos ilhós
-              const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.9, roughness: 0.25 });
-              const ringGeo = new THREE.TorusGeometry(0.006, 0.0016, 8, 12);
-              ringGeo.rotateX(Math.PI / 2);
-              eyeletPositions.forEach(({ x, z }) => {
-                const ring = new THREE.Mesh(ringGeo, brassMat);
-                ring.position.set(x, 0, z);
-                mesh.add(ring);
-              });
               partObj = mesh;
             } else if (item.isCornerPatch) {
               const { geometry: geo } = createAwningWedgeGeometry(0.02, item.width, item.length, item.thickness, false);
@@ -586,26 +580,7 @@ export class BarsLineupBuilder {
                 });
               }
 
-              // Furos laterais Ø4.5mm dos 6 ganchos (haste 0: 1 lado; hastes 1..3: 2 lados; haste 4: 1 lado)
-              const hookSides = armIdx === 0 ? [1] : armIdx === 4 ? [-1] : [-1, 1];
-              const hookHoleGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 0.003, 10);
-              hookHoleGeo.rotateZ(Math.PI / 2);
-              const hookRimGeo = new THREE.TorusGeometry(0.0025, 0.0006, 6, 12);
-              hookRimGeo.rotateY(Math.PI / 2);
-
-              AWNING_HOOK_FRACTIONS.forEach((frac) => {
-                const hz = -halfLen + frac * item.length;
-                hookSides.forEach((sDir) => {
-                  const sx = sDir * (item.width / 2);
-                  const hBore = new THREE.Mesh(hookHoleGeo, holeMat);
-                  hBore.position.set(sx - sDir * 0.001, 0, hz);
-                  mesh.add(hBore);
-
-                  const hRim = new THREE.Mesh(hookRimGeo, rimMat);
-                  hRim.position.set(sx + sDir * 0.0004, 0, hz);
-                  mesh.add(hRim);
-                });
-              });
+              // Fixação da lona feita por 2 tiras envolventes costuradas (sem furos de ganchos nas hastes)
             }
 
             partObj = mesh;
@@ -876,6 +851,38 @@ export class BarsLineupBuilder {
           });
           mesh.add(new THREE.LineSegments(edgeGeo, edgeMat));
 
+          // Furos de fixação nas paredes/chapas dos módulos (Ø4 mm p/ parafusos de parede e piso/cantoneiras)
+          const isWoodWallOrPanel =
+            item.type === 'wood' &&
+            item.width >= 0.08 &&
+            item.length >= 0.12 &&
+            !item.name.toLowerCase().includes('ripa') &&
+            !item.name.toLowerCase().includes('pé');
+          if (isWoodWallOrPanel) {
+            const screwHoleMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.9, metalness: 0.1 });
+            const screwHoleGeo = new THREE.CylinderGeometry(0.0022, 0.0022, item.thickness + 0.0008, 10);
+            const insetW = Math.min(0.018, item.width * 0.12);
+            const insetL1 = Math.min(0.045, item.length * 0.14);
+            const insetL2 = Math.min(0.080, item.length * 0.22);
+            const hw = item.width / 2 - insetW;
+            const hl = item.length / 2;
+            const holeCoords: Array<[number, number]> = [
+              [-hw, -hl + insetL1],
+              [hw, -hl + insetL1],
+              [-hw, hl - insetL1],
+              [hw, hl - insetL1],
+              [-hw, -hl + insetL2],
+              [hw, -hl + insetL2],
+              [-hw, hl - insetL2],
+              [hw, hl - insetL2]
+            ];
+            holeCoords.forEach(([hx, hz]) => {
+              const hMesh = new THREE.Mesh(screwHoleGeo, screwHoleMat);
+              hMesh.position.set(hx, 0, hz);
+              mesh.add(hMesh);
+            });
+          }
+
           partObj = mesh;
         }
 
@@ -916,10 +923,14 @@ export class BarsLineupBuilder {
                 ? 'Lona impermeável monobloco em formato hexagonal de 270° com 5 passadeiras dos braços e 4 gomos radiais integrados'
                 : item.name.includes('Gomo')
                 ? 'Molde de alfaiataria do Gomo Radial 270° em Tecido Acrílico Náutico c/ costura francesa e bainha dupla'
+                : item.name.includes('Capa')
+                ? 'Tecido da capa/bolsa protetora do toldo em Lona PVC 1000D impermeável com aba cobre-zíper e fechamento com zíper pesado nº 10'
+                : item.name.includes('Tira')
+                ? 'Tira envolvente em tecido acrílico náutico (superior + inferior) costurada nas abas laterais de 20mm ao redor do tubo para vedação estanque sem ilhoses'
                 : item.name.includes('Passadeira')
                 ? 'Fita passadeira tubular de poliéster reforçada para encaixe e deslizamento do braço radial do toldo'
                 : item.name.includes('Reforço')
-                  ? 'Reforço de ancoragem em PVC Náutico 650g/m² p/ ilhoses latão Ø12mm e articulação do mancal'
+                  ? 'Reforço de proteção em PVC Náutico 650g/m² no vértice do pivô central contra atrito e rasgo na articulação do mancal'
                   : 'Painel da lona impermeável do toldo em tecido Tecido Acrílico Náutico resinado PU 3000mm')
             : item.isAwningEyelet
             ? 'Ilhós de latão náutico Ø15,6mm (furo Ø9,6mm) cravado na borda da lona para engate nos ganchos a 90°'
@@ -940,7 +951,7 @@ export class BarsLineupBuilder {
                   ? 'Chapa ACM 6 mm para fechamento da janela traseira direita / laterais da caixa do ar condicionado'
                   : 'Perfil tubular de Metalon Alumínio 10×10 × 1,2 mm da caixa de suporte e alojamento de fios do Ar Condicionado')
             : item.type === 'cork'
-              ? 'Filete de cortiça emborrachada 1mm para isolamento galvânico alumínio-metalon, amortecimento veicular e vedação anti-atrito'
+              ? `Filete de cortiça emborrachada ${item.thicknessMm} mm (${Math.round(item.width * 1000)} mm largura) para isolamento galvânico alumínio-metalon, amortecimento veicular e vedação anti-atrito`
             : item.type === 'upholstery'
               ? `${item.woodMaterial || 'Espuma D33 (Colchão)'}${item.hasCabinetCutout ? ' (com Recorte Especial para Armário Aéreo)' : ''} | Área: ${item.area.toFixed(2)} m² (${Math.round(item.width * 1000)} × ${Math.round(item.length * 1000)} × ${item.thicknessMm} mm)`
               : `${item.isPerforated ? (item.hasCabinetExclusion ? '🍃 Vazado CNC c/ Apoio Maciço p/ Armário Aéreo | ' : '🍃 Vazado CNC (-35% peso / Aeração) | ') : ''}Área: ${item.area >= 0.1 ? item.area.toFixed(2) + ' m²' : Math.round(item.area * 10000) + ' cm²'} (${Math.round(item.width * 1000)} × ${Math.round(item.length * 1000)} mm)`

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { extractPvcCutStats } from '../../utils/pvcUtils';
 import { SidebarUnderbodyWaterTankBlock } from './SidebarUnderbodyWaterTankBlock';
+import { CollapsiblePanel } from '../layout/CollapsiblePanel';
 
 export const SidebarWaterTankSection: React.FC = () => {
   const {
@@ -71,9 +72,10 @@ export const SidebarWaterTankSection: React.FC = () => {
 
   return (
     <>
-      <div className="panel-section">
-        <div className="section-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>💧 CAIXA D'ÁGUA EM U (2× Joelhos 90° · Ø{pipeDiameterMm}mm)</span>
+      <CollapsiblePanel
+        id="sidebar-water-tank"
+        title={<span>💧 CAIXA D'ÁGUA EM U (2× Joelhos 90° · Ø{pipeDiameterMm}mm)</span>}
+        actions={
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             {waterTank.enabled && (
               <button
@@ -96,7 +98,8 @@ export const SidebarWaterTankSection: React.FC = () => {
               {waterTank.enabled ? `${totalWaterLiters.toFixed(1)} L` : 'Desativada'}
             </span>
           </div>
-        </div>
+        }
+      >
 
         {/* Checkbox principal para incluir/remover a caixa d'água em U */}
         <label
@@ -711,7 +714,7 @@ export const SidebarWaterTankSection: React.FC = () => {
             </div>
           </div>
         )}
-      </div>
+      </CollapsiblePanel>
 
       <SidebarUnderbodyWaterTankBlock />
     </>

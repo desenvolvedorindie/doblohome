@@ -7,6 +7,7 @@ import {
   WaterTankConfig,
   UnderbodyWaterTankConfig,
   AwningConfig,
+  ShowerTentConfig,
   AirConditionerConfig,
   DEFAULT_AIR_CONDITIONER_CONFIG,
   B2BChargerConfig,
@@ -121,6 +122,22 @@ export function useCargoAndEquipmentActions(
       extensionMm: 2000,
       isOpen: false,
       fabricColor: '#374151'
+    };
+  });
+
+  // Banheiro Dobrável Overland (Lado oposto ao toldo, dobra ambos os lados)
+  const [showerTent, setShowerTentState] = useState<ShowerTentConfig>(() => {
+    if (initialCfg?.showerTent) {
+      return initialCfg.showerTent;
+    }
+    return {
+      enabled: false,
+      widthMm: 1000,
+      extensionMm: 1000,
+      isOpen: false,
+      openProgress: 0.0,
+      fabricColor: '#374151',
+      hideCover: false
     };
   });
 
@@ -694,6 +711,41 @@ export function useCargoAndEquipmentActions(
     saveConfig({ awning: next });
   };
 
+  // Banheiro Dobrável Overland (Lado oposto ao toldo)
+  const setShowerTent = (updates: Partial<ShowerTentConfig>) => {
+    const next: ShowerTentConfig = { ...showerTent, ...updates };
+    if (updates.openProgress !== undefined) {
+      next.isOpen = updates.openProgress > 0.01;
+    } else if (updates.isOpen !== undefined) {
+      next.openProgress = updates.isOpen ? 1.0 : 0.0;
+    }
+    setShowerTentState(next);
+    if (sceneManager) {
+      sceneManager.solarSystem.setShowerTentConfig(next);
+      updateCalculations();
+    }
+    if (updates.enabled !== undefined) {
+      flashToast(updates.enabled ? '🚿 Banheiro Dobrável Ativado (Lado Oposto)' : '🚫 Banheiro Dobrável Desativado');
+    }
+    saveConfig({ showerTent: next });
+  };
+
+  const toggleShowerTentOpen = () => {
+    const nextOpen = !showerTent.isOpen;
+    const next: ShowerTentConfig = {
+      ...showerTent,
+      isOpen: nextOpen,
+      openProgress: nextOpen ? 1.0 : 0.0
+    };
+    setShowerTentState(next);
+    if (sceneManager) {
+      sceneManager.solarSystem.setShowerTentConfig(next);
+      updateCalculations();
+    }
+    flashToast(next.isOpen ? '🚿 Banheiro Dobrável Aberto (Braços 90°)' : '🚿 Banheiro Dobrável Guardado na Bolsa');
+    saveConfig({ showerTent: next });
+  };
+
   // Ar Condicionado Split 12V 12000 BTU (Porta Direita Traseira)
   const setAirConditioner = (updates: Partial<AirConditionerConfig>) => {
     const next: AirConditionerConfig = { ...airConditioner, ...updates };
@@ -887,6 +939,10 @@ export function useCargoAndEquipmentActions(
     setAwningState,
     setAwning,
     toggleAwningOpen,
+    showerTent,
+    setShowerTentState,
+    setShowerTent,
+    toggleShowerTentOpen,
     airConditioner,
     setAirConditionerState,
     setAirConditioner,

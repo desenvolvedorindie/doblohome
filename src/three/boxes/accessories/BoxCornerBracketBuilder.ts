@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { InternalBoxItem } from '../../../types';
-import { getBoxThickness, getBoxVerticalWallPresence, applyPanelEdgeTrim } from '../BoxGeometryHelpers';
+import { getBoxThickness, isBoxSlideTray, getBoxVerticalWallPresence, applyPanelEdgeTrim } from '../BoxGeometryHelpers';
 
 /**
  * Construtor 3D para as Cantoneiras L Inox 90° de Fixação Modular.
@@ -486,6 +486,89 @@ export class BoxCornerBracketBuilder {
           bracketsGroup.add(b);
         });
       }
+    }
+
+    // 3. FIXAÇÃO DO MÓDULO NO PISO (CANTONEIRA L INOX 90° QUANDO SELECIONADA NO LUGAR DOS GRAMPOS TOGGLE CLAMP)
+    // Posicionada em floorY (-h/2 ou acima do fundo) respeitando os cortes da madeira (panelTrims) e paredes existentes
+    if (box.floorMountType === 'corner_bracket' && !isBoxSlideTray(box)) {
+      const floorY = hasBottom ? (-h / 2 + tConfig.bottom) : (-h / 2);
+      const getFloorWallBoundsZ = (face: 'left' | 'right', tWall: number) => {
+        const tr = applyPanelEdgeTrim(face, tWall, h, l, 0, 0, 0, trims);
+        const touchesFloor = (tr.posY - tr.h / 2) <= floorY + 0.015;
+        return { touchesFloor, minZ: tr.posZ - tr.l / 2, maxZ: tr.posZ + tr.l / 2 };
+      };
+      const getFloorWallBoundsX = (face: 'front' | 'rear', tWall: number) => {
+        const tr = applyPanelEdgeTrim(face, w, h, tWall, 0, 0, 0, trims);
+        const touchesFloor = (tr.posY - tr.h / 2) <= floorY + 0.015;
+        return { touchesFloor, minX: tr.posX - tr.w / 2, maxX: tr.posX + tr.w / 2 };
+      };
+
+      const floorConfigs: Array<{ x: number; y: number; z: number; rotY: number; label: string }> = [];
+
+      if (hasLeft) {
+        const b = getFloorWallBoundsZ('left', tConfig.left);
+        const spanZ = b.maxZ - b.minZ;
+        if (b.touchesFloor && spanZ >= 0.06) {
+          const mZ = Math.min(0.080, Math.max(0.030, spanZ * 0.14));
+          floorConfigs.push(
+            { x: innerXLeft, y: floorY, z: b.maxZ - mZ, rotY: -Math.PI / 2, label: 'Lateral Esquerda • Quina Dianteira' },
+            { x: innerXLeft, y: floorY, z: b.minZ + mZ, rotY: -Math.PI / 2, label: 'Lateral Esquerda • Quina Traseira' }
+          );
+        }
+      }
+      if (hasRight) {
+        const b = getFloorWallBoundsZ('right', tConfig.right);
+        const spanZ = b.maxZ - b.minZ;
+        if (b.touchesFloor && spanZ >= 0.06) {
+          const mZ = Math.min(0.080, Math.max(0.030, spanZ * 0.14));
+          floorConfigs.push(
+            { x: innerXRight, y: floorY, z: b.maxZ - mZ, rotY: Math.PI / 2, label: 'Lateral Direita • Quina Dianteira' },
+            { x: innerXRight, y: floorY, z: b.minZ + mZ, rotY: Math.PI / 2, label: 'Lateral Direita • Quina Traseira' }
+          );
+        }
+      }
+      if (hasFront) {
+        const b = getFloorWallBoundsX('front', tConfig.front);
+        const spanX = b.maxX - b.minX;
+        if (b.touchesFloor && spanX >= 0.06) {
+          const mX = Math.min(0.065, Math.max(0.025, spanX * 0.18));
+          floorConfigs.push(
+            { x: b.maxX - mX, y: floorY, z: innerZFront, rotY: 0, label: 'Parede Frontal • Quina Esquerda' },
+            { x: b.minX + mX, y: floorY, z: innerZFront, rotY: 0, label: 'Parede Frontal • Quina Direita' }
+          );
+        }
+      }
+      if (hasRear) {
+        const b = getFloorWallBoundsX('rear', tConfig.rear);
+        const spanX = b.maxX - b.minX;
+        if (b.touchesFloor && spanX >= 0.06) {
+          const mX = Math.min(0.065, Math.max(0.025, spanX * 0.18));
+          floorConfigs.push(
+            { x: b.maxX - mX, y: floorY, z: innerZRear, rotY: Math.PI, label: 'Parede Traseira • Quina Esquerda' },
+            { x: b.minX + mX, y: floorY, z: innerZRear, rotY: Math.PI, label: 'Parede Traseira • Quina Direita' }
+          );
+        }
+      }
+
+      floorConfigs.forEach((cfg, idx) => {
+        const fb = this.createHorizontalTopBracketMesh();
+        fb.position.set(cfg.x, cfg.y, cfg.z);
+        fb.rotation.x = Math.PI;
+        fb.rotation.y = cfg.rotY;
+        fb.userData = {
+          isHardware: true,
+          isConnector: true,
+          partLabel: `Cantoneira L Inox 90° Fixação no Piso (${cfg.label}) #${idx + 1}`,
+          name: 'Cantoneira L Inox 90° Fixação no Piso (4 Furos)',
+          category: '📐 Conectores & Cantoneiras Inox',
+          purpose: 'Ancoragem rígida da base do módulo ao assoalho da Doblò',
+          moduleName: box.name,
+          boxId: box.id,
+          hardwareType: 'floor_corner_bracket',
+          screwSpec: '4× Parafuso Philips Inox 4.0×16mm Escareado'
+        };
+        bracketsGroup.add(fb);
+      });
     }
 
     if (bracketsGroup.children.length > 0) {

@@ -974,6 +974,29 @@ export function extractModuleSummaries(
       }
     }
 
+    // Fixação do Módulo no Piso / Assoalho: Grampos Toggle Clamp GH-4001 (padrão) ou Cantoneira L Inox 90°
+    const floorMountType = box.floorMountType || 'clamps';
+    const isSlideTray = box.type === 'slide_tray' || box.drawerMode === 'slide_tray';
+    let floorAnchorQty = 0;
+    if (!isSlideTray) {
+      if (hasLeft) floorAnchorQty += 2;
+      if (hasRight) floorAnchorQty += 2;
+      if (hasFront) floorAnchorQty += 2;
+      if (hasRear) floorAnchorQty += 2;
+    }
+
+    if (!isSlideTray && floorMountType === 'corner_bracket' && floorAnchorQty > 0) {
+      connectors.push({
+        key: `${box.id}_floor_brackets`,
+        label: 'Cantoneiras L Inox 90° Fixação do Módulo no Piso',
+        spec: `Aço Inox 304 • 26×26×22 mm • Chapa 2.0 mm ancorando a base no assoalho (${floorAnchorQty} cantoneiras nas quinas inferiores)`,
+        qty: floorAnchorQty,
+        screwsQty: floorAnchorQty * 4,
+        screwSpec: 'Parafusos Philips Inox 4.0×16 mm Cabeça Escareada',
+        icon: '📐'
+      });
+    }
+
     const totalConnectors = connectors.reduce((acc, c) => acc + c.qty, 0);
     const totalScrews = connectors.reduce((acc, c) => acc + c.screwsQty, 0);
 
@@ -983,13 +1006,8 @@ export function extractModuleSummaries(
     // 0. Travamento Instantâneo sem Ferramentas ao Assoalho (Fecho Rápido Toggle Clamp GH-4001)
     // NÃO se aplica a bandeja corrediça (slide_tray), pois ela desliza sobre trilhos telescópicos.
     // Inclui 2 presilhas nas quinas de CADA parede vertical existente no módulo.
-    const isSlideTray = box.type === 'slide_tray' || box.drawerMode === 'slide_tray';
-    if (!isSlideTray) {
-      let toggleClampQty = 0;
-      if (hasLeft) toggleClampQty += 2;
-      if (hasRight) toggleClampQty += 2;
-      if (hasFront) toggleClampQty += 2;
-      if (hasRear) toggleClampQty += 2;
+    if (!isSlideTray && floorMountType === 'clamps') {
+      const toggleClampQty = floorAnchorQty;
 
       if (toggleClampQty > 0) {
         hardware.push({

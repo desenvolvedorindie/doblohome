@@ -25,6 +25,7 @@ import {
   WaterTankConfig,
   UnderbodyWaterTankConfig,
   AwningConfig,
+  ShowerTentConfig,
   AirConditionerConfig,
   SolarPanelPreset,
   FridgePreset,
@@ -114,6 +115,10 @@ export interface SolarContextType {
   awning: AwningConfig;
   setAwning: (updates: Partial<AwningConfig>) => void;
   toggleAwningOpen: () => void;
+
+  showerTent: ShowerTentConfig;
+  setShowerTent: (updates: Partial<ShowerTentConfig>) => void;
+  toggleShowerTentOpen: () => void;
 
   // Ar Condicionado Split 12V 12000 BTU (Porta Direita Traseira)
   airConditioner: AirConditionerConfig;

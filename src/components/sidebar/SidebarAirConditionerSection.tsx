@@ -2,6 +2,7 @@ import React from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { AC_LOAD_APPLIANCE_ID } from '../../types';
 import { extractAirConditionerCutStats } from '../../utils/airConditionerCuttingUtils';
+import { CollapsiblePanel } from '../layout/CollapsiblePanel';
 
 export const SidebarAirConditionerSection: React.FC = () => {
   const {
@@ -63,12 +64,10 @@ export const SidebarAirConditionerSection: React.FC = () => {
   };
 
   return (
-    <div className="panel-section">
-      <div
-        className="section-label"
-        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-      >
-        <span>❄️ AR CONDICIONADO 12V · 12.000 BTU</span>
+    <CollapsiblePanel
+      id="sidebar-air-conditioner"
+      title={<span>❄️ AR CONDICIONADO 12V · 12.000 BTU</span>}
+      actions={
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           {airConditioner.enabled && (
             <>
@@ -103,7 +102,8 @@ export const SidebarAirConditionerSection: React.FC = () => {
             {airConditioner.enabled ? `${airConditioner.powerWatts}W · ${ampsRangeText}` : 'Desativado'}
           </span>
         </div>
-      </div>
+      }
+    >
 
       {/* Toggle Principal */}
       <label
@@ -394,6 +394,6 @@ export const SidebarAirConditionerSection: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
+    </CollapsiblePanel>
   );
 };

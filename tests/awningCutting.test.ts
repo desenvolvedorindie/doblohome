@@ -369,12 +369,37 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
     expect(statsBatwing.fabricCut.cutLengthMm).toBe(1780); // 1700 + 80mm
     expect(statsBatwing.fabricCut.finishedLengthMm).toBe(1700);
     expect(statsBatwing.fabricCut.netAreaM2).toBeCloseTo(5.23, 1);
-    expect(statsBatwing.fabricCut.eyeletsQty).toBe(48);
+    expect(statsBatwing.fabricCut.eyeletsQty).toBe(0);
     expect(statsBatwing.fabricCut.reinforcementPatchesQty).toBe(6);
 
-    const eyeletsFitting = statsBatwing.fittings.find(f => f.key === 'awning_fabric_eyelets');
-    expect(eyeletsFitting).toBeDefined();
-    expect(eyeletsFitting!.qty).toBe(48);
+    expect(statsBatwing.fittings.find(f => f.key === 'awning_fabric_eyelets')).toBeUndefined();
+    expect(statsBatwing.fittings.find(f => f.key === 'awning_fabric_hooks')).toBeUndefined();
+
+    const wrapStripsFitting = statsBatwing.fittings.find(f => f.key === 'awning_fabric_wrap_strips');
+    expect(wrapStripsFitting).toBeDefined();
+    expect(wrapStripsFitting!.qty).toBe(10);
+
+    const ws = statsBatwing.fabricCut.armWrapStrips!;
+    expect(ws).toBeDefined();
+    expect(ws.stripsPerArm).toBe(2);
+    expect(ws.roundStripWidthMm).toBe(80); // 40mm arco Ø24mm + 2×20mm abas
+    expect(ws.roundStripsQty).toBe(8);
+    expect(ws.fixedStripWidthMm).toBe(100); // 60mm ½ perím. 30×30mm + 2×20mm abas
+    expect(ws.fixedStripsQty).toBe(2);
+    expect(ws.totalStripsQty).toBe(10);
+    expect(ws.cutLengthMm).toBe(1726); // 1686mm + 40mm bainhas
+
+    const cc = statsBatwing.fabricCut.coverCut!;
+    expect(cc).toBeDefined();
+    expect(cc.bodyCutWidthMm).toBe(690);   // 2*(120+180) + 50 + 40
+    expect(cc.bodyCutLengthMm).toBe(1790); // 1750 + 40
+    expect(cc.endCapCutWidthMm).toBe(160); // 120 + 40
+    expect(cc.endCapCutHeightMm).toBe(220); // 180 + 40
+    expect(cc.endCapsQty).toBe(2);
+    expect(cc.totalAreaM2).toBeCloseTo(1.31, 2);
+
+    const coverFitting = statsBatwing.fittings.find(f => f.key === 'awning_cover_bag_fabric');
+    expect(coverFitting).toBeDefined();
 
     const fabricFittingBatwing = statsBatwing.fittings.find(f => f.key === 'awning_cut_fabric_panel');
     expect(fabricFittingBatwing).toBeDefined();
@@ -394,7 +419,7 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
     expect(statsContinuous.fabricCut.sectorCount).toBe(4);
     expect(statsContinuous.fabricCut.cutLengthMm).toBe(1780); // 1700 + 80mm
     expect(statsContinuous.fabricCut.finishedLengthMm).toBe(1700);
-    expect(statsContinuous.fabricCut.eyeletsQty).toBe(48);
+    expect(statsContinuous.fabricCut.eyeletsQty).toBe(0);
     expect(statsContinuous.fabricCut.reinforcementPatchesQty).toBe(6);
 
     const fabricFittingContinuous = statsContinuous.fittings.find(f => f.key === 'awning_cut_fabric_panel');
@@ -402,7 +427,35 @@ describe('Plano de Corte da Ferragem do Toldo e Cálculo Separado (awningHardwar
     expect(fabricFittingContinuous!.label).toContain('Gomos Radiais');
 
     expect(statsContinuous.fabricCut.hemmingInstructions).toContain('gomos trapezoidais');
-    expect(statsContinuous.fabricCut.cuttingNotes).toContain('gomos trapezoidais');
+    expect(statsContinuous.fabricCut.cuttingNotes).toContain('tiras envolventes');
+  });
+
+  it('11. AwningSystem 3D aberto deve renderizar 10 tiras envolventes (2 por haste) e zero ilhós ou ganchos', () => {
+    const awning = new AwningSystem(
+      {
+        enabled: true,
+        type: 'batwing_270',
+        side: 'passenger',
+        lengthMm: 1750,
+        extensionMm: 1700,
+        isOpen: true,
+        openProgress: 1.0,
+        fabricColor: '#c2b280'
+      },
+      2.06,
+      0.40,
+      1.40,
+      1.80
+    );
+
+    const meshes = awning.group.children[0].children;
+    const eyelets = meshes.filter((m: any) => m.userData?.isAwningEyelet);
+    const hooks = meshes.filter((m: any) => m.userData?.isAwningHook);
+    const wrapStrips = meshes.filter((m: any) => m.userData?.isAwningWrapStrip);
+
+    expect(eyelets.length).toBe(0);
+    expect(hooks.length).toBe(0);
+    expect(wrapStrips.length).toBe(10);
   });
 
   it('10. BarsLineupCollector e BarsLineupBuilder devem renderizar os gomos radiais de tecido para o Toldo 270°', async () => {

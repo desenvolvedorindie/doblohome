@@ -3,6 +3,7 @@ import { LineupItem, LineupRowGroup } from './LineupTypes';
 import { InternalBoxesBuilder } from '../InternalBoxesBuilder';
 import { extractPvcCutStats } from '../../utils/pvcUtils';
 import { extractAwningHardwareStats } from '../../utils/awningHardwareUtils';
+import { extractShowerTentHardwareStats } from '../../utils/showerTentHardwareUtils';
 import { extractAirConditionerCutStats } from '../../utils/airConditionerCuttingUtils';
 import { extractMotoTrailerCutStats } from '../../utils/motoTrailerCuttingUtils';
 import { sanitizeUpholsteryLabel } from '../../utils/woodUtils';
@@ -20,6 +21,7 @@ export class BarsLineupCollector {
     sortedMetalRows: LineupRowGroup[];
     sortedPvcRows: LineupRowGroup[];
     sortedAwningRows: LineupRowGroup[];
+    sortedShowerTentRows: LineupRowGroup[];
     sortedCorkRows: LineupRowGroup[];
     sortedAcRows: LineupRowGroup[];
     sortedTrailerRows: LineupRowGroup[];
@@ -720,6 +722,50 @@ export class BarsLineupCollector {
             });
           }
 
+          // 10 Tiras Envolventes dos Tubos (2 tiras por haste: Superior + Inferior, costura estanque sem ilhoses)
+          if (fc.armWrapStrips) {
+            const ws = fc.armWrapStrips;
+            const stripCutLenM = ws.cutLengthMm / 1000;
+            // 2 tiras para 1ª haste fixa 30×30mm
+            ['Superior', 'Inferior'].forEach((pos) => {
+              fabricItems.push({
+                sourceMesh: null,
+                type: 'awning',
+                isFabric: true,
+                isCornerPatch: false,
+                length: stripCutLenM,
+                width: ws.fixedStripWidthMm / 1000,
+                thickness: 0.002,
+                thicknessMm: 2,
+                area: +((stripCutLenM * ws.fixedStripWidthMm) / 1000).toFixed(3),
+                name: `Tira ${pos} Envolvente Haste #1 (30×30mm)`,
+                profileSpec: `${ws.fixedStripWidthMm}×${ws.cutLengthMm}mm (${ws.fixedArcMm}mm ½ perím. + 2×${ws.seamFlangeMm}mm costura)`,
+                material: fc.fabricType,
+                colorHex: pos === 'Superior' ? 0xf59e0b : 0xd97706
+              });
+            });
+            // 8 tiras para os 4 braços redondos Ø24mm (Haste #2 a #5)
+            for (let a = 2; a <= 5; a++) {
+              ['Superior', 'Inferior'].forEach((pos) => {
+                fabricItems.push({
+                  sourceMesh: null,
+                  type: 'awning',
+                  isFabric: true,
+                  isCornerPatch: false,
+                  length: stripCutLenM,
+                  width: ws.roundStripWidthMm / 1000,
+                  thickness: 0.002,
+                  thicknessMm: 2,
+                  area: +((stripCutLenM * ws.roundStripWidthMm) / 1000).toFixed(3),
+                  name: `Tira ${pos} Envolvente Haste #${a} (Ø24mm)`,
+                  profileSpec: `${ws.roundStripWidthMm}×${ws.cutLengthMm}mm (${ws.roundArcMm}mm ½ tubo + 2×${ws.seamFlangeMm}mm costura)`,
+                  material: fc.fabricType,
+                  colorHex: pos === 'Superior' ? 0xf59e0b : 0xd97706
+                });
+              });
+            }
+          }
+
           // Reforço de Vértice do Pivô
           fabricItems.push({
             sourceMesh: null,
@@ -736,6 +782,43 @@ export class BarsLineupCollector {
             material: 'PVC Náutico 650g/m²',
             colorHex: 0xef4444
           });
+
+          // Tecido da Capa / Bolsa Protetora do Toldo (Corpo Envolvente + 2 Tampas Laterais)
+          if (fc.coverCut) {
+            const cc = fc.coverCut;
+            fabricItems.push({
+              sourceMesh: null,
+              type: 'awning',
+              isFabric: true,
+              isCornerPatch: false,
+              length: cc.bodyCutLengthMm / 1000,
+              width: cc.bodyCutWidthMm / 1000,
+              thickness: 0.002,
+              thicknessMm: 2,
+              area: +((cc.bodyCutWidthMm * cc.bodyCutLengthMm) / 1_000_000).toFixed(3),
+              name: 'Capa Protetora do Toldo — Corpo Principal',
+              profileSpec: `${cc.bodyCutWidthMm}×${cc.bodyCutLengthMm}mm (Estojo ${cc.caseWidthMm}×${cc.caseHeightMm}mm + Aba Zíper 50mm + Costura)`,
+              material: cc.material,
+              colorHex: 0x334155
+            });
+            for (let capIdx = 1; capIdx <= cc.endCapsQty; capIdx++) {
+              fabricItems.push({
+                sourceMesh: null,
+                type: 'awning',
+                isFabric: true,
+                isCornerPatch: false,
+                length: cc.endCapCutHeightMm / 1000,
+                width: cc.endCapCutWidthMm / 1000,
+                thickness: 0.002,
+                thicknessMm: 2,
+                area: +((cc.endCapCutWidthMm * cc.endCapCutHeightMm) / 1_000_000).toFixed(3),
+                name: `Capa Protetora — Tampa Lateral #${capIdx}`,
+                profileSpec: `${cc.endCapCutWidthMm}×${cc.endCapCutHeightMm}mm (Fechamento ${cc.caseWidthMm}×${cc.caseHeightMm}mm + Costura 20mm)`,
+                material: cc.material,
+                colorHex: 0x334155
+              });
+            }
+          }
         }
       } else {
         // Toldo Traseiro Reto (Painel Retangular)
@@ -787,8 +870,8 @@ export class BarsLineupCollector {
         });
       }
 
-      // ─── 3. ILHÓS DE LATÃO NÁUTICO PARA FIXAÇÃO DA LONA (PEÇAS 3D INDIVIDUAIS) ───
-      const eyeletsCount = fc.eyeletsQty || (isBatwing ? 48 : 4);
+      // ─── 3. ILHÓS DE LATÃO NÁUTICO PARA FIXAÇÃO DA LONA (APENAS QUANDO APLICÁVEL, EX: TOLDO TRASEIRO) ───
+      const eyeletsCount = fc.eyeletsQty ?? (isBatwing ? 0 : 4);
       if (eyeletsCount > 0) {
         const eyeletItems: LineupItem[] = [];
         for (let i = 0; i < eyeletsCount; i++) {
@@ -815,6 +898,80 @@ export class BarsLineupCollector {
           profileSpec: 'Ilhós Latão Náutico Ø15,6mm',
           colorHex: 0xd4af37,
           items: eyeletItems
+        });
+      }
+    }
+
+    // ─── 3b. COLETA DO BANHEIRO DOBRÁVEL OVERLAND (SEÇÃO SEPARADA) ───
+    const sortedShowerTentRows: LineupRowGroup[] = [];
+    if (solarSystem.showerTentConfig?.enabled) {
+      const stStats = extractShowerTentHardwareStats(
+        solarSystem.showerTentConfig,
+        solarSystem.awningConfig?.side || 'passenger'
+      );
+
+      const stProfileItems: LineupItem[] = [];
+      stStats.profileItems.forEach((p) => {
+        for (let i = 0; i < p.qty; i++) {
+          const isBackbone = p.key === 'shower_backbone';
+          stProfileItems.push({
+            sourceMesh: null,
+            type: 'awning',
+            length: p.lengthMm / 1000,
+            width: isBackbone ? 0.03 : 0.022,
+            thickness: isBackbone ? 0.03 : 0.022,
+            thicknessMm: isBackbone ? 30 : 22,
+            area: +((p.lengthMm / 1000) * (isBackbone ? 0.03 : 0.022)).toFixed(3),
+            name: p.qty > 1 ? `${p.label} #${i + 1}` : p.label,
+            profileSpec: p.spec,
+            material: 'Alumínio Estrutural 6063-T5',
+            colorHex: isBackbone ? 0x38bdf8 : 0x1e293b
+          });
+        }
+      });
+
+      if (stProfileItems.length > 0) {
+        sortedShowerTentRows.push({
+          key: 'shower_tent_profiles_row',
+          type: 'awning',
+          title: `🚿 PERFIS DO BANHEIRO DOBRÁVEL • ${stStats.mountSideLabel.toUpperCase()}`,
+          subtitle: `${stStats.totalProfilePieces} perfis (${stStats.totalLinearMeters} m) • Barra 30×30mm + 2× Braços Dobráveis Ø22mm • Peso: ${stStats.totalWeightKg} kg`,
+          profileSpec: 'Alumínio 30×30mm + Ø22mm',
+          colorHex: 0x38bdf8,
+          items: stProfileItems
+        });
+      }
+
+      const stFabricItems: LineupItem[] = [];
+      stStats.fabricItems.forEach((f) => {
+        for (let i = 0; i < f.qty; i++) {
+          stFabricItems.push({
+            sourceMesh: null,
+            type: 'awning',
+            isFabric: true,
+            isCornerPatch: false,
+            length: f.cutLengthMm / 1000,
+            width: f.cutWidthMm / 1000,
+            thickness: 0.002,
+            thicknessMm: 2,
+            area: +((f.cutWidthMm * f.cutLengthMm) / 1_000_000).toFixed(3),
+            name: f.qty > 1 ? `${f.label} #${i + 1}` : f.label,
+            profileSpec: `${f.cutWidthMm}×${f.cutLengthMm}mm (${f.finishedSpec})`,
+            material: f.material,
+            colorHex: f.key.startsWith('shower_bag') ? 0x334155 : 0x475569
+          });
+        }
+      });
+
+      if (stFabricItems.length > 0) {
+        sortedShowerTentRows.push({
+          key: 'shower_tent_fabric_row',
+          type: 'awning',
+          title: `🚿 TECIDO DO BANHEIRO DOBRÁVEL & BOLSA • ${stFabricItems.length} PEÇAS`,
+          subtitle: `4× Paredes da Cabine (${stStats.widthMm}×${stStats.extensionMm}×${stStats.curtainDropMm}mm) + Bolsa PVC 1000D • Área: ${stStats.totalFabricAreaM2} m²`,
+          profileSpec: 'Oxford 600D Blackout + Lona PVC 1000D',
+          colorHex: 0x10b981,
+          items: stFabricItems
         });
       }
     }
@@ -853,19 +1010,30 @@ export class BarsLineupCollector {
 
     const sortedCorkRows: LineupRowGroup[] = [];
     if (corkItems.length > 0) {
-      corkItems.sort((a, b) => b.length - a.length);
-      const totalCorkArea = corkItems.reduce((acc, it) => acc + it.area, 0);
-      const totalCorkM = corkItems.reduce((acc, it) => acc + it.length, 0);
-
-      sortedCorkRows.push({
-        key: 'cork_gaskets_row',
-        type: 'cork',
-        title: '🪵 FILETES DE CORTIÇA EMBORRACHADA (1 mm) • VEDAÇÃO & ASSENTAMENTO',
-        subtitle: `${corkItems.length} filetes • ${totalCorkM.toFixed(2)} m lineares • ${totalCorkArea.toFixed(3)} m² • Amortecimento & Isolamento Galvânico`,
-        profileSpec: 'Fita de Cortiça Emborrachada 1mm',
-        colorHex: 0xd97706,
-        items: corkItems
+      const byThickness = new Map<number, LineupItem[]>();
+      corkItems.forEach((it) => {
+        const list = byThickness.get(it.thicknessMm) || [];
+        list.push(it);
+        byThickness.set(it.thicknessMm, list);
       });
+
+      Array.from(byThickness.keys())
+        .sort((a, b) => a - b)
+        .forEach((thk) => {
+          const groupItems = (byThickness.get(thk) || []).slice().sort((a, b) => b.length - a.length);
+          const totalCorkArea = groupItems.reduce((acc, it) => acc + it.area, 0);
+          const totalCorkM = groupItems.reduce((acc, it) => acc + it.length, 0);
+
+          sortedCorkRows.push({
+            key: `cork_gaskets_row_${thk}mm`,
+            type: 'cork',
+            title: `🪵 FILETES DE CORTIÇA EMBORRACHADA (${thk} mm) • VEDAÇÃO & ASSENTAMENTO`,
+            subtitle: `${groupItems.length} filetes de ${thk} mm • ${totalCorkM.toFixed(2)} m lineares • ${totalCorkArea.toFixed(3)} m²`,
+            profileSpec: `Fita de Cortiça Emborrachada ${thk}mm`,
+            colorHex: 0xd97706,
+            items: groupItems
+          });
+        });
     }
 
     // ─── 5. COLETA DA ESTRUTURA DO AR CONDICIONADO (CAIXA METALON ALUMÍNIO 10×10 + ACM 4mm) ───
@@ -1072,6 +1240,7 @@ export class BarsLineupCollector {
       sortedMetalRows,
       sortedPvcRows,
       sortedAwningRows,
+      sortedShowerTentRows,
       sortedCorkRows,
       sortedAcRows,
       sortedTrailerRows,

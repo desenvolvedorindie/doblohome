@@ -7,9 +7,11 @@ import {
   CargoBoxPreset,
   WaterTankConfig,
   AwningConfig,
+  ShowerTentConfig,
   LevelConfig,
 } from '../types';
 import { extractAwningHardwareStats } from './awningHardwareUtils';
+import { extractShowerTentHardwareStats } from './showerTentHardwareUtils';
 import { extractPvcCutStats } from './pvcUtils';
 import type { InstalledWeightItem } from './weightCalculator';
 import { MIN_RACK_WIDTH_M } from '../three/solar/SolarDefaults';
@@ -133,6 +135,7 @@ export interface RackWeightParams {
   activeCargoBoxPreset?: CargoBoxPreset | null;
   waterTank: WaterTankConfig;
   awning: AwningConfig;
+  showerTent?: ShowerTentConfig;
   isWaterFull: boolean;
   isCargoBoxFull?: boolean;
 }
@@ -170,6 +173,7 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
     activeCargoBoxPreset,
     waterTank,
     awning,
+    showerTent,
     isWaterFull,
     isCargoBoxFull = true,
   } = params;
@@ -537,6 +541,35 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
       totalWeightKg: awningKg,
       icon: '⛺',
       coords: awningCoords,
+    });
+  }
+
+  // ==========================================
+  // 1.6b BANHEIRO DOBRÁVEL OVERLAND (LADO OPOSTO AO TOLDO)
+  // ==========================================
+  if (showerTent?.enabled) {
+    const showerStats = extractShowerTentHardwareStats(showerTent, awning?.side || 'passenger');
+    const showerKg = showerStats.totalWeightKg;
+    const showerX = showerStats.mountSide === 'driver'
+      ? -+(rackW / 2 + 0.06).toFixed(2)
+      : +(rackW / 2 + 0.06).toFixed(2);
+
+    items.push({
+      id: 'shower_tent',
+      name: 'Banheiro Dobrável Overland (Lado Oposto)',
+      specification: `Perfis alumínio (${showerStats.totalLinearMeters}m • ${showerStats.profilesWeightKg}kg) + Ferragens (${showerStats.fittingsWeightKg}kg) + Cabine/Bolsa (${showerStats.fabricWeightKg}kg) • ${showerStats.widthMm}×${showerStats.extensionMm}mm`,
+      category: 'roof',
+      categoryLabel: 'Teto & Estrutura',
+      location: `${showerStats.mountSideLabel} (Rack)`,
+      quantity: 1,
+      unitWeightKg: showerKg,
+      totalWeightKg: showerKg,
+      icon: '🚿',
+      coords: {
+        x: showerX,
+        y: +(VAN_ROOF_BASE_Y + 0.04).toFixed(2),
+        z: -0.15,
+      },
     });
   }
 

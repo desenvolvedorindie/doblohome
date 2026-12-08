@@ -742,37 +742,13 @@ export class AwningSystem {
     fixedArmMesh.add(fixedCapRear);
     this.awningMeshesGroup.add(fixedArmMesh);
 
-    // Ganchos metálicos fixados na face externa da barra 30×30mm (visíveis também quando o toldo está fechado)
-    const hookFractions = [0.08, 0.26, 0.44, 0.62, 0.80, 0.96];
-    const hookMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.2 });
-    const hookFaceX = mountX + sideSign * fixedArmHalf;
+    // 1ª Haste Fixa Estrutural 30×30mm (envolvida por 2 tiras costuradas: superior e inferior)
+    const fixedFaceX = mountX + sideSign * fixedArmHalf;
 
     // 3. Estrutura Desdobrada em Leque 270° com Abertura Progressiva Contínua (4 hastes móveis + lona)
     const progress = (this.config.openProgress !== undefined)
       ? this.config.openProgress
       : (this.config.isOpen ? 1.0 : 0.0);
-
-    // Helper para gerar um gancho em "J" contínuo (TubeGeometry) rigorosamente no plano de 90° da haste/barra
-    const createJHookGeometry = (
-      hookStart: THREE.Vector3,
-      outDir: THREE.Vector3,
-      upDir: THREE.Vector3,
-      reach: number
-    ): THREE.TubeGeometry => {
-      const d = Math.max(0.010, reach);
-      const pt = (s: number, h: number) =>
-        hookStart.clone().addScaledVector(outDir, s).addScaledVector(upDir, h);
-      const curve = new THREE.CatmullRomCurve3([
-        pt(0, 0),
-        pt(Math.max(0.002, d - 0.0085), -0.0005),
-        pt(Math.max(0.003, d - 0.005), -0.0038),
-        pt(d, -0.0036),
-        pt(d + 0.0005, 0.0028),
-        pt(d - 0.0032, 0.0052),
-        pt(d - 0.0058, 0.0032)
-      ]);
-      return new THREE.TubeGeometry(curve, 16, 0.0016, 8, false);
-    };
 
     // 5 Braços radiais cobrindo o leque de 270° (sempre presentes: recolhidos a 0° quando fechado):
     // idx = 0 (angle = 0): 1ª haste FIXA 30×30mm apontando para a dianteira (+Z), ao longo do rack
@@ -898,23 +874,17 @@ export class AwningSystem {
       }
     });
 
-    if (progress <= 0.005) {
-      const outDir = new THREE.Vector3(sideSign, 0, 0);
-      const upDir = new THREE.Vector3(0, 1, 0);
-      hookFractions.forEach((frac, hIdx) => {
-        const hz = pivotZ + frac * radiusM;
-        const hStart = new THREE.Vector3(hookFaceX, bottomArmY, hz);
-        const hookMesh = new THREE.Mesh(createJHookGeometry(hStart, outDir, upDir, 0.015), hookMat);
-        hookMesh.userData = { isAwning: true, isAwningHook: true, partLabel: `Gancho 90° de Fixação da Lona #${hIdx + 1}` };
-        this.awningMeshesGroup.add(hookMesh);
-      });
-    }
-
     if (progress > 0.005) {
       const fabricColor = new THREE.Color(this.config.fabricColor || '#c2b280');
       const fabricMat = new THREE.MeshStandardMaterial({
         color: fabricColor,
         roughness: 0.88,
+        metalness: 0.03,
+        side: THREE.DoubleSide
+      });
+      const stripMat = new THREE.MeshStandardMaterial({
+        color: fabricColor.clone().multiplyScalar(0.88),
+        roughness: 0.85,
         metalness: 0.03,
         side: THREE.DoubleSide
       });
@@ -939,11 +909,8 @@ export class AwningSystem {
         return centerA.clone().addScaledVector(radial, radius);
       };
 
-      // Lona em leque contínuo ligando a borda de cada haste (via ganchos a 90° + ilhós com furo real no tecido)
+      // Lona em leque contínuo sem ilhoses: borda-a-borda com 2 tiras envolventes (superior + inferior) costuradas em cada tubo
       const tStart = Math.min(0.02, 0.015 / Math.max(0.1, radiusM));
-      const hookGap = 0.006;        // 6mm de vão do gancho entre a superfície da haste e a borda do tecido
-      const eyeletAcrossInset = 0.012; // 12mm ao longo da corda (~10mm perpendicular à borda -> ilhós 100% dentro)
-      const eyeletHoleRadius = 0.0048; // Raio do furo real recortado no tecido (Ø9.6mm, emoldurado pelo ilhós)
 
       const computeSectorEdgesAt = (
         armA: (typeof armSegments)[number],
@@ -953,73 +920,70 @@ export class AwningSystem {
         const cA = new THREE.Vector3().lerpVectors(armA.base, armA.tip, t);
         const cB = new THREE.Vector3().lerpVectors(armB.base, armB.tip, t);
 
-        const surfaceA = armA.isFixedBar
-          ? new THREE.Vector3(hookFaceX, bottomArmY, cA.z)
+        const edgeA = armA.isFixedBar
+          ? new THREE.Vector3(fixedFaceX, bottomArmY, cA.z)
           : getCylinderEdgePoint(cA, armA.axis, cB, armA.fallbackSide, armRadius);
-        const surfaceB = getCylinderEdgePoint(cB, armB.axis, cA, armB.fallbackSide.clone().negate(), armRadius);
+        const edgeB = getCylinderEdgePoint(cB, armB.axis, cA, armB.fallbackSide.clone().negate(), armRadius);
 
-        const spanVec = new THREE.Vector3().subVectors(surfaceB, surfaceA);
-        const spanLen = spanVec.length();
-        const spanDir = spanLen > 1e-6 ? spanVec.clone().divideScalar(spanLen) : armA.fallbackSide.clone();
-        const effGap = Math.min(hookGap, spanLen * 0.2);
-
-        const edgeA = surfaceA.clone().addScaledVector(spanDir, effGap);
-        const edgeB = surfaceB.clone().addScaledVector(spanDir, -effGap);
-        return { surfaceA, surfaceB, edgeA, edgeB };
+        return { surfaceA: edgeA, surfaceB: edgeB, edgeA, edgeB };
       };
 
-      const eyeletMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.9, roughness: 0.22 });
-      const eyeletGeo = new THREE.TorusGeometry(0.006, 0.0018, 10, 16); // Ø15.6mm externo, furo interno Ø8.4mm
-      const unitZ = new THREE.Vector3(0, 0, 1);
+      // Adiciona as 2 tiras envolventes (tira superior + tira inferior) costuradas ao redor de cada haste
+      armSegments.forEach((arm, armIdx) => {
+        const wrapStart = new THREE.Vector3().lerpVectors(arm.base, arm.tip, tStart);
+        const wrapEnd = arm.tip.clone();
+        const wrapLen = Math.max(0.05, wrapStart.distanceTo(wrapEnd));
+        const wrapCenter = new THREE.Vector3().addVectors(wrapStart, wrapEnd).multiplyScalar(0.5);
 
-      // Adiciona gancho em "J" contínuo rigorosamente no plano de 90° da haste/barra + ilhós alinhado ao plano do tecido
-      const addPerpHookAndEyelet = (
-        arm: (typeof armSegments)[number],
-        eyeletPos: THREE.Vector3,
-        fabricNormal: THREE.Vector3,
-        labelSuffix: string
-      ) => {
-        // Ilhós de latão emoldurando o furo real no plano exato da lona
-        const eyelet = new THREE.Mesh(eyeletGeo, eyeletMat);
-        eyelet.position.copy(eyeletPos);
-        eyelet.quaternion.setFromUnitVectors(unitZ, fabricNormal);
-        eyelet.userData = { isAwning: true, isAwningEyelet: true, partLabel: `Ilhós Latão (${labelSuffix})` };
-        this.awningMeshesGroup.add(eyelet);
-
-        // Projeção ortogonal exata de eyeletPos sobre o eixo da haste/barra -> garante plano exato de 90°
-        const toEyelet = new THREE.Vector3().subVectors(eyeletPos, arm.base);
-        const proj = toEyelet.dot(arm.axis);
-        const cProj = arm.base.clone().addScaledVector(arm.axis, proj);
-        const perpVec = new THREE.Vector3().subVectors(eyeletPos, cProj);
-        const perpDist = perpVec.length();
-        if (perpDist < 1e-4) return;
-        const perpDir = perpVec.clone().divideScalar(perpDist);
-
-        // Vetor "up" também rigorosamente perpendicular ao eixo da haste/barra (e apontando para cima +Y)
-        const upDir = fabricNormal.clone().addScaledVector(arm.axis, -fabricNormal.dot(arm.axis));
-        if (upDir.lengthSq() < 1e-6) {
-          upDir.crossVectors(arm.axis, perpDir);
-        }
-        upDir.normalize();
-        if (upDir.y < 0) upDir.negate();
-
-        // Ponto de saída do gancho na superfície exata da barra 30×30mm ou do cilindro Ø24mm
-        let surfaceOffset = armRadius;
         if (arm.isFixedBar) {
-          surfaceOffset = fixedArmHalf / Math.max(0.2, Math.abs(perpDir.x));
-        }
-        const hookStart = cProj.clone().addScaledVector(perpDir, surfaceOffset);
-        const hookReach = Math.max(0.010, perpDist - surfaceOffset);
+          // Barra quadrada 30×30mm: 2 tiras (superior e inferior) de 100mm (60mm meio-perímetro + 2×20mm abas)
+          const topBoxGeo = new THREE.BoxGeometry(fixedArmSize + 0.003, fixedArmHalf + 0.002, wrapLen);
+          const topStrip = new THREE.Mesh(topBoxGeo, stripMat);
+          topStrip.position.set(wrapCenter.x, wrapCenter.y + fixedArmHalf / 2 + 0.001, wrapCenter.z);
+          topStrip.userData = {
+            isAwning: true,
+            isAwningWrapStrip: true,
+            partLabel: `Tira Superior Envolvente Haste #${armIdx + 1} (30×30mm)`
+          };
+          this.awningMeshesGroup.add(topStrip);
 
-        const hookMesh = new THREE.Mesh(createJHookGeometry(hookStart, perpDir, upDir, hookReach), hookMat);
-        hookMesh.userData = {
-          isAwning: true,
-          isAwningHook: true,
-          hookDir: perpDir.clone(),
-          partLabel: `Gancho 90° (${labelSuffix})`
-        };
-        this.awningMeshesGroup.add(hookMesh);
-      };
+          const botBoxGeo = new THREE.BoxGeometry(fixedArmSize + 0.003, fixedArmHalf + 0.002, wrapLen);
+          const botStrip = new THREE.Mesh(botBoxGeo, stripMat);
+          botStrip.position.set(wrapCenter.x, wrapCenter.y - fixedArmHalf / 2 - 0.001, wrapCenter.z);
+          botStrip.userData = {
+            isAwning: true,
+            isAwningWrapStrip: true,
+            partLabel: `Tira Inferior Envolvente Haste #${armIdx + 1} (30×30mm)`
+          };
+          this.awningMeshesGroup.add(botStrip);
+        } else {
+          // Tubo redondo Ø24mm: 2 tiras (superior e inferior) de 80mm (40mm arco + 2×20mm abas de costura)
+          const wrapRadius = armRadius + 0.0018;
+          const topGeo = new THREE.CylinderGeometry(wrapRadius, wrapRadius, wrapLen, 14, 1, true, Math.PI / 2, Math.PI);
+          topGeo.rotateX(Math.PI / 2);
+          const topStrip = new THREE.Mesh(topGeo, stripMat);
+          topStrip.position.copy(wrapCenter);
+          topStrip.lookAt(wrapEnd);
+          topStrip.userData = {
+            isAwning: true,
+            isAwningWrapStrip: true,
+            partLabel: `Tira Superior Envolvente Haste #${armIdx + 1} (Ø24mm)`
+          };
+          this.awningMeshesGroup.add(topStrip);
+
+          const botGeo = new THREE.CylinderGeometry(wrapRadius, wrapRadius, wrapLen, 14, 1, true, -Math.PI / 2, Math.PI);
+          botGeo.rotateX(Math.PI / 2);
+          const botStrip = new THREE.Mesh(botGeo, stripMat);
+          botStrip.position.copy(wrapCenter);
+          botStrip.lookAt(wrapEnd);
+          botStrip.userData = {
+            isAwning: true,
+            isAwningWrapStrip: true,
+            partLabel: `Tira Inferior Envolvente Haste #${armIdx + 1} (Ø24mm)`
+          };
+          this.awningMeshesGroup.add(botStrip);
+        }
+      });
 
       const sectorPositions: number[] = [];
 
@@ -1031,65 +995,16 @@ export class AwningSystem {
         const endEdges = computeSectorEdgesAt(armA, armB, 1.0);
         const halfW0 = Math.max(0.002, startEdges.edgeA.distanceTo(startEdges.edgeB) / 2);
         const halfW1 = Math.max(0.02, endEdges.edgeA.distanceTo(endEdges.edgeB) / 2);
-        // Altura real do trapézio em 2D (escala 1:1 com 3D para que os furos fiquem perfeitamente circulares)
+        // Altura real do trapézio em 2D (escala 1:1 com 3D, sem furos de ilhós para vedação estanque)
         const radialSpan = Math.max(0.05, radiusM * (1 - tStart));
         const sectorLen = Math.sqrt(Math.max(0.0025, radialSpan * radialSpan - (halfW1 - halfW0) * (halfW1 - halfW0)));
 
-        // Constrói o gomo em 2D (metros reais) com furos circulares reais para todos os ilhós
         const shape = new THREE.Shape();
         shape.moveTo(-halfW0, 0);
         shape.lineTo(halfW0, 0);
         shape.lineTo(halfW1, sectorLen);
         shape.lineTo(-halfW1, sectorLen);
         shape.closePath();
-
-        // Adiciona os furos reais dos ilhós em ambas as bordas do gomo
-        hookFractions.forEach((frac, hIdx) => {
-          const t = Math.max(tStart, Math.min(0.98, frac));
-          const u = (t - tStart) / (1 - tStart);
-          const y2d = u * sectorLen;
-          const halfW = halfW0 + (halfW1 - halfW0) * u;
-
-          // Posiciona os ilhós e ganchos 90° exatamente no centro de cada furo em 3D
-          const tNext = Math.min(1.0, t + 0.01);
-          const curr = computeSectorEdgesAt(armA, armB, t);
-          const next = computeSectorEdgesAt(armA, armB, tNext);
-          const spanLen = curr.edgeA.distanceTo(curr.edgeB);
-
-          if (spanLen > eyeletAcrossInset * 2 + 0.008) {
-            const vA = eyeletAcrossInset / spanLen;
-            const vB = 1 - vA;
-            const xLeft = -halfW + vA * (2 * halfW);
-            const xRight = -halfW + vB * (2 * halfW);
-            const rx = eyeletHoleRadius * ((2 * halfW) / spanLen);
-            const ry = eyeletHoleRadius;
-
-            if (xLeft - rx > -halfW + 0.001 && xRight + rx < halfW - 0.001) {
-              const holeLeft = new THREE.Path();
-              holeLeft.absellipse(xLeft, y2d, rx, ry, 0, Math.PI * 2, true, 0);
-              shape.holes.push(holeLeft);
-
-              const holeRight = new THREE.Path();
-              holeRight.absellipse(xRight, y2d, rx, ry, 0, Math.PI * 2, true, 0);
-              shape.holes.push(holeRight);
-            }
-
-            const eyeletPosA = new THREE.Vector3().lerpVectors(curr.edgeA, curr.edgeB, vA);
-            const eyeletPosB = new THREE.Vector3().lerpVectors(curr.edgeA, curr.edgeB, vB);
-
-            const acrossDir = new THREE.Vector3().subVectors(curr.edgeB, curr.edgeA).normalize();
-            const alongDirA = new THREE.Vector3().subVectors(next.edgeA, curr.edgeA).normalize();
-            const normalA = new THREE.Vector3().crossVectors(alongDirA, acrossDir).normalize();
-            if (normalA.lengthSq() < 1e-6) normalA.set(0, 1, 0);
-
-            const alongDirB = new THREE.Vector3().subVectors(next.edgeB, curr.edgeB).normalize();
-            const normalB = new THREE.Vector3().crossVectors(alongDirB, acrossDir).normalize();
-            if (normalB.lengthSq() < 1e-6) normalB.set(0, 1, 0);
-
-            addPerpHookAndEyelet(armA, eyeletPosA, normalA, `Gomo ${i + 1} Haste ${i + 1} #${hIdx + 1}`);
-            addPerpHookAndEyelet(armB, eyeletPosB, normalB, `Gomo ${i + 1} Haste ${i + 2} #${hIdx + 1}`);
-          }
-        });
 
         // Triangula o gomo 2D com os furos reais e projeta cada vértice na superfície 3D borda-a-borda
         const flatGeo = new THREE.ShapeGeometry(shape, 10);

@@ -75,6 +75,7 @@ export interface RestoreHandlers {
   setWaterTankState: (val: any) => void;
   setUnderbodyWaterTankState?: (val: any) => void;
   setAwningState: (val: any) => void;
+  setShowerTentState?: (val: any) => void;
   setAirConditionerState?: (val: any) => void;
   setIsWaterWeightFullState?: (val: boolean) => void;
   setIsUnderbodyWaterWeightFullState?: (val: boolean) => void;
@@ -247,6 +248,12 @@ export class SolarPersistence {
         handlers.setAwningState(cfg.awning);
         if (handlers.sceneManager) {
           handlers.sceneManager.solarSystem.setAwningConfig(cfg.awning);
+        }
+      }
+      if (cfg.showerTent && handlers.setShowerTentState) {
+        handlers.setShowerTentState(cfg.showerTent);
+        if (handlers.sceneManager?.solarSystem?.setShowerTentConfig) {
+          handlers.sceneManager.solarSystem.setShowerTentConfig(cfg.showerTent);
         }
       }
       if (cfg.airConditioner && handlers.setAirConditionerState) {
@@ -676,6 +683,12 @@ export class SolarPersistence {
           handlers.setAwningState(cfg.awning);
           if (handlers.sceneManager) {
             handlers.sceneManager.solarSystem.setAwningConfig(cfg.awning);
+          }
+        }
+        if (cfg.showerTent && handlers.setShowerTentState) {
+          handlers.setShowerTentState(cfg.showerTent);
+          if (handlers.sceneManager?.solarSystem?.setShowerTentConfig) {
+            handlers.sceneManager.solarSystem.setShowerTentConfig(cfg.showerTent);
           }
         }
         if (cfg.airConditioner && handlers.setAirConditionerState) {

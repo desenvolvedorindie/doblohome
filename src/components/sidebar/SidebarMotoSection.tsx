@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { isPopMotorcycleItem } from '../../three/CabinCargoVisualizer';
+import { CollapsiblePanel } from '../layout/CollapsiblePanel';
 
 export const SidebarMotoSection: React.FC = () => {
   const {
@@ -37,10 +38,7 @@ export const SidebarMotoSection: React.FC = () => {
   };
 
   return (
-    <div className="panel-section">
-      <div className="section-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span>🛵 MOTO & REBOQUE</span>
-      </div>
+    <CollapsiblePanel id="sidebar-moto" title={<span>🛵 MOTO &amp; REBOQUE</span>}>
       <label
         style={{
           display: 'flex',
@@ -72,6 +70,6 @@ export const SidebarMotoSection: React.FC = () => {
           </div>
         </div>
       </label>
-    </div>
+    </CollapsiblePanel>
   );
 };

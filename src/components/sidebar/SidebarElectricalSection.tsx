@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
+import { CollapsiblePanel } from '../layout/CollapsiblePanel';
 
 export const SidebarElectricalSection: React.FC = () => {
   const {
@@ -13,10 +14,10 @@ export const SidebarElectricalSection: React.FC = () => {
 
   return (
     <>
-      <div className="panel-section">
-        <div className="section-label">
-          <span>🔋 ALTERNADOR DOBLÒ & CARREGADOR B2B1230</span>
-        </div>
+      <CollapsiblePanel
+        id="sidebar-b2b"
+        title={<span>🔋 ALTERNADOR DOBLÒ &amp; CARREGADOR B2B1230</span>}
+      >
 
         <div
           style={{
@@ -104,13 +105,13 @@ export const SidebarElectricalSection: React.FC = () => {
             </button>
           </div>
         </div>
-      </div>
+      </CollapsiblePanel>
 
       {/* 10. Fonte & Carregador Usina Smart Connect (Rede AC / Camping) */}
-      <div className="panel-section">
-        <div className="section-label">
-          <span>🔌 FONTE & CARREGADOR USINA SMART CONNECT</span>
-        </div>
+      <CollapsiblePanel
+        id="sidebar-usina"
+        title={<span>🔌 FONTE &amp; CARREGADOR USINA SMART CONNECT</span>}
+      >
 
         <div
           style={{
@@ -190,7 +191,7 @@ export const SidebarElectricalSection: React.FC = () => {
             </button>
           </div>
         </div>
-      </div>
+      </CollapsiblePanel>
     </>
   );
 };

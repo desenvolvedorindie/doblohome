@@ -1,10 +1,12 @@
 import { PlannerBoxPanelsSection } from './PlannerBoxPanelsSection';
+import { CollapsiblePanel } from '../layout/CollapsiblePanel';
 import React, { useState } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import {
   InternalBoxItem,
   InternalBoxMaterial,
   InternalBoxType,
+  FloorMountType,
   LiftActuatorType,
   ChestHingeDirection,
   BoxSlideDirection,
@@ -449,7 +451,7 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         {/* Nome */}
         <div>
           <label style={{ fontSize: '10px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
@@ -502,6 +504,42 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
             <option value="slat_bed">🛏️ Cama (Sofá-Cama)</option>
             <option value="open">🚪 Nicho / Compartimento Aberto</option>
           </select>
+        </div>
+
+        {/* Forma de Fixação no Piso (Grampos Toggle Clamp vs Cantoneira L) */}
+        <div>
+          <label style={{ fontSize: '10px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
+            Fixação do Módulo no Piso (Parte de Baixo):
+          </label>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            {(
+              [
+                { value: 'clamps', label: '🗜️ Grampos (Toggle Clamp)' },
+                { value: 'corner_bracket', label: '📐 Cantoneira L 90°' }
+              ] as Array<{ value: FloorMountType; label: string }>
+            ).map((opt) => {
+              const active = (selectedBox.floorMountType || 'clamps') === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => updateInternalBox(selectedBox.id, { floorMountType: opt.value })}
+                  style={{
+                    padding: '7px 10px',
+                    borderRadius: '6px',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    border: active ? '1.5px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
+                    background: active ? 'rgba(56, 189, 248, 0.18)' : 'rgba(30, 41, 59, 0.6)',
+                    color: active ? '#f8fafc' : '#94a3b8'
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Configuração do Módulo Elevatório Vertical (Extensível para Cima c/ Barras de Ferro) */}
@@ -1466,31 +1504,142 @@ export const PlannerBoxInspector: React.FC<PlannerBoxInspectorProps> = ({ cols: 
       {/* 2. ESPESSURAS E TAMPONAMENTO DAS FACES DO MÓDULO */}
       <PlannerBoxPanelsSection selectedBox={selectedBox} />
 
-      {/* 3. MÓDULOS EMBARCADOS, INSTALÁVEIS & ACESSÓRIOS */}
+      {/* 3. MÓDULOS EMBARCADOS, INSTALÁVEIS & ACESSÓRIOS (CADA INSTALAÇÃO COLAPSÁVEL) */}
       <div style={{ marginTop: '22px', paddingTop: '16px', borderTop: '1px solid rgba(148, 163, 184, 0.2)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
           <span style={{ fontSize: '14px' }}>🛠️</span>
           <span style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', letterSpacing: '0.5px', textTransform: 'uppercase' }}>
-            Instalação de Módulos & Equipamentos Embarcados
+            Instalação de Módulos &amp; Equipamentos Embarcados
           </span>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <PlannerSlatBedSection selectedBox={selectedBox} cols={cols} rows={rows} />
-          <PlannerBatterySection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-          <PlannerMpptSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-          <PlannerB2bSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-          <PlannerUsinaSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-          <PlannerInverterSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-          <PlannerFridgeSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-          <PlannerPortaPottiSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-          <PlannerStoveSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-          <PlannerSinkSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-          <PlannerWaterJugSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-          <PlannerSeafloPumpSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
-          <PlannerBoxLedSection selectedBox={selectedBox} />
-          <PlannerRearTableSection selectedBox={selectedBox} boxWMm={boxWMm} />
-          <PlannerUpperCabinetSection selectedBox={selectedBox} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {[
+            {
+              key: 'slat_bed',
+              title: '🛏️ Cama / Sofá-Cama',
+              installed: selectedBox.type === 'slat_bed' || Boolean(selectedBox.hasBed),
+              content: <PlannerSlatBedSection selectedBox={selectedBox} cols={cols} rows={rows} />
+            },
+            {
+              key: 'battery',
+              title: '🔋 Bateria Estacionária / LiFePO4',
+              installed: Boolean(selectedBox.hasBattery || selectedBox.electronics?.some((e) => e.id === 'battery')),
+              content: <PlannerBatterySection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+            },
+            {
+              key: 'mppt',
+              title: '☀️ Controlador Solar MPPT',
+              installed: Boolean(selectedBox.electronics?.some((e) => e.id === 'mppt')),
+              content: <PlannerMpptSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+            },
+            {
+              key: 'b2b',
+              title: '🔌 Carregador Veicular B2B',
+              installed: Boolean(selectedBox.electronics?.some((e) => e.id === 'b2b')),
+              content: <PlannerB2bSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+            },
+            {
+              key: 'usina',
+              title: '⚡ Fonte / Usina Automotiva',
+              installed: Boolean(selectedBox.electronics?.some((e) => e.id === 'usina')),
+              content: <PlannerUsinaSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+            },
+            {
+              key: 'inverter',
+              title: '🔄 Inversor Senoidal',
+              installed: Boolean(selectedBox.electronics?.some((e) => e.id === 'inverter')),
+              content: <PlannerInverterSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+            },
+            {
+              key: 'fridge',
+              title: '❄️ Geladeira 12V',
+              installed: Boolean(selectedBox.hasFridge),
+              content: <PlannerFridgeSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+            },
+            {
+              key: 'portapotti',
+              title: '🚽 Porta Potti / Sanitário',
+              installed: Boolean(selectedBox.hasPortaPotti),
+              content: <PlannerPortaPottiSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+            },
+            {
+              key: 'stove',
+              title: '🔥 Fogão / Cooktop',
+              installed: Boolean(selectedBox.hasStove),
+              content: <PlannerStoveSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+            },
+            {
+              key: 'sink',
+              title: '🚰 Pia / Cuba',
+              installed: Boolean(selectedBox.hasSink),
+              content: <PlannerSinkSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+            },
+            {
+              key: 'water_jug',
+              title: '💧 Galão de Água',
+              installed: Boolean(selectedBox.hasWaterJug),
+              content: <PlannerWaterJugSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+            },
+            {
+              key: 'seaflo_pump',
+              title: '🚿 Bomba d\'Água Seaflo',
+              installed: Boolean(selectedBox.electronics?.some((e) => e.id === 'seaflo_pump')),
+              content: <PlannerSeafloPumpSection selectedBox={selectedBox} boxWMm={boxWMm} boxLMm={boxLMm} />
+            },
+            {
+              key: 'led',
+              title: '💡 Perfil LED Embutido',
+              installed: Boolean(selectedBox.hasLedCorner || selectedBox.ledCorner?.enabled),
+              content: <PlannerBoxLedSection selectedBox={selectedBox} />
+            },
+            {
+              key: 'rear_table',
+              title: '🪵 Mesa Traseira Rebatível',
+              installed: Boolean(selectedBox.rearFoldShelf),
+              content: <PlannerRearTableSection selectedBox={selectedBox} boxWMm={boxWMm} />
+            },
+            {
+              key: 'upper_cabinet',
+              title: '🗄️ Armário Aéreo',
+              installed: Boolean(selectedBox.upperCabinet),
+              content: <PlannerUpperCabinetSection selectedBox={selectedBox} />
+            }
+          ].map((inst) => (
+            <CollapsiblePanel
+              key={inst.key}
+              id={`planner-inst-${inst.key}`}
+              defaultCollapsed={!inst.installed}
+              title={
+                <span style={{ fontSize: '11px', fontWeight: 700, color: inst.installed ? '#38bdf8' : '#cbd5e1' }}>
+                  {inst.title}
+                </span>
+              }
+              actions={
+                <span
+                  style={{
+                    fontSize: '9px',
+                    fontWeight: 700,
+                    padding: '1px 6px',
+                    borderRadius: '10px',
+                    background: inst.installed ? 'rgba(16, 185, 129, 0.18)' : 'rgba(100, 116, 139, 0.18)',
+                    color: inst.installed ? '#34d399' : '#94a3b8'
+                  }}
+                >
+                  {inst.installed ? 'Instalado' : 'Opcional'}
+                </span>
+              }
+              style={{
+                background: 'rgba(15, 23, 42, 0.4)',
+                border: `1px solid ${inst.installed ? 'rgba(56, 189, 248, 0.3)' : 'rgba(148, 163, 184, 0.15)'}`,
+                borderRadius: '8px',
+                padding: '6px 8px'
+              }}
+              headerStyle={{ marginBottom: '6px', padding: '2px 0' }}
+            >
+              {inst.content}
+            </CollapsiblePanel>
+          ))}
         </div>
       </div>
     </div>

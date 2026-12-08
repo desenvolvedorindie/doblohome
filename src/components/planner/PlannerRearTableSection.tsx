@@ -421,7 +421,38 @@ export const PlannerRearTableSection: React.FC<PlannerRearTableProps> = ({ selec
                   <option value="pine_block">🪵 Pinus Finger-Joint (Bloco Natural)</option>
                   <option value="teak">🪵 Teca Naval Dourada (Impermeabilizada)</option>
                   <option value="dark_wood">🪵 Imbuia / Nogueira Escura Nobre</option>
-                  <option value="plywood">🪵 Compensado Naval Selado (18mm)</option>
+                  <option value="plywood">🪵 Compensado Naval Selado</option>
+                </select>
+              </div>
+
+              {/* Espessura da Madeira */}
+              <div>
+                <label style={{ fontSize: '10px', color: '#fbbf24', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
+                  Espessura da Madeira:
+                </label>
+                <select
+                  value={selectedBox.panelThickness?.shelf || 18}
+                  onChange={(e) => updateInternalBox(selectedBox.id, {
+                    panelThickness: {
+                      ...(selectedBox.panelThickness || {}),
+                      shelf: Number(e.target.value)
+                    }
+                  })}
+                  style={{
+                    width: '100%',
+                    background: 'rgba(15, 23, 42, 0.9)',
+                    border: '1px solid rgba(245, 158, 11, 0.5)',
+                    color: '#ffffff',
+                    padding: '5px 8px',
+                    borderRadius: '6px',
+                    fontSize: '11px'
+                  }}
+                >
+                  {[6, 9, 12, 15, 18, 20, 25, 30].map((mm) => (
+                    <option key={mm} value={mm}>
+                      {mm} mm {mm === 18 ? '(Padrão)' : ''}
+                    </option>
+                  ))}
                 </select>
               </div>
 

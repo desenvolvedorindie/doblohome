@@ -87,6 +87,7 @@ function classifyInstalledItemCategory(item: InstalledWeightItem): PurchaseCateg
 
   if (
     item.id === 'ac_metalon_frame' ||
+    item.id.startsWith('ac_metalon_') ||
     item.id === 'ac_acm_panel' ||
     text.includes('caixa estrutural') ||
     text.includes('caixa metalon') ||

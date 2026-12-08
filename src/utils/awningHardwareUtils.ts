@@ -43,6 +43,42 @@ export interface AwningCutSegment {
   isWaste?: boolean;
 }
 
+export interface AwningArmWrapStripsSpec {
+  stripsPerArm: number;
+  seamFlangeMm: number;
+  endHemMarginMm: number;
+  finishedLengthMm: number;
+  cutLengthMm: number;
+  roundArmCount: number;
+  roundTubeDiameterMm: number;
+  roundArcMm: number;
+  roundStripWidthMm: number;
+  roundStripsQty: number;
+  fixedArmCount: number;
+  fixedTubeSizeMm: number;
+  fixedArcMm: number;
+  fixedStripWidthMm: number;
+  fixedStripsQty: number;
+  totalStripsQty: number;
+  totalStripsAreaM2: number;
+}
+
+export interface AwningCoverCutSpec {
+  material: string;
+  color: string;
+  caseWidthMm: number;
+  caseHeightMm: number;
+  caseLengthMm: number;
+  bodyCutWidthMm: number;
+  bodyCutLengthMm: number;
+  endCapCutWidthMm: number;
+  endCapCutHeightMm: number;
+  endCapsQty: number;
+  zipperLengthMm: number;
+  totalAreaM2: number;
+  notes: string;
+}
+
 export interface AwningFabricCutPiece {
   fabricType: string;
   color: string;
@@ -63,6 +99,8 @@ export interface AwningFabricCutPiece {
   trapezoidHeightMm?: number;
   armPitchYMm?: number;
   armRadiusMm?: number;
+  armWrapStrips?: AwningArmWrapStripsSpec;
+  coverCut?: AwningCoverCutSpec;
   eyeletsQty: number;
   reinforcementPatchesQty: number;
   hemmingInstructions: string;
@@ -349,12 +387,12 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
     // 1. TOLDO ASA DE MORCEGO 270° (EXPEDIÇÃO OVERLAND)
     // ---------------------------------------------------------
 
-    // 1.1 1ª Haste Fixa Estrutural 30×30mm (Backbone Longitudinal Fixo no Rack — prende o 1º gomo c/ ganchos)
+    // 1.1 1ª Haste Fixa Estrutural 30×30mm (Backbone Longitudinal Fixo no Rack — envolvida por 2 tiras costuradas)
     const backboneLengthMm = lengthMm; // ex: 1750mm
     profileItems.push({
       key: 'awning_backbone',
       label: '1ª Haste Fixa Estrutural 30×30mm (Backbone)',
-      spec: 'Barra Quadrada Alumínio/Ferro 30x30mm (Furo Pivô Ø11mm + 6 Furos Ganchos)',
+      spec: 'Barra Quadrada Alumínio/Ferro 30x30mm (Furo Pivô Ø11mm)',
       profileType: 'rectangular_tube',
       dimensionsMm: '30 × 30 mm (Parede 2.0mm)',
       lengthMm: backboneLengthMm,
@@ -363,7 +401,7 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
       totalLengthM: +(backboneLengthMm / 1000).toFixed(3),
       weightKgPerMeter: 0.72,
       totalWeightKg: +(0.72 * (backboneLengthMm / 1000)).toFixed(2),
-      purpose: '1ª haste fixa longitudinal no rack com furo do pivô e 6 ganchos a 90° para engate dos ilhós do tecido',
+      purpose: '1ª haste fixa longitudinal no rack com furo do pivô, envolvida por 2 tiras costuradas (superior e inferior) para vedação estanque do 1º gomo',
       color: COLORS.backbone
     });
 
@@ -487,24 +525,14 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
         notes: '1 arruela na base (sobre a barra 30×60mm) + 4 nos vãos entre hastes + 1 no topo'
       },
       {
-        key: 'awning_fabric_eyelets',
-        label: 'Ilhós de Latão para Fixação do Tecido',
-        spec: 'Ilhós Latão Náutico Ø15,6mm ext. / Furo Ø9,6mm c/ Arruela de Cravação',
-        qty: 48,
+        key: 'awning_fabric_wrap_strips',
+        label: 'Tiras Envolventes dos Tubos (Costura Superior + Inferior)',
+        spec: '8× Tiras 80mm (Tubos Ø24mm) + 2× Tiras 100mm (Barra 30×30mm) • Costura Estanque sem Ilhoses',
+        qty: 10,
         unit: 'pç',
-        material: 'Latão Náutico Anti-Corrosão',
+        material: 'Tecido Acrílico Náutico Impermeável UV50+',
         group: 'anchoring',
-        notes: '6 ilhós por borda ao longo das 8 bordas dos 4 gomos radiais (fixação completa nos ganchos a 90°)'
-      },
-      {
-        key: 'awning_fabric_hooks',
-        label: 'Ganchos em "J" 90° de Fixação da Lona nas Hastes',
-        spec: 'Gancho J Inox Ø3,2mm (Ângulo 90° perpendicular à barra 30×30mm e tubos Ø24mm)',
-        qty: 48,
-        unit: 'pç',
-        material: 'Aço Inoxidável 304',
-        group: 'hardware',
-        notes: 'Engate direto a 90° nos 48 ilhós do tecido (6 na 1ª haste fixa + 36 nas 3 hastes centrais + 6 na traseira)'
+        notes: '2 tiras por haste (1 superior + 1 inferior) envolvendo completamente cada tubo com abas laterais de 20mm para costura dupla junto aos gomos'
       },
       {
         key: 'awning_caps_round_24',
@@ -572,10 +600,83 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
     const sectorGeom = computeBatwingSectorGeometry(extensionMm, 12, 26);
     const hemmingMarginMm = 40;
     const seamAllowanceMm = 30;
-    // Área bruta considera margem de bainha perimetral (+80mm nas dimensões de corte)
+
+    // Cálculo das 2 tiras envolventes por haste (superior + inferior) costuradas para envolver cada tubo sem ilhoses
+    const seamFlangeMm = 20; // 20mm de aba de costura em cada lateral da tira
+    const endHemMarginMm = 20; // 20mm de bainha em cada extremidade da tira
+    const stripFinishedLengthMm = sectorGeom.radialEdgeMm;
+    const stripCutLengthMm = stripFinishedLengthMm + endHemMarginMm * 2;
+    const roundTubeDiameterMm = 24;
+    const roundArcMm = Math.ceil(Math.PI * (roundTubeDiameterMm / 2 + 0.7)); // ~40mm (37.7mm meio perímetro + folga)
+    const roundStripWidthMm = roundArcMm + seamFlangeMm * 2; // 80mm (40mm arco + 2×20mm abas)
+    const roundArmCount = 4;
+    const roundStripsQty = roundArmCount * 2; // 8 tiras
+
+    const fixedTubeSizeMm = 30;
+    const fixedArcMm = fixedTubeSizeMm * 2; // 60mm (meio perímetro 30+15+15)
+    const fixedStripWidthMm = fixedArcMm + seamFlangeMm * 2; // 100mm (60mm + 2×20mm abas)
+    const fixedArmCount = 1;
+    const fixedStripsQty = fixedArmCount * 2; // 2 tiras
+
+    const totalStripsQty = roundStripsQty + fixedStripsQty; // 10 tiras
+    const totalStripsAreaM2 = +(
+      ((roundStripsQty * roundStripWidthMm + fixedStripsQty * fixedStripWidthMm) * stripCutLengthMm) /
+      1_000_000
+    ).toFixed(2);
+
+    const armWrapStrips: AwningArmWrapStripsSpec = {
+      stripsPerArm: 2,
+      seamFlangeMm,
+      endHemMarginMm,
+      finishedLengthMm: stripFinishedLengthMm,
+      cutLengthMm: stripCutLengthMm,
+      roundArmCount,
+      roundTubeDiameterMm,
+      roundArcMm,
+      roundStripWidthMm,
+      roundStripsQty,
+      fixedArmCount,
+      fixedTubeSizeMm,
+      fixedArcMm,
+      fixedStripWidthMm,
+      fixedStripsQty,
+      totalStripsQty,
+      totalStripsAreaM2
+    };
+
+    // Cálculo do tecido da Capa / Bolsa Protetora do Toldo (Estojo 120×180×lengthMm com zíper frontal)
+    const coverCaseW = 120;
+    const coverCaseH = 180;
+    const coverSeamMm = 20; // 20mm costura por borda (+40mm)
+    const zipperFlapMm = 50; // aba cobre-zíper
+    const coverBodyCutW = 2 * (coverCaseW + coverCaseH) + zipperFlapMm + coverSeamMm * 2; // 690mm
+    const coverBodyCutL = lengthMm + coverSeamMm * 2; // ex: 1790mm
+    const coverEndCapW = coverCaseW + coverSeamMm * 2; // 160mm
+    const coverEndCapH = coverCaseH + coverSeamMm * 2; // 220mm
+    const coverTotalAreaM2 = +(
+      (coverBodyCutW * coverBodyCutL + 2 * coverEndCapW * coverEndCapH) /
+      1_000_000
+    ).toFixed(2);
+    const coverCut: AwningCoverCutSpec = {
+      material: 'Lona PVC 1000D Impermeável UV50+ (Preta)',
+      color: 'Preto Fosco Overland',
+      caseWidthMm: coverCaseW,
+      caseHeightMm: coverCaseH,
+      caseLengthMm: lengthMm,
+      bodyCutWidthMm: coverBodyCutW,
+      bodyCutLengthMm: coverBodyCutL,
+      endCapCutWidthMm: coverEndCapW,
+      endCapCutHeightMm: coverEndCapH,
+      endCapsQty: 2,
+      zipperLengthMm: lengthMm + 200,
+      totalAreaM2: coverTotalAreaM2,
+      notes: `Capa para estojo ${coverCaseW}×${coverCaseH}×${lengthMm}mm: 1 corpo envolvente (${coverBodyCutW}×${coverBodyCutL}mm c/ aba cobre-zíper 50mm) + 2 tampas laterais (${coverEndCapW}×${coverEndCapH}mm) + zíper nº 10 (${lengthMm + 200}mm).`
+    };
+
+    // Área bruta considera margem de bainha perimetral (+80mm nas dimensões de corte) + tiras envolventes
     const grossScale = ((extensionMm + hemmingMarginMm * 2) / Math.max(100, extensionMm)) ** 2;
-    const continuousGrossAreaM2 = +(sectorGeom.totalNetAreaM2 * grossScale * 1.05).toFixed(2);
-    const sectorsGrossAreaM2 = +(sectorGeom.totalNetAreaM2 * grossScale * 1.12).toFixed(2);
+    const continuousGrossAreaM2 = +(sectorGeom.totalNetAreaM2 * grossScale * 1.05 + totalStripsAreaM2).toFixed(2);
+    const sectorsGrossAreaM2 = +(sectorGeom.totalNetAreaM2 * grossScale * 1.12 + totalStripsAreaM2).toFixed(2);
 
     const fabricCut: AwningFabricCutPiece = isContinuous
       ? {
@@ -598,9 +699,11 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
         trapezoidHeightMm: sectorGeom.trapezoidHeightMm,
         armPitchYMm: sectorGeom.armPitchYMm,
         armRadiusMm: sectorGeom.armRadiusMm,
-        eyeletsQty: 48,
+        armWrapStrips,
+        coverCut,
+        eyeletsQty: 0,
         reinforcementPatchesQty: 6,
-        hemmingInstructions: `Bainha perimetral dupla 20mm + 20mm pespontada c/ fio poliamida nº 40 em todo o perímetro 270°. Costura de 5 fitas passadeiras/túneis sob o tecido para abraçar os 5 braços radiais (Ø24mm, degrau 26mm no pivô). Base externa por setor: ${sectorGeom.outerChordMm}mm.`,
+        hemmingInstructions: `Bainha perimetral dupla 20mm + 20mm pespontada c/ fio poliamida nº 40 em todo o perímetro 270°. Costura de ${totalStripsQty} tiras envolventes (2 por haste: superior + inferior) para abraçar os 5 braços sem furos ou vazamentos.`,
         cuttingNotes: `Corte contínuo inteiriço em leque de 270° (Monobloco sem emendas radiais). 4 setores entre 5 hastes (lado radial real borda-a-borda: ${sectorGeom.radialEdgeMm}mm, base externa ${sectorGeom.outerChordMm}mm, ângulo planificado ${sectorGeom.unfoldedAngleDeg}°).`
       }
       : {
@@ -623,27 +726,39 @@ export function extractAwningHardwareStats(config?: Partial<AwningConfig>): Awni
         trapezoidHeightMm: sectorGeom.trapezoidHeightMm,
         armPitchYMm: sectorGeom.armPitchYMm,
         armRadiusMm: sectorGeom.armRadiusMm,
-        eyeletsQty: 48,
+        armWrapStrips,
+        coverCut,
+        eyeletsQty: 0,
         reinforcementPatchesQty: 6,
-        hemmingInstructions: `Bainha perimetral dupla 20mm + 20mm pespontada c/ fio poliamida nº 40. Fixação borda-a-borda em cada tubo Ø24mm com costura reforçada (${seamAllowanceMm}mm) nos ${sectorGeom.sectorCount} gomos trapezoidais.`,
-        cuttingNotes: `Corte em ${sectorGeom.sectorCount} gomos trapezoidais idênticos (entre 5 hastes horizontais com degrau de ${sectorGeom.armPitchYMm}mm): base externa ${sectorGeom.outerChordMm}mm, base no pivô ${sectorGeom.innerChordMm}mm, lado radial ${sectorGeom.radialEdgeMm}mm (altura do trapézio ${sectorGeom.trapezoidHeightMm}mm, ângulo planificado ${sectorGeom.unfoldedAngleDeg}°).`
+        hemmingInstructions: `Bainha perimetral dupla 20mm + 20mm pespontada c/ fio poliamida nº 40. Fixação estanque sem ilhoses: cada haste é envolvida por 2 tiras (1 superior + 1 inferior) costuradas nas abas laterais (${seamFlangeMm}mm cada lado) unindo os ${sectorGeom.sectorCount} gomos trapezoidais sem vazamentos.`,
+        cuttingNotes: `Corte em ${sectorGeom.sectorCount} gomos trapezoidais idênticos + ${totalStripsQty} tiras envolventes (8× ${roundStripWidthMm}×${stripCutLengthMm}mm p/ tubos Ø24mm + 2× ${fixedStripWidthMm}×${stripCutLengthMm}mm p/ barra 30×30mm). Gomo: base externa ${sectorGeom.outerChordMm}mm, base pivô ${sectorGeom.innerChordMm}mm, lado radial ${sectorGeom.radialEdgeMm}mm (${sectorGeom.unfoldedAngleDeg}°).`
       };
 
     fittings.push({
       key: 'awning_cut_fabric_panel',
       label: isContinuous
         ? 'Lona Cortada Toldo 270° (Peça Única Contínua - Monobloco)'
-        : `Lona Cortada Toldo 270° (${sectorGeom.sectorCount} Gomos Radiais)`,
+        : `Lona Cortada Toldo 270° (${sectorGeom.sectorCount} Gomos Radiais + ${totalStripsQty} Tiras Envolventes)`,
       spec: isContinuous
         ? `${fabricCut.fabricType} • Corte Inteiro R=${fabricCut.cutLengthMm}mm (270° Contínuo)`
-        : `${fabricCut.fabricType} • Corte: ${sectorGeom.sectorCount}× gomos ${fabricCut.finishedWidthMm}×${sectorGeom.radialEdgeMm}mm (${sectorGeom.unfoldedAngleDeg}°)`,
+        : `${fabricCut.fabricType} • ${sectorGeom.sectorCount}× gomos ${fabricCut.finishedWidthMm}×${sectorGeom.radialEdgeMm}mm + ${totalStripsQty} tiras`,
       qty: 1,
       unit: 'cj',
-      material: 'Tecido Acrílico Náutico + Ilhoses Latão Ø12mm',
+      material: 'Tecido Acrílico Náutico Impermeável + Tiras Envolventes Costuradas',
       group: 'anchoring',
       notes: isContinuous
-        ? `Área acabada real 3D: ${fabricCut.netAreaM2} m² (Corte inteiro contínuo de 270° sem emendas entre gomos). 100% impermeável e estanque, com 5 túneis/passadeiras para os braços radiais.`
-        : `Área acabada real 3D: ${fabricCut.netAreaM2} m² (${sectorGeom.sectorCount} gomos trapezoidais borda-a-borda cobrindo 270°). Inclui bainhas duplas, ${fabricCut.eyeletsQty} ilhoses e reforços triangulares em PVC.`
+        ? `Área acabada real 3D: ${fabricCut.netAreaM2} m² (Corte inteiro contínuo de 270° sem emendas entre gomos). 100% impermeável e estanque, com ${totalStripsQty} tiras envolventes (2 por haste).`
+        : `Área acabada real 3D: ${fabricCut.netAreaM2} m² (${sectorGeom.sectorCount} gomos trapezoidais cobrindo 270°). Inclui ${totalStripsQty} tiras envolventes (8× ${roundStripWidthMm}×${stripCutLengthMm}mm + 2× ${fixedStripWidthMm}×${stripCutLengthMm}mm), bainhas duplas e reforços em PVC.`
+    },
+    {
+      key: 'awning_cover_bag_fabric',
+      label: 'Tecido da Capa / Bolsa Protetora do Toldo (Estojo)',
+      spec: `${coverCut.material} • Corpo ${coverBodyCutW}×${coverBodyCutL}mm + 2× Cabeceiras ${coverEndCapW}×${coverEndCapH}mm + Zíper ${coverCut.zipperLengthMm}mm`,
+      qty: 1,
+      unit: 'cj',
+      material: coverCut.material,
+      group: 'anchoring',
+      notes: coverCut.notes
     });
     effectiveFabricCut = fabricCut;
   } else {

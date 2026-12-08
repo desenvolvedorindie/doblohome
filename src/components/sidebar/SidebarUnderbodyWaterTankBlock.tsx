@@ -6,6 +6,7 @@ import {
   calculateUnderbodyWaterTankStats,
 } from '../../utils/underbodyWaterTankUtils';
 import { UnderbodyWaterTankMaterial } from '../../types';
+import { CollapsiblePanel } from '../layout/CollapsiblePanel';
 
 export const SidebarUnderbodyWaterTankBlock: React.FC = () => {
   const {
@@ -20,9 +21,10 @@ export const SidebarUnderbodyWaterTankBlock: React.FC = () => {
   const stats = calculateUnderbodyWaterTankStats(underbodyWaterTank);
 
   return (
-    <div className="panel-section">
-      <div className="section-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span>🛢️ CAIXA D'ÁGUA DO STEP (SOB O ASSOALHO)</span>
+    <CollapsiblePanel
+      id="sidebar-underbody-water"
+      title={<span>🛢️ CAIXA D'ÁGUA DO STEP (SOB O ASSOALHO)</span>}
+      actions={
         <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
           {underbodyWaterTank.enabled && (
             <>
@@ -57,7 +59,8 @@ export const SidebarUnderbodyWaterTankBlock: React.FC = () => {
             {underbodyWaterTank.enabled ? `${stats.usableLiters.toFixed(1)} L` : 'Desativada'}
           </span>
         </div>
-      </div>
+      }
+    >
 
       {/* Checkbox principal */}
       <label
@@ -306,6 +309,6 @@ export const SidebarUnderbodyWaterTankBlock: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
+    </CollapsiblePanel>
   );
 };

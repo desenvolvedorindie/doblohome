@@ -352,8 +352,8 @@ export function buildExecutionPlanPhases(
           phaseId: 'phase-4-roof',
           title: 'Fabricar/instalar o Toldo Batwing 270° (braços, lona e capa)',
           description:
-            'Montar o conjunto pivô na barra 30×60 mm com os 5 braços, cortar e costurar os 4 gomos da lona com os 48 ilhós de latão + ganchos J e fixar no rack lateral.',
-          tools: ['Chave fixa', 'Alicate de ilhós', 'Suportes em L reforçados'],
+            'Montar o conjunto pivô na barra 30×60 mm com os 5 braços, cortar os 4 gomos da lona e costurar as 10 tiras envolventes (superior + inferior) ao redor de cada tubo para vedação estanque sem ilhoses.',
+          tools: ['Chave fixa', 'Máquina de costura industrial', 'Suportes em L reforçados'],
           estimatedHours: 8,
           relatedView: 'bars_lineup',
           relatedViewLabel: 'Ver Peças do Toldo',
