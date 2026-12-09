@@ -63,11 +63,14 @@ export function extractShowerTentHardwareStats(
   awningSide: AwningSide = 'passenger'
 ): ShowerTentHardwareStats {
   const enabled = config?.enabled ?? false;
-  const mountSide: 'passenger' | 'driver' = awningSide === 'driver' ? 'passenger' : 'driver';
+  const mountSide: 'passenger' | 'driver' =
+    config?.side === 'passenger' || config?.side === 'driver'
+      ? config.side
+      : (awningSide === 'driver' ? 'passenger' : 'driver');
   const mountSideLabel = mountSide === 'passenger' ? 'Lado Passageiro (Direita)' : 'Lado Motorista (Esquerda)';
 
   const widthMm = Math.max(800, Math.min(1400, config?.widthMm || 1000));
-  const extensionMm = Math.max(800, Math.min(1400, config?.extensionMm || 1000));
+  const extensionMm = widthMm; // Cabine quadrada: braços dobram exatamente na largura da bolsa
   const bagLengthMm = widthMm + 50; // +50mm para ponteiras e zíper na bolsa
   const bagWidthMm = 110;
   const bagHeightMm = 110;

@@ -46,6 +46,7 @@ const WORKSPACE_SUBTITLES: Record<ViewMode, string> = {
   assembled: 'Doblò',
   bars_lineup: 'Peças & Corte',
   technical_drawing: 'Prancha Técnica',
+  consumption: 'Consumo',
   electrical_planar: 'Elétrica',
   hydraulic_planar: 'Hidráulica',
   weights: 'Pesos & Cargas',
@@ -644,7 +645,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             {openMenu === 'visualizar' && (
               <div className="ide-menu-dropdown">
-                {(['project_config', 'internal_boxes', 'assembled', 'bars_lineup', 'technical_drawing', 'electrical_planar', 'hydraulic_planar', 'weights', 'purchases', 'execution_plan'] as ViewMode[]).map((mode) => (
+                {(['project_config', 'internal_boxes', 'assembled', 'bars_lineup', 'technical_drawing', 'electrical_planar', 'consumption', 'hydraulic_planar', 'weights', 'purchases', 'execution_plan'] as ViewMode[]).map((mode) => (
                   <button
                     key={mode}
                     type="button"
@@ -750,16 +751,6 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             {openMenu === 'cadastros' && (
               <div className="ide-menu-dropdown">
-                <button
-                  type="button"
-                  className="ide-menu-item"
-                  onClick={() => {
-                    openModal('loads');
-                    closeMenu();
-                  }}
-                >
-                  <span>⚡ Balanço Energético &amp; Cargas</span>
-                </button>
                 <button
                   type="button"
                   className="ide-menu-item"
@@ -1001,11 +992,11 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 className="ide-quick-pill"
-                onClick={() => openModal('loads')}
-                title="Editor de Consumo de Cargas & Balanço Energético"
+                onClick={() => setViewMode('consumption')}
+                title="Calculadora de Consumo de Cargas & Balanço Energético"
               >
                 <span>⚡</span>
-                <span>{loadsSummary.totalKWh} kWh/d</span>
+                <span>{loadsSummary.totalKWh} kWh/d · {loadsSummary.totalAh} Ah/d</span>
               </button>
 
               <button

@@ -12,7 +12,10 @@ export const SidebarAwningSection: React.FC = () => {
     setShowerTent,
     toggleShowerTentOpen,
   } = useSolar();
-  const { rackWidthStats } = useRackWeightAndHeight();
+  const { rackWidthStats, rackLengthStats } = useRackWeightAndHeight();
+  const longarinaLengthMm = rackLengthStats.subchassisLengthMm || 1800;
+  const maxShowerOffsetZMm = Math.max(0, Math.floor((longarinaLengthMm - (showerTent.widthMm + 50)) / 2));
+  const clampedShowerOffsetZMm = Math.max(-maxShowerOffsetZMm, Math.min(maxShowerOffsetZMm, showerTent.offsetZMm || 0));
 
   const isRear = awning.type === 'rear' && awning.side === 'rear';
   const autoSpanMm = isRear
@@ -396,7 +399,7 @@ export const SidebarAwningSection: React.FC = () => {
       {/* 11. Banheiro Dobrável Overland (Lado Oposto ao Toldo — Dobra Ambos os Lados) */}
       <CollapsiblePanel
         id="sidebar-shower-tent"
-        title={<span>🚿 BANHEIRO DOBRÁVEL (LADO OPOSTO)</span>}
+        title={<span>🚿 BANHEIRO DOBRÁVEL</span>}
         actions={
           <span
             style={{
@@ -406,7 +409,7 @@ export const SidebarAwningSection: React.FC = () => {
             }}
           >
             {showerTent.enabled
-              ? (awning.side === 'driver' ? 'Passageiro' : 'Motorista')
+              ? ((showerTent.side === 'driver' || (!showerTent.side || showerTent.side === 'auto') && awning.side !== 'driver') ? 'Motorista' : 'Passageiro')
               : 'Desativado'}
           </span>
         }
@@ -437,7 +440,7 @@ export const SidebarAwningSection: React.FC = () => {
               Ativar Banheiro Dobrável Overland
             </span>
             <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-              Montado no lado oposto ({awning.side === 'driver' ? 'Passageiro' : 'Motorista'}) • Dobra os 2 lados na bolsa
+              Lado {(showerTent.side === 'driver' || ((!showerTent.side || showerTent.side === 'auto') && awning.side !== 'driver')) ? 'Motorista' : 'Passageiro'} • Dobra os 2 lados na bolsa
             </span>
           </div>
         </label>
@@ -470,7 +473,7 @@ export const SidebarAwningSection: React.FC = () => {
 
             <div className="input-group">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 600, color: '#cbd5e1' }}>Abertura dos 2 Braços</span>
+                <span style={{ fontSize: '11px', fontWeight: 600, color: '#cbd5e1' }}>Abertura em 2 Etapas</span>
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#38bdf8', fontWeight: 700 }}>
                   {Math.round((showerTent.openProgress ?? (showerTent.isOpen ? 1 : 0)) * 100)}%
                 </span>
@@ -484,36 +487,124 @@ export const SidebarAwningSection: React.FC = () => {
                 onChange={(e) => setShowerTent({ openProgress: Number(e.target.value) / 100 })}
                 style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
               />
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: '#64748b' }}>
+                <span>0% Fechado</span>
+                <span>50% 1º Lado</span>
+                <span>100% Ambos</span>
+              </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <div>
-                <span style={{ fontSize: '10.5px', color: '#94a3b8', display: 'block', marginBottom: '2px' }}>
-                  Largura Bolsa ({showerTent.widthMm}mm)
+            <div className="input-group">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
+                <span style={{ fontSize: '10.5px', color: '#94a3b8' }}>Tamanho da Cabine Quadrada</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#38bdf8', fontWeight: 700 }}>
+                  {showerTent.widthMm} × {showerTent.widthMm} mm
                 </span>
-                <input
-                  type="range"
-                  min={800}
-                  max={1300}
-                  step={50}
-                  value={showerTent.widthMm}
-                  onChange={(e) => setShowerTent({ widthMm: Number(e.target.value) })}
-                  style={{ width: '100%', accentColor: '#38bdf8' }}
-                />
               </div>
-              <div>
-                <span style={{ fontSize: '10.5px', color: '#94a3b8', display: 'block', marginBottom: '2px' }}>
-                  Braços ({showerTent.extensionMm}mm)
+              <input
+                type="range"
+                min={800}
+                max={1300}
+                step={50}
+                value={showerTent.widthMm}
+                onChange={(e) => {
+                  const nextSize = Number(e.target.value);
+                  const nextMaxOff = Math.max(0, Math.floor((longarinaLengthMm - (nextSize + 50)) / 2));
+                  const curOff = showerTent.offsetZMm || 0;
+                  const clampedOff = Math.max(-nextMaxOff, Math.min(nextMaxOff, curOff));
+                  setShowerTent({ widthMm: nextSize, extensionMm: nextSize, offsetZMm: clampedOff });
+                }}
+                style={{ width: '100%', accentColor: '#38bdf8', cursor: 'pointer' }}
+              />
+            </div>
+
+            {/* Posicionamento no Rack (Lado, Frente/Trás e Altura) */}
+            <div
+              style={{
+                background: 'rgba(15, 23, 42, 0.55)',
+                border: '1px solid rgba(56, 189, 248, 0.25)',
+                borderRadius: '6px',
+                padding: '8px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#38bdf8' }}>
+                  📍 Posicionamento no Rack
                 </span>
+                {((showerTent.offsetZMm || 0) !== 0 || (showerTent.side && showerTent.side !== 'auto')) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowerTent({ side: 'auto', offsetZMm: 0 })}
+                    style={{
+                      fontSize: '9.5px',
+                      padding: '2px 6px',
+                      borderRadius: '4px',
+                      border: '1px solid rgba(148, 163, 184, 0.35)',
+                      background: 'rgba(30, 41, 59, 0.8)',
+                      color: '#cbd5e1',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    ↺ Padrão
+                  </button>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '4px' }}>
+                <button
+                  type="button"
+                  className={`btn-compact ${(!showerTent.side || showerTent.side === 'auto') ? 'active accent-sky' : ''}`}
+                  onClick={() => setShowerTent({ side: 'auto' })}
+                  style={{ fontSize: '9.5px', padding: '5px 4px', fontWeight: 700 }}
+                  title="Lado oposto ao toldo automaticamente"
+                >
+                  🔄 Auto
+                </button>
+                <button
+                  type="button"
+                  className={`btn-compact ${showerTent.side === 'passenger' ? 'active accent-sky' : ''}`}
+                  onClick={() => setShowerTent({ side: 'passenger' })}
+                  style={{ fontSize: '9.5px', padding: '5px 4px', fontWeight: 700 }}
+                  title="Montar no lado direito (Passageiro)"
+                >
+                  ➡️ Passageiro
+                </button>
+                <button
+                  type="button"
+                  className={`btn-compact ${showerTent.side === 'driver' ? 'active accent-sky' : ''}`}
+                  onClick={() => setShowerTent({ side: 'driver' })}
+                  style={{ fontSize: '9.5px', padding: '5px 4px', fontWeight: 700 }}
+                  title="Montar no lado esquerdo (Motorista)"
+                >
+                  ⬅️ Motorista
+                </button>
+              </div>
+
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#94a3b8', marginBottom: '2px' }}>
+                  <span>Posição Frente / Trás (máx ±{maxShowerOffsetZMm} mm)</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', color: '#fbbf24', fontWeight: 700 }}>
+                    {clampedShowerOffsetZMm > 0 ? `+${clampedShowerOffsetZMm}` : clampedShowerOffsetZMm} mm
+                  </span>
+                </div>
                 <input
                   type="range"
-                  min={800}
-                  max={1300}
-                  step={50}
-                  value={showerTent.extensionMm}
-                  onChange={(e) => setShowerTent({ extensionMm: Number(e.target.value) })}
-                  style={{ width: '100%', accentColor: '#38bdf8' }}
+                  min={-maxShowerOffsetZMm}
+                  max={maxShowerOffsetZMm}
+                  step={5}
+                  disabled={maxShowerOffsetZMm <= 0}
+                  value={clampedShowerOffsetZMm}
+                  onChange={(e) => setShowerTent({ offsetZMm: Number(e.target.value) })}
+                  style={{ width: '100%', accentColor: '#fbbf24', cursor: maxShowerOffsetZMm > 0 ? 'pointer' : 'not-allowed' }}
                 />
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: '#64748b' }}>
+                  <span>← Traseira (-{maxShowerOffsetZMm})</span>
+                  <span>Centro (0)</span>
+                  <span>Dianteira (+{maxShowerOffsetZMm}) →</span>
+                </div>
               </div>
             </div>
 

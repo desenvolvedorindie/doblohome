@@ -2,6 +2,7 @@ export * from './structure';
 export * from './awning';
 export * from './showerTent';
 export * from './airConditioner';
+export * from './starlinkMini';
 export * from './internalBoxes';
 export * from './electronics';
 export * from './solar';

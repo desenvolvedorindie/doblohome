@@ -8,6 +8,7 @@ export const RightPanelElectricalSection: React.FC = () => {
     energyStats,
     batteryPerformance,
     openModal,
+    setViewMode,
     b2bCharger,
     setB2BEngineHours,
     usinaCharger,
@@ -269,10 +270,13 @@ export const RightPanelElectricalSection: React.FC = () => {
                   <span className="val highlight" id="stat-rain-autonomy">
                     {batteryPerformance.daysRainAutonomyWithEngine && batteryPerformance.daysRainAutonomyWithEngine >= 999
                       ? 'Infinita (com motor diário)'
-                      : `${batteryPerformance.daysRainAutonomyWithEngine ?? batteryPerformance.daysRainAutonomy} dias`}
+                      : (() => {
+                          const d = batteryPerformance.daysRainAutonomyWithEngine ?? batteryPerformance.daysRainAutonomy;
+                          return `${Math.round(d * 24)}h (${d} dias)`;
+                        })()}
                     {b2bCharger.engineHoursPerDay > 0 && (
                       <span style={{ fontSize: '9px', display: 'block', fontWeight: 400, color: 'var(--text-muted)' }}>
-                        ({batteryPerformance.daysRainAutonomy}d van parada)
+                        ({Math.round(batteryPerformance.daysRainAutonomy * 24)}h / {batteryPerformance.daysRainAutonomy}d van parada)
                       </span>
                     )}
                   </span>
@@ -296,8 +300,8 @@ export const RightPanelElectricalSection: React.FC = () => {
               <button
                 className="btn-link-action"
                 id="btn-quick-loads"
-                onClick={() => openModal('loads')}
-                title="Abrir Editor de Cargas Elétricas"
+                onClick={() => setViewMode('consumption')}
+                title="Abrir Calculadora & Consumo Diário"
               >
                 ⚡ Editar lista de consumo (W / horas) &rarr;
               </button>

@@ -25,6 +25,10 @@ export const RightPanelAccessorySection: React.FC = () => {
     toggleLeftSlidingDoor,
     toggleRightSlidingDoor,
     toggleSlidingDoorsVisible,
+    isLeftFrontDoorOpen,
+    isRightFrontDoorOpen,
+    toggleLeftFrontDoor,
+    toggleRightFrontDoor,
     passengerSeatAngleDeg,
     setPassengerSeatAngleDeg,
   } = useSolar();
@@ -632,6 +636,141 @@ export const RightPanelAccessorySection: React.FC = () => {
               if (!isLeftSlidingDoorOpen) toggleLeftSlidingDoor();
               if (!isRightSlidingDoorOpen) toggleRightSlidingDoor();
               if (!isSlidingDoorsVisible) toggleSlidingDoorsVisible();
+            }}
+            style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+          >
+            🔓 Abrir Ambas
+          </button>
+        </div>
+      </div>
+
+      {/* 🚘 PORTAS DIANTEIRAS (CABINE) */}
+      <div
+        style={{
+          background: 'rgba(15, 23, 42, 0.75)',
+          border: `1px solid ${isLeftFrontDoorOpen || isRightFrontDoorOpen ? 'rgba(245, 158, 11, 0.45)' : 'rgba(56, 189, 248, 0.3)'}`,
+          borderRadius: '8px',
+          padding: '10px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+          marginTop: '8px',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ color: '#38bdf8', fontSize: '11px', fontWeight: 800 }}>
+            🚘 PORTAS DIANTEIRAS (CABINE)
+          </span>
+        </div>
+
+        <div
+          style={{
+            background: isLeftFrontDoorOpen ? 'rgba(245, 158, 11, 0.12)' : 'rgba(15, 23, 42, 0.55)',
+            border: `1px solid ${isLeftFrontDoorOpen ? 'rgba(245, 158, 11, 0.45)' : 'rgba(56, 189, 248, 0.28)'}`,
+            borderRadius: '7px',
+            padding: '8px 9px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
+            <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
+              🚪 Porta Dianteira Esquerda (Motorista)
+            </span>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 800,
+                color: isLeftFrontDoorOpen ? '#fbbf24' : '#94a3b8',
+              }}
+            >
+              {isLeftFrontDoorOpen ? 'Aberta' : 'Fechada'}
+            </span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+            <button
+              type="button"
+              className={`btn-compact ${!isLeftFrontDoorOpen ? 'active' : ''}`}
+              onClick={() => { if (isLeftFrontDoorOpen) toggleLeftFrontDoor(); }}
+              style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+            >
+              🔒 Fechada
+            </button>
+            <button
+              type="button"
+              className={`btn-compact ${isLeftFrontDoorOpen ? 'active accent-amber' : ''}`}
+              onClick={() => { if (!isLeftFrontDoorOpen) toggleLeftFrontDoor(); }}
+              style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+            >
+              🚪 Aberta
+            </button>
+          </div>
+        </div>
+
+        <div
+          style={{
+            background: isRightFrontDoorOpen ? 'rgba(245, 158, 11, 0.12)' : 'rgba(15, 23, 42, 0.55)',
+            border: `1px solid ${isRightFrontDoorOpen ? 'rgba(245, 158, 11, 0.45)' : 'rgba(148, 163, 184, 0.28)'}`,
+            borderRadius: '7px',
+            padding: '8px 9px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
+            <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
+              🚪 Porta Dianteira Direita (Passageiro)
+            </span>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 800,
+                color: isRightFrontDoorOpen ? '#fbbf24' : '#94a3b8',
+              }}
+            >
+              {isRightFrontDoorOpen ? 'Aberta' : 'Fechada'}
+            </span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+            <button
+              type="button"
+              className={`btn-compact ${!isRightFrontDoorOpen ? 'active' : ''}`}
+              onClick={() => { if (isRightFrontDoorOpen) toggleRightFrontDoor(); }}
+              style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+            >
+              🔒 Fechada
+            </button>
+            <button
+              type="button"
+              className={`btn-compact ${isRightFrontDoorOpen ? 'active accent-amber' : ''}`}
+              onClick={() => { if (!isRightFrontDoorOpen) toggleRightFrontDoor(); }}
+              style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+            >
+              🚪 Aberta
+            </button>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+          <button
+            type="button"
+            className={`btn-compact ${!isLeftFrontDoorOpen && !isRightFrontDoorOpen ? 'active' : ''}`}
+            onClick={() => {
+              if (isLeftFrontDoorOpen) toggleLeftFrontDoor();
+              if (isRightFrontDoorOpen) toggleRightFrontDoor();
+            }}
+            style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
+          >
+            🔒 Fechar Ambas
+          </button>
+          <button
+            type="button"
+            className={`btn-compact ${isLeftFrontDoorOpen && isRightFrontDoorOpen ? 'active accent-amber' : 'primary'}`}
+            onClick={() => {
+              if (!isLeftFrontDoorOpen) toggleLeftFrontDoor();
+              if (!isRightFrontDoorOpen) toggleRightFrontDoor();
             }}
             style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
           >

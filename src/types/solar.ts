@@ -11,6 +11,7 @@ import type {
 } from './structure';
 import type { AwningConfig } from './awning';
 import type { AirConditionerConfig } from './airConditioner';
+import type { StarlinkMiniConfig } from './starlinkMini';
 import type { InternalBoxItem, InternalGridConfig } from './internalBoxes';
 
 export type CameraPreset = 'iso' | 'top' | 'front' | 'side' | 'left' | 'panels' | 'driver';
@@ -226,6 +227,7 @@ export interface SavedConfig {
   awning?: AwningConfig;
   showerTent?: ShowerTentConfig;
   airConditioner?: AirConditionerConfig;
+  starlinkMini?: StarlinkMiniConfig;
   offsetZ?: number;
   offsetY?: number;
   expansionProgress?: number;
@@ -245,6 +247,8 @@ export interface SavedConfig {
   isVehicleVisible?: boolean;
   vehicleOpacity?: number;
   isLeftSlidingDoorOpen?: boolean;
+  isLeftFrontDoorOpen?: boolean;
+  isRightFrontDoorOpen?: boolean;
   isRightSlidingDoorOpen?: boolean;
   isSlidingDoorsVisible?: boolean;
   windowTintVlt?: number;

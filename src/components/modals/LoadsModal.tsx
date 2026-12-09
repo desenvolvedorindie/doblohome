@@ -1,5 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSolar } from '../../context/SolarContext';
+import { dbGet } from '../../data/db';
+
+type LoadsSortKey = 'enabled' | 'name' | 'watts' | 'hours' | 'qty' | 'wh';
 
 export const LoadsModal: React.FC = () => {
   const {
@@ -13,7 +16,6 @@ export const LoadsModal: React.FC = () => {
     addAppliance,
     updateAppliance,
     removeAppliance,
-    reorderAppliances,
     resetAppliances
   } = useSolar();
 
@@ -21,8 +23,91 @@ export const LoadsModal: React.FC = () => {
   const [watts, setWatts] = useState('');
   const [hours, setHours] = useState('');
   const [qty, setQty] = useState('1');
-  const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
-  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const [sortKey, setSortKey] = useState<LoadsSortKey>('name');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [missingSchematicLoads, setMissingSchematicLoads] = useState<
+    Array<{ catalogId: string; label: string; watts: number; hours: number }>
+  >([]);
+
+  useEffect(() => {
+    if (activeModal !== 'loads') return;
+    let cancelled = false;
+    dbGet<{ nodes?: Array<{ data?: { catalogId?: string; category?: string; label?: string; watts?: number } }> }>(
+      'doblo_electrical_planar_v1'
+    ).then((saved) => {
+      if (cancelled || !saved?.nodes) return;
+      const seen = new Set<string>();
+      const missing: Array<{ catalogId: string; label: string; watts: number; hours: number }> = [];
+      for (const node of saved.nodes) {
+        const d = node.data;
+        if (!d || !d.label || !(d.watts && d.watts > 0)) continue;
+        const cid = d.catalogId || '';
+        const isConsumerFixed =
+          cid === 'sys_fridge' || cid === 'sys_seaflo_pump' || cid === 'sys_air_conditioner';
+        if (!isConsumerFixed && d.category !== 'custom') continue;
+        const key = cid || d.label.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        const exists = appliances.some((a) => {
+          const an = a.name.toLowerCase();
+          if (cid === 'sys_fridge') return an.includes('geladeira') || an.includes('resfri');
+          if (cid === 'sys_seaflo_pump') return an.includes('bomba') || an.includes('seaflo');
+          if (cid === 'sys_air_conditioner') return an.includes('ar condicionado') || an.includes('btu');
+          return an === d.label!.toLowerCase();
+        });
+        if (!exists) {
+          const hours =
+            cid === 'sys_fridge'
+              ? (activeFridgePreset?.dailyHours || 10)
+              : cid === 'sys_seaflo_pump'
+                ? 0.75
+                : cid === 'sys_air_conditioner'
+                  ? 4
+                  : 2;
+          missing.push({ catalogId: cid, label: d.label, watts: d.watts, hours });
+        }
+      }
+      setMissingSchematicLoads(missing);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeModal, appliances, activeFridgePreset]);
+
+  const handleSort = (key: LoadsSortKey) => {
+    if (sortKey === key) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir(key === 'name' ? 'asc' : 'desc');
+    }
+  };
+
+  const renderSortIcon = (key: LoadsSortKey) => {
+    if (sortKey !== key) return <span style={{ opacity: 0.35, marginLeft: '4px', fontSize: '9px' }}>↕</span>;
+    return <span style={{ color: '#38bdf8', marginLeft: '4px', fontSize: '9px' }}>{sortDir === 'asc' ? '▲' : '▼'}</span>;
+  };
+
+  const sortedAppliances = useMemo(() => {
+    const dir = sortDir === 'asc' ? 1 : -1;
+    return [...appliances].sort((a, b) => {
+      if (sortKey === 'name') {
+        return a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }) * dir;
+      }
+      if (sortKey === 'enabled') {
+        return ((a.enabled === b.enabled ? 0 : a.enabled ? 1 : -1) * dir) || a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
+      }
+      const getVal = (item: typeof a) => {
+        if (sortKey === 'watts') return item.watts;
+        if (sortKey === 'hours') return item.hours;
+        if (sortKey === 'qty') return item.qty;
+        return item.whPerDay || Math.round(item.watts * item.hours * item.qty);
+      };
+      const diff = getVal(a) - getVal(b);
+      return diff !== 0 ? diff * dir : a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
+    });
+  }, [appliances, sortKey, sortDir]);
 
   if (activeModal !== 'loads') return null;
 
@@ -76,7 +161,7 @@ export const LoadsModal: React.FC = () => {
               {loadsSummary.totalWh} Wh/dia
             </div>
             <div className="kpi-sub" id="loads-kpi-consumed-sub">
-              {loadsSummary.totalAh} Ah/dia @ 12.8V
+              {loadsSummary.totalAh} Ah/dia @ 12.8V · Pico {loadsSummary.totalWatts} W ({(loadsSummary.totalWatts / 12.8).toFixed(1)} A)
             </div>
           </div>
           <div className="loads-kpi-card">
@@ -95,13 +180,45 @@ export const LoadsModal: React.FC = () => {
           <div className="loads-kpi-card">
             <div className="kpi-label">🔋 AUTONOMIA NA CHUVA (SEM SOL)</div>
             <div className="kpi-value text-green" id="loads-kpi-autonomy">
-              {batteryPerformance.daysRainAutonomy} dias
+              {Math.round(batteryPerformance.daysRainAutonomy * 24)} horas
             </div>
-            <div className="kpi-sub">Kingbo 560Ah (80% DoD = 5.734 Wh)</div>
+            <div className="kpi-sub">
+              {batteryPerformance.daysRainAutonomy} dias · Kingbo 560Ah (80% DoD = 5.734 Wh)
+            </div>
           </div>
         </div>
 
         {/* Formulário de Inserção de Novo Equipamento */}
+        {missingSchematicLoads.length > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+              padding: '8px 12px',
+              marginBottom: '10px',
+              borderRadius: '8px',
+              background: 'rgba(56, 189, 248, 0.12)',
+              border: '1px solid rgba(56, 189, 248, 0.4)'
+            }}
+          >
+            <span style={{ fontSize: '11.5px', color: '#e0f2fe' }}>
+              ⚡ Há <strong>{missingSchematicLoads.length}</strong> equipamento(s) no <strong>Esquema Elétrico</strong> que ainda não estão no cálculo ({missingSchematicLoads.map((m) => m.label).join(', ')}).
+            </span>
+            <button
+              type="button"
+              className="preset-chip"
+              style={{ background: '#0284c7', borderColor: '#38bdf8', color: '#fff', fontWeight: 700, whiteSpace: 'nowrap' }}
+              onClick={() => {
+                missingSchematicLoads.forEach((m) => addAppliance(m.label, m.watts, m.hours, 1));
+                setMissingSchematicLoads([]);
+              }}
+            >
+              + Importar para o Cálculo
+            </button>
+          </div>
+        )}
         <div className="loads-form-box">
           <div className="loads-form-title">➕ Adicionar Novo Equipamento / Carga Elétrica</div>
           <form onSubmit={handleSubmit} className="loads-form-grid">
@@ -242,55 +359,59 @@ export const LoadsModal: React.FC = () => {
           <table className="loads-table" id="loads-table">
             <thead>
               <tr>
-                <th style={{ width: '58px', textAlign: 'center' }}>Ordem</th>
-                <th style={{ width: '44px', textAlign: 'center' }}>Ativo</th>
-                <th style={{ textAlign: 'left' }}>Nome do Equipamento</th>
-                <th style={{ width: '120px', textAlign: 'center' }}>Potência (W)</th>
-                <th style={{ width: '120px', textAlign: 'center' }}>Horas/dia (h)</th>
-                <th style={{ width: '80px', textAlign: 'center' }}>Qtd</th>
-                <th style={{ width: '140px', textAlign: 'right' }}>Consumo Diário</th>
+                <th
+                  style={{ width: '58px', textAlign: 'center', cursor: 'pointer', userSelect: 'none' }}
+                  onClick={() => handleSort('enabled')}
+                  title="Ordenar por ativo"
+                >
+                  Ativo{renderSortIcon('enabled')}
+                </th>
+                <th
+                  style={{ textAlign: 'left', cursor: 'pointer', userSelect: 'none' }}
+                  onClick={() => handleSort('name')}
+                  title="Ordenar por nome"
+                >
+                  Nome do Equipamento{renderSortIcon('name')}
+                </th>
+                <th
+                  style={{ width: '120px', textAlign: 'center', cursor: 'pointer', userSelect: 'none' }}
+                  onClick={() => handleSort('watts')}
+                  title="Ordenar por potência"
+                >
+                  Potência (W){renderSortIcon('watts')}
+                </th>
+                <th
+                  style={{ width: '120px', textAlign: 'center', cursor: 'pointer', userSelect: 'none' }}
+                  onClick={() => handleSort('hours')}
+                  title="Ordenar por horas/dia"
+                >
+                  Horas/dia (h){renderSortIcon('hours')}
+                </th>
+                <th
+                  style={{ width: '80px', textAlign: 'center', cursor: 'pointer', userSelect: 'none' }}
+                  onClick={() => handleSort('qty')}
+                  title="Ordenar por quantidade"
+                >
+                  Qtd{renderSortIcon('qty')}
+                </th>
+                <th
+                  style={{ width: '140px', textAlign: 'right', cursor: 'pointer', userSelect: 'none' }}
+                  onClick={() => handleSort('wh')}
+                  title="Ordenar por consumo diário"
+                >
+                  Consumo Diário{renderSortIcon('wh')}
+                </th>
                 <th style={{ width: '50px', textAlign: 'center' }}>Ações</th>
               </tr>
             </thead>
             <tbody>
-              {appliances.map((app, index) => (
+              {sortedAppliances.map((app) => (
                 <tr
                   key={app.id}
-                  draggable
-                  onDragStart={() => setDraggedIdx(index)}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragOverIdx(index);
-                  }}
-                  onDragLeave={() => {
-                    if (dragOverIdx === index) setDragOverIdx(null);
-                  }}
-                  onDrop={() => {
-                    if (draggedIdx !== null && draggedIdx !== index) {
-                      reorderAppliances(draggedIdx, index);
-                    }
-                    setDraggedIdx(null);
-                    setDragOverIdx(null);
-                  }}
-                  onDragEnd={() => {
-                    setDraggedIdx(null);
-                    setDragOverIdx(null);
-                  }}
                   style={{
-                    opacity: app.enabled ? 1 : 0.45,
-                    background: dragOverIdx === index ? 'rgba(56, 189, 248, 0.14)' : undefined,
-                    borderTop: dragOverIdx === index ? '2px solid #38bdf8' : undefined,
-                    cursor: 'grab'
+                    opacity: app.enabled ? 1 : 0.45
                   }}
                 >
-                  <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                    <span
-                      title="Arraste para reordenar"
-                      style={{ color: '#64748b', cursor: 'grab', fontSize: '13px', display: 'inline-block', padding: '2px 4px' }}
-                    >
-                      ⠿
-                    </span>
-                  </td>
                   <td style={{ textAlign: 'center' }}>
                     <input
                       type="checkbox"
@@ -299,18 +420,40 @@ export const LoadsModal: React.FC = () => {
                     />
                   </td>
                   <td>
-                    <input
-                      type="text"
-                      value={app.name}
-                      onChange={(e) => updateAppliance(app.id, { name: e.target.value })}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'inherit',
-                        width: '100%',
-                        fontWeight: 500
-                      }}
-                    />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      {(app.name.toLowerCase().includes('geladeira') ||
+                        app.name.toLowerCase().includes('resfri') ||
+                        app.name.toLowerCase().includes('bomba') ||
+                        app.name.toLowerCase().includes('ar condicionado')) && (
+                        <span
+                          title="Equipamento do sistema elétrico da van"
+                          style={{
+                            fontSize: '9px',
+                            fontWeight: 800,
+                            color: '#38bdf8',
+                            background: 'rgba(56, 189, 248, 0.14)',
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            borderRadius: '4px',
+                            padding: '1px 4px',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          ⚡ Elétrica
+                        </span>
+                      )}
+                      <input
+                        type="text"
+                        value={app.name}
+                        onChange={(e) => updateAppliance(app.id, { name: e.target.value })}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: 'inherit',
+                          width: '100%',
+                          fontWeight: 500
+                        }}
+                      />
+                    </div>
                   </td>
                   <td style={{ textAlign: 'center' }}>
                     <input
@@ -363,7 +506,16 @@ export const LoadsModal: React.FC = () => {
                     />
                   </td>
                   <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>
-                    {app.whPerDay || Math.round(app.watts * app.hours * app.qty)} Wh/dia
+                    {(() => {
+                      const rowWh = app.whPerDay || Math.round(app.watts * app.hours * app.qty);
+                      const rowAh = (rowWh / 12.8).toFixed(1);
+                      return (
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.25 }}>
+                          <span>{rowWh} Wh/dia</span>
+                          <span style={{ fontSize: '10px', color: '#38bdf8' }}>{rowAh} Ah/dia</span>
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td style={{ textAlign: 'center' }}>
                     <button
@@ -386,8 +538,26 @@ export const LoadsModal: React.FC = () => {
             </tbody>
             <tfoot>
               <tr className="loads-total-row">
-                <td colSpan={6} style={{ textAlign: 'right', fontWeight: 700, color: '#f1f5f9' }}>
+                <td colSpan={2} style={{ textAlign: 'right', fontWeight: 700, color: '#f1f5f9' }}>
                   TOTAL GERAL ATIVO:
+                </td>
+                <td
+                  style={{
+                    textAlign: 'center',
+                    fontWeight: 800,
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '11.5px',
+                    color: '#fbbf24'
+                  }}
+                  title="Soma das potências e corrente máxima simultânea @ 12.8V"
+                >
+                  <div>{loadsSummary.totalWatts} W</div>
+                  <div style={{ fontSize: '10.5px', color: '#f59e0b' }}>
+                    {(loadsSummary.totalWatts / 12.8).toFixed(1)} A @ 12.8V
+                  </div>
+                </td>
+                <td colSpan={2} style={{ textAlign: 'center', fontSize: '10.5px', color: '#94a3b8' }}>
+                  {loadsSummary.activeCount} / {loadsSummary.count} ativos
                 </td>
                 <td
                   style={{
@@ -398,7 +568,10 @@ export const LoadsModal: React.FC = () => {
                   }}
                   id="loads-table-total-val"
                 >
-                  {loadsSummary.totalWh} Wh/dia
+                  <div>{loadsSummary.totalWh} Wh/dia</div>
+                  <div style={{ fontSize: '11.5px', color: '#38bdf8' }}>
+                    {loadsSummary.totalAh} Ah/dia @ 12.8V
+                  </div>
                 </td>
                 <td></td>
               </tr>
@@ -415,7 +588,11 @@ export const LoadsModal: React.FC = () => {
             <button
               type="button"
               className="icon-btn"
-              onClick={resetAppliances}
+              onClick={() => {
+                if (window.confirm('Deseja restaurar os padrões de fábrica do consumo? Isso irá apagar/substituir todas as cargas cadastradas atualmente.')) {
+                  resetAppliances();
+                }
+              }}
               title="Restaura a lista recomendada de fábrica"
             >
               🔄 Restaurar Padrões de Fábrica

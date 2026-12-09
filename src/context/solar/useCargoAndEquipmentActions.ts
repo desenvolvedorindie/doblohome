@@ -10,6 +10,8 @@ import {
   ShowerTentConfig,
   AirConditionerConfig,
   DEFAULT_AIR_CONDITIONER_CONFIG,
+  StarlinkMiniConfig,
+  DEFAULT_STARLINK_MINI_CONFIG,
   B2BChargerConfig,
   UsinaChargerConfig,
   UsinaModelRating,
@@ -147,6 +149,14 @@ export function useCargoAndEquipmentActions(
       return { ...DEFAULT_AIR_CONDITIONER_CONFIG, ...initialCfg.airConditioner };
     }
     return { ...DEFAULT_AIR_CONDITIONER_CONFIG };
+  });
+
+  // Starlink Mini (Rack/Teto do Veículo)
+  const [starlinkMini, setStarlinkMiniState] = useState<StarlinkMiniConfig>(() => {
+    if (initialCfg?.starlinkMini) {
+      return { ...DEFAULT_STARLINK_MINI_CONFIG, ...initialCfg.starlinkMini };
+    }
+    return { ...DEFAULT_STARLINK_MINI_CONFIG };
   });
 
   // Preferências operacionais de Pesos & Cargas (sincronizadas entre painel direito e Pesos & Cargas)
@@ -778,6 +788,24 @@ export function useCargoAndEquipmentActions(
     saveConfig({ airConditioner: next });
   };
 
+  // Starlink Mini (Rack / Teto do Veículo)
+  const setStarlinkMini = (updates: Partial<StarlinkMiniConfig>) => {
+    const next: StarlinkMiniConfig = { ...starlinkMini, ...updates };
+    setStarlinkMiniState(next);
+    if (sceneManager?.solarSystem?.setStarlinkMiniConfig) {
+      sceneManager.solarSystem.setStarlinkMiniConfig(next);
+      updateCalculations();
+    }
+    if (updates.enabled !== undefined) {
+      flashToast(
+        updates.enabled
+          ? '📡 Starlink Mini adicionada no rack, Elétrica e Consumo'
+          : '🚫 Starlink Mini removida do rack'
+      );
+    }
+    saveConfig({ starlinkMini: next });
+  };
+
   const setIsWaterWeightFull = (full: boolean) => {
     setIsWaterWeightFullState(full);
     saveConfig({ isWaterWeightFull: full });
@@ -947,6 +975,9 @@ export function useCargoAndEquipmentActions(
     setAirConditionerState,
     setAirConditioner,
     toggleAirConditionerRunning,
+    starlinkMini,
+    setStarlinkMiniState,
+    setStarlinkMini,
     isWaterWeightFull,
     setIsWaterWeightFullState,
     setIsWaterWeightFull,

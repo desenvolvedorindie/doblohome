@@ -42,12 +42,11 @@ export class SolarSimulation {
 
   getDefaultAppliances(): ApplianceItem[] {
     return [
-      { id: 'app_1', name: 'Geladeira 12V (compressor ciclo 40%)', watts: 45, hours: 9.5, qty: 1, enabled: true },
+      { id: 'app_1', name: 'Geladeira Resfriar 45Lt Quadrivolt', watts: 50, hours: 10.0, qty: 1, enabled: true },
       { id: 'app_2', name: 'Iluminação LED (fita + spots)', watts: 15, hours: 5.0, qty: 1, enabled: true },
-      { id: 'app_3', name: 'Bomba d\'água Seaflo 12V', watts: 60, hours: 0.75, qty: 1, enabled: true },
+      { id: 'app_3', name: 'Bomba d\'água Seaflo 12V', watts: 45, hours: 0.75, qty: 1, enabled: true },
       { id: 'app_4', name: 'Smartphones e Tablets', watts: 20, hours: 3.5, qty: 1, enabled: true },
       { id: 'app_5', name: 'Notebook (Trabalho Remoto)', watts: 60, hours: 5.0, qty: 1, enabled: true },
-      { id: 'app_6', name: 'Starlink Mini / Roteador 4G', watts: 25, hours: 6.0, qty: 1, enabled: true },
       { id: 'app_7', name: 'Ventilador / Climatizador 12V', watts: 20, hours: 8.0, qty: 1, enabled: true },
       { id: 'app_ac_12v_12000btu', name: 'Ar Condicionado Aspligo 12000 BTU 12V', watts: 800, hours: 4.0, qty: 1, enabled: true }
     ];
@@ -57,7 +56,7 @@ export class SolarSimulation {
     // Carrega assincronamente do IndexedDB
     dbGet<any[]>('doblo_solar_loads').then((parsed) => {
       if (parsed && Array.isArray(parsed) && parsed.length > 0) {
-        this.APPLIANCES = parsed.map((item: any, idx: number) => ({
+        const mapped = parsed.map((item: any, idx: number) => ({
           id: item.id || `app_${Date.now()}_${idx}`,
           name: String(item.name || 'Equipamento'),
           watts: Math.max(0, parseFloat(item.watts) || 0),
@@ -66,6 +65,17 @@ export class SolarSimulation {
           enabled: item.enabled !== false,
           whPerDay: Math.round((parseFloat(item.watts) || 0) * (parseFloat(item.hours) || 0) * (parseInt(item.qty) || 1))
         }));
+        const seenKeys = new Set<string>();
+        const deduped = mapped.filter((it) => {
+          const key = `${it.name.trim().toLowerCase()}|${it.watts}|${it.hours}|${it.qty}`;
+          if (seenKeys.has(key)) return false;
+          seenKeys.add(key);
+          return true;
+        });
+        this.APPLIANCES = deduped;
+        if (deduped.length !== mapped.length) {
+          this.saveAppliances();
+        }
         this.recalculateConsumption();
       }
     }).catch((e) => {

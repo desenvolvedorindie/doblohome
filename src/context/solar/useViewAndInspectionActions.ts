@@ -39,6 +39,12 @@ export function useViewAndInspectionActions(
   const [isSlidingDoorsVisible, setIsSlidingDoorsVisible] = useState<boolean>(() => {
     return initialCfg?.isSlidingDoorsVisible !== undefined ? initialCfg.isSlidingDoorsVisible : true;
   });
+  const [isLeftFrontDoorOpen, setIsLeftFrontDoorOpen] = useState<boolean>(() => {
+    return initialCfg?.isLeftFrontDoorOpen !== undefined ? initialCfg.isLeftFrontDoorOpen : false;
+  });
+  const [isRightFrontDoorOpen, setIsRightFrontDoorOpen] = useState<boolean>(() => {
+    return initialCfg?.isRightFrontDoorOpen !== undefined ? initialCfg.isRightFrontDoorOpen : false;
+  });
   const [windowTintVlt, setWindowTintVltState] = useState<number>(() => {
     return initialCfg?.windowTintVlt !== undefined ? initialCfg.windowTintVlt : 100;
   });
@@ -308,6 +314,20 @@ export function useViewAndInspectionActions(
     setIsSlidingDoorsVisible(next);
     sceneManager?.setSlidingDoorsVisible?.(next);
     saveConfig?.({ isSlidingDoorsVisible: next });
+  };
+
+  const toggleLeftFrontDoor = () => {
+    const next = !isLeftFrontDoorOpen;
+    setIsLeftFrontDoorOpen(next);
+    sceneManager?.setLeftFrontDoorOpen?.(next);
+    saveConfig?.({ isLeftFrontDoorOpen: next });
+  };
+
+  const toggleRightFrontDoor = () => {
+    const next = !isRightFrontDoorOpen;
+    setIsRightFrontDoorOpen(next);
+    sceneManager?.setRightFrontDoorOpen?.(next);
+    saveConfig?.({ isRightFrontDoorOpen: next });
   };
 
   const setPanelsVisible = (visible: boolean) => {
@@ -619,12 +639,14 @@ export function useViewAndInspectionActions(
         flashToast('📐 Modo 4: Prancha de Desenho Técnico Mecânico 2D (Folha ABNT)');
       } else if (mode === 'electrical_planar') {
         flashToast('⚡ Modo 5: Planejamento Elétrico Planar (2D)');
+      } else if (mode === 'consumption') {
+        flashToast('🔌 Modo 6: Calculadora & Consumo Diário de Cargas');
       } else if (mode === 'hydraulic_planar') {
-        flashToast('💧 Modo 6: Planejamento Hidráulico Planar (2D)');
+        flashToast('💧 Modo 7: Planejamento Hidráulico Planar (2D)');
       } else if (mode === 'weights') {
-        flashToast('⚖️ Modo 7: Balanço de Peso Total e Distribuição de Carga');
+        flashToast('⚖️ Modo 8: Balanço de Peso Total e Distribuição de Carga');
       } else if (mode === 'execution_plan') {
-        flashToast('📋 Modo 8: Plano de Execução — Passo a Passo da Obra do Motorhome');
+        flashToast('📋 Modo 10: Plano de Execução — Passo a Passo da Obra do Motorhome');
       } else {
         flashToast('🚐 Modo 2: Doblò + Estrutura Solar Completa');
       }
@@ -673,6 +695,10 @@ export function useViewAndInspectionActions(
     setIsRightSlidingDoorOpen,
     isSlidingDoorsVisible,
     setIsSlidingDoorsVisible,
+    isLeftFrontDoorOpen,
+    setIsLeftFrontDoorOpen,
+    isRightFrontDoorOpen,
+    setIsRightFrontDoorOpen,
     windowTintVlt,
     setWindowTintVlt,
     passengerSeatAngleDeg,
@@ -768,6 +794,8 @@ export function useViewAndInspectionActions(
     toggleLeftSlidingDoor,
     toggleRightSlidingDoor,
     toggleSlidingDoorsVisible,
+    toggleLeftFrontDoor,
+    toggleRightFrontDoor,
     toggleDimensions,
     setDimensionsVisible,
     toggleChain,

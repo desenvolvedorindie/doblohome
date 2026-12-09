@@ -10,6 +10,7 @@ import { SidebarCargoBoxSection } from './sidebar/SidebarCargoBoxSection';
 import { SidebarWaterTankSection } from './sidebar/SidebarWaterTankSection';
 import { SidebarAwningSection } from './sidebar/SidebarAwningSection';
 import { SidebarAirConditionerSection } from './sidebar/SidebarAirConditionerSection';
+import { SidebarStarlinkSection } from './sidebar/SidebarStarlinkSection';
 import { SidebarMotoSection } from './sidebar/SidebarMotoSection';
 import { SidebarElectricalSection } from './sidebar/SidebarElectricalSection';
 import { SidebarResizer } from './layout/SidebarResizer';
@@ -316,7 +317,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
                     </>
                   )}
                   {(assembledTab === 'all' || assembledTab === 'accessories' || assembledTab === 'electrical') && (
-                    <SidebarAirConditionerSection />
+                    <>
+                      <SidebarAirConditionerSection />
+                      <SidebarStarlinkSection />
+                    </>
                   )}
                   {(assembledTab === 'all' || assembledTab === 'electrical') && (
                     <SidebarElectricalSection />

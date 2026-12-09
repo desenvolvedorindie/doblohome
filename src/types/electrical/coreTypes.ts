@@ -208,6 +208,8 @@ export interface ElectricalNodeData {
   | 'usina'
   | 'inverter'
   | 'air_conditioner'
+  | 'fridge'
+  | 'starlink_mini'
   | 'led_system';
   label: string;
   subtitle?: string;

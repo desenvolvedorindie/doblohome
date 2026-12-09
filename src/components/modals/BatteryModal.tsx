@@ -124,7 +124,7 @@ export const BatteryModal: React.FC = () => {
                 </tr>
                 <tr>
                   <td><strong>Autonomia Estimada na Doblò:</strong></td>
-                  <td><strong>{batteryPerformance.daysRainAutonomy} dias de chuva contínua sem sol</strong></td>
+                  <td><strong>{Math.round(batteryPerformance.daysRainAutonomy * 24)} horas ({batteryPerformance.daysRainAutonomy} dias de chuva contínua sem sol)</strong></td>
                 </tr>
               </tbody>
             </table>

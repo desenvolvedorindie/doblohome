@@ -77,6 +77,7 @@ export interface RestoreHandlers {
   setAwningState: (val: any) => void;
   setShowerTentState?: (val: any) => void;
   setAirConditionerState?: (val: any) => void;
+  setStarlinkMiniState?: (val: any) => void;
   setIsWaterWeightFullState?: (val: boolean) => void;
   setIsUnderbodyWaterWeightFullState?: (val: boolean) => void;
   setIsCargoBoxWeightFullState?: (val: boolean) => void;
@@ -261,6 +262,13 @@ export class SolarPersistence {
         handlers.setAirConditionerState(mergedAc);
         if (handlers.sceneManager?.setAirConditionerConfig) {
           handlers.sceneManager.setAirConditionerConfig(mergedAc);
+        }
+      }
+      if (cfg.starlinkMini && handlers.setStarlinkMiniState) {
+        const loadedSl = cfg.starlinkMini.offsetXMm === -100 ? { ...cfg.starlinkMini, offsetXMm: -360 } : cfg.starlinkMini;
+        handlers.setStarlinkMiniState(loadedSl);
+        if (handlers.sceneManager?.solarSystem?.setStarlinkMiniConfig) {
+          handlers.sceneManager.solarSystem.setStarlinkMiniConfig(loadedSl);
         }
       }
       if (cfg.isWaterWeightFull !== undefined && handlers.setIsWaterWeightFullState) {
@@ -696,6 +704,13 @@ export class SolarPersistence {
           handlers.setAirConditionerState(mergedAc);
           if (handlers.sceneManager?.setAirConditionerConfig) {
             handlers.sceneManager.setAirConditionerConfig(mergedAc);
+          }
+        }
+        if (cfg.starlinkMini && handlers.setStarlinkMiniState) {
+          const loadedSl = cfg.starlinkMini.offsetXMm === -100 ? { ...cfg.starlinkMini, offsetXMm: -360 } : cfg.starlinkMini;
+          handlers.setStarlinkMiniState(loadedSl);
+          if (handlers.sceneManager?.solarSystem?.setStarlinkMiniConfig) {
+            handlers.sceneManager.solarSystem.setStarlinkMiniConfig(loadedSl);
           }
         }
         if (cfg.isWaterWeightFull !== undefined && handlers.setIsWaterWeightFullState) {

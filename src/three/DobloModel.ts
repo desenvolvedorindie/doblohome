@@ -18,6 +18,14 @@ export class DobloVehicle {
   private slidingDoorsVisible = true;
   onSlidingDoorClosed?: (side: 'left' | 'right') => void;
 
+  private leftFrontDoorPivot: THREE.Group | null = null;
+  private rightFrontDoorPivot: THREE.Group | null = null;
+  private leftFrontDoorTarget = 0;
+  private rightFrontDoorTarget = 0;
+  private leftFrontDoorProgress = 0;
+  private rightFrontDoorProgress = 0;
+  private static readonly FRONT_DOOR_MAX_RAD = (70 * Math.PI) / 180;
+
   // Rodas: pivôs (centro + eixo do cubo) extraídos do doblo.obj; dianteiras esterçadas ~30°
   // Banco do passageiro giratório (no doblo.obj ele vem virado para trás)
   private passengerSeatPivot: THREE.Group | null = null;
@@ -62,6 +70,8 @@ export class DobloVehicle {
 
           const leftDoorMeshes: THREE.Object3D[] = [];
           const rightDoorMeshes: THREE.Object3D[] = [];
+          const leftFrontDoorMeshes: THREE.Mesh[] = [];
+          const rightFrontDoorMeshes: THREE.Mesh[] = [];
           const wheelMeshes: Record<string, THREE.Mesh[]> = { '1': [], '2': [], '3': [], '4': [] };
           const passengerSeatMeshes: THREE.Mesh[] = [];
 
@@ -162,6 +172,10 @@ export class DobloVehicle {
                 leftDoorMeshes.push(child);
               } else if (meshName.includes('Group3 door_rear1')) {
                 rightDoorMeshes.push(child);
+              } else if (meshName.includes('door_lf_ok1')) {
+                leftFrontDoorMeshes.push(child);
+              } else if (meshName.includes('door_rf_ok1')) {
+                rightFrontDoorMeshes.push(child);
               }
             }
           });
@@ -180,6 +194,48 @@ export class DobloVehicle {
           obj.add(rightGroup);
           this.applySlidingDoorTransforms();
           this.applySlidingDoorsVisibility();
+
+          const buildFrontDoorPivot = (meshes: THREE.Mesh[], isLeft: boolean, name: string) => {
+            if (meshes.length === 0) return null;
+            const bb = new THREE.Box3();
+            meshes.forEach((m) => {
+              m.geometry.computeBoundingBox();
+              if (m.geometry.boundingBox) bb.union(m.geometry.boundingBox);
+            });
+            // Encontra a quina externa da borda frontal da porta (exclui o retrovisor, que fica mais atrás em Z)
+            let frontOuterX = isLeft ? -Infinity : Infinity;
+            const zThreshold = bb.max.z - 0.03;
+            meshes.forEach((m) => {
+              const pos = m.geometry.attributes.position;
+              if (!pos) return;
+              for (let i = 0; i < pos.count; i++) {
+                if (pos.getZ(i) >= zThreshold) {
+                  const vx = pos.getX(i);
+                  if (isLeft ? vx > frontOuterX : vx < frontOuterX) {
+                    frontOuterX = vx;
+                  }
+                }
+              }
+            });
+            const hx = Number.isFinite(frontOuterX) ? frontOuterX : (isLeft ? bb.max.x - 0.19 : bb.min.x + 0.19);
+            const hy = (bb.min.y + bb.max.y) / 2;
+            const hz = bb.max.z - 0.005;
+            const pivot = new THREE.Group();
+            pivot.name = name;
+            pivot.position.set(hx, hy, hz);
+            meshes.forEach((m) => {
+              m.geometry.translate(-hx, -hy, -hz);
+              m.geometry.computeBoundingBox();
+              m.geometry.computeBoundingSphere();
+              pivot.add(m);
+            });
+            obj.add(pivot);
+            return pivot;
+          };
+
+          this.leftFrontDoorPivot = buildFrontDoorPivot(leftFrontDoorMeshes, true, 'DobloLeftFrontDoorPivot');
+          this.rightFrontDoorPivot = buildFrontDoorPivot(rightFrontDoorMeshes, false, 'DobloRightFrontDoorPivot');
+          this.applyFrontDoorTransforms();
 
           // Banco do passageiro em pivô giratório (eixo vertical no centro da almofada)
           if (passengerSeatMeshes.length > 0) {
@@ -520,6 +576,31 @@ export class DobloVehicle {
     this.applySlidingDoorsVisibility();
   }
 
+  setLeftFrontDoorOpen(open: boolean, immediate: boolean = false) {
+    this.leftFrontDoorTarget = open ? 1 : 0;
+    if (immediate) {
+      this.leftFrontDoorProgress = this.leftFrontDoorTarget;
+      this.applyFrontDoorTransforms();
+    }
+  }
+
+  setRightFrontDoorOpen(open: boolean, immediate: boolean = false) {
+    this.rightFrontDoorTarget = open ? 1 : 0;
+    if (immediate) {
+      this.rightFrontDoorProgress = this.rightFrontDoorTarget;
+      this.applyFrontDoorTransforms();
+    }
+  }
+
+  private applyFrontDoorTransforms() {
+    if (this.leftFrontDoorPivot) {
+      this.leftFrontDoorPivot.rotation.y = -this.leftFrontDoorProgress * DobloVehicle.FRONT_DOOR_MAX_RAD;
+    }
+    if (this.rightFrontDoorPivot) {
+      this.rightFrontDoorPivot.rotation.y = this.rightFrontDoorProgress * DobloVehicle.FRONT_DOOR_MAX_RAD;
+    }
+  }
+
   private applySlidingDoorsVisibility() {
     if (this.leftSlidingDoorGroup) {
       this.leftSlidingDoorGroup.visible = this.slidingDoorsVisible;
@@ -613,6 +694,25 @@ export class DobloVehicle {
 
     if (changed) {
       this.applySlidingDoorTransforms();
+    }
+
+    let frontChanged = false;
+    if (Math.abs(this.leftFrontDoorProgress - this.leftFrontDoorTarget) > 0.0005) {
+      const step = speed * delta;
+      this.leftFrontDoorProgress = this.leftFrontDoorProgress < this.leftFrontDoorTarget
+        ? Math.min(this.leftFrontDoorTarget, this.leftFrontDoorProgress + step)
+        : Math.max(this.leftFrontDoorTarget, this.leftFrontDoorProgress - step);
+      frontChanged = true;
+    }
+    if (Math.abs(this.rightFrontDoorProgress - this.rightFrontDoorTarget) > 0.0005) {
+      const step = speed * delta;
+      this.rightFrontDoorProgress = this.rightFrontDoorProgress < this.rightFrontDoorTarget
+        ? Math.min(this.rightFrontDoorTarget, this.rightFrontDoorProgress + step)
+        : Math.max(this.rightFrontDoorTarget, this.rightFrontDoorProgress - step);
+      frontChanged = true;
+    }
+    if (frontChanged) {
+      this.applyFrontDoorTransforms();
     }
   }
 

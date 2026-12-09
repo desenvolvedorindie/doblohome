@@ -23,6 +23,9 @@ import {
   buildSolarPanelDataFromPreset,
   buildSolarPanelPorts,
   buildSystemFixedTemplates,
+  getDefaultHoursForCatalogId,
+  isSchematicConsumerNode,
+  matchesApplianceForSchematicNode,
   templateToNodeData
 } from '../../../utils/electricalCatalog';
 import {
@@ -48,6 +51,7 @@ export function useElectricalPlanarState() {
     b2bCharger,
     usinaCharger,
     airConditioner,
+    starlinkMini,
     appliances,
     panelPresets,
     activePanelPreset,
@@ -56,6 +60,8 @@ export function useElectricalPlanarState() {
     activeB2bPreset,
     activeWaterPumpPreset,
     activeInverterPreset,
+    activeFridgePreset,
+    addAppliance,
     flashToast
   } = useSolar();
 
@@ -155,7 +161,9 @@ export function useElectricalPlanarState() {
         activePanelPreset,
         airConditioner,
         activeWaterPumpPreset,
-        activeInverterPreset
+        activeInverterPreset,
+        activeFridgePreset,
+        starlinkMini
       );
       const sysMap = new Map(sysTemplates.map((t) => [t.catalogId, t]));
       const appMap = new Map(appliances.map((a) => [`load_${a.id}`, a]));
@@ -375,6 +383,7 @@ export function useElectricalPlanarState() {
     b2bCharger,
     usinaCharger,
     airConditioner,
+    starlinkMini,
     appliances,
     panelPresets,
     activePanelPreset,
@@ -383,6 +392,8 @@ export function useElectricalPlanarState() {
     activeB2bPreset,
     activeWaterPumpPreset,
     activeInverterPreset,
+    activeFridgePreset,
+    starlinkMini,
     isLoaded
   ]);
 
@@ -512,8 +523,23 @@ export function useElectricalPlanarState() {
       setNodes((prev) => [...prev, newNode]);
       setSelectedNodeId(id);
       setSelectedEdgeId(null);
+
+      // Garante que qualquer componente consumidor inserido no esquema entre também no cálculo de consumo
+      if (isSchematicConsumerNode(template)) {
+        const exists = appliances.some((a) =>
+          matchesApplianceForSchematicNode(a.name, template.catalogId, template.label)
+        );
+        if (!exists) {
+          const defaultHours = getDefaultHoursForCatalogId(
+            template.catalogId,
+            activeFridgePreset?.dailyHours || 10
+          );
+          addAppliance(template.label, template.watts, defaultHours, 1);
+          flashToast(`⚡ "${template.label}" adicionado também ao Consumo`);
+        }
+      }
     },
-    [pushHistory]
+    [pushHistory, appliances, activeFridgePreset, addAppliance, flashToast]
   );
 
   const handleUpdateNodeData = useCallback(

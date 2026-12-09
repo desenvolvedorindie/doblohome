@@ -6,7 +6,8 @@ import {
 import {
   buildApplianceTemplate,
   buildCustomTemplate,
-  buildSystemFixedTemplates
+  buildSystemFixedTemplates,
+  matchesApplianceForSchematicNode
 } from '../../utils/electricalCatalog';
 import { useSolar } from '../../context/SolarContext';
 import { ConnectorIllustration } from './schematic/ConnectorIllustration';
@@ -32,14 +33,17 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
     b2bCharger,
     usinaCharger,
     airConditioner,
+    starlinkMini,
     appliances,
-    openModal,
+    setViewMode,
     activePanelPreset,
     activeBatteryPreset,
     activeMpptPreset,
     activeB2bPreset,
     activeWaterPumpPreset,
-    activeInverterPreset
+    activeInverterPreset,
+    activeFridgePreset,
+    addAppliance
   } = useSolar();
   const iconScale = useElectricalIconScale();
   const [search, setSearch] = useState('');
@@ -61,9 +65,23 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
     activePanelPreset,
     airConditioner,
     activeWaterPumpPreset,
-    activeInverterPreset
+    activeInverterPreset,
+    activeFridgePreset,
+    starlinkMini
   );
-  const loadTemplates = appliances.map((app) => buildApplianceTemplate(app));
+  const paletteRepresentedTemplates = [
+    ...systemTemplates.filter((t) => !t.isSource),
+    ...INFRASTRUCTURE_CATALOG.filter((t) => !t.isSource && t.watts > 0),
+    ...customTemplates
+  ];
+  const loadTemplates = appliances
+    .filter(
+      (app) =>
+        !paletteRepresentedTemplates.some((tpl) =>
+          matchesApplianceForSchematicNode(app.name, tpl.catalogId, tpl.label)
+        )
+    )
+    .map((app) => buildApplianceTemplate(app));
 
   const q = search.trim().toLowerCase();
   const filterList = (list: ElectricalCatalogTemplate[]) =>
@@ -91,15 +109,19 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
   const handleCreateCustom = (e: React.FormEvent) => {
     e.preventDefault();
     if (!customName.trim()) return;
+    const wattsVal = parseFloat(customWatts) || 0;
     const tpl = buildCustomTemplate({
       name: customName,
       icon: customIcon || '🧩',
       voltage: parseFloat(customVoltage) || 12.8,
-      watts: parseFloat(customWatts) || 0,
+      watts: wattsVal,
       isAc: customIsAc
     });
     onCreateCustomTemplate(tpl);
     onAddTemplate(tpl);
+    if (wattsVal > 0 && !appliances.some((a) => a.name.toLowerCase() === customName.trim().toLowerCase())) {
+      addAppliance(customName.trim(), wattsVal, 2, 1);
+    }
     setCustomName('');
     setShowCustomForm(false);
   };
@@ -258,7 +280,7 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
         {filteredSystem.length > 0 && (
           <section style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
             <div style={{ fontSize: '10px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              🚐 Sistema Doblò (Fixos)
+              🚐 Sistema Doblò (Elétrica)
             </div>
             {filteredSystem.map((tpl) => renderPaletteCard(tpl, '#38bdf8'))}
           </section>
@@ -268,11 +290,11 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
         <section style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '10px', fontWeight: 800, color: '#fbbf24', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              🔌 Consumo ({appliances.length})
+              🔌 Consumo ({loadTemplates.length})
             </span>
             <button
               type="button"
-              onClick={() => openModal('loads')}
+              onClick={() => setViewMode('consumption')}
               style={{
                 background: 'rgba(245, 158, 11, 0.16)',
                 border: '1px solid rgba(245, 158, 11, 0.4)',

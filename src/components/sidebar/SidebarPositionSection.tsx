@@ -107,7 +107,6 @@ export const SidebarPositionSection: React.FC = () => {
       {/* 8. Posição dos Armazenadores & Caixas Internas dentro da Doblò */}
       <CollapsiblePanel
         id="sidebar-boxes-position"
-        style={{ borderLeft: '3px solid #f59e0b' }}
         title={<span style={{ color: '#f59e0b' }}>📦 POSIÇÃO DAS CAIXAS NA DOBLÒ</span>}
         actions={
           <div style={{ display: 'flex', gap: '4px' }}>

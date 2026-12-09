@@ -27,6 +27,7 @@ import {
   AwningConfig,
   ShowerTentConfig,
   AirConditionerConfig,
+  StarlinkMiniConfig,
   SolarPanelPreset,
   FridgePreset,
   PortaPottiPreset,
@@ -123,6 +124,8 @@ export interface SolarContextType {
   // Ar Condicionado Split 12V 12000 BTU (Porta Direita Traseira)
   airConditioner: AirConditionerConfig;
   setAirConditioner: (updates: Partial<AirConditionerConfig>) => void;
+  starlinkMini: StarlinkMiniConfig;
+  setStarlinkMini: (updates: Partial<StarlinkMiniConfig>) => void;
   toggleAirConditionerRunning: () => void;
 
   // Preferências operacionais de Pesos & Cargas (persistidas)
@@ -160,6 +163,8 @@ export interface SolarContextType {
   isLeftSlidingDoorOpen: boolean;
   isRightSlidingDoorOpen: boolean;
   isSlidingDoorsVisible: boolean;
+  isLeftFrontDoorOpen: boolean;
+  isRightFrontDoorOpen: boolean;
   windowTintVlt: number;
   setWindowTintVlt: (vlt: number) => void;
   passengerSeatAngleDeg: number;
@@ -347,6 +352,8 @@ export interface SolarContextType {
   toggleLeftSlidingDoor: () => void;
   toggleRightSlidingDoor: () => void;
   toggleSlidingDoorsVisible: () => void;
+  toggleLeftFrontDoor: () => void;
+  toggleRightFrontDoor: () => void;
   togglePanels: () => void;
   setPanelsVisible: (visible: boolean) => void;
   toggleCargoBoxVisibility: () => void;

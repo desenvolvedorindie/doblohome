@@ -11,15 +11,17 @@ const WORKSPACE_NAMES: Record<ViewMode, string> = {
   bars_lineup: '3. Peças & Corte',
   technical_drawing: '4. Prancha Técnica',
   electrical_planar: '5. Elétrica',
-  hydraulic_planar: '6. Hidráulica',
-  weights: '7. Pesos & Cargas',
-  purchases: '8. Compras',
-  execution_plan: '9. Plano de Execução',
+  consumption: '6. Consumo',
+  hydraulic_planar: '7. Hidráulica',
+  weights: '8. Pesos & Cargas',
+  purchases: '9. Compras',
+  execution_plan: '10. Plano de Execução',
 };
 
 export const StatusBar: React.FC = () => {
   const {
     viewMode,
+    setViewMode,
     b2bCharger,
     toggleB2BEngine,
     energyStats,
@@ -226,8 +228,8 @@ export const StatusBar: React.FC = () => {
         <button
           type="button"
           className="ide-statusbar-btn statusbar-loads"
-          onClick={() => openModal('loads')}
-          title="Abrir Editor de Consumo Diário"
+          onClick={() => setViewMode('consumption')}
+          title="Abrir Calculadora & Consumo Diário"
         >
           <span>⚡ {loadsSummary.totalKWh} kWh/d</span>
         </button>

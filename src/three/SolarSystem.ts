@@ -12,12 +12,15 @@ import {
   WaterTankConfig,
   AwningConfig,
   ShowerTentConfig,
+  StarlinkMiniConfig,
+  DEFAULT_STARLINK_MINI_CONFIG,
   RackLayerMask
 } from '../types';
 import { CargoBoxSystem } from './CargoBox';
 import { MotionPlan, TrayDimensions } from './SolarTrayBuilder';
 import { AwningSystem } from './AwningSystem';
 import { ShowerTentSystem } from './ShowerTentSystem';
+import { StarlinkMiniSystem } from './StarlinkMiniSystem';
 import { MaterialLibrary } from './Materials';
 import { WeldBeadBuilder } from './WeldBead';
 import {
@@ -91,6 +94,8 @@ export class SolarSystem {
   awningSystem: AwningSystem;
   showerTentConfig: ShowerTentConfig;
   showerTentSystem: ShowerTentSystem;
+  starlinkMiniConfig: StarlinkMiniConfig;
+  starlinkMiniSystem: StarlinkMiniSystem;
 
   fixedFrameGroup: THREE.Group;
   upperLayerGroup: THREE.Group;
@@ -142,6 +147,7 @@ export class SolarSystem {
     this.waterTankConfig = { ...DEFAULT_WATER_TANK_CONFIG };
     this.awningConfig = { ...DEFAULT_AWNING_CONFIG };
     this.showerTentConfig = { ...DEFAULT_SHOWER_TENT_CONFIG };
+    this.starlinkMiniConfig = { ...DEFAULT_STARLINK_MINI_CONFIG };
     this.PANEL_SPECS = { ...DEFAULT_PANEL_SPECS };
 
     const curBaseY = this.currentBaseY;
@@ -209,6 +215,18 @@ export class SolarSystem {
       initialRackL
     );
     this.group.add(this.showerTentSystem.group);
+
+    this.starlinkMiniSystem = new StarlinkMiniSystem(
+      this.starlinkMiniConfig,
+      this.BASE_Y,
+      this.RACK_OFFSET_Z,
+      initialRackW,
+      initialRackL
+    );
+    this.starlinkMiniSystem.groupOffsetY = this.group.position.y;
+    this.starlinkMiniSystem.groupOffsetZ = this.group.position.z;
+    this.starlinkMiniSystem.build();
+    this.group.add(this.starlinkMiniSystem.group);
 
     this.buildSystem();
   }
@@ -556,11 +574,19 @@ export class SolarSystem {
   setGroupOffsetZ(z: number) {
     this.groupOffsetZ = z;
     this.group.position.z = z;
+    if (this.starlinkMiniSystem) {
+      this.starlinkMiniSystem.groupOffsetZ = z;
+      this.starlinkMiniSystem.build();
+    }
   }
 
   setGroupOffsetY(y: number) {
     this.groupOffsetY = y;
     this.group.position.y = y;
+    if (this.starlinkMiniSystem) {
+      this.starlinkMiniSystem.groupOffsetY = y;
+      this.starlinkMiniSystem.build();
+    }
   }
 
   setCargoBox(config: Partial<CargoBoxConfig>) {
@@ -666,6 +692,25 @@ export class SolarSystem {
       this.showerTentSystem.rackWidth = rackW;
       this.showerTentSystem.rackLength = rackL;
       this.showerTentSystem.setConfig(this.showerTentConfig, this.awningConfig.side);
+    }
+  }
+
+  setStarlinkMiniConfig(config: Partial<StarlinkMiniConfig>) {
+    this.starlinkMiniConfig = { ...this.starlinkMiniConfig, ...config };
+    if (this.starlinkMiniSystem) {
+      const rackW = (this.cargoBoxConfig && this.cargoBoxConfig.enabled && this.cargoBoxSystem)
+        ? this.cargoBoxSystem.subchassisWidth
+        : MIN_RACK_WIDTH_M;
+      const rackL = (this.cargoBoxConfig && this.cargoBoxConfig.enabled && this.cargoBoxSystem)
+        ? this.cargoBoxSystem.subchassisLength
+        : 1.955;
+      this.starlinkMiniSystem.baseY = this.BASE_Y;
+      this.starlinkMiniSystem.rackOffsetZ = this.RACK_OFFSET_Z;
+      this.starlinkMiniSystem.rackWidth = rackW;
+      this.starlinkMiniSystem.rackLength = rackL;
+      this.starlinkMiniSystem.groupOffsetY = this.group.position.y;
+      this.starlinkMiniSystem.groupOffsetZ = this.group.position.z;
+      this.starlinkMiniSystem.setConfig(this.starlinkMiniConfig);
     }
   }
 

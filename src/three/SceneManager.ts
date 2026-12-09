@@ -1071,7 +1071,7 @@ export class SceneManager {
         new THREE.Vector3(centerX + camDist * 0.15, camDist * 0.80, centerZ + camDist * 0.90),
         new THREE.Vector3(centerX, 0.05, centerZ)
       );
-    } else if (mode === 'project_config' || mode === 'electrical_planar' || mode === 'hydraulic_planar' || mode === 'weights' || mode === 'purchases' || mode === 'technical_drawing' || mode === 'execution_plan') {
+    } else if (mode === 'project_config' || mode === 'consumption' || mode === 'electrical_planar' || mode === 'hydraulic_planar' || mode === 'weights' || mode === 'purchases' || mode === 'technical_drawing' || mode === 'execution_plan') {
       this.airConditionerSystem.group.visible = false;
       this.underbodyWaterTankSystem.group.visible = false;
       this.barsLineupGroup.visible = false;
@@ -1228,6 +1228,20 @@ export class SceneManager {
 
   setSlidingDoorsVisible(visible: boolean) {
     this.vehicle.setSlidingDoorsVisible(visible);
+  }
+
+  setLeftFrontDoorOpen(open: boolean, immediate: boolean = false) {
+    if (!immediate) {
+      this.audio.playSlideSound(0.75);
+    }
+    this.vehicle.setLeftFrontDoorOpen(open, immediate);
+  }
+
+  setRightFrontDoorOpen(open: boolean, immediate: boolean = false) {
+    if (!immediate) {
+      this.audio.playSlideSound(0.75);
+    }
+    this.vehicle.setRightFrontDoorOpen(open, immediate);
   }
 
   setPassengerSeatAngle(deg: number, immediate: boolean = false) {

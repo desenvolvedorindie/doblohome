@@ -11,7 +11,7 @@ import { Sidebar } from './components/Sidebar';
 import { RightPanel } from './components/RightPanel';
 import { BarTooltip } from './components/BarTooltip';
 import { Toast } from './components/Toast';
-import { LoadsModal } from './components/modals/LoadsModal';
+import { ConsumptionView } from './components/consumption/ConsumptionView';
 import { BatteryModal } from './components/modals/BatteryModal';
 import { MpptModal } from './components/modals/MpptModal';
 import { B2bModal } from './components/modals/B2bModal';
@@ -61,6 +61,7 @@ export const App: React.FC = () => {
 
   const isPlanarMode =
     viewMode === 'project_config' ||
+    viewMode === 'consumption' ||
     viewMode === 'electrical_planar' ||
     viewMode === 'hydraulic_planar' ||
     viewMode === 'weights' ||
@@ -151,6 +152,8 @@ export const App: React.FC = () => {
               />
             </div>
 
+            {viewMode === 'consumption' && <ConsumptionView />}
+
             <ElectricalPlanarView
               leftSidebarVisible={leftSidebarVisible}
               rightSidebarVisible={rightSidebarVisible}
@@ -180,7 +183,6 @@ export const App: React.FC = () => {
           <BarTooltip />
 
           {/* Modais da IDE */}
-          <LoadsModal />
           <BatteryModal />
           <MpptModal />
           <B2bModal />

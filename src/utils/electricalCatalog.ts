@@ -9,7 +9,9 @@ import {
   B2bPreset,
   SolarPanelPreset,
   WaterPumpPreset,
-  InverterPreset
+  InverterPreset,
+  FridgePreset,
+  StarlinkMiniConfig
 } from '../types';
 import {
   ElectricalCatalogTemplate,
@@ -104,7 +106,9 @@ export function buildSystemFixedTemplates(
   panelPreset?: SolarPanelPreset,
   airConditioner?: AirConditionerConfig,
   waterPumpPreset?: WaterPumpPreset,
-  inverterPreset?: InverterPreset
+  inverterPreset?: InverterPreset,
+  fridgePreset?: FridgePreset,
+  starlinkMini?: StarlinkMiniConfig
 ): ElectricalCatalogTemplate[] {
   const panelCount = Math.max(1, energyStats.panelCount || 1);
 
@@ -316,6 +320,26 @@ export function buildSystemFixedTemplates(
         }
       ]
       : []),
+    ...(starlinkMini?.enabled
+      ? [
+          {
+            catalogId: 'sys_starlink_mini',
+            label: 'Starlink Mini (DC 12V)',
+            subtitle: `Internet Satélite · ${starlinkMini.powerWatts || 25}W (Pico ${starlinkMini.maxPowerWatts || 40}W) · ${starlinkMini.dailyHours || 6}h/dia`,
+            category: 'system_fixed' as const,
+            kind: 'generic' as const,
+            icon: '📡',
+            voltage: starlinkMini.voltage || 12.8,
+            watts: starlinkMini.powerWatts || 25,
+            amps: +((starlinkMini.powerWatts || 25) / (starlinkMini.voltage || 12.8)).toFixed(1),
+            isSource: false,
+            ports: [
+              { id: 'in_pos', label: '+ 12V DC', polarity: 'pos' as const, side: 'left' as const, direction: 'in' as const, connectorType: 'spade' as const, maxAmps: 10 },
+              { id: 'in_neg', label: '- GND DC', polarity: 'neg' as const, side: 'left' as const, direction: 'in' as const, connectorType: 'spade' as const, maxAmps: 10 }
+            ]
+          }
+        ]
+      : []),
     {
       catalogId: 'sys_seaflo_pump',
       label: waterPumpPreset?.name || 'Bomba Seaflo 3.0 GPM (12V)',
@@ -332,6 +356,24 @@ export function buildSystemFixedTemplates(
       ports: [
         { id: 'in_pos', label: '+ 12V DC', polarity: 'pos', side: 'left', direction: 'in', connectorType: 'spade', maxAmps: Math.max(10, Math.ceil((waterPumpPreset?.maxAmps || 7.5) * 1.35)) },
         { id: 'in_neg', label: '- GND DC', polarity: 'neg', side: 'left', direction: 'in', connectorType: 'spade', maxAmps: Math.max(10, Math.ceil((waterPumpPreset?.maxAmps || 7.5) * 1.35)) }
+      ]
+    },
+    {
+      catalogId: 'sys_fridge',
+      label: fridgePreset?.name || 'Geladeira Resfriar 45Lt Quadrivolt',
+      subtitle: fridgePreset
+        ? `${fridgePreset.volumeLiters}L · ${fridgePreset.ratedWatts}W (Pico ${fridgePreset.powerMaxWatts}W) · ${fridgePreset.current12V || '4,5A'}`
+        : '45L Dual Zone · 50W (Pico 65W) · 4,5A @ 12V',
+      category: 'system_fixed',
+      kind: 'generic',
+      icon: '🧊',
+      voltage: 12.8,
+      watts: fridgePreset?.ratedWatts || 50,
+      amps: +((fridgePreset?.ratedWatts || 50) / 12.8).toFixed(1),
+      isSource: false,
+      ports: [
+        { id: 'in_pos', label: '+ 12/24V DC', polarity: 'pos', side: 'left', direction: 'in', connectorType: 'spade', maxAmps: 15 },
+        { id: 'in_neg', label: '- GND DC', polarity: 'neg', side: 'left', direction: 'in', connectorType: 'spade', maxAmps: 15 }
       ]
     },
     {
@@ -460,7 +502,9 @@ export function templateToNodeData(
     sys_alternator: 'alternator',
     sys_b2b: 'b2b',
     sys_usina: 'usina',
-    sys_air_conditioner: 'air_conditioner'
+    sys_air_conditioner: 'air_conditioner',
+    sys_fridge: 'fridge',
+    sys_starlink_mini: 'starlink_mini'
   };
 
   return {
@@ -632,6 +676,59 @@ export function buildSolarPanelDataFromPreset(
     solarPanelWiring: wiring,
     suggestedMaxAmps: Math.max(15, Math.ceil(isc * 1.35))
   };
+}
+
+const NON_CONSUMER_CATALOG_IDS = new Set([
+  'sys_solar_panels',
+  'sys_mppt',
+  'sys_battery',
+  'sys_alternator',
+  'sys_b2b',
+  'sys_usina',
+  'sys_inverter',
+  'outlet_ac_ext',
+  'inverter_2500',
+  'dcdc_step_12_30',
+  'starter_battery',
+]);
+
+export function isSchematicConsumerNode(data?: {
+  catalogId?: string;
+  isSource?: boolean;
+  watts?: number;
+  isEnabled?: boolean;
+}): boolean {
+  if (!data || data.isEnabled === false) return false;
+  if (!(data.watts && data.watts > 0)) return false;
+  if (data.isSource) return false;
+  if (data.catalogId && NON_CONSUMER_CATALOG_IDS.has(data.catalogId)) return false;
+  return true;
+}
+
+export function getDefaultHoursForCatalogId(catalogId?: string, fridgeDailyHours = 10): number {
+  if (catalogId === 'sys_fridge') return fridgeDailyHours;
+  if (catalogId === 'sys_seaflo_pump') return 0.75;
+  if (catalogId === 'sys_air_conditioner') return 4;
+  if (catalogId === 'outlet_usb') return 3.5;
+  if (catalogId === 'outlet_12v_usb') return 2;
+  return 2;
+}
+
+export function matchesApplianceForSchematicNode(
+  applianceName: string,
+  catalogId: string | undefined,
+  nodeLabel: string
+): boolean {
+  const an = applianceName.trim().toLowerCase();
+  const nl = nodeLabel.trim().toLowerCase();
+  if (nl && an === nl) return true;
+  if (catalogId === 'sys_fridge') return an.includes('geladeira') || an.includes('resfri') || an.includes('frigobar');
+  if (catalogId === 'sys_seaflo_pump') return an.includes('bomba') || an.includes('seaflo');
+  if (catalogId === 'sys_air_conditioner') return an.includes('ar condicionado') || an.includes('ar-condicionado') || an.includes('btu');
+  if (catalogId === 'outlet_usb') return an.includes('usb') || an.includes('smartphone');
+  if (catalogId === 'outlet_12v_usb') return an.includes('tomada 12v') || an.includes('tomadas 12v') || an.includes('painel tomada');
+  if (catalogId === 'sys_starlink_mini') return an.includes('starlink');
+  return false;
 }
 
 export { INFRASTRUCTURE_CATALOG };

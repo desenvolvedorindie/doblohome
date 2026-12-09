@@ -54,7 +54,7 @@ export function getMetalonColorLabel(color?: string): string {
   return found ? found.name : color.toUpperCase();
 }
 
-export type ViewMode = 'project_config' | 'internal_boxes' | 'assembled' | 'bars_lineup' | 'technical_drawing' | 'electrical_planar' | 'hydraulic_planar' | 'weights' | 'purchases' | 'execution_plan';
+export type ViewMode = 'project_config' | 'internal_boxes' | 'assembled' | 'bars_lineup' | 'technical_drawing' | 'electrical_planar' | 'consumption' | 'hydraulic_planar' | 'weights' | 'purchases' | 'execution_plan';
 export type PartsGroupFilter = 'all' | 'metal' | 'wood' | 'upholstery' | 'pvc' | 'awning' | 'shower_tent' | 'cork' | 'air_conditioner' | 'trailer' | 'cutting';
 
 export interface BarMeasurementData {

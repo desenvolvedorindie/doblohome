@@ -137,6 +137,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setAwningState: cargoAndEquipMgr.setAwningState,
     setShowerTentState: cargoAndEquipMgr.setShowerTentState,
     setAirConditionerState: cargoAndEquipMgr.setAirConditionerState,
+    setStarlinkMiniState: cargoAndEquipMgr.setStarlinkMiniState,
     setIsWaterWeightFullState: cargoAndEquipMgr.setIsWaterWeightFullState,
     setIsUnderbodyWaterWeightFullState: cargoAndEquipMgr.setIsUnderbodyWaterWeightFullState,
     setIsCargoBoxWeightFullState: cargoAndEquipMgr.setIsCargoBoxWeightFullState,
@@ -227,6 +228,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     sceneManager.solarSystem.setWaterTank(cargoAndEquipMgr.waterTank);
     sceneManager.solarSystem.setAwningConfig(cargoAndEquipMgr.awning);
     sceneManager.solarSystem.setShowerTentConfig(cargoAndEquipMgr.showerTent);
+    sceneManager.solarSystem.setStarlinkMiniConfig(cargoAndEquipMgr.starlinkMini);
     if (sceneManager.setAirConditionerConfig) {
       sceneManager.setAirConditionerConfig(cargoAndEquipMgr.airConditioner);
     }
@@ -346,6 +348,12 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (sceneManager.setRightSlidingDoorOpen) {
       sceneManager.setRightSlidingDoorOpen(viewMgr.isRightSlidingDoorOpen, true);
     }
+    if (sceneManager.setLeftFrontDoorOpen) {
+      sceneManager.setLeftFrontDoorOpen(viewMgr.isLeftFrontDoorOpen, true);
+    }
+    if (sceneManager.setRightFrontDoorOpen) {
+      sceneManager.setRightFrontDoorOpen(viewMgr.isRightFrontDoorOpen, true);
+    }
     if (sceneManager.setSlidingDoorsVisible) {
       sceneManager.setSlidingDoorsVisible(viewMgr.isSlidingDoorsVisible);
     }
@@ -432,10 +440,11 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     if (!sceneManager) return;
     sceneManager.solarSystem.setAwningConfig(cargoAndEquipMgr.awning);
     sceneManager.solarSystem.setShowerTentConfig(cargoAndEquipMgr.showerTent);
+    sceneManager.solarSystem.setStarlinkMiniConfig(cargoAndEquipMgr.starlinkMini);
     if (sceneManager.viewMode === 'bars_lineup') {
       sceneManager.buildBarsLineup();
     }
-  }, [sceneManager, cargoAndEquipMgr.awning, cargoAndEquipMgr.showerTent]);
+  }, [sceneManager, cargoAndEquipMgr.awning, cargoAndEquipMgr.showerTent, cargoAndEquipMgr.starlinkMini]);
 
   useEffect(() => {
     if (!sceneManager?.setAirConditionerConfig) return;
@@ -523,6 +532,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       awning: overrides?.awning ?? cargoAndEquipMgr.awning,
       showerTent: overrides?.showerTent ?? cargoAndEquipMgr.showerTent,
       airConditioner: overrides?.airConditioner ?? cargoAndEquipMgr.airConditioner,
+      starlinkMini: overrides?.starlinkMini ?? cargoAndEquipMgr.starlinkMini,
       offsetZ: overrides?.offsetZ ?? structureMgr.offsetZ,
       offsetY: overrides?.offsetY ?? structureMgr.offsetY,
       expansionProgress: overrides?.expansionProgress ?? structureMgr.expansionProgress,
@@ -541,6 +551,8 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       isLeftSlidingDoorOpen: overrides?.isLeftSlidingDoorOpen ?? viewMgr.isLeftSlidingDoorOpen,
       isRightSlidingDoorOpen: overrides?.isRightSlidingDoorOpen ?? viewMgr.isRightSlidingDoorOpen,
       isSlidingDoorsVisible: overrides?.isSlidingDoorsVisible ?? viewMgr.isSlidingDoorsVisible,
+      isLeftFrontDoorOpen: overrides?.isLeftFrontDoorOpen ?? viewMgr.isLeftFrontDoorOpen,
+      isRightFrontDoorOpen: overrides?.isRightFrontDoorOpen ?? viewMgr.isRightFrontDoorOpen,
       windowTintVlt: overrides?.windowTintVlt ?? viewMgr.windowTintVlt,
       passengerSeatAngleDeg: overrides?.passengerSeatAngleDeg ?? viewMgr.passengerSeatAngleDeg,
       isPanelsVisible: overrides?.isPanelsVisible ?? viewMgr.isPanelsVisible,
@@ -602,6 +614,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         awning: cargoAndEquipMgr.awning,
         showerTent: cargoAndEquipMgr.showerTent,
         airConditioner: cargoAndEquipMgr.airConditioner,
+        starlinkMini: cargoAndEquipMgr.starlinkMini,
         isWaterWeightFull: cargoAndEquipMgr.isWaterWeightFull,
         setIsWaterWeightFull: cargoAndEquipMgr.setIsWaterWeightFull,
         isUnderbodyWaterWeightFull: cargoAndEquipMgr.isUnderbodyWaterWeightFull,
@@ -618,6 +631,8 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         isLeftSlidingDoorOpen: viewMgr.isLeftSlidingDoorOpen,
         isRightSlidingDoorOpen: viewMgr.isRightSlidingDoorOpen,
         isSlidingDoorsVisible: viewMgr.isSlidingDoorsVisible,
+        isLeftFrontDoorOpen: viewMgr.isLeftFrontDoorOpen,
+        isRightFrontDoorOpen: viewMgr.isRightFrontDoorOpen,
         windowTintVlt: viewMgr.windowTintVlt,
         setWindowTintVlt: viewMgr.setWindowTintVlt,
         passengerSeatAngleDeg: viewMgr.passengerSeatAngleDeg,
@@ -845,6 +860,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         setShowerTent: cargoAndEquipMgr.setShowerTent,
         toggleShowerTentOpen: cargoAndEquipMgr.toggleShowerTentOpen,
         setAirConditioner: cargoAndEquipMgr.setAirConditioner,
+        setStarlinkMini: cargoAndEquipMgr.setStarlinkMini,
         toggleAirConditionerRunning: cargoAndEquipMgr.toggleAirConditionerRunning,
         setB2BEnabled: cargoAndEquipMgr.setB2BEnabled,
         toggleB2BEngine: cargoAndEquipMgr.toggleB2BEngine,
@@ -863,6 +879,8 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         toggleLeftSlidingDoor: viewMgr.toggleLeftSlidingDoor,
         toggleRightSlidingDoor: viewMgr.toggleRightSlidingDoor,
         toggleSlidingDoorsVisible: viewMgr.toggleSlidingDoorsVisible,
+        toggleLeftFrontDoor: viewMgr.toggleLeftFrontDoor,
+        toggleRightFrontDoor: viewMgr.toggleRightFrontDoor,
         isPanelsVisible: viewMgr.isPanelsVisible,
         togglePanels: viewMgr.togglePanels,
         setPanelsVisible: viewMgr.setPanelsVisible,

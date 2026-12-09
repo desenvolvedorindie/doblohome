@@ -34,23 +34,28 @@ const WORKSPACES: Array<{ id: ViewMode; label: string; title: string }> = [
     title: 'Esquemático Elétrico Planar (DC/AC, Fusíveis, Cabos)',
   },
   {
+    id: 'consumption',
+    label: '6. Consumo',
+    title: 'Calculadora de Consumo Diário & Balanço Energético',
+  },
+  {
     id: 'hydraulic_planar',
-    label: '6. Hidráulica',
+    label: '7. Hidráulica',
     title: 'Esquemático Hidráulico Planar (Água Fria, Quente, Cinza)',
   },
   {
     id: 'weights',
-    label: '7. Pesos & Cargas',
+    label: '8. Pesos & Cargas',
     title: 'Balanço de Peso Total e Distribuição de Carga da Fiat Doblò',
   },
   {
     id: 'purchases',
-    label: '8. Compras',
+    label: '9. Compras',
     title: 'Lista de Compras, Orçamento e Controle de Itens do Projeto',
   },
   {
     id: 'execution_plan',
-    label: '9. Plano de Execução',
+    label: '10. Plano de Execução',
     title: 'Passo a Passo Completo de Construção do Motorhome (Checklist de Obra)',
   },
 ];

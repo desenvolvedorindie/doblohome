@@ -233,7 +233,10 @@ export const B2bModal: React.FC = () => {
               <div style={{ fontSize: '18px', fontWeight: 700, color: '#c084fc', marginTop: '2px' }}>
                 {batteryPerformance.daysRainAutonomyWithEngine && batteryPerformance.daysRainAutonomyWithEngine >= 999
                   ? 'Infinita ♾️'
-                  : `${batteryPerformance.daysRainAutonomyWithEngine ?? batteryPerformance.daysRainAutonomy} dias`}
+                  : (() => {
+                      const d = batteryPerformance.daysRainAutonomyWithEngine ?? batteryPerformance.daysRainAutonomy;
+                      return `${Math.round(d * 24)}h (${d} dias)`;
+                    })()}
               </div>
               <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
                 {b2bCharger.engineHoursPerDay > 0

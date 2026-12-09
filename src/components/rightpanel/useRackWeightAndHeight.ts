@@ -370,6 +370,7 @@ export function useRackWeightAndHeight() {
       trayLengthL1Mm,
       trayLengthL2Mm,
       maxSolarLengthMm,
+      subchassisLengthMm,
       rackLengthMm,
       effectiveLengthMm,
       effectiveLengthCm,

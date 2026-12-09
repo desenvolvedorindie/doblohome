@@ -44,6 +44,9 @@ export class ShowerTentSystem {
   }
 
   public getMountSide(): 'passenger' | 'driver' {
+    if (this.config.side === 'passenger' || this.config.side === 'driver') {
+      return this.config.side;
+    }
     return this.awningSide === 'driver' ? 'passenger' : 'driver';
   }
 
@@ -72,7 +75,7 @@ export class ShowerTentSystem {
     const sideSign = mountSide === 'passenger' ? -1 : 1; // Passageiro = -X, Motorista = +X
 
     const widthM = Math.max(0.80, Math.min(1.40, (this.config.widthMm || 1000) / 1000));
-    const extM = Math.max(0.80, Math.min(1.40, (this.config.extensionMm || 1000) / 1000));
+    const extM = widthM; // Cabine quadrada: braços dobram exatamente no comprimento da largura da bolsa
     const progress = this.config.openProgress !== undefined
       ? Math.max(0, Math.min(1, this.config.openProgress))
       : (this.config.isOpen ? 1.0 : 0.0);
@@ -83,7 +86,9 @@ export class ShowerTentSystem {
     const caseH = 0.11;
     const caseL = widthM + 0.05; // +50mm de folga para zíper e ponteiras na bolsa
     const mountX = rackOuterX + sideSign * (bracketStandoff + caseW / 2);
-    const caseCenterZ = this.rackOffsetZ;
+    const maxOffsetZ = Math.max(0, (this.rackLength - caseL) / 2);
+    const clampedOffsetZ = Math.max(-maxOffsetZ, Math.min(maxOffsetZ, (this.config.offsetZMm || 0) / 1000));
+    const caseCenterZ = this.rackOffsetZ + clampedOffsetZ;
     const caseY = this.baseY + 0.055;
 
     const metalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.35 });
@@ -153,17 +158,20 @@ export class ShowerTentSystem {
     const pivotX = mountX + sideSign * 0.005;
     const armRadius = 0.011; // Tubo redondo Ø22mm
 
-    // Os 2 braços dobram de ambos os lados:
-    // - Braço traseiro (nível inferior) gira de 0° (apontando para +Z, dentro da bolsa) até 90° (para fora)
-    // - Braço dianteiro (nível superior +24mm) gira de 0° (apontando para -Z, dentro da bolsa) até 90° (para fora)
+    // Os 2 braços dobram em 2 etapas sequenciais:
+    // - Etapa 1 (0% -> 50%): Braço traseiro (nível inferior) abre de 0° até 90° enquanto o dianteiro permanece fechado
+    // - Etapa 2 (50% -> 100%): Braço dianteiro (nível superior +24mm) abre de 0° até 90°
     const rearArmY = this.baseY + 0.025;
     const frontArmY = rearArmY + 0.024;
-    const openAngle = progress * (Math.PI / 2);
+    const rearProgress = Math.min(1, progress * 2);
+    const frontProgress = Math.max(0, Math.min(1, (progress - 0.5) * 2));
+    const rearOpenAngle = rearProgress * (Math.PI / 2);
+    const frontOpenAngle = frontProgress * (Math.PI / 2);
 
-    const rearDirX = sideSign * Math.sin(openAngle);
-    const rearDirZ = Math.cos(openAngle); // 0 -> +Z (para dentro), PI/2 -> 0
-    const frontDirX = sideSign * Math.sin(openAngle);
-    const frontDirZ = -Math.cos(openAngle); // 0 -> -Z (para dentro), PI/2 -> 0
+    const rearDirX = sideSign * Math.sin(rearOpenAngle);
+    const rearDirZ = Math.cos(rearOpenAngle); // 0 -> +Z (para dentro), PI/2 -> 0
+    const frontDirX = sideSign * Math.sin(frontOpenAngle);
+    const frontDirZ = -Math.cos(frontOpenAngle); // 0 -> -Z (para dentro), PI/2 -> 0
 
     const rearPivotPt = new THREE.Vector3(pivotX, rearArmY, pivotRearZ);
     const rearTipPt = new THREE.Vector3(pivotX + rearDirX * extM, rearArmY, pivotRearZ + rearDirZ * extM);
