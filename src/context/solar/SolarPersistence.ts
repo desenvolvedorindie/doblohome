@@ -274,9 +274,10 @@ export class SolarPersistence {
         }
       }
       if (cfg.tvMonitor && handlers.setTvMonitorState) {
-        handlers.setTvMonitorState(cfg.tvMonitor);
+        const loadedTv = cfg.tvMonitor.voltage === 12.8 ? { ...cfg.tvMonitor, voltage: 19 } : cfg.tvMonitor;
+        handlers.setTvMonitorState(loadedTv);
         if (handlers.sceneManager?.setTvMonitorConfig) {
-          handlers.sceneManager.setTvMonitorConfig(cfg.tvMonitor);
+          handlers.sceneManager.setTvMonitorConfig(loadedTv);
         }
       }
       if (cfg.cabinFans && handlers.setCabinFansState) {
@@ -728,9 +729,10 @@ export class SolarPersistence {
           }
         }
         if (cfg.tvMonitor && handlers.setTvMonitorState) {
-          handlers.setTvMonitorState(cfg.tvMonitor);
+          const loadedTv = cfg.tvMonitor.voltage === 12.8 ? { ...cfg.tvMonitor, voltage: 19 } : cfg.tvMonitor;
+          handlers.setTvMonitorState(loadedTv);
           if (handlers.sceneManager?.setTvMonitorConfig) {
-            handlers.sceneManager.setTvMonitorConfig(cfg.tvMonitor);
+            handlers.sceneManager.setTvMonitorConfig(loadedTv);
           }
         }
         if (cfg.cabinFans && handlers.setCabinFansState) {

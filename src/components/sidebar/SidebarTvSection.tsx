@@ -45,14 +45,14 @@ export const SidebarTvSection: React.FC = () => {
 
   const handleSelectModel = (modelId: TvMonitorModelId) => {
     const nextPreset = TV_MONITOR_PRESETS.find((p) => p.id === modelId) || TV_MONITOR_PRESETS[0];
-    setTvMonitor({ modelId, powerWatts: nextPreset.powerWatts });
+    setTvMonitor({ modelId, powerWatts: nextPreset.powerWatts, voltage: nextPreset.voltage });
     if (tvMonitor.enabled) {
       syncAppliance(true, nextPreset.name, nextPreset.powerWatts, tvMonitor.dailyHours ?? 3);
     }
   };
 
   const dailyWh = Math.round((tvMonitor.powerWatts || preset.powerWatts) * (tvMonitor.dailyHours ?? 3));
-  const nominalAmps = +((tvMonitor.powerWatts || preset.powerWatts) / (tvMonitor.voltage || 12.8)).toFixed(1);
+  const nominalAmps = +((tvMonitor.powerWatts || preset.powerWatts) / (preset.voltage || tvMonitor.voltage || 19)).toFixed(1);
 
   return (
     <CollapsiblePanel
@@ -145,7 +145,7 @@ export const SidebarTvSection: React.FC = () => {
           >
             <div>
               <span style={{ color: '#94a3b8', display: 'block', fontSize: '9.5px' }}>Consumo Típico</span>
-              <strong style={{ color: '#fbbf24' }}>{tvMonitor.powerWatts}W ({nominalAmps}A @ 12.8V)</strong>
+              <strong style={{ color: '#fbbf24' }}>{tvMonitor.powerWatts}W ({nominalAmps}A @ {preset.voltage}V)</strong>
             </div>
             <div>
               <span style={{ color: '#94a3b8', display: 'block', fontSize: '9.5px' }}>Gasto Diário</span>

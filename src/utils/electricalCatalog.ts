@@ -350,7 +350,7 @@ export function buildSystemFixedTemplates(
           (() => {
             const tvPreset = TV_MONITOR_PRESETS.find((p) => p.id === tvMonitor.modelId) || TV_MONITOR_PRESETS[0];
             const tvWatts = tvMonitor.powerWatts || tvPreset.powerWatts;
-            const tvVolts = tvMonitor.voltage || 12.8;
+            const tvVolts = tvPreset.voltage || tvMonitor.voltage || 19;
             return {
               catalogId: 'sys_tv_monitor',
               label: `${tvPreset.brand} ${tvPreset.model} (${tvPreset.inches}")`,
@@ -363,7 +363,7 @@ export function buildSystemFixedTemplates(
               amps: +(tvWatts / tvVolts).toFixed(1),
               isSource: false,
               ports: [
-                { id: 'in_pos', label: '+ 12/19V DC', polarity: 'pos' as const, side: 'left' as const, direction: 'in' as const, connectorType: 'spade' as const, maxAmps: 10 },
+                { id: 'in_pos', label: `+ ${tvVolts}V DC`, polarity: 'pos' as const, side: 'left' as const, direction: 'in' as const, connectorType: 'spade' as const, maxAmps: 10 },
                 { id: 'in_neg', label: '- GND DC', polarity: 'neg' as const, side: 'left' as const, direction: 'in' as const, connectorType: 'spade' as const, maxAmps: 10 }
               ]
             };

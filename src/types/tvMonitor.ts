@@ -12,6 +12,7 @@ export interface TvMonitorPreset {
   depthMm: number;
   weightKg: number;
   powerWatts: number;
+  voltage: number;
   voltageText: string;
   vesaMm: string;
   description: string;
@@ -29,6 +30,7 @@ export const TV_MONITOR_PRESETS: TvMonitorPreset[] = [
     depthMm: 38.5,
     weightKg: 2.9,
     powerWatts: 20,
+    voltage: 19,
     voltageText: '19V DC (Fonte Externa 110/220V ou Step-Up 12V→19V)',
     vesaMm: '100 × 100 mm',
     description: 'Monitor Gamer IPS 27" FHD, 144Hz nativo, 1ms (MBR), NVIDIA G-SYNC, AMD FreeSync, HDR10, sRGB 99%, HDMI, DP e saída fone de ouvido.',
@@ -44,6 +46,7 @@ export const TV_MONITOR_PRESETS: TvMonitorPreset[] = [
     depthMm: 56.2,
     weightKg: 2.3,
     powerWatts: 16,
+    voltage: 19,
     voltageText: '19V DC (Fonte 110/220V ou Step-Up 12V→19V)',
     vesaMm: '75 × 75 mm',
     description: 'Monitor IPS 23,8" Full HD 100Hz bordas finas, baixíssimo consumo (16W típicos) e furação VESA 75×75 mm.',
@@ -59,6 +62,7 @@ export const TV_MONITOR_PRESETS: TvMonitorPreset[] = [
     depthMm: 38.7,
     weightKg: 2.4,
     powerWatts: 18,
+    voltage: 19,
     voltageText: '19V DC (Fonte Externa 110/220V ou Step-Up 12V→19V)',
     vesaMm: '100 × 100 mm',
     description: 'Monitor Gamer IPS 24" 144Hz nativo, 1ms (MBR), Full HD (1920×1080), HDR10, NVIDIA G-SYNC e AMD FreeSync.',
@@ -74,6 +78,7 @@ export const TV_MONITOR_PRESETS: TvMonitorPreset[] = [
     depthMm: 56.2,
     weightKg: 3.1,
     powerWatts: 22,
+    voltage: 19,
     voltageText: '19V DC (Fonte 110/220V ou Step-Up 12V→19V)',
     vesaMm: '75 × 75 mm',
     description: 'Versão 27" IPS Full HD 100Hz com furação VESA 75×75 mm e consumo típico de 22W.',
@@ -101,7 +106,7 @@ export const DEFAULT_TV_MONITOR_CONFIG: TvMonitorConfig = {
   mountPreset: 'left_wall',
   powerWatts: 20,
   dailyHours: 3,
-  voltage: 12.8,
+  voltage: 19,
   offsetXMm: 0,
   offsetYMm: 1380,
   offsetZMm: -450,
