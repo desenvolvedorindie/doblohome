@@ -330,7 +330,7 @@ export function buildSystemFixedTemplates(
           {
             catalogId: 'sys_starlink_mini',
             label: 'Starlink Mini (DC 12V)',
-            subtitle: `Internet Satélite · ${starlinkMini.powerWatts || 25}W (Pico ${starlinkMini.maxPowerWatts || 40}W) · ${starlinkMini.dailyHours || 6}h/dia`,
+            subtitle: `Internet Satélite · ${starlinkMini.powerWatts || 25}W (Pico ${starlinkMini.maxPowerWatts || 40}W) · ${starlinkMini.dailyHours ?? 6}h/dia`,
             category: 'system_fixed' as const,
             kind: 'generic' as const,
             icon: '📡',
@@ -354,7 +354,7 @@ export function buildSystemFixedTemplates(
             return {
               catalogId: 'sys_tv_monitor',
               label: `${tvPreset.brand} ${tvPreset.model} (${tvPreset.inches}")`,
-              subtitle: `TV / Monitor VESA · ${tvWatts}W · ${tvMonitor.dailyHours || 3}h/dia`,
+              subtitle: `TV / Monitor VESA · ${tvWatts}W · ${tvMonitor.dailyHours ?? 3}h/dia`,
               category: 'system_fixed' as const,
               kind: 'generic' as const,
               icon: '🖥️',
@@ -371,24 +371,27 @@ export function buildSystemFixedTemplates(
         ]
       : []),
     ...(cabinFans?.enabled
-      ? [
-          {
-            catalogId: 'sys_cabin_fans',
-            label: `Ventiladores 12V (${cabinFans.quantity || 2}× Garra)`,
-            subtitle: `Ø17 cm · ${(cabinFans.powerWattsEach || 12) * (cabinFans.quantity || 2)}W total (${cabinFans.powerWattsEach || 12}W cada) · ${cabinFans.dailyHours || 6}h/dia`,
+      ? Array.from({ length: Math.max(1, cabinFans.quantity || 2) }, (_, idx) => {
+          const fanNum = idx + 1;
+          const fanWatts = cabinFans.powerWattsEach || 12;
+          const fanVolts = cabinFans.voltage || 12.8;
+          return {
+            catalogId: `sys_cabin_fan_${fanNum}`,
+            label: `Ventilador 12V #${fanNum} (Garra)`,
+            subtitle: `Ø17 cm · ${fanWatts}W · ${cabinFans.dailyHours ?? 6}h/dia`,
             category: 'system_fixed' as const,
             kind: 'generic' as const,
             icon: '🌀',
-            voltage: cabinFans.voltage || 12.8,
-            watts: (cabinFans.powerWattsEach || 12) * (cabinFans.quantity || 2),
-            amps: +(((cabinFans.powerWattsEach || 12) * (cabinFans.quantity || 2)) / (cabinFans.voltage || 12.8)).toFixed(1),
+            voltage: fanVolts,
+            watts: fanWatts,
+            amps: +(fanWatts / fanVolts).toFixed(1),
             isSource: false,
             ports: [
               { id: 'in_pos', label: '+ 12/24V DC', polarity: 'pos' as const, side: 'left' as const, direction: 'in' as const, connectorType: 'spade' as const, maxAmps: 10 },
               { id: 'in_neg', label: '- GND DC', polarity: 'neg' as const, side: 'left' as const, direction: 'in' as const, connectorType: 'spade' as const, maxAmps: 10 }
             ]
-          }
-        ]
+          };
+        })
       : []),
     {
       catalogId: 'sys_seaflo_pump',
@@ -556,7 +559,9 @@ export function templateToNodeData(
     sys_fridge: 'fridge',
     sys_starlink_mini: 'starlink_mini',
     sys_tv_monitor: 'tv_monitor',
-    sys_cabin_fans: 'cabin_fans'
+    sys_cabin_fans: 'cabin_fans',
+    sys_cabin_fan_1: 'cabin_fans',
+    sys_cabin_fan_2: 'cabin_fans'
   };
 
   return {
@@ -781,7 +786,7 @@ export function matchesApplianceForSchematicNode(
   if (catalogId === 'outlet_12v_usb') return an.includes('tomada 12v') || an.includes('tomadas 12v') || an.includes('painel tomada');
   if (catalogId === 'sys_starlink_mini') return an.includes('starlink');
   if (catalogId === 'sys_tv_monitor') return an.includes('24ms500') || an.includes('24g411b') || an.includes('27ms500') || an.includes('27g411b') || an.includes('ultragear') || an.includes('tv ') || an.includes('monitor lg');
-  if (catalogId === 'sys_cabin_fans') return an.includes('ventilador');
+  if (catalogId === 'sys_cabin_fans' || catalogId?.startsWith('sys_cabin_fan_')) return an.includes('ventilador');
   return false;
 }
 

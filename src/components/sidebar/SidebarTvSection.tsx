@@ -40,18 +40,18 @@ export const SidebarTvSection: React.FC = () => {
 
   const handleToggle = (enabled: boolean) => {
     setTvMonitor({ enabled });
-    syncAppliance(enabled, preset.name, tvMonitor.powerWatts || preset.powerWatts, tvMonitor.dailyHours || 3);
+    syncAppliance(enabled, preset.name, tvMonitor.powerWatts || preset.powerWatts, tvMonitor.dailyHours ?? 3);
   };
 
   const handleSelectModel = (modelId: TvMonitorModelId) => {
     const nextPreset = TV_MONITOR_PRESETS.find((p) => p.id === modelId) || TV_MONITOR_PRESETS[0];
     setTvMonitor({ modelId, powerWatts: nextPreset.powerWatts });
     if (tvMonitor.enabled) {
-      syncAppliance(true, nextPreset.name, nextPreset.powerWatts, tvMonitor.dailyHours || 3);
+      syncAppliance(true, nextPreset.name, nextPreset.powerWatts, tvMonitor.dailyHours ?? 3);
     }
   };
 
-  const dailyWh = Math.round((tvMonitor.powerWatts || preset.powerWatts) * (tvMonitor.dailyHours || 3));
+  const dailyWh = Math.round((tvMonitor.powerWatts || preset.powerWatts) * (tvMonitor.dailyHours ?? 3));
   const nominalAmps = +((tvMonitor.powerWatts || preset.powerWatts) / (tvMonitor.voltage || 12.8)).toFixed(1);
 
   return (
@@ -231,7 +231,7 @@ export const SidebarTvSection: React.FC = () => {
               </span>
               <input
                 type="range"
-                min={0.5}
+                min={0}
                 max={12}
                 step={0.5}
                 value={tvMonitor.dailyHours}

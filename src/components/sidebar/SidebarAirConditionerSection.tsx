@@ -27,7 +27,7 @@ export const SidebarAirConditionerSection: React.FC = () => {
       a.name.toLowerCase().includes('12000 btu')
   );
 
-  const dailyWh = Math.round((airConditioner.powerWatts || 800) * (airConditioner.dailyHours || 4));
+  const dailyWh = Math.round((airConditioner.powerWatts || 800) * (airConditioner.dailyHours ?? 4));
   const dailyAh = +(dailyWh / (airConditioner.voltage || 12.8)).toFixed(1);
   const nominalAmps = +((airConditioner.powerWatts || 800) / (airConditioner.voltage || 12.8)).toFixed(1);
   const ampsRangeText = `${airConditioner.currentMinA}–${airConditioner.currentMaxA}A`;
@@ -56,7 +56,7 @@ export const SidebarAirConditionerSection: React.FC = () => {
   };
 
   const handleDailyHoursChange = (hours: number) => {
-    const clamped = Math.max(0.5, Math.min(24, Math.round(hours * 2) / 2));
+    const clamped = Math.max(0, Math.min(24, Math.round(hours * 2) / 2));
     setAirConditioner({ dailyHours: clamped });
     if (existingAcLoad) {
       updateAppliance(existingAcLoad.id, { hours: clamped, watts: airConditioner.powerWatts });
@@ -210,7 +210,7 @@ export const SidebarAirConditionerSection: React.FC = () => {
               <input
                 type="range"
                 className="custom-slider"
-                min="0.5"
+                min="0"
                 max="16"
                 step="0.5"
                 value={airConditioner.dailyHours}

@@ -17,6 +17,7 @@ export const ConsumptionView: React.FC = () => {
     activeBatteryPreset,
     appliances,
     loadsSummary,
+    energyStats,
     batteryPerformance,
     addAppliance,
     updateAppliance,
@@ -217,7 +218,10 @@ export const ConsumptionView: React.FC = () => {
               {batteryPerformance.dailyWhGenerated} Wh/dia
             </div>
             <div className="kpi-sub" id="loads-kpi-solar-sub">
-              {batteryPerformance.dailyAhInjected} Ah/dia @ 12.8V
+              {batteryPerformance.dailyAhInjected} Ah/dia @ 12.8V · {energyStats.effectiveWatts}W ×{' '}
+              {energyStats.effectiveWatts > 0
+                ? +(((batteryPerformance.solarDailyWh ?? batteryPerformance.dailyWhGenerated) / energyStats.effectiveWatts)).toFixed(1)
+                : 5.2}h de sol/dia
             </div>
           </div>
           <div className="loads-kpi-card">
@@ -320,7 +324,7 @@ export const ConsumptionView: React.FC = () => {
               <input
                 type="number"
                 id="input-load-hours"
-                min="0.1"
+                min="0"
                 max="24"
                 step="any"
                 placeholder="Ex: 8"
@@ -377,13 +381,6 @@ export const ConsumptionView: React.FC = () => {
             <button
               type="button"
               className="preset-chip"
-              onClick={() => applyPreset('Starlink Mini', 25, 6, 1)}
-            >
-              + Starlink (25W · 6h)
-            </button>
-            <button
-              type="button"
-              className="preset-chip"
               onClick={() => applyPreset('Notebook 65W', 60, 5, 1)}
             >
               + Notebook (60W · 5h)
@@ -403,20 +400,6 @@ export const ConsumptionView: React.FC = () => {
               title="Ar Condicionado Split 12V 12000 BTU (800W · 60-80A · Cabo 12mm²)"
             >
               + ❄️ Ar Cond. 12000 BTU 12V (800W · 60–80A · 4h)
-            </button>
-            <button
-              type="button"
-              className="preset-chip"
-              onClick={() => applyPreset('TV LED 24 pol', 30, 3, 1)}
-            >
-              + TV 12V (30W · 3h)
-            </button>
-            <button
-              type="button"
-              className="preset-chip"
-              onClick={() => applyPreset('Cafeteira (Inversor)', 600, 0.25, 1)}
-            >
-              + Cafeteira (600W · 15min)
             </button>
           </div>
         </div>
@@ -550,6 +533,8 @@ export const ConsumptionView: React.FC = () => {
                     <input
                       type="number"
                       value={app.hours}
+                      min={0}
+                      max={24}
                       step="0.5"
                       onChange={(e) => updateAppliance(app.id, { hours: parseFloat(e.target.value) || 0 })}
                       style={{
@@ -582,7 +567,7 @@ export const ConsumptionView: React.FC = () => {
                   </td>
                   <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>
                     {(() => {
-                      const rowWh = app.whPerDay || Math.round(app.watts * app.hours * app.qty);
+                      const rowWh = app.whPerDay ?? Math.round(app.watts * app.hours * app.qty);
                       const rowAh = (rowWh / 12.8).toFixed(1);
                       return (
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.25 }}>

@@ -36,10 +36,10 @@ export const SidebarStarlinkSection: React.FC = () => {
 
   const handleToggle = (enabled: boolean) => {
     setStarlinkMini({ enabled });
-    syncAppliance(enabled, starlinkMini.powerWatts || 25, starlinkMini.dailyHours || 6);
+    syncAppliance(enabled, starlinkMini.powerWatts || 25, starlinkMini.dailyHours ?? 6);
   };
 
-  const dailyWh = Math.round((starlinkMini.powerWatts || 25) * (starlinkMini.dailyHours || 6));
+  const dailyWh = Math.round((starlinkMini.powerWatts || 25) * (starlinkMini.dailyHours ?? 6));
   const nominalAmps = +((starlinkMini.powerWatts || 25) / (starlinkMini.voltage || 12.8)).toFixed(1);
 
   return (
@@ -138,7 +138,7 @@ export const SidebarStarlinkSection: React.FC = () => {
               </span>
               <input
                 type="range"
-                min={1}
+                min={0}
                 max={24}
                 step={0.5}
                 value={starlinkMini.dailyHours}

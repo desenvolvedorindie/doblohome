@@ -41,13 +41,13 @@ export const SidebarFansSection: React.FC = () => {
     syncAppliance(
       enabled,
       cabinFans.powerWattsEach || 12,
-      cabinFans.dailyHours || 6,
+      cabinFans.dailyHours ?? 6,
       cabinFans.quantity || 2
     );
   };
 
   const totalWatts = (cabinFans.powerWattsEach || 12) * (cabinFans.quantity || 2);
-  const dailyWh = Math.round(totalWatts * (cabinFans.dailyHours || 6));
+  const dailyWh = Math.round(totalWatts * (cabinFans.dailyHours ?? 6));
   const nominalAmps = +(totalWatts / (cabinFans.voltage || 12.8)).toFixed(1);
 
   return (
@@ -189,7 +189,7 @@ export const SidebarFansSection: React.FC = () => {
               </span>
               <input
                 type="range"
-                min={1}
+                min={0}
                 max={24}
                 step={0.5}
                 value={cabinFans.dailyHours}
