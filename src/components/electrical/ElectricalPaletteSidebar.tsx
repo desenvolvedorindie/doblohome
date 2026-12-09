@@ -34,6 +34,8 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
     usinaCharger,
     airConditioner,
     starlinkMini,
+    tvMonitor,
+    cabinFans,
     appliances,
     setViewMode,
     activePanelPreset,
@@ -67,7 +69,9 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
     activeWaterPumpPreset,
     activeInverterPreset,
     activeFridgePreset,
-    starlinkMini
+    starlinkMini,
+    tvMonitor,
+    cabinFans
   );
   const paletteRepresentedTemplates = [
     ...systemTemplates.filter((t) => !t.isSource),

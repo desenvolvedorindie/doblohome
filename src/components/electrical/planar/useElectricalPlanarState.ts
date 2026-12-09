@@ -52,6 +52,8 @@ export function useElectricalPlanarState() {
     usinaCharger,
     airConditioner,
     starlinkMini,
+    tvMonitor,
+    cabinFans,
     appliances,
     panelPresets,
     activePanelPreset,
@@ -163,7 +165,9 @@ export function useElectricalPlanarState() {
         activeWaterPumpPreset,
         activeInverterPreset,
         activeFridgePreset,
-        starlinkMini
+        starlinkMini,
+        tvMonitor,
+        cabinFans
       );
       const sysMap = new Map(sysTemplates.map((t) => [t.catalogId, t]));
       const appMap = new Map(appliances.map((a) => [`load_${a.id}`, a]));
@@ -384,6 +388,8 @@ export function useElectricalPlanarState() {
     usinaCharger,
     airConditioner,
     starlinkMini,
+    tvMonitor,
+    cabinFans,
     appliances,
     panelPresets,
     activePanelPreset,
@@ -394,6 +400,8 @@ export function useElectricalPlanarState() {
     activeInverterPreset,
     activeFridgePreset,
     starlinkMini,
+    tvMonitor,
+    cabinFans,
     isLoaded
   ]);
 

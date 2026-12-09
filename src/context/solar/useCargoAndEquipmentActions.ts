@@ -12,6 +12,10 @@ import {
   DEFAULT_AIR_CONDITIONER_CONFIG,
   StarlinkMiniConfig,
   DEFAULT_STARLINK_MINI_CONFIG,
+  TvMonitorConfig,
+  DEFAULT_TV_MONITOR_CONFIG,
+  CabinFansConfig,
+  DEFAULT_CABIN_FANS_CONFIG,
   B2BChargerConfig,
   UsinaChargerConfig,
   UsinaModelRating,
@@ -157,6 +161,22 @@ export function useCargoAndEquipmentActions(
       return { ...DEFAULT_STARLINK_MINI_CONFIG, ...initialCfg.starlinkMini };
     }
     return { ...DEFAULT_STARLINK_MINI_CONFIG };
+  });
+
+  // TV / Monitor VESA (ex.: LG 24MS500-B)
+  const [tvMonitor, setTvMonitorState] = useState<TvMonitorConfig>(() => {
+    if (initialCfg?.tvMonitor) {
+      return { ...DEFAULT_TV_MONITOR_CONFIG, ...initialCfg.tvMonitor };
+    }
+    return { ...DEFAULT_TV_MONITOR_CONFIG };
+  });
+
+  // 2 Ventiladores Automotivos 12V/24V com Garra (Ø17cm)
+  const [cabinFans, setCabinFansState] = useState<CabinFansConfig>(() => {
+    if (initialCfg?.cabinFans) {
+      return { ...DEFAULT_CABIN_FANS_CONFIG, ...initialCfg.cabinFans };
+    }
+    return { ...DEFAULT_CABIN_FANS_CONFIG };
   });
 
   // Preferências operacionais de Pesos & Cargas (sincronizadas entre painel direito e Pesos & Cargas)
@@ -806,6 +826,42 @@ export function useCargoAndEquipmentActions(
     saveConfig({ starlinkMini: next });
   };
 
+  // TV / Monitor VESA (ex.: LG 24MS500-B)
+  const setTvMonitor = (updates: Partial<TvMonitorConfig>) => {
+    const next: TvMonitorConfig = { ...tvMonitor, ...updates };
+    setTvMonitorState(next);
+    if (sceneManager?.setTvMonitorConfig) {
+      sceneManager.setTvMonitorConfig(next);
+      updateCalculations();
+    }
+    if (updates.enabled !== undefined) {
+      flashToast(
+        updates.enabled
+          ? '🖥️ TV / Monitor adicionada em 3D, Elétrica e Consumo'
+          : '🚫 TV / Monitor removida'
+      );
+    }
+    saveConfig({ tvMonitor: next });
+  };
+
+  // 2 Ventiladores Automotivos 12V/24V com Garra
+  const setCabinFans = (updates: Partial<CabinFansConfig>) => {
+    const next: CabinFansConfig = { ...cabinFans, ...updates };
+    setCabinFansState(next);
+    if (sceneManager?.setCabinFansConfig) {
+      sceneManager.setCabinFansConfig(next);
+      updateCalculations();
+    }
+    if (updates.enabled !== undefined) {
+      flashToast(
+        updates.enabled
+          ? '🌀 2 Ventiladores 12V adicionados em 3D, Elétrica e Consumo'
+          : '🚫 Ventiladores 12V removidos'
+      );
+    }
+    saveConfig({ cabinFans: next });
+  };
+
   const setIsWaterWeightFull = (full: boolean) => {
     setIsWaterWeightFullState(full);
     saveConfig({ isWaterWeightFull: full });
@@ -978,6 +1034,12 @@ export function useCargoAndEquipmentActions(
     starlinkMini,
     setStarlinkMiniState,
     setStarlinkMini,
+    tvMonitor,
+    setTvMonitorState,
+    setTvMonitor,
+    cabinFans,
+    setCabinFansState,
+    setCabinFans,
     isWaterWeightFull,
     setIsWaterWeightFullState,
     setIsWaterWeightFull,

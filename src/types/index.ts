@@ -3,6 +3,8 @@ export * from './awning';
 export * from './showerTent';
 export * from './airConditioner';
 export * from './starlinkMini';
+export * from './tvMonitor';
+export * from './cabinFans';
 export * from './internalBoxes';
 export * from './electronics';
 export * from './solar';

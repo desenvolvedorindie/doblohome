@@ -492,7 +492,14 @@ export const ConsumptionView: React.FC = () => {
                         app.name.toLowerCase().includes('resfri') ||
                         app.name.toLowerCase().includes('bomba') ||
                         app.name.toLowerCase().includes('ar condicionado') ||
-                        app.name.toLowerCase().includes('starlink')) && (
+                        app.name.toLowerCase().includes('starlink') ||
+                        app.name.toLowerCase().includes('24ms500') ||
+                        app.name.toLowerCase().includes('24g411b') ||
+                        app.name.toLowerCase().includes('27ms500') ||
+                        app.name.toLowerCase().includes('27g411b') ||
+                        app.name.toLowerCase().includes('ultragear') ||
+                        app.name.toLowerCase().includes('ventilador') ||
+                        app.name.toLowerCase().includes('monitor lg')) && (
                         <span
                           title="Equipamento do sistema elétrico da van"
                           style={{

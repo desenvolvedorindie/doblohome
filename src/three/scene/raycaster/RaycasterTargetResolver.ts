@@ -122,6 +122,12 @@ export function resolveSceneHoverTarget(
     if (sceneManager.cabinCargoVisualizer?.group) {
       activeRoots.push(sceneManager.cabinCargoVisualizer.group);
     }
+    if (sceneManager.tvMonitorSystem?.group) {
+      activeRoots.push(sceneManager.tvMonitorSystem.group);
+    }
+    if (sceneManager.cabinFansSystem?.group) {
+      activeRoots.push(sceneManager.cabinFansSystem.group);
+    }
   } else {
     activeRoots.push(sceneManager.solarSystem.group, sceneManager.vehicle.group, sceneManager.internalBoxesBuilder.group);
     if (sceneManager.airConditionerSystem?.group) {
@@ -132,6 +138,12 @@ export function resolveSceneHoverTarget(
     }
     if (sceneManager.cabinCargoVisualizer?.group) {
       activeRoots.push(sceneManager.cabinCargoVisualizer.group);
+    }
+    if (sceneManager.tvMonitorSystem?.group) {
+      activeRoots.push(sceneManager.tvMonitorSystem.group);
+    }
+    if (sceneManager.cabinFansSystem?.group) {
+      activeRoots.push(sceneManager.cabinFansSystem.group);
     }
   }
   const intersects = activeRoots.length > 0 ? sceneManager.raycaster.intersectObjects(activeRoots, true) : [];

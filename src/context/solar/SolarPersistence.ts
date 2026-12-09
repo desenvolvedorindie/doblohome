@@ -78,6 +78,8 @@ export interface RestoreHandlers {
   setShowerTentState?: (val: any) => void;
   setAirConditionerState?: (val: any) => void;
   setStarlinkMiniState?: (val: any) => void;
+  setTvMonitorState?: (val: any) => void;
+  setCabinFansState?: (val: any) => void;
   setIsWaterWeightFullState?: (val: boolean) => void;
   setIsUnderbodyWaterWeightFullState?: (val: boolean) => void;
   setIsCargoBoxWeightFullState?: (val: boolean) => void;
@@ -269,6 +271,18 @@ export class SolarPersistence {
         handlers.setStarlinkMiniState(loadedSl);
         if (handlers.sceneManager?.solarSystem?.setStarlinkMiniConfig) {
           handlers.sceneManager.solarSystem.setStarlinkMiniConfig(loadedSl);
+        }
+      }
+      if (cfg.tvMonitor && handlers.setTvMonitorState) {
+        handlers.setTvMonitorState(cfg.tvMonitor);
+        if (handlers.sceneManager?.setTvMonitorConfig) {
+          handlers.sceneManager.setTvMonitorConfig(cfg.tvMonitor);
+        }
+      }
+      if (cfg.cabinFans && handlers.setCabinFansState) {
+        handlers.setCabinFansState(cfg.cabinFans);
+        if (handlers.sceneManager?.setCabinFansConfig) {
+          handlers.sceneManager.setCabinFansConfig(cfg.cabinFans);
         }
       }
       if (cfg.isWaterWeightFull !== undefined && handlers.setIsWaterWeightFullState) {
@@ -711,6 +725,18 @@ export class SolarPersistence {
           handlers.setStarlinkMiniState(loadedSl);
           if (handlers.sceneManager?.solarSystem?.setStarlinkMiniConfig) {
             handlers.sceneManager.solarSystem.setStarlinkMiniConfig(loadedSl);
+          }
+        }
+        if (cfg.tvMonitor && handlers.setTvMonitorState) {
+          handlers.setTvMonitorState(cfg.tvMonitor);
+          if (handlers.sceneManager?.setTvMonitorConfig) {
+            handlers.sceneManager.setTvMonitorConfig(cfg.tvMonitor);
+          }
+        }
+        if (cfg.cabinFans && handlers.setCabinFansState) {
+          handlers.setCabinFansState(cfg.cabinFans);
+          if (handlers.sceneManager?.setCabinFansConfig) {
+            handlers.sceneManager.setCabinFansConfig(cfg.cabinFans);
           }
         }
         if (cfg.isWaterWeightFull !== undefined && handlers.setIsWaterWeightFullState) {

@@ -47,7 +47,6 @@ export class SolarSimulation {
       { id: 'app_3', name: 'Bomba d\'água Seaflo 12V', watts: 45, hours: 0.75, qty: 1, enabled: true },
       { id: 'app_4', name: 'Smartphones e Tablets', watts: 20, hours: 3.5, qty: 1, enabled: true },
       { id: 'app_5', name: 'Notebook (Trabalho Remoto)', watts: 60, hours: 5.0, qty: 1, enabled: true },
-      { id: 'app_7', name: 'Ventilador / Climatizador 12V', watts: 20, hours: 8.0, qty: 1, enabled: true },
       { id: 'app_ac_12v_12000btu', name: 'Ar Condicionado Aspligo 12000 BTU 12V', watts: 800, hours: 4.0, qty: 1, enabled: true }
     ];
   }

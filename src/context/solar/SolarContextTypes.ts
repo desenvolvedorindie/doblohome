@@ -28,6 +28,8 @@ import {
   ShowerTentConfig,
   AirConditionerConfig,
   StarlinkMiniConfig,
+  TvMonitorConfig,
+  CabinFansConfig,
   SolarPanelPreset,
   FridgePreset,
   PortaPottiPreset,
@@ -126,6 +128,10 @@ export interface SolarContextType {
   setAirConditioner: (updates: Partial<AirConditionerConfig>) => void;
   starlinkMini: StarlinkMiniConfig;
   setStarlinkMini: (updates: Partial<StarlinkMiniConfig>) => void;
+  tvMonitor: TvMonitorConfig;
+  setTvMonitor: (updates: Partial<TvMonitorConfig>) => void;
+  cabinFans: CabinFansConfig;
+  setCabinFans: (updates: Partial<CabinFansConfig>) => void;
   toggleAirConditionerRunning: () => void;
 
   // Preferências operacionais de Pesos & Cargas (persistidas)

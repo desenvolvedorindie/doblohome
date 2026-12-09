@@ -210,6 +210,8 @@ export interface ElectricalNodeData {
   | 'air_conditioner'
   | 'fridge'
   | 'starlink_mini'
+  | 'tv_monitor'
+  | 'cabin_fans'
   | 'led_system';
   label: string;
   subtitle?: string;

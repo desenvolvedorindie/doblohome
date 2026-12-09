@@ -11,8 +11,11 @@ import {
   WaterPumpPreset,
   InverterPreset,
   FridgePreset,
-  StarlinkMiniConfig
+  StarlinkMiniConfig,
+  TvMonitorConfig,
+  CabinFansConfig
 } from '../types';
+import { TV_MONITOR_PRESETS } from '../types/tvMonitor';
 import {
   ElectricalCatalogTemplate,
   ElectricalNodeData,
@@ -108,7 +111,9 @@ export function buildSystemFixedTemplates(
   waterPumpPreset?: WaterPumpPreset,
   inverterPreset?: InverterPreset,
   fridgePreset?: FridgePreset,
-  starlinkMini?: StarlinkMiniConfig
+  starlinkMini?: StarlinkMiniConfig,
+  tvMonitor?: TvMonitorConfig,
+  cabinFans?: CabinFansConfig
 ): ElectricalCatalogTemplate[] {
   const panelCount = Math.max(1, energyStats.panelCount || 1);
 
@@ -340,6 +345,51 @@ export function buildSystemFixedTemplates(
           }
         ]
       : []),
+    ...(tvMonitor?.enabled
+      ? [
+          (() => {
+            const tvPreset = TV_MONITOR_PRESETS.find((p) => p.id === tvMonitor.modelId) || TV_MONITOR_PRESETS[0];
+            const tvWatts = tvMonitor.powerWatts || tvPreset.powerWatts;
+            const tvVolts = tvMonitor.voltage || 12.8;
+            return {
+              catalogId: 'sys_tv_monitor',
+              label: `${tvPreset.brand} ${tvPreset.model} (${tvPreset.inches}")`,
+              subtitle: `TV / Monitor VESA · ${tvWatts}W · ${tvMonitor.dailyHours || 3}h/dia`,
+              category: 'system_fixed' as const,
+              kind: 'generic' as const,
+              icon: '🖥️',
+              voltage: tvVolts,
+              watts: tvWatts,
+              amps: +(tvWatts / tvVolts).toFixed(1),
+              isSource: false,
+              ports: [
+                { id: 'in_pos', label: '+ 12/19V DC', polarity: 'pos' as const, side: 'left' as const, direction: 'in' as const, connectorType: 'spade' as const, maxAmps: 10 },
+                { id: 'in_neg', label: '- GND DC', polarity: 'neg' as const, side: 'left' as const, direction: 'in' as const, connectorType: 'spade' as const, maxAmps: 10 }
+              ]
+            };
+          })()
+        ]
+      : []),
+    ...(cabinFans?.enabled
+      ? [
+          {
+            catalogId: 'sys_cabin_fans',
+            label: `Ventiladores 12V (${cabinFans.quantity || 2}× Garra)`,
+            subtitle: `Ø17 cm · ${(cabinFans.powerWattsEach || 12) * (cabinFans.quantity || 2)}W total (${cabinFans.powerWattsEach || 12}W cada) · ${cabinFans.dailyHours || 6}h/dia`,
+            category: 'system_fixed' as const,
+            kind: 'generic' as const,
+            icon: '🌀',
+            voltage: cabinFans.voltage || 12.8,
+            watts: (cabinFans.powerWattsEach || 12) * (cabinFans.quantity || 2),
+            amps: +(((cabinFans.powerWattsEach || 12) * (cabinFans.quantity || 2)) / (cabinFans.voltage || 12.8)).toFixed(1),
+            isSource: false,
+            ports: [
+              { id: 'in_pos', label: '+ 12/24V DC', polarity: 'pos' as const, side: 'left' as const, direction: 'in' as const, connectorType: 'spade' as const, maxAmps: 10 },
+              { id: 'in_neg', label: '- GND DC', polarity: 'neg' as const, side: 'left' as const, direction: 'in' as const, connectorType: 'spade' as const, maxAmps: 10 }
+            ]
+          }
+        ]
+      : []),
     {
       catalogId: 'sys_seaflo_pump',
       label: waterPumpPreset?.name || 'Bomba Seaflo 3.0 GPM (12V)',
@@ -504,7 +554,9 @@ export function templateToNodeData(
     sys_usina: 'usina',
     sys_air_conditioner: 'air_conditioner',
     sys_fridge: 'fridge',
-    sys_starlink_mini: 'starlink_mini'
+    sys_starlink_mini: 'starlink_mini',
+    sys_tv_monitor: 'tv_monitor',
+    sys_cabin_fans: 'cabin_fans'
   };
 
   return {
@@ -728,6 +780,8 @@ export function matchesApplianceForSchematicNode(
   if (catalogId === 'outlet_usb') return an.includes('usb') || an.includes('smartphone');
   if (catalogId === 'outlet_12v_usb') return an.includes('tomada 12v') || an.includes('tomadas 12v') || an.includes('painel tomada');
   if (catalogId === 'sys_starlink_mini') return an.includes('starlink');
+  if (catalogId === 'sys_tv_monitor') return an.includes('24ms500') || an.includes('24g411b') || an.includes('27ms500') || an.includes('27g411b') || an.includes('ultragear') || an.includes('tv ') || an.includes('monitor lg');
+  if (catalogId === 'sys_cabin_fans') return an.includes('ventilador');
   return false;
 }
 

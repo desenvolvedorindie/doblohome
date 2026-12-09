@@ -167,6 +167,11 @@ export class DobloVehicle {
               }
               if (meshName.includes('Group2 seats_qaba1')) {
                 passengerSeatMeshes.push(child);
+              } else if (meshName.includes('seats_qaba1')) {
+                // Move o banco do motorista ~7 cm para frente (+Z)
+                child.geometry.translate(0, 0, 0.07);
+                child.geometry.computeBoundingBox();
+                child.geometry.computeBoundingSphere();
               }
               if (meshName.includes('Group4 door_rear1')) {
                 leftDoorMeshes.push(child);
@@ -242,7 +247,7 @@ export class DobloVehicle {
             const [sx, sy, sz] = DobloVehicle.SEAT_PIVOT;
             const seatPivot = new THREE.Group();
             seatPivot.name = 'DobloPassengerSeatPivot';
-            seatPivot.position.set(sx, sy, sz);
+            seatPivot.position.set(sx, sy, sz + 0.07); // ~7 cm para frente (+Z)
             passengerSeatMeshes.forEach((m) => {
               m.geometry.translate(-sx, -sy, -sz);
               m.geometry.computeBoundingBox();

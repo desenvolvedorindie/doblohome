@@ -17,6 +17,9 @@ import { SceneCameraManager } from './scene/SceneCameraManager';
 import { SceneEnvironment, SceneEnvRefs } from './scene/SceneEnvironment';
 import { HumanFigureBuilder } from './HumanFigureBuilder';
 import { AirConditionerSystem } from './AirConditionerSystem';
+import { TvMonitorSystem } from './TvMonitorSystem';
+import { CabinFansSystem } from './CabinFansSystem';
+import { DEFAULT_TV_MONITOR_CONFIG, DEFAULT_CABIN_FANS_CONFIG } from '../types';
 import { UnderbodyWaterTankSystem } from './UnderbodyWaterTankSystem';
 import { CabinCargoVisualizer } from './CabinCargoVisualizer';
 import { buildTargetHoverPayload } from './scene/raycaster/RaycasterHoverPayloads';
@@ -57,6 +60,8 @@ export class SceneManager {
   savedHumanFigureVisible: boolean = true;
   humanFigure: HumanFigureBuilder;
   airConditionerSystem: AirConditionerSystem;
+  tvMonitorSystem: TvMonitorSystem;
+  cabinFansSystem: CabinFansSystem;
   underbodyWaterTankSystem: UnderbodyWaterTankSystem;
   cabinCargoVisualizer: CabinCargoVisualizer;
   airConditionerVisible: boolean = true;
@@ -157,6 +162,12 @@ export class SceneManager {
       this.audio.playDoorCloseSound(isSimultaneous ? 0.055 : 0, isHeavy);
     };
     this.scene.add(this.airConditionerSystem.group);
+
+    this.tvMonitorSystem = new TvMonitorSystem({ ...DEFAULT_TV_MONITOR_CONFIG });
+    this.scene.add(this.tvMonitorSystem.group);
+
+    this.cabinFansSystem = new CabinFansSystem({ ...DEFAULT_CABIN_FANS_CONFIG });
+    this.scene.add(this.cabinFansSystem.group);
 
     // Caixa d'Água no espaço do step sob o assoalho traseiro da Doblò Adventure
     this.underbodyWaterTankSystem = new UnderbodyWaterTankSystem();
@@ -1073,6 +1084,8 @@ export class SceneManager {
       );
     } else if (mode === 'project_config' || mode === 'consumption' || mode === 'electrical_planar' || mode === 'hydraulic_planar' || mode === 'weights' || mode === 'purchases' || mode === 'technical_drawing' || mode === 'execution_plan') {
       this.airConditionerSystem.group.visible = false;
+      if (this.tvMonitorSystem) this.tvMonitorSystem.group.visible = false;
+      if (this.cabinFansSystem) this.cabinFansSystem.group.visible = false;
       this.underbodyWaterTankSystem.group.visible = false;
       this.barsLineupGroup.visible = false;
       this.solarSystem.group.visible = false;
@@ -1081,6 +1094,8 @@ export class SceneManager {
     } else {
       // assembled
       this.syncAirConditionerVisibility();
+      if (this.tvMonitorSystem) this.tvMonitorSystem.group.visible = true;
+      if (this.cabinFansSystem) this.cabinFansSystem.group.visible = true;
       this.syncUnderbodyWaterTankVisibility();
       this.barsLineupGroup.visible = false;
       this.solarSystem.group.visible = true;
@@ -1134,6 +1149,18 @@ export class SceneManager {
     this.airConditionerSystem.group.visible = modeAllows && hasContent;
     this.airConditionerSystem.setAcUnitsVisible(this.airConditionerVisible);
     this.airConditionerSystem.setAcStructureVisible(this.airConditionerStructureVisible);
+  }
+
+  setCabinFansConfig(cfg: any) {
+    if (this.cabinFansSystem) {
+      this.cabinFansSystem.setConfig(cfg);
+    }
+  }
+
+  setTvMonitorConfig(cfg: any) {
+    if (this.tvMonitorSystem) {
+      this.tvMonitorSystem.setConfig(cfg);
+    }
   }
 
   setAirConditionerConfig(cfg: any) {
@@ -1384,6 +1411,9 @@ export class SceneManager {
     this.controls.update();
     if (this.airConditionerSystem) {
       this.airConditionerSystem.updateAnimation(delta);
+    }
+    if (this.cabinFansSystem) {
+      this.cabinFansSystem.updateAnimation(delta);
     }
     if (this.vehicle) {
       this.vehicle.updateAnimation(delta);

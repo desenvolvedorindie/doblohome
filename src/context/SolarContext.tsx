@@ -138,6 +138,8 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setShowerTentState: cargoAndEquipMgr.setShowerTentState,
     setAirConditionerState: cargoAndEquipMgr.setAirConditionerState,
     setStarlinkMiniState: cargoAndEquipMgr.setStarlinkMiniState,
+    setTvMonitorState: cargoAndEquipMgr.setTvMonitorState,
+    setCabinFansState: cargoAndEquipMgr.setCabinFansState,
     setIsWaterWeightFullState: cargoAndEquipMgr.setIsWaterWeightFullState,
     setIsUnderbodyWaterWeightFullState: cargoAndEquipMgr.setIsUnderbodyWaterWeightFullState,
     setIsCargoBoxWeightFullState: cargoAndEquipMgr.setIsCargoBoxWeightFullState,
@@ -231,6 +233,12 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     sceneManager.solarSystem.setStarlinkMiniConfig(cargoAndEquipMgr.starlinkMini);
     if (sceneManager.setAirConditionerConfig) {
       sceneManager.setAirConditionerConfig(cargoAndEquipMgr.airConditioner);
+    }
+    if (sceneManager.setTvMonitorConfig) {
+      sceneManager.setTvMonitorConfig(cargoAndEquipMgr.tvMonitor);
+    }
+    if (sceneManager.setCabinFansConfig) {
+      sceneManager.setCabinFansConfig(cargoAndEquipMgr.cabinFans);
     }
     if (sceneManager.setUnderbodyWaterTankConfig) {
       sceneManager.setUnderbodyWaterTankConfig(cargoAndEquipMgr.underbodyWaterTank);
@@ -455,6 +463,16 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   }, [sceneManager, cargoAndEquipMgr.airConditioner]);
 
   useEffect(() => {
+    if (!sceneManager?.setTvMonitorConfig) return;
+    sceneManager.setTvMonitorConfig(cargoAndEquipMgr.tvMonitor);
+  }, [sceneManager, cargoAndEquipMgr.tvMonitor]);
+
+  useEffect(() => {
+    if (!sceneManager?.setCabinFansConfig) return;
+    sceneManager.setCabinFansConfig(cargoAndEquipMgr.cabinFans);
+  }, [sceneManager, cargoAndEquipMgr.cabinFans]);
+
+  useEffect(() => {
     if (!sceneManager?.setCabinCargoItems) return;
     sceneManager.setCabinCargoItems(cargoAndEquipMgr.cabinCargoItems || []);
   }, [sceneManager, cargoAndEquipMgr.cabinCargoItems]);
@@ -533,6 +551,8 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       showerTent: overrides?.showerTent ?? cargoAndEquipMgr.showerTent,
       airConditioner: overrides?.airConditioner ?? cargoAndEquipMgr.airConditioner,
       starlinkMini: overrides?.starlinkMini ?? cargoAndEquipMgr.starlinkMini,
+      tvMonitor: overrides?.tvMonitor ?? cargoAndEquipMgr.tvMonitor,
+      cabinFans: overrides?.cabinFans ?? cargoAndEquipMgr.cabinFans,
       offsetZ: overrides?.offsetZ ?? structureMgr.offsetZ,
       offsetY: overrides?.offsetY ?? structureMgr.offsetY,
       expansionProgress: overrides?.expansionProgress ?? structureMgr.expansionProgress,
@@ -615,6 +635,8 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         showerTent: cargoAndEquipMgr.showerTent,
         airConditioner: cargoAndEquipMgr.airConditioner,
         starlinkMini: cargoAndEquipMgr.starlinkMini,
+        tvMonitor: cargoAndEquipMgr.tvMonitor,
+        cabinFans: cargoAndEquipMgr.cabinFans,
         isWaterWeightFull: cargoAndEquipMgr.isWaterWeightFull,
         setIsWaterWeightFull: cargoAndEquipMgr.setIsWaterWeightFull,
         isUnderbodyWaterWeightFull: cargoAndEquipMgr.isUnderbodyWaterWeightFull,
@@ -861,6 +883,8 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         toggleShowerTentOpen: cargoAndEquipMgr.toggleShowerTentOpen,
         setAirConditioner: cargoAndEquipMgr.setAirConditioner,
         setStarlinkMini: cargoAndEquipMgr.setStarlinkMini,
+        setTvMonitor: cargoAndEquipMgr.setTvMonitor,
+        setCabinFans: cargoAndEquipMgr.setCabinFans,
         toggleAirConditionerRunning: cargoAndEquipMgr.toggleAirConditionerRunning,
         setB2BEnabled: cargoAndEquipMgr.setB2BEnabled,
         toggleB2BEngine: cargoAndEquipMgr.toggleB2BEngine,

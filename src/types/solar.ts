@@ -12,6 +12,8 @@ import type {
 import type { AwningConfig } from './awning';
 import type { AirConditionerConfig } from './airConditioner';
 import type { StarlinkMiniConfig } from './starlinkMini';
+import type { TvMonitorConfig } from './tvMonitor';
+import type { CabinFansConfig } from './cabinFans';
 import type { InternalBoxItem, InternalGridConfig } from './internalBoxes';
 
 export type CameraPreset = 'iso' | 'top' | 'front' | 'side' | 'left' | 'panels' | 'driver';
@@ -228,6 +230,8 @@ export interface SavedConfig {
   showerTent?: ShowerTentConfig;
   airConditioner?: AirConditionerConfig;
   starlinkMini?: StarlinkMiniConfig;
+  tvMonitor?: TvMonitorConfig;
+  cabinFans?: CabinFansConfig;
   offsetZ?: number;
   offsetY?: number;
   expansionProgress?: number;
