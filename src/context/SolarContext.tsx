@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback, ReactNode } from 'react';
 import { SceneManager } from '../three/SceneManager';
 import { SavedConfig, ProjectData } from '../types';
 import { loadPanelPresets } from '../data/solarPanelPresets';
@@ -605,6 +605,83 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     flashToast('✅ Configuração Salva no Banco de Dados');
   };
 
+  const enrichedBatteryPerformance = useMemo(() => {
+    const base = appliancesMgr.batteryPerformance;
+    const mpptMaxAmps = presetsMgr.activeMpptPreset?.maxAmps || 60;
+    const batVoltage = presetsMgr.activeBatteryPreset?.voltageNominal || 12.8;
+    const mpptMaxWatts = Math.round(mpptMaxAmps * batVoltage);
+    const rawSolarWatts = appliancesMgr.energyStats.effectiveWatts || 0;
+    const isSolarMpptLimited = rawSolarWatts > mpptMaxWatts;
+    const solarWattsLimited = Math.min(rawSolarWatts, mpptMaxWatts);
+
+    const solarDailyWh = isSolarMpptLimited && rawSolarWatts > 0
+      ? Math.round(base.dailyWhGenerated * (solarWattsLimited / rawSolarWatts))
+      : base.dailyWhGenerated;
+    const solarDailyAh = isSolarMpptLimited && rawSolarWatts > 0
+      ? Math.round(base.dailyAhInjected * (solarWattsLimited / rawSolarWatts))
+      : base.dailyAhInjected;
+
+    const b2bCfg = cargoAndEquipMgr.b2bCharger;
+    const b2bAmps = presetsMgr.activeB2bPreset?.chargingAmps || b2bCfg.chargingAmps || 30;
+    const b2bVolts = presetsMgr.activeB2bPreset?.voltageOut || b2bCfg.voltageOut || 14.4;
+    const b2bHours = (b2bCfg.enabled && b2bCfg.isEngineRunning)
+      ? (b2bCfg.engineHoursPerDay > 0 ? b2bCfg.engineHoursPerDay : 1)
+      : 0;
+    const b2bDailyWh = Math.round(b2bAmps * b2bVolts * b2bHours);
+    const b2bDailyAh = Math.round(b2bAmps * b2bHours);
+
+    const usinaCfg = cargoAndEquipMgr.usinaCharger;
+    const usinaActive = Boolean(usinaCfg.enabled && usinaCfg.isConnectedAC);
+    const usinaHours = usinaActive ? 4 : 0; // Equivalente a 4h/dia conectado na tomada 110/220V
+    const usinaAmps = usinaCfg.chargingAmps || usinaCfg.modelRating || 150;
+    const usinaVolts = usinaCfg.voltageOut || 14.4;
+    const usinaDailyWh = Math.round(usinaAmps * usinaVolts * usinaHours);
+    const usinaDailyAh = Math.round(usinaAmps * usinaHours);
+
+    const totalWh = solarDailyWh + b2bDailyWh + usinaDailyWh;
+    const totalAh = solarDailyAh + b2bDailyAh + usinaDailyAh;
+    const surplusWh = totalWh - base.dailyConsumptionWh;
+    const isAutonomous = surplusWh >= 0;
+    const percent = Math.min(200, Math.round((totalWh / Math.max(1, base.dailyConsumptionWh)) * 100));
+
+    const externalWh = b2bDailyWh + usinaDailyWh;
+    let daysRainAutonomyWithEngine = base.daysRainAutonomy;
+    if (externalWh >= base.dailyConsumptionWh) {
+      daysRainAutonomyWithEngine = 999;
+    } else if (externalWh > 0) {
+      daysRainAutonomyWithEngine = +(
+        base.batUsableWh / Math.max(1, base.dailyConsumptionWh - externalWh)
+      ).toFixed(1);
+    }
+
+    return {
+      ...base,
+      solarDailyWh,
+      solarDailyAh,
+      mpptMaxWatts,
+      solarWattsLimited,
+      isSolarMpptLimited,
+      b2bDailyWh,
+      b2bDailyAh,
+      usinaDailyWh,
+      usinaDailyAh,
+      dailyWhGenerated: totalWh,
+      dailyAhInjected: totalAh,
+      surplusWh,
+      isAutonomous,
+      percent,
+      daysRainAutonomyWithEngine,
+    };
+  }, [
+    appliancesMgr.batteryPerformance,
+    appliancesMgr.energyStats.effectiveWatts,
+    cargoAndEquipMgr.b2bCharger,
+    cargoAndEquipMgr.usinaCharger,
+    presetsMgr.activeB2bPreset,
+    presetsMgr.activeMpptPreset,
+    presetsMgr.activeBatteryPreset,
+  ]);
+
   return (
     <SolarContext.Provider
       value={{
@@ -775,7 +852,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         removeInverterPreset: presetsMgr.removeInverterPreset,
         resetInverterPresets: presetsMgr.resetInverterPresetsToDefault,
         energyStats: appliancesMgr.energyStats,
-        batteryPerformance: appliancesMgr.batteryPerformance,
+        batteryPerformance: enrichedBatteryPerformance,
         loadsSummary: appliancesMgr.loadsSummary,
         appliances: appliancesMgr.appliances,
         internalGrid: boxesMgr.internalGrid,

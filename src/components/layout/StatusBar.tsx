@@ -24,6 +24,9 @@ export const StatusBar: React.FC = () => {
     setViewMode,
     b2bCharger,
     toggleB2BEngine,
+    setB2BEngineHours,
+    usinaCharger,
+    toggleUsinaAC,
     energyStats,
     batteryPerformance,
     loadsSummary,
@@ -101,13 +104,105 @@ export const StatusBar: React.FC = () => {
 
       {/* Direita: Telemetria do Sistema */}
       <div className="ide-statusbar-section">
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+          <button
+            type="button"
+            className={`ide-statusbar-btn statusbar-b2b ${b2bCharger.isEngineRunning ? 'on' : 'off'}`}
+            onClick={toggleB2BEngine}
+            title={`Alternar Ignição / Alternador Doblò (B2B ${activeB2bPreset.chargingAmps}A)`}
+          >
+            <span>{b2bCharger.isEngineRunning ? `🚗⚡ Motor Ligado (+${activeB2bPreset.chargingAmps}A)` : '🚗 Motor Desligado'}</span>
+          </button>
+          {b2bCharger.isEngineRunning && (
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '2px',
+                background: 'rgba(15, 23, 42, 0.8)',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
+                borderRadius: '4px',
+                padding: '0 4px',
+                height: '20px',
+              }}
+              title="Ajustar horas/dia de motor ligado (B2B)"
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  setB2BEngineHours(Math.max(0.5, +(((b2bCharger.engineHoursPerDay || 1) - 0.5).toFixed(1))))
+                }
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#38bdf8',
+                  cursor: 'pointer',
+                  fontWeight: 900,
+                  fontSize: '12px',
+                  lineHeight: 1,
+                  padding: '0 3px',
+                }}
+                title="Diminuir horas de B2B"
+              >
+                −
+              </button>
+              <span
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '10px',
+                  fontWeight: 800,
+                  color: '#e0f2fe',
+                  minWidth: '28px',
+                  textAlign: 'center',
+                }}
+              >
+                {b2bCharger.engineHoursPerDay || 1}h
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setB2BEngineHours(Math.min(12, +(((b2bCharger.engineHoursPerDay || 1) + 0.5).toFixed(1))))
+                }
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#38bdf8',
+                  cursor: 'pointer',
+                  fontWeight: 900,
+                  fontSize: '12px',
+                  lineHeight: 1,
+                  padding: '0 3px',
+                }}
+                title="Aumentar horas de B2B"
+              >
+                +
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="ide-statusbar-divider" />
+
         <button
           type="button"
-          className={`ide-statusbar-btn statusbar-b2b ${b2bCharger.isEngineRunning ? 'on' : 'off'}`}
-          onClick={toggleB2BEngine}
-          title={`Alternar Ignição / Alternador Doblò (B2B ${activeB2bPreset.chargingAmps}A)`}
+          className={`ide-statusbar-btn ${usinaCharger.isConnectedAC ? 'active' : ''}`}
+          onClick={toggleUsinaAC}
+          style={{
+            background: usinaCharger.isConnectedAC ? 'rgba(16, 185, 129, 0.22)' : 'rgba(100, 116, 139, 0.16)',
+            borderColor: usinaCharger.isConnectedAC ? 'rgba(52, 211, 153, 0.55)' : 'rgba(148, 163, 184, 0.28)',
+            color: usinaCharger.isConnectedAC ? '#6ee7b7' : '#94a3b8',
+          }}
+          title={
+            usinaCharger.isConnectedAC
+              ? `Desligar Fonte Usina AC (${usinaCharger.chargingAmps}A @ ${usinaCharger.voltageOut}V)`
+              : `Ligar Fonte Usina AC na Tomada 220V/110V (${usinaCharger.chargingAmps}A @ ${usinaCharger.voltageOut}V)`
+          }
         >
-          <span>{b2bCharger.isEngineRunning ? `🚗⚡ Motor Ligado (+${activeB2bPreset.chargingAmps}A)` : '🚗 Motor Desligado'}</span>
+          <span>
+            {usinaCharger.isConnectedAC
+              ? `🔌⚡ Usina Ligada (+${usinaCharger.chargingAmps}A)`
+              : '🔌 Usina Desligada'}
+          </span>
         </button>
 
         <div className="ide-statusbar-divider" />

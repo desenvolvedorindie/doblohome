@@ -305,6 +305,10 @@ export interface BatteryPerformance {
   dailyWhGenerated: number;
   solarDailyWh?: number;
   b2bDailyWh?: number;
+  usinaDailyWh?: number;
+  mpptMaxWatts?: number;
+  solarWattsLimited?: number;
+  isSolarMpptLimited?: boolean;
   dailyConsumptionWh: number;
   surplusWh: number;
   isAutonomous: boolean;
@@ -313,6 +317,7 @@ export interface BatteryPerformance {
   dailyAhInjected: number;
   solarDailyAh?: number;
   b2bDailyAh?: number;
+  usinaDailyAh?: number;
   solarHoursToFull: number;
   solarDaysToFull: number;
   daysRainAutonomy: number;

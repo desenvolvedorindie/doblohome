@@ -19,6 +19,11 @@ export const ConsumptionView: React.FC = () => {
     loadsSummary,
     energyStats,
     batteryPerformance,
+    b2bCharger,
+    toggleB2BEngine,
+    setB2BEngineHours,
+    usinaCharger,
+    toggleUsinaAC,
     addAppliance,
     updateAppliance,
     removeAppliance,
@@ -186,7 +191,72 @@ export const ConsumptionView: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={toggleB2BEngine}
+                style={{
+                  borderColor: b2bCharger.isEngineRunning ? 'rgba(56, 189, 248, 0.6)' : undefined,
+                  background: b2bCharger.isEngineRunning ? 'rgba(14, 165, 233, 0.2)' : undefined,
+                  color: b2bCharger.isEngineRunning ? '#7dd3fc' : undefined,
+                }}
+                title="Ligar/desligar Alternador B2B"
+              >
+                {b2bCharger.isEngineRunning ? '🚗⚡ Alternador Ligado' : '🚗 Alternador Desligado'}
+              </button>
+              {b2bCharger.isEngineRunning && (
+                <label
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    fontSize: '11px',
+                    color: '#cbd5e1',
+                    background: 'rgba(15, 23, 42, 0.75)',
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    borderRadius: '6px',
+                    padding: '4px 7px',
+                  }}
+                  title="Horas por dia com o carro ligado recarregando via B2B"
+                >
+                  <input
+                    type="number"
+                    min={0.5}
+                    max={12}
+                    step={0.5}
+                    value={b2bCharger.engineHoursPerDay || 1}
+                    onChange={(e) => setB2BEngineHours(Math.max(0.5, Math.min(12, parseFloat(e.target.value) || 0.5)))}
+                    style={{
+                      width: '44px',
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#38bdf8',
+                      fontWeight: 800,
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '11.5px',
+                      textAlign: 'center',
+                      outline: 'none',
+                    }}
+                  />
+                  <span>h/dia</span>
+                </label>
+              )}
+            </div>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={toggleUsinaAC}
+              style={{
+                borderColor: usinaCharger.isConnectedAC ? 'rgba(52, 211, 153, 0.6)' : undefined,
+                background: usinaCharger.isConnectedAC ? 'rgba(16, 185, 129, 0.2)' : undefined,
+                color: usinaCharger.isConnectedAC ? '#6ee7b7' : undefined,
+              }}
+              title="Ligar/desligar Fonte Usina AC (Shore Power 110/220V)"
+            >
+              {usinaCharger.isConnectedAC ? `🔌⚡ Usina (${usinaCharger.chargingAmps}A)` : '🔌 Usina Desligada'}
+            </button>
             <button
               type="button"
               className="icon-btn"
@@ -213,15 +283,30 @@ export const ConsumptionView: React.FC = () => {
         {/* Resumo do Balanço Energético Diário em 4 Cartões */}
         <div className="loads-kpi-grid">
           <div className="loads-kpi-card">
-            <div className="kpi-label">☀️ GERAÇÃO SOLAR ATUAL</div>
+            <div className="kpi-label">⚡ GERAÇÃO TOTAL (SOLAR + B2B + USINA)</div>
             <div className="kpi-value text-cyan" id="loads-kpi-solar">
               {batteryPerformance.dailyWhGenerated} Wh/dia
             </div>
-            <div className="kpi-sub" id="loads-kpi-solar-sub">
-              {batteryPerformance.dailyAhInjected} Ah/dia @ 12.8V · {energyStats.effectiveWatts}W ×{' '}
-              {energyStats.effectiveWatts > 0
-                ? +(((batteryPerformance.solarDailyWh ?? batteryPerformance.dailyWhGenerated) / energyStats.effectiveWatts)).toFixed(1)
-                : 5.2}h de sol/dia
+            <div className="kpi-sub" id="loads-kpi-solar-sub" style={{ lineHeight: 1.35 }}>
+              <div>
+                {batteryPerformance.dailyAhInjected} Ah/dia · ☀️ {batteryPerformance.solarDailyWh ?? batteryPerformance.dailyWhGenerated} Wh (
+                {batteryPerformance.solarWattsLimited ?? energyStats.effectiveWatts}W ×{' '}
+                {(batteryPerformance.solarWattsLimited ?? energyStats.effectiveWatts) > 0
+                  ? +(((batteryPerformance.solarDailyWh ?? batteryPerformance.dailyWhGenerated) / (batteryPerformance.solarWattsLimited ?? energyStats.effectiveWatts))).toFixed(1)
+                  : 5.2}h)
+              </div>
+              {batteryPerformance.isSolarMpptLimited && (
+                <div style={{ color: '#fbbf24', fontSize: '10px', marginTop: '2px' }}>
+                  ⚠️ Limitado pelo MPPT ({batteryPerformance.mpptMaxWatts}W máx de {energyStats.effectiveWatts}W das placas)
+                </div>
+              )}
+              {((batteryPerformance.b2bDailyWh || 0) > 0 || (batteryPerformance.usinaDailyWh || 0) > 0) && (
+                <div style={{ color: '#6ee7b7', fontSize: '10px', marginTop: '2px' }}>
+                  {(batteryPerformance.b2bDailyWh || 0) > 0 && `🚗 +${batteryPerformance.b2bDailyWh} Wh (${batteryPerformance.b2bDailyAh} Ah)`}
+                  {(batteryPerformance.b2bDailyWh || 0) > 0 && (batteryPerformance.usinaDailyWh || 0) > 0 && ' · '}
+                  {(batteryPerformance.usinaDailyWh || 0) > 0 && `🔌 +${batteryPerformance.usinaDailyWh} Wh (${batteryPerformance.usinaDailyAh} Ah)`}
+                </div>
+              )}
             </div>
           </div>
           <div className="loads-kpi-card">
@@ -249,10 +334,14 @@ export const ConsumptionView: React.FC = () => {
           <div className="loads-kpi-card">
             <div className="kpi-label">🔋 AUTONOMIA NA CHUVA (SEM SOL)</div>
             <div className="kpi-value text-green" id="loads-kpi-autonomy">
-              {Math.round(batteryPerformance.daysRainAutonomy * 24)} horas
+              {(batteryPerformance.daysRainAutonomyWithEngine ?? batteryPerformance.daysRainAutonomy) >= 999
+                ? 'Infinita ♾️'
+                : `${Math.round((batteryPerformance.daysRainAutonomyWithEngine ?? batteryPerformance.daysRainAutonomy) * 24)} horas`}
             </div>
             <div className="kpi-sub">
-              {batteryPerformance.daysRainAutonomy} dias · {activeBatteryPreset?.capacityAh || 560}Ah (80% DoD = {batteryPerformance.batUsableWh} Wh)
+              {(batteryPerformance.daysRainAutonomyWithEngine ?? batteryPerformance.daysRainAutonomy) >= 999
+                ? `Suprida por Alternador/Usina (${Math.round(batteryPerformance.daysRainAutonomy * 24)}h só bateria)`
+                : `${batteryPerformance.daysRainAutonomyWithEngine ?? batteryPerformance.daysRainAutonomy} dias · ${activeBatteryPreset?.capacityAh || 560}Ah (${batteryPerformance.batUsableWh} Wh)`}
             </div>
           </div>
         </div>
