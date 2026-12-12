@@ -32,7 +32,7 @@ import {
   calculateHydraulicBom,
   recalculateHydraulicEdges,
 } from '../../utils/hydraulicCalculations';
-import { extractWoodCutGroups, groupWoodCutPieces, extractBarStats } from '../../utils/woodUtils';
+import { extractWoodCutGroups, groupWoodCutPieces, extractBarStats, extractUpholsteryStats, extractModuleSummaries } from '../../utils/woodUtils';
 import { extractPvcCutStats } from '../../utils/pvcUtils';
 import { extractAwningHardwareStats } from '../../utils/awningHardwareUtils';
 
@@ -232,6 +232,18 @@ export const PurchasesView: React.FC = () => {
     return groupWoodCutPieces(cutGroups);
   }, [sceneManager, internalBoxes, internalGrid]);
 
+  const upholsteryStats = useMemo(() => {
+    if (!sceneManager) return null;
+    const { cutGroups } = extractWoodCutGroups(sceneManager);
+    return extractUpholsteryStats(cutGroups);
+  }, [sceneManager, internalBoxes, internalGrid]);
+
+  const moduleSummaries = useMemo(() => {
+    if (!sceneManager) return [];
+    const { cutGroups } = extractWoodCutGroups(sceneManager);
+    return extractModuleSummaries(cutGroups, internalBoxes).modules;
+  }, [sceneManager, internalBoxes, internalGrid]);
+
   const barProfiles = useMemo(() => {
     if (!sceneManager) return [];
     const { profileSummaries } = extractBarStats(sceneManager);
@@ -273,12 +285,14 @@ export const PurchasesView: React.FC = () => {
       electricalBom,
       hydraulicBom,
       woodGroups,
+      upholsteryStats,
+      moduleSummaries,
       barProfiles,
       pvcTankPlan,
       awningStats,
       activePanelPresetName: activePanelPreset?.name,
     });
-  }, [savedState, currentProject, weightSummary.items, appliances, internalBoxes, internalGrid, electricalBom, hydraulicBom, woodGroups, barProfiles, pvcTankPlan, awningStats, activePanelPreset?.name]);
+  }, [savedState, currentProject, weightSummary.items, appliances, internalBoxes, internalGrid, electricalBom, hydraulicBom, woodGroups, upholsteryStats, moduleSummaries, barProfiles, pvcTankPlan, awningStats, activePanelPreset?.name]);
 
   const persistItems = (nextItems: PurchaseItem[], nextHidden?: string[]) => {
     const nextState: PurchasesSavedState = {

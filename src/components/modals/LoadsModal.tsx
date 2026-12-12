@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { dbGet } from '../../data/db';
+import { useApplianceLocks } from '../../hooks/useApplianceLocks';
 
 type LoadsSortKey = 'enabled' | 'name' | 'watts' | 'hours' | 'qty' | 'wh';
 
@@ -16,8 +17,10 @@ export const LoadsModal: React.FC = () => {
     addAppliance,
     updateAppliance,
     removeAppliance,
-    resetAppliances
+    resetAppliances,
+    flashToast
   } = useSolar();
+  const { getLockReason } = useApplianceLocks(activeModal === 'loads');
 
   const [name, setName] = useState('');
   const [watts, setWatts] = useState('');
@@ -520,15 +523,23 @@ export const LoadsModal: React.FC = () => {
                   <td style={{ textAlign: 'center' }}>
                     <button
                       type="button"
-                      onClick={() => removeAppliance(app.id)}
+                      onClick={() => {
+                        const lockReason = getLockReason(app);
+                        if (lockReason) {
+                          flashToast(`🔒 ${app.name}: ${lockReason}`);
+                          return;
+                        }
+                        removeAppliance(app.id);
+                      }}
                       style={{
                         background: 'transparent',
                         border: 'none',
                         color: '#ef4444',
-                        cursor: 'pointer',
+                        cursor: getLockReason(app) ? 'not-allowed' : 'pointer',
+                        opacity: getLockReason(app) ? 0.4 : 1,
                         fontSize: '15px'
                       }}
-                      title="Excluir equipamento"
+                      title={getLockReason(app) ?? 'Excluir equipamento'}
                     >
                       🗑️
                     </button>

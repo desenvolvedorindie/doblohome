@@ -654,6 +654,55 @@ export function recalculateDiagramEdges(
     }
   }
 
+  // Passo 3: Cabos da Bateria — dimensionados pela corrente MÁXIMA da bateria (BMS),
+  // e não pela soma do barramento / consumo. Vale para os cabos ligados à bateria e
+  // para a cadeia de chaves/fusíveis/shunt em série até chegar ao barramento ou caixa.
+  for (const battery of nodes) {
+    if (battery.data.systemKey !== 'battery') continue;
+    const maxAmps = battery.data.amps || getNodeNominalCurrent(battery);
+    if (!(maxAmps > 0)) continue;
+
+    const visitedNodes = new Set<string>([battery.id]);
+    const frontier: Array<{ nodeId: string; viaEdgeId: string; depth: number }> = [];
+
+    const applyToEdge = (e: Edge<ElectricalEdgeData>) => {
+      const pol = getEdgePolarity(e, nodeMap.get(e.source), nodeMap.get(e.target));
+      if (pol === 'signal' || isAcPolarity(pol)) return false;
+      if (!e.data?.isManualAmps) edgeCurrentMap.set(e.id, +maxAmps.toFixed(1));
+      return true;
+    };
+
+    edges
+      .filter((e) => e.source === battery.id || e.target === battery.id)
+      .forEach((e) => {
+        if (!applyToEdge(e)) return;
+        const otherId = e.source === battery.id ? e.target : e.source;
+        frontier.push({ nodeId: otherId, viaEdgeId: e.id, depth: 0 });
+      });
+
+    while (frontier.length > 0) {
+      const { nodeId, viaEdgeId, depth } = frontier.shift()!;
+      if (visitedNodes.has(nodeId) || depth >= 5) continue;
+      visitedNodes.add(nodeId);
+      const n = nodeMap.get(nodeId);
+      if (!n || !isPassThroughNode(n)) continue;
+      // Para no barramento / caixa de fusíveis: dali em diante vale o cálculo do barramento
+      if (n.data.kind === 'busbar' || n.data.kind === 'fuse_box') continue;
+      const nextEdges = edges.filter(
+        (oe) => oe.id !== viaEdgeId && (oe.source === n.id || oe.target === n.id)
+      );
+      // Só segue em cadeia simples (um único caminho de passagem)
+      if (nextEdges.length !== 1) continue;
+      const ne = nextEdges[0];
+      if (!applyToEdge(ne)) continue;
+      frontier.push({
+        nodeId: ne.source === n.id ? ne.target : ne.source,
+        viaEdgeId: ne.id,
+        depth: depth + 1
+      });
+    }
+  }
+
   const resolvePortLimits = (
     node: Node<ElectricalNodeData> | undefined,
     port: ElectricalPort | undefined

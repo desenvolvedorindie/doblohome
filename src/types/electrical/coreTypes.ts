@@ -184,8 +184,8 @@ export const INLINE_FUSE_META: Record<InlineFuseType, InlineFuseTypeMeta> = {
     id: 'anl',
     label: 'ANL',
     fullLabel: 'Fusível ANL (Alta Corrente M8)',
-    description: 'Alta corrente (60A a 300A) · Bateria Principal, Inversor, Barramento Geral',
-    ratings: [60, 80, 100, 125, 150, 200, 250, 300]
+    description: 'Alta corrente (30A a 500A) · Bateria Principal, Inversor, Barramento Geral',
+    ratings: [30, 40, 50, 60, 70, 80, 100, 125, 150, 175, 200, 250, 300, 350, 400, 500]
   },
   blade: {
     id: 'blade',

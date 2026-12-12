@@ -8,7 +8,7 @@ import { ProjectMetadata } from '../types/project';
 import { InternalBoxItem, InternalGridConfig } from '../types/internalBoxes';
 import { CableBomItem, ElectricalBomSummary } from '../utils/electrical/bomAndFuseSync';
 import { HydraulicBomSummary } from '../utils/hydraulicCalculations';
-import { WoodGroupByCategory, ProfileSummary } from '../utils/woodUtils';
+import { WoodGroupByCategory, ProfileSummary, UpholsteryStats, ModulePiecesSummary } from '../utils/woodUtils';
 import { PvcCuttingPlanResult } from '../utils/pvcUtils';
 import { AwningHardwareStats } from '../utils/awningHardwareUtils';
 
@@ -70,6 +70,12 @@ export function savePurchasesState(
   }
 }
 
+/** Nomes se sobrepõem só quando o menor tem ao menos 5 caracteres (evita "tv", "led" engolindo itens distintos). */
+function namesOverlap(a: string, b: string): boolean {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  return short.length >= 5 && long.includes(short);
+}
+
 function normalizeForMatch(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[-_]/g, ' ');
 }
@@ -84,6 +90,11 @@ function classifyInstalledItemCategory(item: InstalledWeightItem): PurchaseCateg
   }
 
   const text = `${item.name} ${item.specification || ''}`.toLowerCase();
+
+  // Baú de teto (Motobul) pertence ao rack de teto, não à marcenaria
+  if (item.id === 'cargo_box' || text.includes('baú de teto') || text.includes('bau de teto')) {
+    return 'estrutura_rack';
+  }
 
   if (
     item.id === 'ac_metalon_frame' ||
@@ -212,6 +223,8 @@ export interface SyncPurchasesParams {
   electricalBom?: ElectricalBomSummary | null;
   hydraulicBom?: HydraulicBomSummary | null;
   woodGroups?: WoodGroupByCategory[];
+  upholsteryStats?: UpholsteryStats | null;
+  moduleSummaries?: ModulePiecesSummary[];
   barProfiles?: ProfileSummary[];
   pvcTankPlan?: PvcCuttingPlanResult | null;
   awningStats?: AwningHardwareStats | null;
@@ -233,6 +246,8 @@ export function syncProjectItemsToPurchases({
   electricalBom,
   hydraulicBom,
   woodGroups = [],
+  upholsteryStats,
+  moduleSummaries = [],
   barProfiles = [],
   pvcTankPlan,
   awningStats,
@@ -384,7 +399,7 @@ export function syncProjectItemsToPurchases({
       });
       continue;
     }
-    if (wItem.id === 'rack_base_frame' || (barProfiles.length > 0 && wItem.id === 'sliding_trays_slides')) continue;
+    if (barProfiles.length > 0 && (wItem.id === 'rack_base_frame' || wItem.id === 'sliding_trays_slides')) continue;
     if (isModuleWoodStructureItem(wItem.id)) continue;
 
     if (wItem.id === 'rack_hardware') {
@@ -418,15 +433,6 @@ export function syncProjectItemsToPurchases({
           weightKg: 0.8,
           quantity: 2,
           notes: 'Articulação basculante do rack',
-        });
-        upsertSynced({
-          sourceId: 'rack_hw_gas_struts',
-          name: 'Pistões a Gás (Rack)',
-          category: 'estrutura_rack',
-          essential: true,
-          weightKg: 1.2,
-          quantity: 2,
-          notes: 'Sustentação basculante do rack',
         });
         upsertSynced({
           sourceId: 'rack_hw_toggle_clamps',
@@ -471,7 +477,7 @@ export function syncProjectItemsToPurchases({
   for (const wg of woodGroups) {
     const isFoam =
       wg.woodMaterial.toLowerCase().includes('espuma') ||
-      wg.pieces.some((p) => p.isUpholstery);
+      (wg.pieces.length > 0 && wg.pieces.every((p) => p.isUpholstery));
     if (isFoam) continue;
 
     const densityKgM3 = wg.woodMaterial.includes('MDF')
@@ -489,6 +495,107 @@ export function syncProjectItemsToPurchases({
       weightKg: approxKg > 0 ? approxKg : undefined,
       quantity: Math.max(1, wg.estimatedSheets),
       notes: `${wg.estimatedSheets} chapa${wg.estimatedSheets === 1 ? '' : 's'} • ${wg.totalAreaM2.toFixed(2)} m² (${wg.totalPieces} peças) — preço por chapa`,
+    });
+  }
+
+  // 2a-quater. Tecido de estofaria (Acquablock) + zíper para as capas das almofadas
+  if (upholsteryStats && upholsteryStats.totalPieces > 0) {
+    const acqua =
+      upholsteryStats.fabricEstimates.find((f) => f.fabric.id === 'acquablock') ||
+      upholsteryStats.fabricEstimates[0];
+    if (acqua && acqua.recommendedBuyMeters > 0) {
+      upsertSynced({
+        sourceId: 'upholstery_fabric_acquablock',
+        name: acqua.fabric.name,
+        category: 'quarto',
+        essential: true,
+        quantity: acqua.recommendedBuyMeters,
+        unit: 'm',
+        notes: `Rolo ${acqua.fabric.rollWidthM.toFixed(2)}m • ${acqua.totalCutAreaWithWasteM2.toFixed(2)} m² c/ costura e perda (${upholsteryStats.totalPieces} almofada${upholsteryStats.totalPieces === 1 ? '' : 's'}) — preço por metro`,
+      });
+    }
+    if (upholsteryStats.totalZipperMeters > 0) {
+      upsertSynced({
+        sourceId: 'upholstery_zipper',
+        name: 'Zíper para capas das almofadas',
+        category: 'quarto',
+        essential: true,
+        quantity: +(Math.ceil(upholsteryStats.totalZipperMeters * 10) / 10).toFixed(1),
+        unit: 'm',
+        notes: 'Zíper embutido (comprimento + 10cm de virada) — preço por metro',
+      });
+    }
+  }
+
+  // 2a-quinquies. Cantoneiras (quinas) inox, parafusos e presilhas (toggle clamps) da marcenaria
+  {
+    const connAgg = new Map<string, { label: string; spec: string; qty: number }>();
+    const screwAgg = new Map<string, number>();
+    const clampAgg = { qty: 0, spec: '' };
+    for (const m of moduleSummaries) {
+      for (const c of m.connectors) {
+        const type = c.key.slice(m.moduleId.length + 1) || c.key;
+        const prev = connAgg.get(type);
+        if (prev) prev.qty += c.qty;
+        else connAgg.set(type, { label: c.label, spec: c.spec, qty: c.qty });
+        screwAgg.set(c.screwSpec, (screwAgg.get(c.screwSpec) || 0) + c.screwsQty);
+      }
+      for (const h of m.hardware) {
+        if (h.key.endsWith('_floor_toggle_clamps')) {
+          clampAgg.qty += h.qty;
+          clampAgg.spec = h.label;
+        }
+      }
+    }
+    for (const [type, c] of connAgg) {
+      upsertSynced({
+        sourceId: `wood_connector_${type}`,
+        name: c.label.replace(/\s*\(.*$/, '').trim() || 'Cantoneira L Inox 90°',
+        category: 'marcenaria',
+        essential: true,
+        quantity: c.qty,
+        notes: c.spec,
+      });
+    }
+    for (const [screwSpec, qty] of screwAgg) {
+      upsertSynced({
+        sourceId: `wood_connector_screws_${screwSpec}`,
+        name: screwSpec,
+        category: 'marcenaria',
+        essential: true,
+        quantity: qty,
+        notes: 'Fixação das cantoneiras (4 por cantoneira)',
+      });
+    }
+    if (clampAgg.qty > 0) {
+      upsertSynced({
+        sourceId: 'wood_floor_toggle_clamps',
+        name: 'Presilha / Fecho Rápido Toggle Clamp GH-4001',
+        category: 'marcenaria',
+        essential: true,
+        quantity: clampAgg.qty,
+        notes: 'Fixação dos módulos no assoalho (presilhas nas quinas inferiores)',
+      });
+    }
+  }
+
+  // 2a-ter. Cola de poliuretano (PU) — necessária quando há compensado no projeto
+  const plywoodSheets = woodGroups
+    .filter(
+      (wg) =>
+        wg.woodMaterial.toLowerCase().includes('compensado') &&
+        !wg.woodMaterial.toLowerCase().includes('espuma') &&
+        !wg.pieces.some((p) => p.isUpholstery),
+    )
+    .reduce((sum, wg) => sum + Math.max(1, wg.estimatedSheets), 0);
+  if (plywoodSheets > 0) {
+    upsertSynced({
+      sourceId: 'wood_glue_polyurethane',
+      name: 'Cola de Poliuretano (PU) 400g',
+      category: 'marcenaria',
+      essential: true,
+      quantity: Math.max(1, Math.ceil(plywoodSheets / 2)),
+      notes: `Colagem do compensado (${plywoodSheets} chapa${plywoodSheets === 1 ? '' : 's'}) — ~1 bisnaga a cada 2 chapas`,
     });
   }
 
@@ -591,7 +698,7 @@ export function syncProjectItemsToPurchases({
       if (isSystemFixedInWeight(eq.key)) continue;
       const norm = normalizeForMatch(eq.label);
       const alreadySynced =
-        existingElecNorm.some((n) => n.includes(norm) || norm.includes(n)) ||
+        existingElecNorm.some((n) => namesOverlap(n, norm)) ||
         hasKeywordOverlap(existingElecNorm, norm, [
           'bateria',
           'mppt',
@@ -645,7 +752,7 @@ export function syncProjectItemsToPurchases({
     for (const comp of hydraulicBom.components) {
       const norm = normalizeForMatch(comp.label);
       const alreadySynced =
-        existingHydNorm.some((n) => n.includes(norm) || norm.includes(n)) ||
+        existingHydNorm.some((n) => namesOverlap(n, norm)) ||
         [
           'caixa d',
           'reservatorio',
@@ -741,7 +848,18 @@ export function syncProjectItemsToPurchases({
 
   // 3. Cargas elétricas / eletrodomésticos configurados no Editor de Cargas
   const existingNamesNorm = syncedItems.map((i) => normalizeForMatch(i.name));
-  const applianceKeywords = ['geladeira', 'fridge', 'ar condicionado', 'bomba', 'garrafao', 'galao'];
+  const applianceKeywords = [
+    'geladeira',
+    'fridge',
+    'ar condicionado',
+    'bomba',
+    'garrafao',
+    'galao',
+    'starlink',
+    'monitor',
+    'ventilador',
+    'climatizador',
+  ];
   for (const app of appliances) {
     const cleanName = (app.name || '').trim();
     if (!cleanName) continue;
@@ -749,7 +867,7 @@ export function syncProjectItemsToPurchases({
     const norm = normalizeForMatch(cleanName);
     // Evita duplicar geladeira/ar-condicionado/bomba já vindos do projeto 3D
     const alreadyInProject =
-      existingNamesNorm.some((n) => n.includes(norm) || norm.includes(n)) ||
+      existingNamesNorm.some((n) => namesOverlap(n, norm)) ||
       applianceKeywords.some(
         (kw) => norm.includes(kw) && existingNamesNorm.some((n) => n.includes(kw))
       );

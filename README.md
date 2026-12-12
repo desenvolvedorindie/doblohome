@@ -41,19 +41,8 @@ npm run build
 
 # Correções Implementadas
  - Falta a amperagens do disjuntor avulso
- - falta as presilhas e quinas da macenaria
- - Starlink Mini, monitor, ventilador entra em eletrodoméstico (tá duplicado)
- - fusível anl tem a partir de 30 a 500
- - parece que tem itens que são adicionados que não entra no calculo de compras
  - por trava na gaveta corrediça
- - retirar do rack Pistões a Gás
- - Baú de Teto Motobul Off-Road tá na macenaria deveria ser no rack
- - falta o acquablock em compras
  - remover bau de cadastrável
  - por quadriciclo
  - por 3 níveis de placa solar
- - caix de disjuntor -> disjuntor e criar caixa (frame) para por mais de 1 disjuntor para contabilizar os slots
- - quando não contabilizar fio não aparecer m na conexão
- - calcular amperagem passando no barramento
- - não pode excluir itens de consumo que foram adicionado a elétrica instalado nos módulos
- - se tiver compesando incluir cola de poliuretano
+ - caixa de disjuntor -> renomear para disjuntor e criar caixa (frame) para por mais de 1 disjuntor para contabilizar os slots

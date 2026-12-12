@@ -324,7 +324,9 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
                 ? data.customLabel
                 : hasVoltageMismatch
                   ? `Tensão! · ${gaugeMm2}mm² - ${currentAmps}A`
-                  : `${gaugeMm2}mm² - ${currentAmps}A - ${lengthMeters}m`}
+                  : data?.excludeFromBom
+                    ? `${gaugeMm2}mm² - ${currentAmps}A`
+                    : `${gaugeMm2}mm² - ${currentAmps}A - ${lengthMeters}m`}
             </span>
             {!hasVoltageMismatch && (data?.isManualVoltage || voltage !== 12.8) && (
               <span style={{ color: '#fbbf24', fontSize: '9px' }}>

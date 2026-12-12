@@ -513,6 +513,22 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
               {data.subtitle}
             </div>
           )}
+          {measuredAmps > 0 && (
+            <div
+              title={`Corrente total que passa pelo barramento (cabo tronco, simultaneidade ${data.busbarSimultaneityPct ?? 75}%)`}
+              style={{
+                textAlign: 'center',
+                fontSize: '10px',
+                fontWeight: 800,
+                fontFamily: 'var(--font-mono)',
+                color: '#6ee7b7',
+                padding: '0 10px 6px 10px',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              ⚡ {measuredAmps}A
+            </div>
+          )}
         </>
       ) : (
         <SchematicSidePorts

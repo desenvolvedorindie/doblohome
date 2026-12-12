@@ -377,7 +377,31 @@ export function syncElectricalProtectionNodes(
   edges: Edge<ElectricalEdgeData>[]
 ): Node<ElectricalNodeData>[] {
   const afterFuses = syncFuseBoxNodePorts(nodes, edges);
-  return syncSwitchAndBreakerNodes(afterFuses, edges);
+  const afterSwitches = syncSwitchAndBreakerNodes(afterFuses, edges);
+  return syncBusbarNodes(afterSwitches, edges);
+}
+
+/**
+ * Calcula a amperagem que passa pelo barramento: o cabo tronco carrega a soma
+ * (com fator de simultaneidade) dos ramais, logo a maior corrente entre os cabos
+ * conectados representa a corrente total que atravessa o barramento.
+ */
+export function syncBusbarNodes(
+  nodes: Node<ElectricalNodeData>[],
+  edges: Edge<ElectricalEdgeData>[]
+): Node<ElectricalNodeData>[] {
+  let anyChanged = false;
+  const next = nodes.map((node) => {
+    if (node.data.kind !== 'busbar') return node;
+    const connected = edges.filter((e) => e.source === node.id || e.target === node.id);
+    const through = +connected
+      .reduce((max, e) => Math.max(max, e.data?.currentAmps || 0), 0)
+      .toFixed(1);
+    if (node.data.measuredAmps === through) return node;
+    anyChanged = true;
+    return { ...node, data: { ...node.data, measuredAmps: through } };
+  });
+  return anyChanged ? next : nodes;
 }
 
 export interface CableBomItem {

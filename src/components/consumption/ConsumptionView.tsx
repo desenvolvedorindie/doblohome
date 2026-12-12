@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { dbGet } from '../../data/db';
+import { useApplianceLocks } from '../../hooks/useApplianceLocks';
 import {
   getDefaultHoursForCatalogId,
   isSchematicConsumerNode,
@@ -27,7 +28,8 @@ export const ConsumptionView: React.FC = () => {
     addAppliance,
     updateAppliance,
     removeAppliance,
-    resetAppliances
+    resetAppliances,
+    flashToast
   } = useSolar();
 
   const [name, setName] = useState('');
@@ -37,6 +39,7 @@ export const ConsumptionView: React.FC = () => {
   const [sortKey, setSortKey] = useState<LoadsSortKey>('name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const hasCleanedDuplicatesRef = useRef(false);
+  const { getLockReason } = useApplianceLocks();
   const [missingSchematicLoads, setMissingSchematicLoads] = useState<
     Array<{ catalogId: string; label: string; watts: number; hours: number; qty: number }>
   >([]);
@@ -669,15 +672,23 @@ export const ConsumptionView: React.FC = () => {
                   <td style={{ textAlign: 'center' }}>
                     <button
                       type="button"
-                      onClick={() => removeAppliance(app.id)}
+                      onClick={() => {
+                        const lockReason = getLockReason(app);
+                        if (lockReason) {
+                          flashToast(`🔒 ${app.name}: ${lockReason}`);
+                          return;
+                        }
+                        removeAppliance(app.id);
+                      }}
                       style={{
                         background: 'transparent',
                         border: 'none',
                         color: '#ef4444',
-                        cursor: 'pointer',
+                        cursor: getLockReason(app) ? 'not-allowed' : 'pointer',
+                        opacity: getLockReason(app) ? 0.4 : 1,
                         fontSize: '15px'
                       }}
-                      title="Excluir equipamento"
+                      title={getLockReason(app) ?? 'Excluir equipamento'}
                     >
                       🗑️
                     </button>
