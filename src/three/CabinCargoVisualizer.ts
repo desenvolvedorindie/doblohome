@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CabinCargoItem } from '../types';
 import { resolveCabinCargoCoordsM } from '../utils/installedItemsWeightCalculator';
 import { PopMotorcycleBuilder, POP_110I_SPECS } from './PopMotorcycleBuilder';
+import { QuadricicloBuilder, QUADRICICLO_SPECS } from './QuadricicloBuilder';
 import { MotoTrailerBuilder, MOTO_TRAILER_SPECS } from './MotoTrailerBuilder';
 import { FLOOR_Y } from './boxes/BoxGeometryHelpers';
 
@@ -21,9 +22,16 @@ export function isPopMotorcycleItem(item: Pick<CabinCargoItem, 'name' | 'categor
   return false;
 }
 
+/** Reconhece itens de quadriciclo (ATV) cadastrados nas cargas. */
+export function isQuadricicloItem(item: Pick<CabinCargoItem, 'name' | 'category'>): boolean {
+  const name = (item.name || '').trim();
+  if (!name) return false;
+  return /\bquadriciclo\b|\batv\b|\bquad\b/i.test(name);
+}
+
 /** Retorna true quando o item de carga interna possui modelo 3D associado. */
 export function hasCabinCargo3DVisual(item: Pick<CabinCargoItem, 'name' | 'category'>): boolean {
-  return isPopMotorcycleItem(item);
+  return isPopMotorcycleItem(item) || isQuadricicloItem(item);
 }
 
 /**
@@ -40,6 +48,7 @@ export class CabinCargoVisualizer {
   private isAssembledView = false;
 
   private glbRequested = false;
+  private quadGlbRequested = false;
 
   constructor() {
     this.group = new THREE.Group();
@@ -83,16 +92,20 @@ export class CabinCargoVisualizer {
   }
 
   hasActiveTrailer(): boolean {
-    return this.motoOnTrailer && this.items.some((it) => it.enabled !== false && isPopMotorcycleItem(it));
+    return (
+      this.motoOnTrailer &&
+      this.items.some((it) => it.enabled !== false && (isPopMotorcycleItem(it) || isQuadricicloItem(it)))
+    );
   }
 
   private build() {
     this.clear();
     this.group.position.set(this.gridOffset.x, this.gridOffset.y, this.gridOffset.z);
 
-    // 1. Motos (Pop 100 / 110i / Biz) + Reboque simples na traseira da Doblò (quando na vista montada)
+    // 1. Motos (Pop 100 / 110i / Biz) e/ou Quadriciclo (ATV) + Reboque Misto na traseira da Doblò
     const motos = this.items.filter((it) => it.enabled !== false && isPopMotorcycleItem(it));
-    const useTrailer = this.isAssembledView && this.motoOnTrailer && motos.length > 0;
+    const quads = this.items.filter((it) => it.enabled !== false && isQuadricicloItem(it));
+    const useTrailer = this.isAssembledView && this.motoOnTrailer && (motos.length > 0 || quads.length > 0);
     const trailerHitchZ = -2.06 - this.gridOffset.z;
     const trailerBaseX = -this.gridOffset.x;
     const trailerBaseY = -this.gridOffset.y;
@@ -106,6 +119,15 @@ export class CabinCargoVisualizer {
     if (motos.length > 0 && !PopMotorcycleBuilder.getCachedGlbClone() && !this.glbRequested && typeof window !== 'undefined' && typeof fetch === 'function') {
       this.glbRequested = true;
       PopMotorcycleBuilder.loadGlbModel().then((loaded) => {
+        if (loaded) {
+          this.build();
+        }
+      });
+    }
+
+    if (quads.length > 0 && !QuadricicloBuilder.getCachedGlbClone() && !this.quadGlbRequested && typeof window !== 'undefined' && typeof fetch === 'function') {
+      this.quadGlbRequested = true;
+      QuadricicloBuilder.loadGlbModel().then((loaded) => {
         if (loaded) {
           this.build();
         }
@@ -148,6 +170,26 @@ export class CabinCargoVisualizer {
         }
         this.group.add(moto);
       }
+    });
+
+    // 2. Quadriciclo (ATV) sobre as 2 pranchas laterais do reboque misto
+    quads.forEach((item, idx) => {
+      const quad = QuadricicloBuilder.getCachedGlbClone() || QuadricicloBuilder.build();
+      quad.position.set(
+        trailerBaseX,
+        trailerBaseY + MOTO_TRAILER_SPECS.deckY,
+        trailerHitchZ + MOTO_TRAILER_SPECS.quadCenterZ
+      );
+      quad.name = `QuadricicloATV_${item.id}`;
+      quad.userData = {
+        ...quad.userData,
+        name: `${item.name || QUADRICICLO_SPECS.name} (No Reboque 3D)`,
+        capacity: `${item.weightKg} kg · Reboque misto (pranchas laterais)`,
+        cabinCargoItemId: item.id,
+        quadIndex: idx,
+        onTrailer: true,
+      };
+      this.group.add(quad);
     });
 
     this.group.visible = this.visibleByMode && this.group.children.length > 0;

@@ -368,7 +368,7 @@ export const MetalBarsTab: React.FC<MetalBarsTabProps> = ({
                 </tr>
                 <tr style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.15)' }}>
                   <td style={{ padding: '5px 7px', fontWeight: 600, color: '#f8fafc' }}>
-                    Fecho Rápido de Pressão c/ Trava (Toggle Clamp)
+                    Fecho Rápido de Pressão c/ Trava Inox 304 (Toggle Clamp)
                   </td>
                   <td style={{ padding: '5px 7px', color: '#38bdf8' }}>
                     Aço zincado / inox · manopla emborrachada vermelha · suporte p/ cadeado

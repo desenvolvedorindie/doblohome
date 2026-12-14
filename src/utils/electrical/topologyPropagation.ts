@@ -8,6 +8,8 @@ import {
 } from '../../types/electricalPlanar';
 import {
   calculateWireSpecs,
+  getWireMaxAmps,
+  normalizeBreakerRating,
   suggestBreakerRating,
   suggestSwitchRating,
   suggestTransferSwitchRating
@@ -270,6 +272,17 @@ export function recalculateDiagramEdges(
     return getNodeNominalCurrent(node);
   };
 
+  const isSenseOrControlPort = (port: ElectricalPort | undefined): boolean => {
+    if (!port) return false;
+    return (
+      port.polarity === 'signal' ||
+      port.id === 'ss_pos' ||
+      port.id === 'ss_neg' ||
+      port.id === 'led_neg' ||
+      /^ss[+-]?$/i.test((port.label || '').trim())
+    );
+  };
+
   // Passo 1: Inicializar arestas ligadas diretamente a fontes/cargas terminais ou manuais
   for (const edge of edges) {
     if (edge.data?.isManualAmps) {
@@ -283,7 +296,7 @@ export function recalculateDiagramEdges(
     const tPort = getPortOnNode(tNode, edge.targetHandle);
     const polarity = getEdgePolarity(edge, sNode, tNode);
 
-    if (polarity === 'signal') {
+    if (polarity === 'signal' || isSenseOrControlPort(sPort) || isSenseOrControlPort(tPort)) {
       edgeCurrentMap.set(edge.id, 0.2);
       continue;
     }
@@ -662,45 +675,64 @@ export function recalculateDiagramEdges(
     const maxAmps = battery.data.amps || getNodeNominalCurrent(battery);
     if (!(maxAmps > 0)) continue;
 
-    const visitedNodes = new Set<string>([battery.id]);
-    const frontier: Array<{ nodeId: string; viaEdgeId: string; depth: number }> = [];
-
-    const applyToEdge = (e: Edge<ElectricalEdgeData>) => {
-      const pol = getEdgePolarity(e, nodeMap.get(e.source), nodeMap.get(e.target));
-      if (pol === 'signal' || isAcPolarity(pol)) return false;
-      if (!e.data?.isManualAmps) edgeCurrentMap.set(e.id, +maxAmps.toFixed(1));
-      return true;
+    const isTrunkEligibleEdge = (e: Edge<ElectricalEdgeData>): boolean => {
+      const sN = nodeMap.get(e.source);
+      const tN = nodeMap.get(e.target);
+      const sP = getPortOnNode(sN, e.sourceHandle);
+      const tP = getPortOnNode(tN, e.targetHandle);
+      const pol = getEdgePolarity(e, sN, tN);
+      return !(
+        pol === 'signal' ||
+        isAcPolarity(pol) ||
+        isSenseOrControlPort(sP) ||
+        isSenseOrControlPort(tP)
+      );
     };
 
     edges
       .filter((e) => e.source === battery.id || e.target === battery.id)
       .forEach((e) => {
-        if (!applyToEdge(e)) return;
+        if (!isTrunkEligibleEdge(e)) return;
         const otherId = e.source === battery.id ? e.target : e.source;
-        frontier.push({ nodeId: otherId, viaEdgeId: e.id, depth: 0 });
-      });
+        const otherNode = nodeMap.get(otherId);
+        // Só impõe a corrente máxima (BMS) nos cabos tronco cuja cadeia efetivamente chega
+        // a um barramento ou caixa de fusíveis; ramais dedicados a equipamentos/sensores
+        // (ex.: B2B Ss-/Ss+, MPPT) mesmo passando por fusível/chave mantêm sua própria corrente.
+        if (!otherNode || !isPassThroughNode(otherNode)) return;
 
-    while (frontier.length > 0) {
-      const { nodeId, viaEdgeId, depth } = frontier.shift()!;
-      if (visitedNodes.has(nodeId) || depth >= 5) continue;
-      visitedNodes.add(nodeId);
-      const n = nodeMap.get(nodeId);
-      if (!n || !isPassThroughNode(n)) continue;
-      // Para no barramento / caixa de fusíveis: dali em diante vale o cálculo do barramento
-      if (n.data.kind === 'busbar' || n.data.kind === 'fuse_box') continue;
-      const nextEdges = edges.filter(
-        (oe) => oe.id !== viaEdgeId && (oe.source === n.id || oe.target === n.id)
-      );
-      // Só segue em cadeia simples (um único caminho de passagem)
-      if (nextEdges.length !== 1) continue;
-      const ne = nextEdges[0];
-      if (!applyToEdge(ne)) continue;
-      frontier.push({
-        nodeId: ne.source === n.id ? ne.target : ne.source,
-        viaEdgeId: ne.id,
-        depth: depth + 1
+        const chainEdges: Edge<ElectricalEdgeData>[] = [e];
+        let curId = otherId;
+        let prevEdgeId = e.id;
+        let reachesDistributionTrunk = false;
+        const visited = new Set<string>([battery.id]);
+
+        for (let depth = 0; depth <= 5; depth++) {
+          if (visited.has(curId)) break;
+          visited.add(curId);
+          const n = nodeMap.get(curId);
+          if (!n || !isPassThroughNode(n)) break;
+          if (n.data.kind === 'busbar' || n.data.kind === 'fuse_box') {
+            reachesDistributionTrunk = true;
+            break;
+          }
+          const nextEdges = edges.filter(
+            (oe) => oe.id !== prevEdgeId && (oe.source === n.id || oe.target === n.id)
+          );
+          // Só segue em cadeia simples (um único caminho de passagem)
+          if (nextEdges.length !== 1) break;
+          const ne = nextEdges[0];
+          if (!isTrunkEligibleEdge(ne)) break;
+          chainEdges.push(ne);
+          curId = ne.source === n.id ? ne.target : ne.source;
+          prevEdgeId = ne.id;
+        }
+
+        if (reachesDistributionTrunk) {
+          chainEdges.forEach((ce) => {
+            if (!ce.data?.isManualAmps) edgeCurrentMap.set(ce.id, +maxAmps.toFixed(1));
+          });
+        }
       });
-    }
   }
 
   const resolvePortLimits = (
@@ -765,13 +797,29 @@ export function recalculateDiagramEdges(
         nodeMap
       );
       if (circuitAmps > 0) {
-        return { maxAmps: suggestInlineFuseRating(circuitAmps, node.data.inlineFuseType || 'midi') };
+        const wireAmpacities = edges
+          .filter((e) => e.source === node.id || e.target === node.id)
+          .map((e) => e.data?.gaugeMm2)
+          .filter((g): g is number => typeof g === 'number' && g > 0)
+          .map((g) => getWireMaxAmps(g));
+        const maxWireAmpacity =
+          wireAmpacities.length > 0 ? Math.min(...wireAmpacities) : undefined;
+        return {
+          maxAmps: suggestInlineFuseRating(
+            circuitAmps,
+            node.data.inlineFuseType || 'midi',
+            maxWireAmpacity
+          )
+        };
       }
       return {};
     }
     if (isBreakerNode(node.data)) {
+      const isAc =
+        node.data.catalogId === 'breaker_ac' ||
+        node.data.ports.some((p) => isAcPolarity(p.polarity));
       if (node.data.isManualBreaker && node.data.breakerAmps && node.data.breakerAmps > 0) {
-        return { maxAmps: node.data.breakerAmps };
+        return { maxAmps: normalizeBreakerRating(node.data.breakerAmps, isAc) };
       }
       const circuitAmps = computeSwitchOrBreakerCurrent(
         node,
@@ -780,10 +828,14 @@ export function recalculateDiagramEdges(
         nodeMap
       );
       if (circuitAmps > 0) {
-        const isAc =
-          node.data.catalogId === 'breaker_ac' ||
-          node.data.ports.some((p) => isAcPolarity(p.polarity));
-        return { maxAmps: suggestBreakerRating(circuitAmps, isAc) };
+        const wireAmpacities = edges
+          .filter((e) => e.source === node.id || e.target === node.id)
+          .map((e) => e.data?.gaugeMm2)
+          .filter((g): g is number => typeof g === 'number' && g > 0)
+          .map((g) => getWireMaxAmps(g));
+        const maxWireAmpacity =
+          wireAmpacities.length > 0 ? Math.min(...wireAmpacities) : undefined;
+        return { maxAmps: suggestBreakerRating(circuitAmps, isAc, maxWireAmpacity) };
       }
       return {};
     }

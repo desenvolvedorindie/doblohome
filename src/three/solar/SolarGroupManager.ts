@@ -11,6 +11,10 @@ export class SolarGroupManager {
     solar.intermediateRailsGroup2 = new THREE.Group();
     solar.intermediateRailsGroup3 = new THREE.Group();
     solar.intermediateRailsGroup4 = new THREE.Group();
+    solar.upperLayerGroup2 = new THREE.Group();
+    solar.slidingLayerGroup4 = new THREE.Group();
+    solar.intermediateRailsGroup5 = new THREE.Group();
+    solar.intermediateRailsGroup6 = new THREE.Group();
     solar.dimensionsGroup = new THREE.Group();
     solar.cableChainGroup = new THREE.Group();
     solar.batteryGroup = new THREE.Group();
@@ -34,6 +38,10 @@ export class SolarGroupManager {
     solar.solarSuperstructureGroup.add(solar.intermediateRailsGroup2);
     solar.solarSuperstructureGroup.add(solar.intermediateRailsGroup3);
     solar.solarSuperstructureGroup.add(solar.intermediateRailsGroup4);
+    solar.solarSuperstructureGroup.add(solar.upperLayerGroup2);
+    solar.solarSuperstructureGroup.add(solar.slidingLayerGroup4);
+    solar.solarSuperstructureGroup.add(solar.intermediateRailsGroup5);
+    solar.solarSuperstructureGroup.add(solar.intermediateRailsGroup6);
     solar.solarSuperstructureGroup.add(solar.dimensionsGroup);
     solar.solarSuperstructureGroup.add(solar.cableChainGroup);
     solar.solarSuperstructureGroup.add(solar.weldGussetsGroup);
@@ -56,7 +64,7 @@ export class SolarGroupManager {
     solar.group.add(solar.usinaGroup);
     solar.group.add(solar.waterTankGroup);
 
-    solar.slidingLayers = [solar.slidingLayerGroup1, solar.slidingLayerGroup2, solar.slidingLayerGroup3];
+    solar.slidingLayers = [solar.slidingLayerGroup1, solar.slidingLayerGroup2, solar.slidingLayerGroup3, solar.slidingLayerGroup4];
     solar.rackMeshes = [];
   }
 

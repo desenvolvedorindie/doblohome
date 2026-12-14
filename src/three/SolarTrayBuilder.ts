@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { StructureMaterial, AluminumColor, SlideDirection, PanelOrientation, SteelProfileUnit, SlideRailType, RackJointType } from '../types';
+import { StructureMaterial, AluminumColor, SlideDirection, PanelOrientation, SteelProfileUnit, SlideRailType, RackJointType, getProfileDimM } from '../types';
 import { TrayDimensions, MotionPlan } from './tray/TrayTypes';
 import { TrayLevelBuilder } from './tray/TrayLevelBuilder';
 import { TrayMotionHandler } from './tray/TrayMotionHandler';
@@ -22,7 +22,8 @@ export class SolarTrayBuilder {
     panelSpacing: number = 0.001,
     panelFrameGap: number = 0.001,
     frameProfileSize: number = 0.030,
-    colGapOverride?: number
+    colGapOverride?: number,
+    forceSingleCol: boolean = false
   ): TrayDimensions {
     const pW = (orientation === 'longitudinal') ? panelSpecs.width : panelSpecs.length;
     const pL = (orientation === 'longitudinal') ? panelSpecs.length : panelSpecs.width;
@@ -30,7 +31,10 @@ export class SolarTrayBuilder {
     let cols = 1;
     let rows = 1;
 
-    if (panelCount === 1) {
+    if (forceSingleCol) {
+      cols = 1;
+      rows = Math.max(1, panelCount);
+    } else if (panelCount === 1) {
       cols = 1;
       rows = 1;
     } else if (panelCount === 2) {
@@ -156,6 +160,9 @@ export class SolarTrayBuilder {
 
     const l2Length = refL2Dims ? refL2Dims.trayLength : 1.08;
 
+    const trayProfileM = getProfileDimM(30, steelProfileUnit);
+    const baseProfileM = getProfileDimM(40, steelProfileUnit);
+
     if (dir === 'fixed') {
       const dims = this.calculateTrayDimensions(
         panels,
@@ -163,17 +170,17 @@ export class SolarTrayBuilder {
         panelSpecs,
         0.001,
         0.001,
-        isSingleFixedLevel ? 0.040 : 0.030,
-        isSingleFixedLevel ? 0.042 : undefined
+        isSingleFixedLevel ? baseProfileM : trayProfileM,
+        isSingleFixedLevel ? (baseProfileM + 0.002) : undefined
       );
-      const isL2 = (levelNumber === 2);
+      const isL2 = (levelNumber >= 2);
       const useBaseAsFrame = isL2 || isSingleFixedLevel;
-      // Quando Nível 2 é fixo (berço superior) ou Nível 1 único é fixo (direto no rack base 40x40 + longarinas),
-      // eliminamos o quadro perimetral 30x30 sobreposto e deixamos as placas niveladas pela face superior da estrutura.
+      // Quando Nível 2 é fixo (berço superior) ou Nível 1 único é fixo (direto no rack base),
+      // eliminamos o quadro perimetral sobreposto e deixamos as placas niveladas pela face superior da estrutura.
       const yFixed = isL2
-        ? (yUpper - 0.030)
+        ? (yUpper - trayProfileM)
         : isSingleFixedLevel
-          ? (baseTopY - 0.015) // panelTop = yFixed + 0.015 = baseTopY (curBaseY + 0.020)
+          ? (baseTopY - trayProfileM / 2)
           : yLower;
       this.buildTrayLevel(
         targetGroupA,
@@ -226,8 +233,11 @@ export class SolarTrayBuilder {
     }
 
     if (dir === 'lateral') {
+      // Nas asas laterais, empilha as placas em fila longitudinal (1 coluna × N linhas) para ocupar a menor largura possível
+      const calcMinWidthDims = (count: number, orientation: PanelOrientation, specs: any) =>
+        this.calculateTrayDimensions(count, orientation, specs, 0.001, 0.001, trayProfileM, undefined, true);
       return TrayMotionHandler.buildLateral(
-        this.calculateTrayDimensions.bind(this),
+        calcMinWidthDims,
         panels,
         orient,
         panelSpecs,

@@ -14,7 +14,7 @@ import { MotoTrailerCutTab } from './MotoTrailerCutTab';
 import { extractCorkStats } from '../../utils/corkUtils';
 import { extractAirConditionerCutStats } from '../../utils/airConditionerCuttingUtils';
 import { extractMotoTrailerCutStats } from '../../utils/motoTrailerCuttingUtils';
-import { isPopMotorcycleItem } from '../../three/CabinCargoVisualizer';
+import { isPopMotorcycleItem, isQuadricicloItem } from '../../three/CabinCargoVisualizer';
 import {
   extractWoodCutGroups,
   extractBarStats,
@@ -253,9 +253,11 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
     });
   }, [sceneManager, activePanelPreset, level1, level2, stackLevels]);
 
-  // Extração de estatísticas da estrutura do reboque 1 moto
+  // Extração de estatísticas da estrutura do reboque misto (moto / quadriciclo)
   const trailerEnabled = useMemo(() => {
-    return (cabinCargoItems || []).some((it) => it.enabled !== false && isPopMotorcycleItem(it));
+    return (cabinCargoItems || []).some(
+      (it) => it.enabled !== false && (isPopMotorcycleItem(it) || isQuadricicloItem(it))
+    );
   }, [cabinCargoItems]);
 
   const trailerStats = useMemo(() => {
@@ -780,13 +782,13 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
             padding: '6px 10px',
             fontWeight: 700,
             borderRadius: '6px',
-            opacity: trailerEnabled ? 1 : 0.72
+            opacity: trailerEnabled ? 1 : 0.65
           }}
-          title="Lista de corte e peças da estrutura do reboque simples para 1 moto"
+          title="Lista de corte e peças da estrutura do reboque misto (quadriciclo + moto no centro)"
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
             <span>🏍️</span>
-            <span>Reboque 1 Moto ({trailerStats.totalAllPieces})</span>
+            <span>Reboque Misto {trailerEnabled ? `(${trailerStats.totalAllPieces})` : '(Off)'}</span>
           </span>
           <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
             Calha {trailerStats.railLengthMm}mm

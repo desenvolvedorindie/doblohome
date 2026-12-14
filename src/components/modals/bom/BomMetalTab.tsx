@@ -476,7 +476,7 @@ export const BomMetalTab: React.FC<BomMetalTabProps> = ({
                 <td>Alívio de peso e sustentação aberta dos painéis solares para acesso livre à tampa do baú</td>
               </tr>
               <tr>
-                <td><strong>Fecho Rápido de Pressão com Trava (Toggle Clamp)</strong></td>
+                <td><strong>Fecho Rápido de Pressão com Trava Inox 304 (Toggle Clamp)</strong></td>
                 <td>Aço carbono zincado / inox · manopla emborrachada vermelha · suporte p/ cadeado</td>
                 <td>2 un</td>
                 <td>Travamento rígido anti-vibração do rack contra as torres de apoio no lado oposto à dobradiça</td>

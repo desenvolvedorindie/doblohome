@@ -9,19 +9,22 @@ import * as THREE from 'three';
  * - +Y para cima (rodas apoiadas exatamente em Y = 0).
  */
 export const MOTO_TRAILER_SPECS = {
-  name: 'Reboque Simples 1 Moto (Pop 110i / Elite 125 / CG 160)',
+  name: 'Reboque Misto (Quadriciclo + Moto no Centro)',
   hitchY: 0.36,
-  deckY: 0.34,          // Altura da face superior da calha central onde apoiam os pneus da moto
-  railStartZ: -0.82,    // Início da calha central (lado do engate / roda dianteira)
-  railEndZ: -2.97,      // Fim da calha central (traseira do reboque)
-  railLengthM: 2.15,    // Comprimento útil da calha (comporta Elite 1,83m, Pop 1,86m e CG 160 2,03m com folga)
-  railWidthM: 0.20,     // Largura interna da calha em U (20 cm)
-  axleZ: -1.92,         // Posição do eixo central
-  trackWidthM: 1.16,    // Bitola entre centros dos pneus
-  sideRailX: 0.43,      // Posição lateral das 2 longarinas principais (chassi em A + paralelo)
+  deckY: 0.34,          // Altura da face superior da calha central (moto) e das pranchas laterais (quadriciclo)
+  railStartZ: -0.82,    // Início da plataforma (lado do engate / roda dianteira)
+  railEndZ: -3.02,      // Fim da plataforma (traseira do reboque)
+  railLengthM: 2.20,    // Comprimento útil (comporta Quadriciclo ~2,02m e Motos até CG 160 2,03m)
+  railWidthM: 0.20,     // Largura interna da calha central em U para a moto (20 cm)
+  quadTrackCenterX: 0.50, // Centro lateral das 2 pranchas antiderrapantes do quadriciclo (±50 cm)
+  quadTrackWidthM: 0.36,  // Largura de cada prancha lateral do quadriciclo (36 cm -> cobre ±32 a ±68 cm)
+  axleZ: -1.96,         // Posição do eixo central
+  trackWidthM: 1.72,    // Bitola entre centros dos pneus do reboque
+  sideRailX: 0.71,      // Posição lateral das 2 longarinas principais (vão interno útil = 1,38 m)
   wheelRadiusM: 0.25,   // Pneu aro 13" (Ø 500 mm)
-  motoCenterZ: -1.80,   // Centro do entre-eixos da Pop 110i apoiada no trava-roda dianteiro
-  weightKg: 78,         // Peso tara estimado da carretinha 1 moto
+  motoCenterZ: -1.84,   // Centro da moto apoiada na calha central
+  quadCenterZ: -1.92,   // Centro do quadriciclo apoiado nas 2 pranchas laterais
+  weightKg: 125,        // Peso tara estimado da carretinha mista (quadriciclo + moto central)
 } as const;
 
 /** Cria a geometria trapezoidal dobrada realista do para-lama de carretinha (topo reto + abas 50° + fundo interno) */
@@ -205,6 +208,8 @@ export class MotoTrailerBuilder {
       railEndZ,
       railLengthM,
       railWidthM,
+      quadTrackCenterX,
+      quadTrackWidthM,
       axleZ,
       trackWidthM,
       sideRailX,
@@ -254,7 +259,7 @@ export class MotoTrailerBuilder {
     chassisGroup.name = 'TrailerChassis';
 
     const aFrameStartZ = -0.26;
-    const aFrameKneeZ = -1.32; // Onde as 2 longarinas em "A" atingem a largura total ±sideRailX e seguem retas até a traseira
+    const aFrameKneeZ = -0.86; // Longarinas em "A" abrem até a frente da plataforma (±sideRailX) para apoiar as pranchas do quadriciclo
     const parallelLen = Math.abs(railEndZ - aFrameKneeZ);
 
     [-1, 1].forEach((side) => {
@@ -273,30 +278,28 @@ export class MotoTrailerBuilder {
       chassisGroup.add(rearRail);
     });
 
-    // 3 Travessas transversais ligando as 2 longarinas e apoiando a calha central
+    // 4 Travessas transversais ligando as 2 longarinas e apoiando a calha central da moto + 2 pranchas do quadriciclo
     const innerSpanX = sideRailX * 2 - sideRailW;
-    // Travessa dianteira (sob o trava-roda)
-    const frontCross = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.04), steelMat);
-    frontCross.position.set(0, chassisY, railStartZ - 0.08);
-    chassisGroup.add(frontCross);
+    [
+      railStartZ - 0.06,
+      railStartZ - 0.58,
+      axleZ + 0.16,
+      axleZ - 0.58,
+    ].forEach((cz) => {
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(innerSpanX, 0.045, 0.045), steelMat);
+      cross.position.set(0, chassisY, cz);
+      chassisGroup.add(cross);
+    });
 
-    // Travessa central (sobre o eixo)
-    const midCross = new THREE.Mesh(new THREE.BoxGeometry(innerSpanX, 0.045, 0.045), steelMat);
-    midCross.position.set(0, chassisY, axleZ + 0.18);
-    chassisGroup.add(midCross);
-
-    // Travessa traseira (atrás do eixo, mantendo a boca traseira da calha 100% aberta p/ embarque)
-    const rearCross = new THREE.Mesh(new THREE.BoxGeometry(innerSpanX, 0.045, 0.045), steelMat);
-    rearCross.position.set(0, chassisY, axleZ - 0.55);
-    chassisGroup.add(rearCross);
-
-    // 4 argolas de amarração soldadas na face externa das longarinas (2 na frente, 2 perto das rodas)
+    // 6 argolas de amarração soldadas na face externa das longarinas (frente, centro e traseira — p/ moto e quadriciclo)
     const ringGeo = new THREE.TorusGeometry(0.018, 0.004, 8, 14);
     [
-      [-0.24, chassisY, -0.78],
-      [0.24, chassisY, -0.78],
+      [-sideRailOuterX - 0.01, chassisY, railStartZ - 0.08],
+      [sideRailOuterX + 0.01, chassisY, railStartZ - 0.08],
       [-sideRailOuterX - 0.01, chassisY, axleZ + 0.45],
       [sideRailOuterX + 0.01, chassisY, axleZ + 0.45],
+      [-sideRailOuterX - 0.01, chassisY, railEndZ + 0.25],
+      [sideRailOuterX + 0.01, chassisY, railEndZ + 0.25],
     ].forEach(([rx, ry, rz]) => {
       const ring = new THREE.Mesh(ringGeo, steelMat);
       ring.position.set(rx, ry, rz);
@@ -355,6 +358,43 @@ export class MotoTrailerBuilder {
       leg.rotation.x = Math.PI / 2;
       leg.position.set(side * (railWidthM / 2 - 0.02), deckY - 0.012, railEndZ - 0.02);
       railGroup.add(leg);
+    });
+
+    // 3.1 Duas Pranchas Laterais Antiderrapantes para o Quadriciclo (ATV) + Batentes dianteiros de roda
+    [-1, 1].forEach((side) => {
+      const qx = side * quadTrackCenterX;
+      // Base da prancha lateral em chapa de aço
+      const trackFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(quadTrackWidthM, 0.008, railLengthM),
+        glossBlackMat
+      );
+      trackFloor.position.set(qx, deckY - 0.004, railCenterZ);
+      railGroup.add(trackFloor);
+
+      // Chapa xadrez antiderrapante sobre toda a prancha do quadriciclo
+      const trackGrip = new THREE.Mesh(
+        new THREE.BoxGeometry(quadTrackWidthM - 0.03, 0.004, railLengthM - 0.08),
+        checkerPlateMat
+      );
+      trackGrip.position.set(qx, deckY + 0.001, railCenterZ);
+      railGroup.add(trackGrip);
+
+      // Guia lateral externa baixa (30mm) na borda da prancha para segurança das rodas do quadriciclo
+      const outerCurb = new THREE.Mesh(
+        new THREE.BoxGeometry(0.006, 0.032, railLengthM),
+        glossBlackMat
+      );
+      outerCurb.position.set(qx + side * (quadTrackWidthM / 2), deckY + 0.012, railCenterZ);
+      railGroup.add(outerCurb);
+
+      // Batente frontal inclinado para encostar os pneus dianteiros do quadriciclo
+      const frontStop = new THREE.Mesh(
+        new THREE.BoxGeometry(quadTrackWidthM, 0.14, 0.008),
+        glossBlackMat
+      );
+      frontStop.position.set(qx, deckY + 0.068, railStartZ + 0.01);
+      frontStop.rotation.x = -0.18;
+      railGroup.add(frontStop);
     });
 
     addShadow(railGroup);
@@ -443,9 +483,9 @@ export class MotoTrailerBuilder {
     root.userData = {
       isMotoTrailer: true,
       name: MOTO_TRAILER_SPECS.name,
-      category: '🏍️ Reboque 1 Moto',
-      material: 'Chassi em A 55×40mm · Calha U 2150mm · Para-lamas Trapezoidais · Aro 13"',
-      capacity: `Tara ~${MOTO_TRAILER_SPECS.weightKg} kg · Calha ${Math.round(railLengthM * 1000)} mm`,
+      category: '🏍️ Reboque Misto (Quadriciclo + Moto)',
+      material: 'Chassi em A 55×40mm (1,46m) · Calha Central Moto + 2 Pranchas Quadriciclo · Aro 13"',
+      capacity: `Tara ~${MOTO_TRAILER_SPECS.weightKg} kg · Plataforma ${Math.round(railLengthM * 1000)}×1380 mm`,
     };
 
     return root;

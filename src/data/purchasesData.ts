@@ -436,7 +436,7 @@ export function syncProjectItemsToPurchases({
         });
         upsertSynced({
           sourceId: 'rack_hw_toggle_clamps',
-          name: 'Fechos Toggle Clamp (Rack)',
+          name: 'Fechos Toggle Clamp Inox 304 (Rack)',
           category: 'estrutura_rack',
           essential: true,
           weightKg: 0.5,
@@ -473,7 +473,7 @@ export function syncProjectItemsToPurchases({
     });
   }
 
-  // 2a. Madeiras por tipo e espessura (chapas necessárias para os módulos)
+  // 2a. Madeiras por tipo e espessura (chapas para compensado/MDF; barrotes lineares em metros para madeira maciça)
   for (const wg of woodGroups) {
     const isFoam =
       wg.woodMaterial.toLowerCase().includes('espuma') ||
@@ -486,6 +486,24 @@ export function syncProjectItemsToPurchases({
         ? 500
         : 620;
     const approxKg = +(wg.totalAreaM2 * (wg.thicknessMm / 1000) * densityKgM3).toFixed(1);
+
+    if (wg.isSolidWood) {
+      const linearM = +Math.max(0.1, wg.totalLinearM || 0).toFixed(2);
+      const bars = Math.max(1, wg.estimatedBars || Math.ceil(linearM / 3));
+      const barLenM = wg.barLengthM || 3.0;
+      const sectionLabel = wg.barWidthMm ? `${wg.barWidthMm}×${wg.thicknessMm}mm` : `${wg.thicknessMm}mm`;
+      upsertSynced({
+        sourceId: `wood_bar_${wg.key}`,
+        name: `Barrote ${wg.woodMaterial} ${sectionLabel}`,
+        category: 'marcenaria',
+        essential: true,
+        weightKg: approxKg > 0 ? approxKg : undefined,
+        quantity: linearM,
+        unit: 'm',
+        notes: `${linearM.toFixed(2)} m lineares (~${bars} barrote${bars === 1 ? '' : 's'} de ${barLenM.toFixed(1)}m • ${wg.totalPieces} peças) — preço por metro`,
+      });
+      continue;
+    }
 
     upsertSynced({
       sourceId: `wood_sheet_${wg.key}`,
@@ -532,6 +550,7 @@ export function syncProjectItemsToPurchases({
     const connAgg = new Map<string, { label: string; spec: string; qty: number }>();
     const screwAgg = new Map<string, number>();
     const clampAgg = { qty: 0, spec: '' };
+    let drawerLockQty = 0;
     for (const m of moduleSummaries) {
       for (const c of m.connectors) {
         const type = c.key.slice(m.moduleId.length + 1) || c.key;
@@ -544,6 +563,8 @@ export function syncProjectItemsToPurchases({
         if (h.key.endsWith('_floor_toggle_clamps')) {
           clampAgg.qty += h.qty;
           clampAgg.spec = h.label;
+        } else if (h.key.endsWith('_drawer_lock')) {
+          drawerLockQty += h.qty;
         }
       }
     }
@@ -570,11 +591,21 @@ export function syncProjectItemsToPurchases({
     if (clampAgg.qty > 0) {
       upsertSynced({
         sourceId: 'wood_floor_toggle_clamps',
-        name: 'Presilha / Fecho Rápido Toggle Clamp GH-4001',
+        name: 'Presilha / Fecho Rápido Toggle Clamp GH-4001 Inox 304',
         category: 'marcenaria',
         essential: true,
         quantity: clampAgg.qty,
         notes: 'Fixação dos módulos no assoalho (presilhas nas quinas inferiores)',
+      });
+    }
+    if (drawerLockQty > 0) {
+      upsertSynced({
+        sourceId: 'wood_drawer_flip_latch_180',
+        name: 'Fecho / Trava Basculante 180° p/ Gaveta Corrediça (3" Preto)',
+        category: 'marcenaria',
+        essential: true,
+        quantity: drawerLockQty,
+        notes: 'Aço preto fosco 70×50×20 mm (43 mm entre furos) c/ 4 parafusos — trava das gavetas/bandejas corrediças',
       });
     }
   }
@@ -667,13 +698,22 @@ export function syncProjectItemsToPurchases({
     }
 
     for (const sw of electricalBom.switchesAndBreakers) {
+      const ratingPart = [
+        sw.ratedAmps ? `${sw.ratedAmps}A` : '',
+        sw.poles ? `${sw.poles}P` : '',
+      ].filter(Boolean).join(' ');
+      const isInlineFuseLabel = sw.label.toLowerCase().includes('fusível');
       upsertSynced({
         sourceId: `elec_sw_${sw.key}`,
-        name: sw.ratedAmps ? `${sw.label} (${sw.ratedAmps}A)` : sw.label,
+        name: ratingPart ? `${sw.label} (${ratingPart})` : sw.label,
         category: 'eletrica',
         essential: true,
         quantity: Math.max(1, sw.qty),
-        notes: sw.kind === 'breaker' ? 'Disjuntor (Elétrica)' : 'Interruptor / Chave (Elétrica)',
+        notes: isInlineFuseLabel
+          ? 'Fusível Avulso (Elétrica)'
+          : sw.kind === 'breaker'
+            ? 'Disjuntor (Elétrica)'
+            : 'Interruptor / Chave (Elétrica)',
       });
     }
 
@@ -694,9 +734,41 @@ export function syncProjectItemsToPurchases({
         (kw) => labelNorm.includes(kw) && list.some((existing) => existing.includes(kw))
       );
 
+    const groupedEquip = new Map<
+      string,
+      {
+        primaryKey: string;
+        label: string;
+        qty: number;
+        details: string[];
+      }
+    >();
+
+    const stripParens = (s: string) =>
+      s.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    const applianceNorms = appliances
+      .map((a) => normalizeForMatch((a.name || '').trim()))
+      .filter(Boolean);
+
+    const isAlreadyInSwitchesAndBreakers = (key: string) =>
+      key.startsWith('inline_fuse_') ||
+      key.startsWith('breaker_') ||
+      key.startsWith('switch_') ||
+      key.startsWith('battery_switch_') ||
+      key.startsWith('relay_') ||
+      key.startsWith('transfer_switch_');
+
     for (const eq of electricalBom.equipment) {
       if (isSystemFixedInWeight(eq.key)) continue;
+      if (isAlreadyInSwitchesAndBreakers(eq.key)) continue;
       const norm = normalizeForMatch(eq.label);
+      const normBase = stripParens(norm);
+      const matchesConsumptionAppliance = applianceNorms.some(
+        (an) =>
+          namesOverlap(an, norm) ||
+          (normBase.length >= 10 && an.startsWith(normBase))
+      );
+      if (matchesConsumptionAppliance) continue;
       const alreadySynced =
         existingElecNorm.some((n) => namesOverlap(n, norm)) ||
         hasKeywordOverlap(existingElecNorm, norm, [
@@ -711,13 +783,66 @@ export function syncProjectItemsToPurchases({
         ]);
       if (alreadySynced) continue;
 
+      const prev = groupedEquip.get(norm);
+      if (prev) {
+        prev.qty += Math.max(1, eq.qty);
+        if (eq.detail && !prev.details.includes(eq.detail)) {
+          prev.details.push(eq.detail);
+        }
+        // Preserva o sourceId que já possui preço/quantidade comprada salvos
+        if (
+          !existingBySource.has(`elec_eq_${prev.primaryKey}`) &&
+          existingBySource.has(`elec_eq_${eq.key}`)
+        ) {
+          prev.primaryKey = eq.key;
+        }
+      } else {
+        groupedEquip.set(norm, {
+          primaryKey: eq.key,
+          label: eq.label,
+          qty: Math.max(1, eq.qty),
+          details: eq.detail ? [eq.detail] : [],
+        });
+      }
+    }
+
+    const isApplianceLabel = (label: string) => {
+      const n = normalizeForMatch(label);
+      return (
+        n.includes('ventilador') ||
+        n.includes('climatizador') ||
+        n.includes('starlink') ||
+        n.includes('monitor') ||
+        n.includes('ultragear') ||
+        n.includes('cpap') ||
+        n.includes('geladeira') ||
+        n.includes('fridge') ||
+        n.includes('ar condicionado') ||
+        n.includes('airfryer') ||
+        n.includes('air fryer') ||
+        n.includes('cafeteira') ||
+        n.includes('sanduicheira') ||
+        n.includes('liquidificador') ||
+        n.includes('panela') ||
+        n.includes('micro ondas') ||
+        n.includes('microondas') ||
+        n.includes('notebook') ||
+        n.includes('laptop') ||
+        n.includes('fogao') ||
+        n.includes('cooktop') ||
+        n.includes('chaleira') ||
+        /\btv\b/.test(n)
+      );
+    };
+
+    for (const grp of groupedEquip.values()) {
       upsertSynced({
-        sourceId: `elec_eq_${eq.key}`,
-        name: eq.label,
-        category: 'eletrica',
+        sourceId: `elec_eq_${grp.primaryKey}`,
+        name: grp.label,
+        category: isApplianceLabel(grp.label) ? 'eletrodomestico' : 'eletrica',
         essential: true,
-        quantity: Math.max(1, eq.qty),
-        notes: eq.detail ? `${eq.detail} (Elétrica)` : 'Elétrica',
+        quantity: grp.qty,
+        notes: grp.details.length > 0 ? `${grp.details.join(' / ')} (Elétrica)` : 'Elétrica',
       });
     }
   }

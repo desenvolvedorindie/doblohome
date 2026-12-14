@@ -22,6 +22,7 @@ import {
   HumanFigureItem,
   CabinCargoItem,
   StructureMaterial,
+  SteelProfileUnit,
   SlideRailType,
   RackJointType,
   AwningSide,
@@ -171,6 +172,7 @@ export interface WeightBalanceSummary {
 
 export interface WeightCalculatorParams {
   structureMaterial: StructureMaterial;
+  steelProfileUnit?: SteelProfileUnit;
   metalonThickness40?: number;
   metalonThickness30?: number;
   slideRailType?: SlideRailType;
@@ -218,6 +220,7 @@ export interface WeightCalculatorParams {
 export function calculateWeightBalance(params: WeightCalculatorParams): WeightBalanceSummary {
   const {
     structureMaterial,
+    steelProfileUnit = 'mm',
     metalonThickness40 = 2.0,
     metalonThickness30 = 1.5,
     slideRailType = 'window_profile',
@@ -269,6 +272,7 @@ export function calculateWeightBalance(params: WeightCalculatorParams): WeightBa
   // ==========================================
   const rackResult = calculateRackWeightItems({
     structureMaterial,
+    steelProfileUnit,
     metalonThickness40,
     metalonThickness30,
     slideRailType,

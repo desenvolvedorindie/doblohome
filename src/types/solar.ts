@@ -213,6 +213,7 @@ export interface SavedConfig {
   stackLevels: StackLevels;
   level1: LevelConfig;
   level2: LevelConfig;
+  level3?: LevelConfig;
   structureMaterial: StructureMaterial;
   steelProfileUnit?: SteelProfileUnit;
   aluminumColor: AluminumColor;
@@ -342,5 +343,6 @@ export interface EnergyStats {
   presetName?: string;
   level1Panels: number;
   level2Panels: number;
+  level3Panels?: number;
   stackLevels: StackLevels;
 }

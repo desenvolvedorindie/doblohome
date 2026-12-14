@@ -13,6 +13,7 @@ import { ElectricalBomSummary, calculateElectricalBom } from '../../utils/electr
 export const WeightsView: React.FC = () => {
   const {
     structureMaterial,
+    steelProfileUnit,
     metalonThickness40,
     metalonThickness30,
     stackLevels,
@@ -93,6 +94,7 @@ export const WeightsView: React.FC = () => {
   const summary = useMemo(() => {
     return calculateWeightBalance({
       structureMaterial,
+      steelProfileUnit,
       metalonThickness40,
       metalonThickness30,
       stackLevels,
@@ -138,6 +140,7 @@ export const WeightsView: React.FC = () => {
     });
   }, [
     structureMaterial,
+    steelProfileUnit,
     metalonThickness40,
     metalonThickness30,
     stackLevels,

@@ -34,6 +34,7 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
     !isFabricGroup &&
     (activeGroup?.isUpholstery || activeGroup?.woodMaterial?.includes('Espuma'))
   );
+  const isSolidWoodGroup = Boolean(!isFabricGroup && !isFoamGroup && activeGroup?.isSolidWood);
 
   return (
     <>
@@ -79,9 +80,11 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
           </span>
         </div>
 
-        {/* Seletor de Chapa e Botão Otimizar */}
+        {/* Seletor de Chapa / Barrote e Botão Otimizar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ fontSize: '10px', color: '#94a3b8' }}>Chapa:</span>
+          <span style={{ fontSize: '10px', color: '#94a3b8' }}>
+            {isSolidWoodGroup ? 'Barrote:' : 'Chapa:'}
+          </span>
           <select
             value={sheetStandard}
             onChange={(e) => onSheetStandardChange(e.target.value as SheetStandard)}
@@ -102,13 +105,27 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
                 <option value="foam_1900">Bloco Espuma 1900 × 1400 mm (D33)</option>
                 <option value="foam_2000">Bloco Espuma 2000 × 1400 mm (D33 Grande)</option>
               </>
+            ) : isSolidWoodGroup ? (
+              <>
+                <option value="barrote_3000">
+                  Barrote 3,00 m ({activeGroup?.barWidthMm || 45}×{activeGroup?.thicknessMm || 15} mm)
+                </option>
+                <option value="barrote_2500">
+                  Barrote 2,50 m ({activeGroup?.barWidthMm || 45}×{activeGroup?.thicknessMm || 15} mm)
+                </option>
+                <option value="barrote_2000">
+                  Barrote 2,00 m ({activeGroup?.barWidthMm || 45}×{activeGroup?.thicknessMm || 15} mm)
+                </option>
+              </>
             ) : (
               <>
                 <option value="plywood_2440">Compensado 2440 × 1220 mm</option>
                 <option value="mdf_2750">MDF 2750 × 1830 mm</option>
               </>
             )}
-            <option value="custom">Personalizado ({customSheetW}×{customSheetH})</option>
+            {!isSolidWoodGroup && (
+              <option value="custom">Personalizado ({customSheetW}×{customSheetH})</option>
+            )}
           </select>
 
           <button
@@ -207,6 +224,7 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
     !isFabricGroup &&
     (activeGroup?.isUpholstery || activeGroup?.woodMaterial?.includes('Espuma'))
   );
+  const isSolidWoodGroup = Boolean(!isFabricGroup && !isFoamGroup && activeGroup?.isSolidWood);
 
   return (
             <button
@@ -232,8 +250,13 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '13px' }}>{isFoam ? '🛏️' : '🪵'}</span>
                 <span style={{ color: isSelected ? activeText : '#f8fafc', fontWeight: 700 }}>
-                  {g.woodMaterial}
+                  {g.isSolidWood ? `Barrote ${g.woodMaterial}` : g.woodMaterial}
                 </span>
+                {g.isSolidWood && g.barWidthMm ? (
+                  <span style={{ fontSize: '10px', color: '#cbd5e1' }}>
+                    {g.barWidthMm}×{g.thicknessMm}mm · {(g.totalLinearM || 0).toFixed(2)}m
+                  </span>
+                ) : null}
                 <span
                   style={{
                     background: isSelected

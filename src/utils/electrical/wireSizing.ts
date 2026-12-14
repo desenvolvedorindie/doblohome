@@ -5,20 +5,20 @@ export interface WireGaugeSpec {
   maxAmps: number;
 }
 
-/** Tabela de bitolas comerciais de cabo de cobre flexível (automotivo/solar) */
+/** Tabela de bitolas comerciais de cabo de cobre flexível 90°C (automotivo/motorhome/solar) */
 export const COPPER_WIRE_TABLE: WireGaugeSpec[] = [
-  { mm2: 1.0, maxAmps: 11 },
-  { mm2: 1.5, maxAmps: 15 },
-  { mm2: 2.5, maxAmps: 24 },
-  { mm2: 4, maxAmps: 32 },
-  { mm2: 6, maxAmps: 41 },
-  { mm2: 10, maxAmps: 57 },
-  { mm2: 16, maxAmps: 76 },
-  { mm2: 25, maxAmps: 101 },
-  { mm2: 35, maxAmps: 125 },
-  { mm2: 50, maxAmps: 151 },
-  { mm2: 70, maxAmps: 192 },
-  { mm2: 95, maxAmps: 232 }
+  { mm2: 1.0, maxAmps: 12 },
+  { mm2: 1.5, maxAmps: 16 },
+  { mm2: 2.5, maxAmps: 25 },
+  { mm2: 4, maxAmps: 34 },
+  { mm2: 6, maxAmps: 44 },
+  { mm2: 10, maxAmps: 62 },
+  { mm2: 16, maxAmps: 85 },
+  { mm2: 25, maxAmps: 115 },
+  { mm2: 35, maxAmps: 145 },
+  { mm2: 50, maxAmps: 215 },
+  { mm2: 70, maxAmps: 255 },
+  { mm2: 95, maxAmps: 310 }
 ];
 
 export const STANDARD_PROTECTION_RATINGS = [
@@ -43,6 +43,11 @@ export const STANDARD_TRANSFER_SWITCH_RATINGS = [
 /** Amperagens comerciais de disjuntores DIN AC (A) */
 export const STANDARD_AC_BREAKER_RATINGS = [
   6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125
+];
+
+/** Amperagens comerciais de disjuntores DIN DC (6A a 150A) */
+export const STANDARD_DC_BREAKER_RATINGS = [
+  6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 150
 ];
 
 const COPPER_RESISTIVITY = 0.0172; // Ohm * mm² / m
@@ -90,11 +95,36 @@ export function suggestTransferSwitchRating(currentAmps: number): number {
 }
 
 /**
- * Sugere a amperagem comercial de disjuntor (AC DIN ou DC) com folga de segurança de 25%.
+ * Normaliza uma amperagem de disjuntor (ex.: valor manual salvo anteriormente)
+ * para um valor comercial válido da tabela vigente (>= amps, ou o máximo da tabela).
  */
-export function suggestBreakerRating(currentAmps: number, isAc: boolean): number {
-  const table = isAc ? STANDARD_AC_BREAKER_RATINGS : STANDARD_PROTECTION_RATINGS;
-  return pickCommercialRating(currentAmps, table, 1.25);
+export function normalizeBreakerRating(amps: number, isAc: boolean): number {
+  const table = isAc ? STANDARD_AC_BREAKER_RATINGS : STANDARD_DC_BREAKER_RATINGS;
+  if (table.includes(amps)) return amps;
+  for (const r of table) {
+    if (r >= amps) return r;
+  }
+  return table[table.length - 1];
+}
+
+/**
+ * Sugere a amperagem comercial de disjuntor (AC DIN ou DC) com folga de segurança de 25%,
+ * respeitando a ampacidade máxima do cabo conectado (para que o disjuntor proteja o fio).
+ */
+export function suggestBreakerRating(
+  currentAmps: number,
+  isAc: boolean,
+  maxWireAmpacity?: number
+): number {
+  const table = isAc ? STANDARD_AC_BREAKER_RATINGS : STANDARD_DC_BREAKER_RATINGS;
+  const suggested = pickCommercialRating(currentAmps, table, 1.25);
+  if (maxWireAmpacity && maxWireAmpacity > 0 && suggested > maxWireAmpacity) {
+    const safeForWire = table.filter((r) => r >= currentAmps && r <= maxWireAmpacity);
+    if (safeForWire.length > 0) {
+      return safeForWire[safeForWire.length - 1];
+    }
+  }
+  return suggested;
 }
 
 export interface WireCalculationInput {

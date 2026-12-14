@@ -59,6 +59,7 @@ export interface RestoreHandlers {
   setStackLevelsState: (val: any) => void;
   setLevel1State: (val: any) => void;
   setLevel2State: (val: any) => void;
+  setLevel3State?: (val: any) => void;
   setStructureMaterialState: (val: any) => void;
   setSteelProfileUnitState: (val: any) => void;
   setAluminumColorState: (val: any) => void;
@@ -157,7 +158,7 @@ export class SolarPersistence {
     const cfg = data.config;
 
     if (cfg) {
-      if (cfg.stackLevels === 1 || cfg.stackLevels === 2) {
+      if (cfg.stackLevels === 1 || cfg.stackLevels === 2 || cfg.stackLevels === 3) {
         handlers.setStackLevelsState(cfg.stackLevels);
         if (handlers.sceneManager) {
           handlers.sceneManager.solarSystem.setStackLevels(cfg.stackLevels);
@@ -178,6 +179,15 @@ export class SolarPersistence {
           handlers.sceneManager.solarSystem?.setLevel2Panels?.(cfg.level2.panels);
           if (cfg.level2.direction) handlers.sceneManager.solarSystem?.setLevel2Direction?.(cfg.level2.direction);
           if (cfg.level2.orientation) handlers.sceneManager.solarSystem?.setLevel2Orientation?.(cfg.level2.orientation);
+          if (typeof cfg.level2.subLevels === 'boolean') handlers.sceneManager.solarSystem?.setLevel2SubLevels?.(cfg.level2.subLevels);
+        }
+      }
+      if (cfg.level3 && typeof cfg.level3.panels === 'number' && [1, 2, 3, 4].includes(cfg.level3.panels)) {
+        handlers.setLevel3State?.(cfg.level3);
+        if (handlers.sceneManager) {
+          handlers.sceneManager.solarSystem?.setLevel3Panels?.(cfg.level3.panels);
+          if (cfg.level3.direction) handlers.sceneManager.solarSystem?.setLevel3Direction?.(cfg.level3.direction);
+          if (cfg.level3.orientation) handlers.sceneManager.solarSystem?.setLevel3Orientation?.(cfg.level3.orientation);
         }
       }
       if (cfg.structureMaterial) {
@@ -613,7 +623,7 @@ export class SolarPersistence {
           };
         }
 
-        if (cfg.stackLevels === 1 || cfg.stackLevels === 2) {
+        if (cfg.stackLevels === 1 || cfg.stackLevels === 2 || cfg.stackLevels === 3) {
           handlers.setStackLevelsState(cfg.stackLevels);
           if (handlers.sceneManager) {
             handlers.sceneManager.solarSystem.setStackLevels(cfg.stackLevels);
@@ -634,9 +644,18 @@ export class SolarPersistence {
             handlers.sceneManager.solarSystem?.setLevel2Panels?.(cfg.level2.panels);
             if (cfg.level2.direction) handlers.sceneManager.solarSystem?.setLevel2Direction?.(cfg.level2.direction);
             if (cfg.level2.orientation) handlers.sceneManager.solarSystem?.setLevel2Orientation?.(cfg.level2.orientation);
+            if (typeof cfg.level2.subLevels === 'boolean') handlers.sceneManager.solarSystem?.setLevel2SubLevels?.(cfg.level2.subLevels);
           }
         }
-        if (cfg.structureMaterial) {
+        if (cfg.level3 && typeof cfg.level3.panels === 'number' && [1, 2, 3, 4].includes(cfg.level3.panels)) {
+        handlers.setLevel3State?.(cfg.level3);
+        if (handlers.sceneManager) {
+          handlers.sceneManager.solarSystem?.setLevel3Panels?.(cfg.level3.panels);
+          if (cfg.level3.direction) handlers.sceneManager.solarSystem?.setLevel3Direction?.(cfg.level3.direction);
+          if (cfg.level3.orientation) handlers.sceneManager.solarSystem?.setLevel3Orientation?.(cfg.level3.orientation);
+        }
+      }
+      if (cfg.structureMaterial) {
           handlers.setStructureMaterialState(cfg.structureMaterial);
           if (handlers.sceneManager) {
             handlers.sceneManager.solarSystem.setStructureMaterial(cfg.structureMaterial);

@@ -10,6 +10,7 @@ import {
   computePerforationHoles
 } from '../../utils/cuttingOptimizer';
 import { SheetStandard, WoodCutGroupInput, MaterialGroup } from './types';
+import { isSolidWoodMaterial } from '../../utils/woodUtils';
 
 export function useCuttingPlan(
   woodCutGroups: WoodCutGroupInput[],
@@ -37,7 +38,13 @@ export function useCuttingPlan(
             ? 2000
             : sheetStandard === 'fabric_roll'
               ? 5000
-              : customSheetW;
+              : sheetStandard === 'barrote_3000'
+                ? 3000
+                : sheetStandard === 'barrote_2500'
+                  ? 2500
+                  : sheetStandard === 'barrote_2000'
+                    ? 2000
+                    : customSheetW;
 
   const sheetHeightMm =
     sheetStandard === 'plywood_2440'
@@ -65,7 +72,10 @@ export function useCuttingPlan(
             ? 'Madeira Nobre Maciça'
             : 'Compensado Naval');
       const thick = g.thicknessMm || 15;
-      const key = `${woodMat}__${thick}`;
+      const isSolidWood = isSolidWoodMaterial(woodMat);
+      const sectionWidthMm = isSolidWood ? Math.round(Math.min(g.lengthMm, g.widthMm)) : undefined;
+      const cutLengthMm = isSolidWood ? Math.round(Math.max(g.lengthMm, g.widthMm)) : 0;
+      const key = isSolidWood ? `${woodMat}__${sectionWidthMm}x${thick}` : `${woodMat}__${thick}`;
       const isUpholstery = Boolean(g.isUpholstery || g.woodMaterial?.includes('Espuma'));
 
       if (!map.has(key)) {
@@ -75,7 +85,10 @@ export function useCuttingPlan(
           thicknessMm: thick,
           pieces: [],
           totalPieces: 0,
-          isUpholstery
+          isUpholstery,
+          isSolidWood,
+          barWidthMm: sectionWidthMm,
+          totalLinearM: 0
         });
       }
 
@@ -99,9 +112,12 @@ export function useCuttingPlan(
           isUpholstery: g.isUpholstery,
           hasCabinetCutout: g.hasCabinetCutout,
           cutOutlineNorm: g.cutOutlineNorm,
-          canRotate: true
+          canRotate: !isSolidWood
         });
         group.totalPieces += 1;
+        if (isSolidWood) {
+          group.totalLinearM = +((group.totalLinearM || 0) + cutLengthMm / 1000).toFixed(3);
+        }
       }
     });
 
@@ -152,6 +168,7 @@ export function useCuttingPlan(
       activeGroup.pieces.some((p) => p.partType === 'awning_fabric')
     );
     const isFoam = Boolean(activeGroup.isUpholstery || activeGroup.woodMaterial?.includes('Espuma'));
+    const isSolid = Boolean(activeGroup.isSolidWood);
 
     if (isFabric) {
       if (sheetStandard !== 'fabric_roll') {
@@ -163,8 +180,24 @@ export function useCuttingPlan(
         setSheetStandard('foam_1900');
         setKerfMm(2);
       }
+    } else if (isSolid) {
+      if (
+        sheetStandard !== 'barrote_3000' &&
+        sheetStandard !== 'barrote_2500' &&
+        sheetStandard !== 'barrote_2000'
+      ) {
+        setSheetStandard('barrote_3000');
+        setKerfMm(3);
+      }
     } else {
-      if (sheetStandard === 'foam_1900' || sheetStandard === 'foam_2000' || sheetStandard === 'fabric_roll') {
+      if (
+        sheetStandard === 'foam_1900' ||
+        sheetStandard === 'foam_2000' ||
+        sheetStandard === 'fabric_roll' ||
+        sheetStandard === 'barrote_3000' ||
+        sheetStandard === 'barrote_2500' ||
+        sheetStandard === 'barrote_2000'
+      ) {
         setSheetStandard('plywood_2440');
         setKerfMm(3);
       }

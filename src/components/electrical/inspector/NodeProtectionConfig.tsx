@@ -16,16 +16,19 @@ import {
 } from '../../../types/electricalPlanar';
 import {
   STANDARD_AC_BREAKER_RATINGS,
+  STANDARD_DC_BREAKER_RATINGS,
   STANDARD_BATTERY_SWITCH_RATINGS,
   STANDARD_DC_SWITCH_RATINGS,
   STANDARD_PROTECTION_RATINGS,
   STANDARD_TRANSFER_SWITCH_RATINGS,
   computeSwitchOrBreakerCurrent,
+  getWireMaxAmps,
   isBatteryDisconnectNode,
   isBreakerNode,
   isInlineFuseNode,
   isSwitchNode,
   isTransferSwitchNode,
+  normalizeBreakerRating,
   suggestBreakerRating,
   suggestInlineFuseRating,
   suggestSwitchRating,
@@ -86,13 +89,21 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
     activeSwitchAmps && activeSwitchAmps > 0 && circuitAmps > activeSwitchAmps
   );
 
-  const suggestedBreakerAmps = suggestBreakerRating(circuitAmps, isAcBreaker);
+  const connectedWireAmpacities = edges
+    .filter((e) => e.source === selectedNode.id || e.target === selectedNode.id)
+    .map((e) => e.data?.gaugeMm2)
+    .filter((g): g is number => typeof g === 'number' && g > 0)
+    .map((g) => getWireMaxAmps(g));
+  const maxConnectedWireAmpacity =
+    connectedWireAmpacities.length > 0 ? Math.min(...connectedWireAmpacities) : undefined;
+
+  const suggestedBreakerAmps = suggestBreakerRating(circuitAmps, isAcBreaker, maxConnectedWireAmpacity);
   const breakerRatingOptions = isAcBreaker
     ? STANDARD_AC_BREAKER_RATINGS
-    : STANDARD_PROTECTION_RATINGS;
+    : STANDARD_DC_BREAKER_RATINGS;
   const activeBreakerAmps =
     selectedNode.data.isManualBreaker && selectedNode.data.breakerAmps
-      ? selectedNode.data.breakerAmps
+      ? normalizeBreakerRating(selectedNode.data.breakerAmps, isAcBreaker)
       : circuitAmps > 0
         ? suggestedBreakerAmps
         : undefined;
@@ -453,7 +464,7 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
       {isInlineFuse && (() => {
         const fuseType: InlineFuseType = selectedNode.data.inlineFuseType || 'midi';
         const fuseMeta = INLINE_FUSE_META[fuseType] || INLINE_FUSE_META.midi;
-        const suggestedInlineAmps = suggestInlineFuseRating(circuitAmps, fuseType);
+        const suggestedInlineAmps = suggestInlineFuseRating(circuitAmps, fuseType, maxConnectedWireAmpacity);
         const activeInlineAmps =
           selectedNode.data.isManualBreaker && selectedNode.data.breakerAmps
             ? selectedNode.data.breakerAmps
@@ -497,7 +508,7 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
                       onClick={() =>
                         onUpdateNodeData(selectedNode.id, (prev) => {
                           const nextRatings = meta.ratings;
-                          const nextAuto = circuitAmps > 0 ? suggestInlineFuseRating(circuitAmps, ft) : undefined;
+                          const nextAuto = circuitAmps > 0 ? suggestInlineFuseRating(circuitAmps, ft, maxConnectedWireAmpacity) : undefined;
                           const nextManual =
                             prev.isManualBreaker && prev.breakerAmps && nextRatings.includes(prev.breakerAmps)
                               ? prev.breakerAmps
@@ -722,7 +733,7 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
               <select
                 value={
                   selectedNode.data.isManualBreaker && selectedNode.data.breakerAmps
-                    ? String(selectedNode.data.breakerAmps)
+                    ? String(normalizeBreakerRating(selectedNode.data.breakerAmps, isAcBreaker))
                     : 'auto'
                 }
                 onChange={(e) => {
@@ -739,7 +750,7 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
                     }));
                     return;
                   }
-                  const amps = parseInt(raw, 10) || (isAcBreaker ? 20 : 60);
+                  const amps = parseInt(raw, 10) || (isAcBreaker ? 20 : 63);
                   onUpdateNodeData(selectedNode.id, (prev) => ({
                     ...prev,
                     breakerAmps: amps,

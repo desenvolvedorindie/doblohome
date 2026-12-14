@@ -119,6 +119,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setStackLevelsState: structureMgr.setStackLevelsState,
     setLevel1State: structureMgr.setLevel1State,
     setLevel2State: structureMgr.setLevel2State,
+    setLevel3State: structureMgr.setLevel3State,
     setStructureMaterialState: structureMgr.setStructureMaterialState,
     setSteelProfileUnitState: structureMgr.setSteelProfileUnitState,
     setAluminumColorState: structureMgr.setAluminumColorState,
@@ -292,6 +293,13 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     sceneManager.solarSystem.setLevel2Panels(structureMgr.level2.panels);
     sceneManager.solarSystem.setLevel2Direction(structureMgr.level2.direction);
     sceneManager.solarSystem.setLevel2Orientation(structureMgr.level2.orientation);
+    if (typeof structureMgr.level2.subLevels === 'boolean') {
+      sceneManager.solarSystem.setLevel2SubLevels(structureMgr.level2.subLevels);
+    }
+
+    sceneManager.solarSystem.setLevel3Panels(structureMgr.level3.panels);
+    sceneManager.solarSystem.setLevel3Direction(structureMgr.level3.direction);
+    sceneManager.solarSystem.setLevel3Orientation(structureMgr.level3.orientation);
 
     sceneManager.solarSystem.setStructureMaterial(structureMgr.structureMaterial);
     sceneManager.solarSystem.setSlideRailType(structureMgr.slideRailType);
@@ -531,6 +539,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       stackLevels: overrides?.stackLevels ?? structureMgr.stackLevels,
       level1: overrides?.level1 ?? structureMgr.level1,
       level2: overrides?.level2 ?? structureMgr.level2,
+      level3: overrides?.level3 ?? structureMgr.level3,
       structureMaterial: overrides?.structureMaterial ?? structureMgr.structureMaterial,
       steelProfileUnit: overrides?.steelProfileUnit ?? structureMgr.steelProfileUnit,
       aluminumColor: overrides?.aluminumColor ?? structureMgr.aluminumColor,
@@ -691,6 +700,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         stackLevels: structureMgr.stackLevels,
         level1: structureMgr.level1,
         level2: structureMgr.level2,
+        level3: structureMgr.level3,
         structureMaterial: structureMgr.structureMaterial,
         steelProfileUnit: structureMgr.steelProfileUnit,
         aluminumColor: structureMgr.aluminumColor,
@@ -895,6 +905,10 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         setLevel2Panels: structureMgr.setLevel2Panels,
         setLevel2Direction: structureMgr.setLevel2Direction,
         setLevel2Orientation: structureMgr.setLevel2Orientation,
+        setLevel2SubLevels: structureMgr.setLevel2SubLevels,
+        setLevel3Panels: structureMgr.setLevel3Panels,
+        setLevel3Direction: structureMgr.setLevel3Direction,
+        setLevel3Orientation: structureMgr.setLevel3Orientation,
         setStructureMaterial: structureMgr.setStructureMaterial,
         setSteelProfileUnit: structureMgr.setSteelProfileUnit,
         setAluminumColor: structureMgr.setAluminumColor,

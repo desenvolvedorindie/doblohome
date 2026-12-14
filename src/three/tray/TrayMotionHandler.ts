@@ -109,7 +109,9 @@ export class TrayMotionHandler {
         baseTopY,
         slideRailType,
         zCenter,
-        l2Length
+        l2Length,
+        false,
+        steelProfileUnit
       );
 
       TrayLevelBuilder.buildTrayLevel(
@@ -150,7 +152,8 @@ export class TrayMotionHandler {
         slideRailType,
         zCenter,
         l2Length,
-        !hasSubLevels
+        !hasSubLevels,
+        steelProfileUnit
       );
 
       return { dir: 'longitudinal', travelA: travelFront, travelB: travelRear };
@@ -203,7 +206,9 @@ export class TrayMotionHandler {
         baseTopY,
         slideRailType,
         zCenter,
-        l2Length
+        l2Length,
+        false,
+        steelProfileUnit
       );
     }
 
@@ -254,7 +259,9 @@ export class TrayMotionHandler {
         baseTopY,
         slideRailType,
         zCenter,
-        l2Length
+        l2Length,
+        false,
+        steelProfileUnit
       );
     }
 
@@ -360,7 +367,9 @@ export class TrayMotionHandler {
         hasSubLevels,
         rackWidth,
         baseTopY,
-        slideRailType
+        slideRailType,
+        false,
+        steelProfileUnit
       );
 
       TrayLevelBuilder.buildTrayLevel(
@@ -396,7 +405,8 @@ export class TrayMotionHandler {
         rackWidth,
         baseTopY,
         slideRailType,
-        !hasSubLevels
+        !hasSubLevels,
+        steelProfileUnit
       );
 
       return { dir: 'lateral', travelA: travelLeft, travelB: travelRight };
@@ -444,7 +454,9 @@ export class TrayMotionHandler {
         hasSubLevels,
         rackWidth,
         baseTopY,
-        slideRailType
+        slideRailType,
+        false,
+        steelProfileUnit
       );
     }
 
@@ -490,7 +502,9 @@ export class TrayMotionHandler {
         hasSubLevels,
         rackWidth,
         baseTopY,
-        slideRailType
+        slideRailType,
+        false,
+        steelProfileUnit
       );
     }
 
@@ -564,7 +578,9 @@ export class TrayMotionHandler {
         baseTopY,
         slideRailType,
         zCenter,
-        l2Length
+        l2Length,
+        false,
+        steelProfileUnit
       );
       return { dir: 'rear_only', travelA: 0, travelB: travel };
     } else {
@@ -607,7 +623,9 @@ export class TrayMotionHandler {
         baseTopY,
         slideRailType,
         zCenter,
-        l2Length
+        l2Length,
+        false,
+        steelProfileUnit
       );
       return { dir: 'front_only', travelA: travel, travelB: 0 };
     }

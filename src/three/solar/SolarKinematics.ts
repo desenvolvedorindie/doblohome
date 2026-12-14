@@ -55,9 +55,18 @@ export class SolarKinematics {
       intermediateRailsGroup1: THREE.Group;
       slidingLayerGroup2: THREE.Group;
       intermediateRailsGroup2: THREE.Group;
+      upperLayerGroup2?: THREE.Group;
+      slidingLayerGroup4?: THREE.Group;
+      intermediateRailsGroup5?: THREE.Group;
+      intermediateRailsGroup6?: THREE.Group;
     }
   ) {
     const offset = progress * 0.35;
+
+    if (groups.upperLayerGroup2) groups.upperLayerGroup2.position.y = offset * 3.0;
+    if (groups.slidingLayerGroup4) groups.slidingLayerGroup4.position.y = offset * 3.0;
+    if (groups.intermediateRailsGroup5) groups.intermediateRailsGroup5.position.y = offset * 3.0;
+    if (groups.intermediateRailsGroup6) groups.intermediateRailsGroup6.position.y = offset * 3.0;
 
     if (groups.upperLayerGroup) groups.upperLayerGroup.position.y = offset * 2.0;
     if (groups.slidingLayerGroup3) groups.slidingLayerGroup3.position.y = offset * 2.0;

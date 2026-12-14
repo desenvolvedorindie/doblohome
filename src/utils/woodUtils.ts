@@ -39,7 +39,81 @@ export interface WoodGroupByCategory {
   totalPieces: number;
   totalAreaM2: number;
   estimatedSheets: number;
+  isSolidWood?: boolean;
+  barWidthMm?: number;
+  totalLinearM?: number;
+  barLengthM?: number;
+  estimatedBars?: number;
   pieces: WoodCutGroup[];
+}
+
+export function isSolidWoodMaterial(woodMaterial?: string): boolean {
+  if (!woodMaterial) return false;
+  const lower = woodMaterial.toLowerCase();
+  return (
+    lower.includes('maciça') ||
+    lower.includes('macica') ||
+    lower.includes('barrote') ||
+    lower.includes('sarrafo')
+  );
+}
+
+export interface LinearBarCutSegment {
+  id: string;
+  pieceId: string;
+  label: string;
+  moduleName?: string;
+  lengthMm: number;
+  widthMm: number;
+}
+
+export interface LinearBarPlan {
+  barIndex: number;
+  barLengthMm: number;
+  usedMm: number;
+  wasteMm: number;
+  efficiencyPct: number;
+  segments: LinearBarCutSegment[];
+}
+
+/** Otimizador 1D (First-Fit Decreasing) para corte linear de barrotes de madeira maciça */
+export function optimizeLinearBarCuts(
+  pieces: LinearBarCutSegment[],
+  barLengthMm = 3000,
+  kerfMm = 3
+): LinearBarPlan[] {
+  const sorted = [...pieces].sort((a, b) => b.lengthMm - a.lengthMm);
+  const bins: { usedMm: number; segments: LinearBarCutSegment[] }[] = [];
+
+  for (const piece of sorted) {
+    let placed = false;
+    for (const bin of bins) {
+      const needed = piece.lengthMm + (bin.segments.length > 0 ? kerfMm : 0);
+      if (bin.usedMm + needed <= barLengthMm) {
+        bin.segments.push(piece);
+        bin.usedMm += needed;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      bins.push({ usedMm: piece.lengthMm, segments: [piece] });
+    }
+  }
+
+  return bins.map((bin, idx) => {
+    const effectiveBarLen = Math.max(barLengthMm, bin.usedMm);
+    const wasteMm = Math.max(0, effectiveBarLen - bin.usedMm);
+    const efficiencyPct = effectiveBarLen > 0 ? Math.round((bin.usedMm / effectiveBarLen) * 100) : 0;
+    return {
+      barIndex: idx + 1,
+      barLengthMm: effectiveBarLen,
+      usedMm: bin.usedMm,
+      wasteMm,
+      efficiencyPct,
+      segments: bin.segments,
+    };
+  });
 }
 
 export interface BarCutGroup {
@@ -263,7 +337,8 @@ export function extractWoodCutGroups(sceneManager: any): {
 }
 
 /**
- * Agrupa as peças de madeira por [Tipo de Madeira] + [Espessura] estilo Corte Cloud
+ * Agrupa as peças de madeira por [Tipo de Madeira] + [Espessura] estilo Corte Cloud.
+ * Peças de Madeira Maciça são agrupadas como barrotes lineares por [Seção Largura × Espessura].
  */
 export function groupWoodCutPieces(cutGroups: WoodCutGroup[]): WoodGroupByCategory[] {
   const map = new Map<string, WoodGroupByCategory>();
@@ -271,7 +346,10 @@ export function groupWoodCutPieces(cutGroups: WoodCutGroup[]): WoodGroupByCatego
   cutGroups.forEach((group) => {
     const woodMat = group.woodMaterial || 'Compensado Naval';
     const thick = group.thicknessMm || 15;
-    const key = `${woodMat}__${thick}`;
+    const isSolid = isSolidWoodMaterial(woodMat);
+    const sectionWidthMm = isSolid ? Math.round(Math.min(group.lengthMm, group.widthMm)) : undefined;
+    const cutLengthMm = isSolid ? Math.round(Math.max(group.lengthMm, group.widthMm)) : 0;
+    const key = isSolid ? `${woodMat}__${sectionWidthMm}x${thick}` : `${woodMat}__${thick}`;
 
     if (!map.has(key)) {
       map.set(key, {
@@ -281,6 +359,11 @@ export function groupWoodCutPieces(cutGroups: WoodCutGroup[]): WoodGroupByCatego
         totalPieces: 0,
         totalAreaM2: 0,
         estimatedSheets: 0,
+        isSolidWood: isSolid,
+        barWidthMm: sectionWidthMm,
+        totalLinearM: 0,
+        barLengthM: isSolid ? 3.0 : undefined,
+        estimatedBars: isSolid ? 0 : undefined,
         pieces: []
       });
     }
@@ -289,10 +372,37 @@ export function groupWoodCutPieces(cutGroups: WoodCutGroup[]): WoodGroupByCatego
     cat.pieces.push(group);
     cat.totalPieces += group.qty;
     cat.totalAreaM2 += group.totalAreaM2;
+    if (isSolid) {
+      cat.totalLinearM = +((cat.totalLinearM || 0) + (cutLengthMm * group.qty) / 1000).toFixed(3);
+    }
   });
 
   const result = Array.from(map.values());
   result.forEach((cat) => {
+    if (cat.isSolidWood) {
+      const barLengthMm = Math.round((cat.barLengthM || 3.0) * 1000);
+      const flatSegments: LinearBarCutSegment[] = [];
+      cat.pieces.forEach((p) => {
+        const segLen = Math.round(Math.max(p.lengthMm, p.widthMm));
+        const segW = Math.round(Math.min(p.lengthMm, p.widthMm));
+        for (let i = 0; i < p.qty; i++) {
+          flatSegments.push({
+            id: `${p.key}_${i}`,
+            pieceId: p.key,
+            label: p.label,
+            moduleName: p.moduleName,
+            lengthMm: segLen,
+            widthMm: segW,
+          });
+        }
+      });
+      const plans = optimizeLinearBarCuts(flatSegments, barLengthMm, 3);
+      cat.estimatedBars = Math.max(1, plans.length);
+      cat.estimatedSheets = cat.estimatedBars;
+      cat.totalLinearM = +(cat.totalLinearM || 0).toFixed(2);
+      return;
+    }
+
     const isFoam = cat.woodMaterial.includes('Espuma') || cat.pieces.some(p => p.isUpholstery);
     const sheetArea = isFoam ? 1.90 * 1.40 : cat.woodMaterial.includes('MDF') ? 2.75 * 1.83 : 2.44 * 1.22;
     const wasteFactor = isFoam ? 1.15 : 1.10;
@@ -301,7 +411,8 @@ export function groupWoodCutPieces(cutGroups: WoodCutGroup[]): WoodGroupByCatego
 
   return result.sort((a, b) => {
     if (a.woodMaterial !== b.woodMaterial) return a.woodMaterial.localeCompare(b.woodMaterial);
-    return b.thicknessMm - a.thicknessMm;
+    if (a.thicknessMm !== b.thicknessMm) return b.thicknessMm - a.thicknessMm;
+    return (b.barWidthMm || 0) - (a.barWidthMm || 0);
   });
 }
 
@@ -694,6 +805,7 @@ export function extractBarStats(sceneManager: any): {
       p.profileSpec.includes('Tubo Retangular') ||
       p.profileSpec.includes('Tubo Telescópico') ||
       p.profileSpec.includes('Perfil Alumínio') ||
+      p.profileSpec.includes('Perfil U') ||
       p.profileSpec.includes('Trilho')
     )
     .reduce((acc, p) => acc + p.bars6m, 0);
@@ -849,7 +961,8 @@ export interface ModulePiecesSummary {
  */
 export function extractModuleSummaries(
   cutGroups: WoodCutGroup[],
-  internalBoxes: InternalBoxItem[] = []
+  internalBoxes: InternalBoxItem[] = [],
+  internalGrid?: { widthMm?: number; lengthMm?: number; cols?: number; rows?: number }
 ): {
   modules: ModulePiecesSummary[];
   totalAllWoodPieces: number;
@@ -866,6 +979,11 @@ export function extractModuleSummaries(
   let totalAllConnectors = 0;
   let totalAllScrews = 0;
   let totalAllHardware = 0;
+
+  const gridCols = Math.max(1, internalGrid?.cols || 3);
+  const gridRows = Math.max(1, internalGrid?.rows || 4);
+  const cellWMm = (internalGrid?.widthMm || 1200) / gridCols;
+  const cellLMm = (internalGrid?.lengthMm || 1700) / gridRows;
 
   // 1. Processa cada caixa/módulo configurado no projeto
   internalBoxes.forEach((box) => {
@@ -917,8 +1035,8 @@ export function extractModuleSummaries(
     }
 
     const boxHeightMm = box.heightMm ?? 400;
-    const boxLengthMm = box.extraLengthMm ? 500 + box.extraLengthMm : 500;
-    const boxWidthMm = Math.round(box.colSpan * 200 + (box.extraWidthMm || 0)) || 400;
+    const boxWidthMm = Math.max(50, Math.round(box.colSpan * cellWMm + (box.extraWidthMm || 0)));
+    const boxLengthMm = Math.max(50, Math.round(box.rowSpan * cellLMm + (box.extraLengthMm || 0)));
     // 2 cantoneiras por quina interna (1 em cima e 1 em baixo):
     let connectorQty = validCorners * 2;
     if (boxHeightMm > 650 && validCorners > 0) connectorQty += validCorners; // nível intermediário se muito alto
@@ -1012,7 +1130,7 @@ export function extractModuleSummaries(
       if (toggleClampQty > 0) {
         hardware.push({
           key: `${box.id}_floor_toggle_clamps`,
-          label: 'Fecho Rápido de Pressão Ajustável (Toggle Clamp GH-4001)',
+          label: 'Fecho Rápido de Pressão Ajustável Inox 304 (Toggle Clamp GH-4001)',
           category: '🔩 Travamento Rápido sem Ferramentas',
           spec: `Aço Zincado / Inox • Modelo GH-4001 • Carga 100 kgf • Manopla vinil vermelho c/ regulagem roscada e contra-fecho de piso (${toggleClampQty} presilhas nas quinas de todas as paredes)`,
           qty: toggleClampQty,
@@ -1140,12 +1258,12 @@ export function extractModuleSummaries(
       }
       hardware.push({
         key: `${box.id}_drawer_lock`,
-        label: 'Trava Náutica Push-Lock Anti-Vibração ou Fecho Toque',
+        label: 'Fecho / Trava Basculante 180° p/ Gaveta Corrediça (3" Preto Fosco)',
         category: '🔩 Fechos & Travas Náuticas',
-        spec: 'Trava mecânica de pressão de alta retenção para gavetas pesadas',
-        qty: 1,
+        spec: 'Aço Carbono Preto Fosco • 70×50×20 mm (entre furos 43 mm) • Haste vazada 180° c/ pino e 4 parafusos (1 de cada lado)',
+        qty: 2,
         icon: '🔒',
-        purpose: 'Garante que a gaveta/bandeja permaneça 100% travada durante acelerações e frenagens'
+        purpose: 'Trava mecânica basculante 180° na frente da gaveta/bandeja corrediça para impedir abertura em movimento'
       });
     }
 
@@ -1355,8 +1473,8 @@ export function extractModuleSummaries(
       moduleName: box.name,
       moduleType: typeLabels[box.type] || box.type,
       dimensions: {
-        widthMm: Math.round(box.colSpan * 200 + (box.extraWidthMm || 0)),
-        lengthMm: Math.round(box.rowSpan * 200 + (box.extraLengthMm || 0)),
+        widthMm: boxWidthMm,
+        lengthMm: boxLengthMm,
         heightMm: boxHeightMm
       },
       woodPieces,

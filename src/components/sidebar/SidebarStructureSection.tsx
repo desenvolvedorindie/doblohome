@@ -54,7 +54,7 @@ export const SidebarStructureSection: React.FC = () => {
             id="btn-mat-aluminum-tube"
             onClick={() => setStructureMaterial('aluminum_tube')}
           >
-            <span>🔲 Alumínio Tubular Retangular (Metalon Alumínio)</span>
+            <span>🔲 Alumínio Tubular Retangular {steelProfileUnit === 'inch' ? '(1 ¼" / 1 ½" / 1 ½"×3")' : '(30×30 / 40×40 / 40×80 mm)'}</span>
             <small>Ultraleve (~12.0 kg / -30kg vs Aço), perfil tubular oco {metalonThickness40.toFixed(1)}mm / {metalonThickness30.toFixed(1)}mm</small>
           </button>
 
@@ -67,25 +67,52 @@ export const SidebarStructureSection: React.FC = () => {
             <small>Leve (~18.5 kg), 100% anti-corrosão, ranhuras T e porcas T-Nut modulares</small>
           </button>
 
-          {/* Seletor de Acabamento / Cor do Alumínio (Aplica a T-Slot e Metalon Alumínio) */}
+          {/* Seletor de Acabamento / Cor e Unidade do Alumínio (Aplica a T-Slot e Metalon Alumínio) */}
           {(structureMaterial === 'aluminum' || structureMaterial === 'aluminum_tube') && (
-            <div id="aluminum-color-subbar" style={{ display: 'flex', gap: '6px', padding: '2px 4px 4px 4px' }}>
-              <button
-                className={`btn-compact ${aluminumColor === 'silver' ? 'active' : ''}`}
-                id="btn-color-silver"
-                onClick={() => setAluminumColor('silver')}
-                style={{ flex: 1, fontSize: '11px', padding: '5px 8px', borderRadius: '4px' }}
-              >
-                ⚪ Alumínio Natural (Prata)
-              </button>
-              <button
-                className={`btn-compact ${aluminumColor === 'black' ? 'active' : ''}`}
-                id="btn-color-black"
-                onClick={() => setAluminumColor('black')}
-                style={{ flex: 1, fontSize: '11px', padding: '5px 8px', borderRadius: '4px' }}
-              >
-                ⚫ Anodizado Preto
-              </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '2px 4px 4px 4px' }}>
+              <div id="aluminum-color-subbar" style={{ display: 'flex', gap: '6px' }}>
+                <button
+                  className={`btn-compact ${aluminumColor === 'silver' ? 'active' : ''}`}
+                  id="btn-color-silver"
+                  onClick={() => setAluminumColor('silver')}
+                  style={{ flex: 1, fontSize: '11px', padding: '5px 8px', borderRadius: '4px' }}
+                >
+                  ⚪ Alumínio Natural (Prata)
+                </button>
+                <button
+                  className={`btn-compact ${aluminumColor === 'black' ? 'active' : ''}`}
+                  id="btn-color-black"
+                  onClick={() => setAluminumColor('black')}
+                  style={{ flex: 1, fontSize: '11px', padding: '5px 8px', borderRadius: '4px' }}
+                >
+                  ⚫ Anodizado Preto
+                </button>
+              </div>
+              <div>
+                <div style={{ fontSize: '10px', color: '#94a3b8', marginBottom: '3px', fontWeight: 600 }}>
+                  Unidade de Medida dos Perfis de Alumínio:
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button
+                    type="button"
+                    className={`btn-compact ${steelProfileUnit === 'mm' ? 'active' : ''}`}
+                    id="btn-alu-unit-mm"
+                    onClick={() => setSteelProfileUnit('mm')}
+                    style={{ flex: 1, fontSize: '11px', padding: '5px 8px', borderRadius: '4px' }}
+                  >
+                    📏 Milímetros (mm)
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-compact ${steelProfileUnit === 'inch' ? 'active' : ''}`}
+                    id="btn-alu-unit-inch"
+                    onClick={() => setSteelProfileUnit('inch')}
+                    style={{ flex: 1, fontSize: '11px', padding: '5px 8px', borderRadius: '4px' }}
+                  >
+                    📐 Polegadas (")
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 

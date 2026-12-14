@@ -132,14 +132,27 @@ export function isInlineFuseNode(data?: ElectricalNodeData): boolean {
 
 export function suggestInlineFuseRating(
   amps: number,
-  fuseType: InlineFuseType = 'midi'
+  fuseType: InlineFuseType = 'midi',
+  maxWireAmpacity?: number
 ): number {
   const ratings = INLINE_FUSE_META[fuseType]?.ratings || INLINE_FUSE_META.midi.ratings;
   const target = Math.max(0, amps) * 1.25;
+  let suggested = ratings[ratings.length - 1];
   for (const r of ratings) {
-    if (r >= target) return r;
+    if (r >= target) {
+      suggested = r;
+      break;
+    }
   }
-  return ratings[ratings.length - 1];
+  // Um fusível nunca deve ser dimensionado acima da ampacidade do cabo que protege
+  // quando existe valor comercial >= corrente do circuito e <= ampacidade do cabo.
+  if (maxWireAmpacity && maxWireAmpacity > 0 && suggested > maxWireAmpacity) {
+    const safeForWire = ratings.filter((r) => r >= amps && r <= maxWireAmpacity);
+    if (safeForWire.length > 0) {
+      return safeForWire[safeForWire.length - 1];
+    }
+  }
+  return suggested;
 }
 
 export function isPassThroughNode(node: Node<ElectricalNodeData>): boolean {
@@ -190,7 +203,7 @@ export function computeSwitchOrBreakerCurrent(
     const sNode = nodeMap?.get(e.source);
     const tNode = nodeMap?.get(e.target);
     const pol = getEdgePolarity(e, sNode, tNode);
-    if (pol === 'signal' || pol === 'ac_ground') continue;
+    if (pol === 'ac_ground') continue;
     const grp = getPolarityGroup(pol);
     if (!groups.has(grp)) groups.set(grp, []);
     groups.get(grp)!.push(e);

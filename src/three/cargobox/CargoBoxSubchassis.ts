@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MaterialLibrary } from '../Materials';
 import { AluminumExtrusionFactory } from '../AluminumExtrusion';
 import { MetalonTubeFactory } from '../MetalonTube';
-import { StructureMaterial, AluminumColor, SteelProfileUnit, WaterTankPipePlacement, getSteelProfileSpec, getMetalonGauge } from '../../types';
+import { StructureMaterial, AluminumColor, SteelProfileUnit, WaterTankPipePlacement, getSteelProfileSpec, getAluminumProfileSpec, getMetalonGauge, getProfileDimM } from '../../types';
 import { CargoBoxHardware } from './CargoBoxHardware';
 import { UClampBracketBuilder } from '../UClampBracket';
 
@@ -31,6 +31,41 @@ export interface SubchassisBuildParams {
   waterTankEnabled?: boolean;
   waterTankConnectionPosition?: 'front' | 'rear';
   waterTankPipePlacement?: WaterTankPipePlacement;
+}
+
+/** Cria geometria de Perfil U estrutural invertido (abertura voltada para baixo, encaixando na longarina Ø32mm da Doblò). */
+function createInvertedUChannelMesh(
+  length: number,
+  width: number,
+  height: number,
+  wallThick: number,
+  mat: THREE.Material
+): THREE.Mesh {
+  const hw = width / 2;
+  const hh = height / 2;
+  const t = Math.max(0.002, Math.min(wallThick, hw * 0.45));
+
+  // Seção transversal em "∩" (alma no topo + 2 abas descendo, fundo 100% aberto para encaixar na longarina)
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw, -hh);
+  shape.lineTo(-hw, hh);
+  shape.lineTo(hw, hh);
+  shape.lineTo(hw, -hh);
+  shape.lineTo(hw - t, -hh);
+  shape.lineTo(hw - t, hh - t);
+  shape.lineTo(-hw + t, hh - t);
+  shape.lineTo(-hw + t, -hh);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: length,
+    bevelEnabled: false,
+    steps: 1,
+  });
+  // Centraliza a extrusão ao longo do eixo Z (-length/2 .. +length/2)
+  geo.translate(0, 0, -length / 2);
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, mat);
 }
 
 export class CargoBoxSubchassis {
@@ -74,13 +109,13 @@ export class CargoBoxSubchassis {
     const profileSpec40 = isTSlot
       ? 'Perfil T-Slot 40x40'
       : isAluTube
-        ? `Tubo Retangular Alumínio 40x40x${metalonThickness40.toFixed(1)}mm`
+        ? getAluminumProfileSpec('40x40', steelProfileUnit, metalonThickness40)
         : steelSpec40;
 
     const profileSpec30 = isTSlot
       ? 'Perfil Telescópico 30x30 (Regulagem Vertical)'
       : isAluTube
-        ? `Tubo Telescópico Alumínio 30x30x${metalonThickness30.toFixed(1)}mm`
+        ? getAluminumProfileSpec('tele30x30', steelProfileUnit, metalonThickness30)
         : (steelProfileUnit === 'inch'
           ? `Tubo Telescópico 1 ¼" × 1 ¼" × ${metalonThickness30.toFixed(1)}mm (${getMetalonGauge(metalonThickness30)})`
           : `Tubo Telescópico 30×30 × ${metalonThickness30.toFixed(1)}mm`);
@@ -88,24 +123,13 @@ export class CargoBoxSubchassis {
     const zCenter = rackOffsetZ;
     const yBase = baseY;
 
-    // 1. Longarinas do Subchassi (2.20m em Z)
-    const longLeft = isTSlot
-      ? AluminumExtrusionFactory.createProfileMesh(length, frameMat, { axis: 'z', showCutFace: true, addCaps: true })
-      : MetalonTubeFactory.createTubeMesh(length, frameMat, { axis: 'z', size: pSize, thickness: thickness40M, showCutFace: true, addCaps: true });
-    longLeft.position.set(-width / 2 + pSize / 2, yBase, zCenter);
-    longLeft.castShadow = true;
-    longLeft.userData = { isBar: true, barLength: length, barLabel: 'Longarina do Subchassi Base (Esquerda)', profileSpec: profileSpec40 };
-    targetGroup.add(longLeft);
+    const profileSpecU40 = (isTSlot || isAluTube)
+      ? getAluminumProfileSpec('u40x40', steelProfileUnit, metalonThickness40)
+      : (steelProfileUnit === 'inch'
+        ? `Perfil U Aço 1 ½" × 1 ½" × ${metalonThickness40.toFixed(1)}mm (${getMetalonGauge(metalonThickness40)})`
+        : `Perfil U Aço 40×40×${metalonThickness40.toFixed(1)}mm (Encaixe Longarina)`);
 
-    const longRight = isTSlot
-      ? AluminumExtrusionFactory.createProfileMesh(length, frameMat, { axis: 'z', showCutFace: true, addCaps: true })
-      : MetalonTubeFactory.createTubeMesh(length, frameMat, { axis: 'z', size: pSize, thickness: thickness40M, showCutFace: true, addCaps: true });
-    longRight.position.set(width / 2 - pSize / 2, yBase, zCenter);
-    longRight.castShadow = true;
-    longRight.userData = { isBar: true, barLength: length, barLabel: 'Longarina do Subchassi Base (Direita)', profileSpec: profileSpec40 };
-    targetGroup.add(longRight);
-
-    // 2. Travessas Transversais de Apoio ao Baú (em X)
+    // 1. Parâmetros geométricos de travessas, tubulação e torres para dimensionar o Perfil U sem sobra desnecessária
     const isWaterTank = params.waterTankEnabled ?? true;
     const isWaterTankInside = isWaterTank && params.waterTankPipePlacement !== 'outside';
     const diameterMm = Math.max(80, Math.min(350, Math.round(params.waterTankDiameterMm || 200)));
@@ -123,77 +147,95 @@ export class CargoBoxSubchassis {
       ? (isRear ? (zInnerRear + 2 * pipeRadiusM + 0.025) : zInnerRear + 0.020)
       : zInnerRear + 0.020;
 
-    const boxSupportHalf = Math.min(boxL / 2 - 0.10, 0.65);
-    const safeSupportHalfFront = Math.max(0.12, Math.min(boxSupportHalf, zPipeClearFront - boxCenterZ - pSize / 2));
-    const safeSupportHalfRear = Math.max(0.12, Math.min(boxSupportHalf, boxCenterZ - zPipeClearRear - pSize / 2));
-
-    const crossH = 0.030; // 30mm de altura vertical (perfil 30x60)
-    const crossW = 0.060; // 60mm de largura longitudinal (perfil 30x60)
-    const yCross = yBase + pSize / 2 - crossH / 2; // face superior nivelada com o topo das longarinas 40x40
-    const profileSpecCross30x60 = (isTSlot || isAluTube)
-      ? `Tubo Retangular Alumínio 30×60×${metalonThickness30.toFixed(1)}mm`
+    const crossH = pSize; // Altura vertical nivelada com as longarinas (40mm ou 1 ½" = 38,1mm)
+    const crossW = getProfileDimM(80, steelProfileUnit); // Largura longitudinal (80mm ou 3" = 76,2mm)
+    const yCross = yBase + pSize / 2 - crossH / 2; // face superior e inferior niveladas com as longarinas 40x40
+    const profileSpecCross40x80 = (isTSlot || isAluTube)
+      ? getAluminumProfileSpec('40x80', steelProfileUnit, metalonThickness40)
       : (steelProfileUnit === 'inch'
-        ? `Metalon 30×60 × ${metalonThickness30.toFixed(1)}mm (${getMetalonGauge(metalonThickness30)})`
-        : `Metalon 30×60 × ${metalonThickness30.toFixed(1)}mm`);
+        ? `Metalon 1 ½" × 3" × ${metalonThickness40.toFixed(1)}mm (${getMetalonGauge(metalonThickness40)})`
+        : `Metalon 40×80 × ${metalonThickness40.toFixed(1)}mm`);
 
     const fullCrossLength = width - pSize * 2;
 
-    const zFrontCross = zCenter + length / 2 - crossW / 2;
-    const zRearCross = zCenter - length / 2 + crossW / 2;
-
-    const crossbarsConfig: { z: number; length: number; label: string }[] = [];
-
-    // Travessa dianteira de extremidade do subchassi (inteiriça)
-    crossbarsConfig.push({
-      z: zFrontCross,
-      length: fullCrossLength,
-      label: 'Travessa do Subchassi (Dianteira)'
-    });
-
-    // 2 travessas dedicadas de apoio ao baú e fixação nas presilhas do teto da van
-    // Alinhadas exatamente com as presilhas em U (1,00m entre eixos: zCenter ± sapataOffsetZ)
+    // 2 travessas dedicadas 40×80 de apoio ao baú e fixação nas presilhas do teto da van
+    // (as travessas extras nas pontas foram removidas por serem desnecessárias já que o baú e as presilhas travam o quadro)
     const sapataOffsetZ = 0.50; // Presilhas aproximadas do centro (distância longitudinal de 1,00m entre eixos)
     const zBoxFront = zCenter + sapataOffsetZ;
     const zBoxRear = zCenter - sapataOffsetZ;
 
-    crossbarsConfig.push({
-      z: zBoxFront,
-      length: fullCrossLength,
-      label: 'Travessa do Subchassi de Apoio ao Baú (Dianteira)'
-    });
+    // Posições longitudinais das torres verticais de sustentação
+    const frontTowerZ = zCenter + length / 2 - pSize / 2;
+    const rearTowerZ = Math.max(zInnerRear + pSize / 2, isRear ? (zPipeClearRear + pSize / 2) : (boxCenterZ - (boxL / 2 + 0.12)));
 
-    crossbarsConfig.push({
-      z: zBoxRear,
-      length: fullCrossLength,
-      label: 'Travessa do Subchassi de Apoio ao Baú (Traseira)'
-    });
+    // Limita o comprimento real da Longarina Perfil U ao vão efetivamente ocupado pelas torres e travessas
+    // (mantendo o comprimento total na extremidade onde houver tubo transversal interno da caixa d'água)
+    const uMinZ = (isWaterTankInside && isRear)
+      ? (zCenter - length / 2)
+      : Math.min(rearTowerZ - pSize / 2, zBoxRear - crossW / 2);
+    const uMaxZ = (isWaterTankInside && !isRear)
+      ? (zCenter + length / 2)
+      : Math.max(frontTowerZ + pSize / 2, zBoxFront + crossW / 2);
+    const uChannelLength = Math.max(0.4, +(uMaxZ - uMinZ).toFixed(3));
+    const uChannelCenterZ = (uMinZ + uMaxZ) / 2;
 
-    // Travessa traseira de extremidade do subchassi (inteiriça)
-    crossbarsConfig.push({
-      z: zRearCross,
-      length: fullCrossLength,
-      label: 'Travessa do Subchassi (Traseira)'
-    });
+    // 1. Longarinas do Subchassi em Perfil U invertido (abertura para baixo encaixando sobre as longarinas Ø32mm da Doblò)
+    const longLeft = createInvertedUChannelMesh(uChannelLength, pSize, pSize, thickness40M, frameMat);
+    longLeft.position.set(-width / 2 + pSize / 2, yBase, uChannelCenterZ);
+    longLeft.castShadow = true;
+    longLeft.receiveShadow = true;
+    longLeft.userData = {
+      isBar: true,
+      barLength: uChannelLength,
+      barLabel: 'Longarina Perfil U do Subchassi Base (Esquerda)',
+      profileSpec: profileSpecU40,
+    };
+    targetGroup.add(longLeft);
+
+    const longRight = createInvertedUChannelMesh(uChannelLength, pSize, pSize, thickness40M, frameMat);
+    longRight.position.set(width / 2 - pSize / 2, yBase, uChannelCenterZ);
+    longRight.castShadow = true;
+    longRight.receiveShadow = true;
+    longRight.userData = {
+      isBar: true,
+      barLength: uChannelLength,
+      barLabel: 'Longarina Perfil U do Subchassi Base (Direita)',
+      profileSpec: profileSpecU40,
+    };
+    targetGroup.add(longRight);
+
+    // 2. Travessas Transversais de Apoio ao Baú (em X)
+
+    const crossbarsConfig: { z: number; length: number; label: string }[] = [
+      {
+        z: zBoxFront,
+        length: fullCrossLength,
+        label: 'Travessa do Subchassi de Apoio ao Baú (Dianteira)'
+      },
+      {
+        z: zBoxRear,
+        length: fullCrossLength,
+        label: 'Travessa do Subchassi de Apoio ao Baú (Traseira)'
+      }
+    ];
 
     crossbarsConfig.forEach(cfg => {
       const cross = MetalonTubeFactory.createTubeMesh(cfg.length, frameMat, {
         axis: 'x',
         width: crossW,
         height: crossH,
-        thickness: thickness30M,
+        thickness: thickness40M,
         showCutFace: true,
         addCaps: true
       });
       cross.position.set(0, yCross, cfg.z);
       cross.castShadow = true;
-      cross.userData = { isBar: true, barLength: cfg.length, barLabel: cfg.label, profileSpec: profileSpecCross30x60 };
+      cross.userData = { isBar: true, barLength: cfg.length, barLabel: cfg.label, profileSpec: profileSpecCross40x80 };
       targetGroup.add(cross);
     });
 
-    // 3. Presilhas em U com 2 Parafusos de fixação nas longarinas do teto da Doblò (110cm entre centros: ±0.55m)
-    // Alinhadas exatamente sob as travessas 30x60 do subchassi em zBoxFront e zBoxRear
-    const riserH = 0.06;
-    const riserY = (yCross - crossH / 2) - riserH / 2;
+    // 3. Presilhas em U com 2 Parafusos abraçando por baixo a longarina Ø32mm da Doblò encaixada dentro do Perfil U
+    const riserY = yBase - 0.018;
     const longarinaX = 0.55;
     const risersPos = [
       [-longarinaX, riserY, zBoxFront],
@@ -235,9 +277,6 @@ export class CargoBoxSubchassis {
     const pinHoleMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
 
     // As torres fixas de sustentação ficam nas longarinas externas (fora da área central dos canos de PVC).
-    // A torre dianteira posiciona-se no canto mais frontal possível (alinhada à travessa dianteira de extremidade zFrontCross).
-    const frontTowerZ = zCenter + length / 2 - pSize / 2;
-    const rearTowerZ = Math.max(zInnerRear + pSize / 2, isRear ? (zPipeClearRear + pSize / 2) : (boxCenterZ - (boxL / 2 + 0.12)));
     const towerZCoords = [rearTowerZ, frontTowerZ];
 
     const buildTower = (xPos: number, zPos: number, roleLabel: string, outwardSign: number, destGroup: THREE.Group = targetGroup) => {

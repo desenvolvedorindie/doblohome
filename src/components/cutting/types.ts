@@ -1,6 +1,15 @@
 import { CutPieceInput, PlacedPiece, SheetPlan, CuttingResult } from '../../utils/cuttingOptimizer';
 
-export type SheetStandard = 'plywood_2440' | 'mdf_2750' | 'foam_1900' | 'foam_2000' | 'fabric_roll' | 'custom';
+export type SheetStandard =
+  | 'plywood_2440'
+  | 'mdf_2750'
+  | 'foam_1900'
+  | 'foam_2000'
+  | 'fabric_roll'
+  | 'barrote_3000'
+  | 'barrote_2500'
+  | 'barrote_2000'
+  | 'custom';
 
 export interface WoodCutGroupInput {
   key: string;
@@ -37,4 +46,7 @@ export interface MaterialGroup {
   pieces: CutPieceInput[];
   totalPieces: number;
   isUpholstery?: boolean;
+  isSolidWood?: boolean;
+  barWidthMm?: number;
+  totalLinearM?: number;
 }

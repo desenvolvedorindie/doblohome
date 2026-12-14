@@ -158,10 +158,14 @@ export const BomWoodTab: React.FC<BomWoodTabProps> = ({
                       <span style={{ fontSize: '14px' }}>{isFoamCat ? '🛏️' : '🪵'}</span>
                       <div>
                         <strong style={{ fontSize: '12px', color: '#f8fafc' }}>
-                          {category.woodMaterial} — {category.thicknessMm} mm
+                          {category.isSolidWood
+                            ? `Barrote ${category.woodMaterial} — ${category.barWidthMm || 45}×${category.thicknessMm} mm`
+                            : `${category.woodMaterial} — ${category.thicknessMm} mm`}
                         </strong>
                         <span style={{ fontSize: '10px', color: '#94a3b8', marginLeft: '6px' }}>
-                          ({category.totalPieces} {category.totalPieces === 1 ? 'peça' : 'peças'} · {category.totalAreaM2.toFixed(2)} m²)
+                          {category.isSolidWood
+                            ? `(${category.totalPieces} ${category.totalPieces === 1 ? 'peça' : 'peças'} · ${(category.totalLinearM || 0).toFixed(2)} m lineares)`
+                            : `(${category.totalPieces} ${category.totalPieces === 1 ? 'peça' : 'peças'} · ${category.totalAreaM2.toFixed(2)} m²)`}
                         </span>
                       </div>
                     </div>
@@ -177,7 +181,9 @@ export const BomWoodTab: React.FC<BomWoodTabProps> = ({
                           borderRadius: '4px'
                         }}
                       >
-                        ~{category.estimatedSheets} {isFoamCat ? (category.estimatedSheets === 1 ? 'bloco' : 'blocos') : (category.estimatedSheets === 1 ? 'chapa' : 'chapas')}
+                        {category.isSolidWood
+                          ? `~${category.estimatedBars || 1} ${(category.estimatedBars || 1) === 1 ? 'barrote' : 'barrotes'} (3m)`
+                          : `~${category.estimatedSheets} ${isFoamCat ? (category.estimatedSheets === 1 ? 'bloco' : 'blocos') : (category.estimatedSheets === 1 ? 'chapa' : 'chapas')}`}
                       </span>
                       <button
                         type="button"

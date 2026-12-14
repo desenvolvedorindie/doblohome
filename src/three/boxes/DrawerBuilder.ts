@@ -725,6 +725,117 @@ export class DrawerBuilder {
 
     drawerGroup.add(drawerBodyGroup);
 
+    // Trava Basculante 180° (3" • 70×50×20 mm, Aço Preto Fosco) — trava a gaveta/bandeja corrediça na carcaça
+    {
+      const latchMat = new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.48, metalness: 0.65 });
+      const screwMat = new THREE.MeshStandardMaterial({ color: 0x0f1115, roughness: 0.35, metalness: 0.8 });
+      const latchData = {
+        isInternalBox: true,
+        isHardware: true,
+        boxId: box.id,
+        boxRoot: container,
+        moduleName: box.name,
+        partLabel: `${box.name} • Fecho / Trava Basculante 180° (3" Preto Fosco)`,
+        profileSpec: 'Fecho Basculante 180° 70×50×20 mm Aço Preto Fosco (entre furos 43 mm)',
+        category: '🔩 Fechos & Travas Náuticas'
+      };
+
+      const buildPlate = (withHook: boolean, armDir: 1 | -1 = 1) => {
+        const g = new THREE.Group();
+        // Chapa base 20×50×3 mm
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.050, 0.003), latchMat);
+        plate.userData = latchData;
+        g.add(plate);
+        // 2 parafusos Philips (entre centros ~36 mm)
+        [-0.017, 0.017].forEach((sy) => {
+          const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.004, 10), screwMat);
+          sc.rotation.x = Math.PI / 2;
+          sc.position.set(0, sy, 0.0018);
+          sc.userData = latchData;
+          g.add(sc);
+        });
+        if (withHook) {
+          // Gancho receptor dobrado (aba em U para encaixar a haste de 70 mm)
+          const hook = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.024, 0.010), latchMat);
+          hook.position.set(armDir * 0.003, -0.003, 0.006);
+          hook.userData = latchData;
+          g.add(hook);
+        } else {
+          // Pino pivô + haste basculante vazada 70 mm + pino puxador redondo na ponta
+          const pivotPin = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.007, 12), latchMat);
+          pivotPin.rotation.x = Math.PI / 2;
+          pivotPin.position.set(0, 0, 0.0045);
+          pivotPin.userData = latchData;
+          g.add(pivotPin);
+
+          const armPivot = new THREE.Group();
+          armPivot.position.set(0, 0, 0.0055);
+          // Quando fechada trava horizontalmente no gancho; quando aberta gira ~55° para cima
+          armPivot.rotation.z = isOpen ? (armDir * 0.95) : 0;
+
+          const armLen = 0.070;
+          const armBar = new THREE.Mesh(new THREE.BoxGeometry(armLen, 0.016, 0.003), latchMat);
+          armBar.position.set(armDir * (armLen / 2 - 0.006), 0, 0);
+          armBar.userData = latchData;
+          armPivot.add(armBar);
+
+          // Rasgo central escuro na haste (detalhe visual da fenda)
+          const slotMark = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.006, 0.0034), screwMat);
+          slotMark.position.set(armDir * 0.024, 0, 0);
+          armPivot.add(slotMark);
+
+          // Pino puxador cilíndrico na ponta livre da haste
+          const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.010, 12), latchMat);
+          knob.rotation.x = Math.PI / 2;
+          knob.position.set(armDir * (armLen - 0.010), 0, 0.005);
+          knob.userData = latchData;
+          armPivot.add(knob);
+
+          g.add(armPivot);
+        }
+        return g;
+      };
+
+      const latchY = isSlideTray
+        ? (-h / 2 + tBottom + Math.min(0.045, SLIDE_TRAY_LIP_H * 0.65))
+        : (h / 2 - tTop - 0.045);
+
+      // Instala 1 trava basculante 180° em CADA lado (esquerdo e direito da abertura da gaveta)
+      ([1, -1] as const).forEach((armDir) => {
+        const basePlate = buildPlate(false, armDir);
+        const catchPlate = buildPlate(true, armDir);
+
+        if (slideDir === 'rear') {
+          const faceZ = -l / 2 - (isSlideTray ? 0.002 : tDoor + 0.002);
+          basePlate.rotation.y = Math.PI;
+          basePlate.position.set(armDir * (w / 2 - 0.014), latchY, faceZ);
+          catchPlate.rotation.y = Math.PI;
+          catchPlate.position.set(armDir * (w / 2 - 0.068), latchY, faceZ);
+        } else if (slideDir === 'front') {
+          const faceZ = l / 2 + (isSlideTray ? 0.002 : tDoor + 0.002);
+          basePlate.position.set(-armDir * (w / 2 - 0.014), latchY, faceZ);
+          catchPlate.position.set(-armDir * (w / 2 - 0.068), latchY, faceZ);
+        } else if (slideDir === 'left') {
+          const doorLeft = box.panelThickness?.door !== undefined ? tDoor : tLeft;
+          const faceX = w / 2 + (isSlideTray ? 0.002 : doorLeft + 0.002);
+          basePlate.rotation.y = Math.PI / 2;
+          basePlate.position.set(faceX, latchY, armDir * (l / 2 - 0.014));
+          catchPlate.rotation.y = Math.PI / 2;
+          catchPlate.position.set(faceX, latchY, armDir * (l / 2 - 0.068));
+        } else {
+          const doorRight = box.panelThickness?.door !== undefined ? tDoor : tRight;
+          const faceX = -w / 2 - (isSlideTray ? 0.002 : doorRight + 0.002);
+          basePlate.rotation.y = -Math.PI / 2;
+          basePlate.position.set(faceX, latchY, -armDir * (l / 2 - 0.014));
+          catchPlate.rotation.y = -Math.PI / 2;
+          catchPlate.position.set(faceX, latchY, -armDir * (l / 2 - 0.068));
+        }
+
+        container.add(basePlate);
+        drawerGroup.add(catchPlate);
+      });
+    }
+
     // Hitbox da gaveta quando estendida para fora
     const drawerHitGeo = new THREE.BoxGeometry(dW, dH, dL);
     const drawerHitMat = new THREE.MeshBasicMaterial({

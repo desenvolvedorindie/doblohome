@@ -67,6 +67,233 @@ export interface CorkRollOptimizationResult {
   rolls: CorkRollPlan[];
 }
 
+export interface CorkSheetPlacedPiece {
+  pieceId: string;
+  label: string;
+  xMm: number;
+  yMm: number;
+  lengthMm: number;
+  widthMm: number;
+  thicknessMm: number;
+  color: string;
+  purpose: string;
+  categoryKey: 'seating' | 'between_panels' | 'perimeter' | 'general';
+  partNote?: string;
+}
+
+export interface CorkSheetPlan {
+  sheetIndex: number;
+  sheetLengthMm: number;
+  sheetWidthMm: number;
+  usedAreaM2: number;
+  sheetAreaM2: number;
+  efficiencyPct: number;
+  cutsCount: number;
+  pieces: CorkSheetPlacedPiece[];
+}
+
+export interface CorkSheetOptimizationResult {
+  sheetLengthMm: number;
+  sheetWidthMm: number;
+  totalSheets: number;
+  totalAreaNeededM2: number;
+  totalSheetAreaM2: number;
+  totalWasteAreaM2: number;
+  overallEfficiencyPct: number;
+  splicedPiecesCount: number;
+  sheets: CorkSheetPlan[];
+}
+
+/**
+ * Otimiza o corte 2D de filetes/fitas de cortiça em folhas comerciais (ex.: 1000×500mm, 900×600mm).
+ * Filetes maiores que o comprimento da folha são divididos automaticamente em trechos para emenda de topo.
+ */
+export function optimizeCorkSheetPlan(
+  items: CorkPieceItem[],
+  sheetLengthMm: number = 1000,
+  sheetWidthMm: number = 500,
+  kerfMm: number = 2
+): CorkSheetOptimizationResult {
+  const safeL = Math.max(100, Math.round(sheetLengthMm));
+  const safeW = Math.max(100, Math.round(sheetWidthMm));
+  // Respeita a orientação exata escolhida pelo usuário (permite girar a folha 90°)
+  const maxSpan = safeL;
+  const minSpan = safeW;
+
+  const colorForCat = (cat: CorkPieceItem['categoryKey']) =>
+    cat === 'seating'
+      ? '#f59e0b'
+      : cat === 'between_panels'
+        ? '#38bdf8'
+        : cat === 'perimeter'
+          ? '#34d399'
+          : '#a78bfa';
+
+  type RawStrip = {
+    pieceId: string;
+    label: string;
+    lengthMm: number;
+    widthMm: number;
+    thicknessMm: number;
+    color: string;
+    purpose: string;
+    categoryKey: CorkPieceItem['categoryKey'];
+    partNote?: string;
+  };
+
+  const strips: RawStrip[] = [];
+  let splicedPiecesCount = 0;
+
+  items.forEach((it) => {
+    const pieceW = Math.max(5, Math.min(minSpan, Math.round(it.widthMm)));
+    const color = colorForCat(it.categoryKey);
+    for (let i = 0; i < it.qty; i++) {
+      const totalL = Math.max(10, Math.round(it.lengthMm));
+      if (totalL <= maxSpan) {
+        strips.push({
+          pieceId: `${it.id}_${i}`,
+          label: it.name,
+          lengthMm: totalL,
+          widthMm: pieceW,
+          thicknessMm: it.thicknessMm,
+          color,
+          purpose: it.purpose,
+          categoryKey: it.categoryKey,
+        });
+      } else {
+        splicedPiecesCount += 1;
+        const partsCount = Math.ceil(totalL / maxSpan);
+        let remaining = totalL;
+        for (let p = 0; p < partsCount; p++) {
+          const segL = Math.min(maxSpan, remaining);
+          remaining -= segL;
+          strips.push({
+            pieceId: `${it.id}_${i}_p${p + 1}`,
+            label: it.name,
+            lengthMm: segL,
+            widthMm: pieceW,
+            thicknessMm: it.thicknessMm,
+            color,
+            purpose: it.purpose,
+            categoryKey: it.categoryKey,
+            partNote: `Emenda ${p + 1}/${partsCount}`,
+          });
+        }
+      }
+    }
+  });
+
+  // Ordena por largura decrescente (faixas paralelas com estilete) e depois comprimento decrescente
+  strips.sort((a, b) => b.widthMm - a.widthMm || b.lengthMm - a.lengthMm);
+
+  interface ShelfRow {
+    yMm: number;
+    rowHeightMm: number;
+    usedXMm: number;
+  }
+  interface WorkingSheet {
+    rows: ShelfRow[];
+    usedYMm: number;
+    pieces: CorkSheetPlacedPiece[];
+  }
+
+  const workingSheets: WorkingSheet[] = [];
+
+  for (const strip of strips) {
+    let placed = false;
+
+    for (const sh of workingSheets) {
+      // 1. Tenta encaixar em uma faixa (linha) já aberta com altura compatível
+      for (const row of sh.rows) {
+        if (strip.widthMm <= row.rowHeightMm) {
+          const nextX = row.usedXMm > 0 ? row.usedXMm + kerfMm : 0;
+          if (nextX + strip.lengthMm <= maxSpan) {
+            sh.pieces.push({
+              ...strip,
+              xMm: nextX,
+              yMm: row.yMm,
+            });
+            row.usedXMm = nextX + strip.lengthMm;
+            placed = true;
+            break;
+          }
+        }
+      }
+      if (placed) break;
+
+      // 2. Tenta abrir uma nova faixa horizontal nesta folha
+      const nextY = sh.usedYMm > 0 ? sh.usedYMm + kerfMm : 0;
+      if (nextY + strip.widthMm <= minSpan) {
+        const newRow: ShelfRow = {
+          yMm: nextY,
+          rowHeightMm: strip.widthMm,
+          usedXMm: strip.lengthMm,
+        };
+        sh.rows.push(newRow);
+        sh.usedYMm = nextY + strip.widthMm;
+        sh.pieces.push({
+          ...strip,
+          xMm: 0,
+          yMm: nextY,
+        });
+        placed = true;
+        break;
+      }
+    }
+
+    if (!placed) {
+      workingSheets.push({
+        rows: [{ yMm: 0, rowHeightMm: strip.widthMm, usedXMm: strip.lengthMm }],
+        usedYMm: strip.widthMm,
+        pieces: [
+          {
+            ...strip,
+            xMm: 0,
+            yMm: 0,
+          },
+        ],
+      });
+    }
+  }
+
+  const sheetAreaM2 = (maxSpan * minSpan) / 1_000_000;
+  let totalUsedAreaM2 = 0;
+
+  const sheets: CorkSheetPlan[] = workingSheets.map((ws, idx) => {
+    const usedAreaM2 = ws.pieces.reduce((s, p) => s + (p.lengthMm * p.widthMm) / 1_000_000, 0);
+    totalUsedAreaM2 += usedAreaM2;
+    const efficiencyPct = sheetAreaM2 > 0 ? +((usedAreaM2 / sheetAreaM2) * 100).toFixed(1) : 0;
+    return {
+      sheetIndex: idx + 1,
+      sheetLengthMm: maxSpan,
+      sheetWidthMm: minSpan,
+      usedAreaM2: +usedAreaM2.toFixed(4),
+      sheetAreaM2: +sheetAreaM2.toFixed(4),
+      efficiencyPct,
+      cutsCount: ws.pieces.length,
+      pieces: ws.pieces,
+    };
+  });
+
+  const totalSheetAreaM2 = +(sheets.length * sheetAreaM2).toFixed(3);
+  const totalAreaNeededM2 = +totalUsedAreaM2.toFixed(3);
+  const totalWasteAreaM2 = +Math.max(0, totalSheetAreaM2 - totalAreaNeededM2).toFixed(3);
+  const overallEfficiencyPct =
+    totalSheetAreaM2 > 0 ? +((totalAreaNeededM2 / totalSheetAreaM2) * 100).toFixed(1) : 0;
+
+  return {
+    sheetLengthMm: maxSpan,
+    sheetWidthMm: minSpan,
+    totalSheets: sheets.length,
+    totalAreaNeededM2,
+    totalSheetAreaM2,
+    totalWasteAreaM2,
+    overallEfficiencyPct,
+    splicedPiecesCount,
+    sheets,
+  };
+}
+
 export interface CorkStatsResult {
   totalPieces: number;
   totalLinearMeters: number;

@@ -7,6 +7,7 @@ import {
   StructureMaterial,
   AluminumColor,
   SteelProfileUnit,
+  getProfileDimM,
   StackLevels,
   CargoBoxConfig,
   WaterTankConfig,
@@ -31,6 +32,7 @@ import {
   DEFAULT_SHOWER_TENT_CONFIG,
   DEFAULT_LEVEL1_CONFIG,
   DEFAULT_LEVEL2_CONFIG,
+  DEFAULT_LEVEL3_CONFIG,
   MIN_RACK_WIDTH_M
 } from './solar/SolarDefaults';
 import { SolarKinematics } from './solar/SolarKinematics';
@@ -54,12 +56,16 @@ export class SolarSystem {
   Y_LEVEL1_LOWER: number;
   Y_LEVEL1_UPPER: number;
   Y_LEVEL2: number;
+  Y_LEVEL2_LOWER: number = 0;
+  Y_LEVEL2_UPPER: number = 0;
+  Y_LEVEL3: number = 0;
   UPPER_TRAY_Y: number = 0;
   PANEL_SPECS: typeof DEFAULT_PANEL_SPECS;
 
   stackLevels: StackLevels;
   level1: { panels: number; slideDirection: SlideDirection; orientation: PanelOrientation; subLevels?: boolean };
-  level2: { panels: number; slideDirection: SlideDirection; orientation: PanelOrientation };
+  level2: { panels: number; slideDirection: SlideDirection; orientation: PanelOrientation; subLevels?: boolean };
+  level3: { panels: number; slideDirection: SlideDirection; orientation: PanelOrientation };
   expansionProgress: number;
   explodedProgress: number;
   structureMaterial: StructureMaterial;
@@ -106,6 +112,10 @@ export class SolarSystem {
   intermediateRailsGroup2: THREE.Group;
   intermediateRailsGroup3: THREE.Group;
   intermediateRailsGroup4: THREE.Group;
+  upperLayerGroup2: THREE.Group;
+  slidingLayerGroup4: THREE.Group;
+  intermediateRailsGroup5: THREE.Group;
+  intermediateRailsGroup6: THREE.Group;
   dimensionsGroup: THREE.Group;
   technicalTopGroup!: THREE.Group;
   technicalFrontGroup!: THREE.Group;
@@ -127,6 +137,7 @@ export class SolarSystem {
 
   level1Motion?: MotionPlan;
   level2Motion?: MotionPlan;
+  level3Motion?: MotionPlan;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -137,7 +148,7 @@ export class SolarSystem {
     this.scene.add(this.group);
 
     this.RACK_OFFSET_Z = +0.40;
-    this.BASE_Y = 2.06;
+    this.BASE_Y = 1.995; // Alinhado com a longarina Ø32mm da Doblò (1.855m no mundo c/ offsetY = -0.14m) para encaixe do Perfil U
     this.BASE_PROFILE_H = 0.040;
     this.TRAY_PROFILE_H = 0.030;
     this.DRAWER_STAGE_H = 0.060;
@@ -155,10 +166,13 @@ export class SolarSystem {
     this.Y_LEVEL1_LOWER = yLevel1;
     this.Y_LEVEL1_UPPER = yLevel1;
     this.Y_LEVEL2 = yLevel1 + 0.065;
+    this.Y_LEVEL2_LOWER = this.Y_LEVEL2;
+    this.Y_LEVEL2_UPPER = this.Y_LEVEL2;
 
     this.stackLevels = 2;
     this.level1 = { ...DEFAULT_LEVEL1_CONFIG };
     this.level2 = { ...DEFAULT_LEVEL2_CONFIG };
+    this.level3 = { ...DEFAULT_LEVEL3_CONFIG };
 
     this.expansionProgress = 0.0;
     this.explodedProgress = 0.0;
@@ -237,7 +251,7 @@ export class SolarSystem {
       const isTelescopic = (this.cargoBoxConfig.isTelescopic !== false);
       const maxLiftM = isTelescopic ? Math.max(0.06, boxH - 0.10) : 0;
       const liftM = isTelescopic ? Math.min(maxLiftM, Math.max(0, (this.cargoBoxConfig.verticalLiftMm || 0) / 1000)) : 0;
-      return this.BASE_Y + this.BASE_PROFILE_H / 2 + boxH + 0.015 - 0.022 + this.BASE_PROFILE_H / 2 + liftM;
+      return this.BASE_Y + this.BASE_PROFILE_H / 2 + boxH + 0.015 - 0.040 + this.BASE_PROFILE_H / 2 + liftM;
     }
     return this.BASE_Y;
   }
@@ -248,7 +262,7 @@ export class SolarSystem {
 
   setStackLevels(levels: any) {
     const l = parseInt(levels, 10);
-    if (l === 1 || l === 2) {
+    if (l === 1 || l === 2 || l === 3) {
       this.stackLevels = l as StackLevels;
       this.buildSystem();
     }
@@ -307,6 +321,37 @@ export class SolarSystem {
     }
   }
 
+  setLevel2SubLevels(subLevels: boolean) {
+    this.level2.subLevels = Boolean(subLevels);
+    this.buildSystem();
+  }
+
+  getLevel2SubLevels(): boolean {
+    return Boolean(this.level2?.subLevels);
+  }
+
+  setLevel3Panels(count: any) {
+    const c = parseInt(count, 10);
+    if ([1, 2, 3, 4].includes(c)) {
+      this.level3.panels = c;
+      this.buildSystem();
+    }
+  }
+
+  setLevel3Direction(direction: any) {
+    if (['longitudinal', 'lateral', 'fixed', 'rear_only', 'front_only'].includes(direction)) {
+      this.level3.slideDirection = direction;
+      this.buildSystem();
+    }
+  }
+
+  setLevel3Orientation(orientation: any) {
+    if (['longitudinal', 'transverse'].includes(orientation)) {
+      this.level3.orientation = orientation;
+      this.buildSystem();
+    }
+  }
+
   setStructureMaterial(type: any) {
     if (['aluminum', 'aluminum_tube', 'steel'].includes(type)) {
       this.structureMaterial = type;
@@ -331,9 +376,9 @@ export class SolarSystem {
   setSteelProfileUnit(unit: SteelProfileUnit) {
     if (['mm', 'inch'].includes(unit)) {
       this.steelProfileUnit = unit;
-      if (this.structureMaterial === 'steel') {
-        this.buildSystem();
-      }
+      this.BASE_PROFILE_H = getProfileDimM(40, unit);
+      this.TRAY_PROFILE_H = getProfileDimM(30, unit);
+      this.buildSystem();
     }
   }
 
@@ -446,7 +491,11 @@ export class SolarSystem {
       this.intermediateRailsGroup1,
       this.intermediateRailsGroup2,
       this.intermediateRailsGroup3,
-      this.intermediateRailsGroup4
+      this.intermediateRailsGroup4,
+      this.upperLayerGroup2,
+      this.slidingLayerGroup4,
+      this.intermediateRailsGroup5,
+      this.intermediateRailsGroup6
     ];
     groups.forEach(g => {
       if (g) g.visible = visible;
@@ -529,6 +578,11 @@ export class SolarSystem {
       if (!visible) this.intermediateRailsGroup4.visible = false;
       else if (this.traysVisible) this.intermediateRailsGroup4.visible = true;
     }
+    [this.intermediateRailsGroup5, this.intermediateRailsGroup6].forEach((g) => {
+      if (!g) return;
+      if (!visible) g.visible = false;
+      else if (this.traysVisible) g.visible = true;
+    });
   }
 
   getRailsVisible(): boolean {
@@ -574,6 +628,9 @@ export class SolarSystem {
   setGroupOffsetZ(z: number) {
     this.groupOffsetZ = z;
     this.group.position.z = z;
+    if (!this.cargoBoxConfig?.enabled) {
+      this.buildSystem();
+    }
     if (this.starlinkMiniSystem) {
       this.starlinkMiniSystem.groupOffsetZ = z;
       this.starlinkMiniSystem.build();
@@ -773,7 +830,24 @@ export class SolarSystem {
       this.expansionProgress
     );
 
-    if (this.stackLevels === 2) {
+    if (this.stackLevels >= 3) {
+      SolarKinematics.applyLevelMotion(
+        this.level3,
+        this.level3Motion,
+        this.upperLayerGroup2,
+        this.slidingLayerGroup4,
+        this.intermediateRailsGroup5,
+        this.intermediateRailsGroup6,
+        this.expansionProgress
+      );
+    } else {
+      if (this.upperLayerGroup2) this.upperLayerGroup2.position.set(0, 0, 0);
+      if (this.slidingLayerGroup4) this.slidingLayerGroup4.position.set(0, 0, 0);
+      if (this.intermediateRailsGroup5) this.intermediateRailsGroup5.position.set(0, 0, 0);
+      if (this.intermediateRailsGroup6) this.intermediateRailsGroup6.position.set(0, 0, 0);
+    }
+
+    if (this.stackLevels >= 2) {
       SolarKinematics.applyLevelMotion(
         this.level2,
         this.level2Motion,
@@ -801,7 +875,11 @@ export class SolarSystem {
       slidingLayerGroup1: this.slidingLayerGroup1,
       intermediateRailsGroup1: this.intermediateRailsGroup1,
       slidingLayerGroup2: this.slidingLayerGroup2,
-      intermediateRailsGroup2: this.intermediateRailsGroup2
+      intermediateRailsGroup2: this.intermediateRailsGroup2,
+      upperLayerGroup2: this.upperLayerGroup2,
+      slidingLayerGroup4: this.slidingLayerGroup4,
+      intermediateRailsGroup5: this.intermediateRailsGroup5,
+      intermediateRailsGroup6: this.intermediateRailsGroup6
     });
   }
 
@@ -809,6 +887,7 @@ export class SolarSystem {
     return SolarEnergyCalculator.calculate({
       level1: this.level1,
       level2: this.level2,
+      level3: this.level3,
       stackLevels: this.stackLevels,
       expansionProgress: this.expansionProgress,
       structureMaterial: this.structureMaterial,
@@ -848,6 +927,10 @@ export class SolarSystem {
     if (this.intermediateRailsGroup2) this.intermediateRailsGroup2.visible = showUpper;
     if (this.intermediateRailsGroup3) this.intermediateRailsGroup3.visible = showUpper;
     if (this.intermediateRailsGroup4) this.intermediateRailsGroup4.visible = showUpper;
+    if (this.upperLayerGroup2) this.upperLayerGroup2.visible = showUpper;
+    if (this.slidingLayerGroup4) this.slidingLayerGroup4.visible = showUpper;
+    if (this.intermediateRailsGroup5) this.intermediateRailsGroup5.visible = showUpper;
+    if (this.intermediateRailsGroup6) this.intermediateRailsGroup6.visible = showUpper;
 
     if (this.cargoBoxSystem && this.cargoBoxConfig && this.cargoBoxConfig.enabled) {
       if (this.cargoBoxSystem.subchassisGroup) {

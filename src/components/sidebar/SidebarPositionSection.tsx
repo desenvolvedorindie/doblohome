@@ -2,21 +2,15 @@ import React from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { CollapsiblePanel } from '../layout/CollapsiblePanel';
 
-export const SidebarPositionSection: React.FC = () => {
+export const SidebarRackPositionSection: React.FC = () => {
   const {
     offsetZ,
     setOffsetZ,
     offsetY,
     setOffsetY,
-    internalGrid,
-    setInternalGrid,
-    isOpenPreview,
-    setIsOpenPreview,
-    setViewMode,
   } = useSolar();
 
   return (
-    <>
       <CollapsiblePanel
         id="sidebar-rack-position"
         title={<span>📍 POSIÇÃO DO RACK NO TETO</span>}
@@ -103,8 +97,19 @@ export const SidebarPositionSection: React.FC = () => {
           </div>
         )}
       </CollapsiblePanel>
+  );
+};
 
-      {/* 8. Posição dos Armazenadores & Caixas Internas dentro da Doblò */}
+export const SidebarBoxesPositionSection: React.FC = () => {
+  const {
+    internalGrid,
+    setInternalGrid,
+    isOpenPreview,
+    setIsOpenPreview,
+    setViewMode,
+  } = useSolar();
+
+  return (
       <CollapsiblePanel
         id="sidebar-boxes-position"
         title={<span style={{ color: '#f59e0b' }}>📦 POSIÇÃO DAS CAIXAS NA DOBLÒ</span>}
@@ -225,6 +230,12 @@ export const SidebarPositionSection: React.FC = () => {
         )}
 
       </CollapsiblePanel>
-    </>
   );
 };
+
+export const SidebarPositionSection: React.FC = () => (
+  <>
+    <SidebarRackPositionSection />
+    <SidebarBoxesPositionSection />
+  </>
+);

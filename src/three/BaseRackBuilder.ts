@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MaterialLibrary } from './Materials';
 import { AluminumExtrusionFactory } from './AluminumExtrusion';
 import { MetalonTubeFactory } from './MetalonTube';
-import { StructureMaterial, AluminumColor, SteelProfileUnit, RackJointType, getSteelProfileSpec } from '../types';
+import { StructureMaterial, AluminumColor, SteelProfileUnit, RackJointType, getSteelProfileSpec, getAluminumProfileSpec, getProfileDimM } from '../types';
 import { UClampBracketBuilder } from './UClampBracket';
 import { WeldBeadBuilder } from './WeldBead';
 import { MIN_RACK_WIDTH_M } from './solar/SolarDefaults';
@@ -24,7 +24,7 @@ export class BaseRackBuilder {
     structureMaterial: StructureMaterial,
     aluminumColor: AluminumColor,
     cargoBoxEnabled: boolean,
-    vanBaseY: number = 2.06,
+    vanBaseY: number = 1.995,
     steelProfileUnit: SteelProfileUnit = 'mm',
     metalonThickness: number = 2.0,
     rackWidthInput?: number,
@@ -38,7 +38,8 @@ export class BaseRackBuilder {
       trayWidth: number;
       colGap?: number;
       hasOwnStructure: boolean;
-    }
+    },
+    groupOffsetZ: number = -1.20
   ) {
     const mats = MaterialLibrary.materials;
     const rack = new THREE.Group();
@@ -46,7 +47,7 @@ export class BaseRackBuilder {
     const minPillarSpan = (trayDims && trayDims.trayLength) ? trayDims.trayLength : 0;
     const length = Math.max(rackLengthInput ?? 1.80, minPillarSpan);
     const width = rackWidthInput ?? MIN_RACK_WIDTH_M;
-    const profileSize = 0.04;
+    const profileSize = getProfileDimM(40, steelProfileUnit);
     const thicknessM = Math.max(0.0005, (metalonThickness || 2.0) / 1000);
     const isTSlot = (structureMaterial === 'aluminum');
     const isAluTube = (structureMaterial === 'aluminum_tube');
@@ -62,7 +63,7 @@ export class BaseRackBuilder {
     const profileSpec40 = isTSlot
       ? 'Perfil T-Slot 40x40'
       : isAluTube
-        ? `Tubo Retangular Alumínio 40x40x${metalonThickness.toFixed(1)}mm`
+        ? getAluminumProfileSpec('40x40', steelProfileUnit, metalonThickness)
         : steelSpec40;
 
     // 1. Longarinas Principais (2.20m ao longo do teto)
@@ -100,6 +101,25 @@ export class BaseRackBuilder {
       { z: zFront, label: 'Travessa Transversal do Rack Base (Dianteira)' },
       { z: zRear, label: 'Travessa Transversal do Rack Base (Traseira)' }
     ];
+
+    // Limites úteis das longarinas originais da Fiat Doblò em Z local (tubo de z=-1.95 a -0.20, pedestais em -1.87 e -0.28)
+    const railMinLocalZ = -1.81 - groupOffsetZ;
+    const railMaxLocalZ = -0.34 - groupOffsetZ;
+    const zClampFront = !cargoBoxEnabled
+      ? +Math.max(zRear, Math.min(zFront, railMaxLocalZ)).toFixed(4)
+      : zFront;
+    const zClampRear = !cargoBoxEnabled
+      ? +Math.min(zFront, Math.max(zRear, railMinLocalZ)).toFixed(4)
+      : zRear;
+
+    if (!cargoBoxEnabled) {
+      if (Math.abs(zClampFront - zFront) > 0.03) {
+        crossZConfigs.push({ z: zClampFront, label: 'Travessa Transversal de Fixação nas Longarinas (Dianteira)' });
+      }
+      if (Math.abs(zClampRear - zRear) > 0.03 && Math.abs(zClampRear - zClampFront) > 0.05) {
+        crossZConfigs.push({ z: zClampRear, label: 'Travessa Transversal de Fixação nas Longarinas (Traseira)' });
+      }
+    }
     const crossZPositions = crossZConfigs.map(c => c.z);
 
     crossZConfigs.forEach(cfg => {
@@ -223,10 +243,10 @@ export class BaseRackBuilder {
       // As longarinas do teto da Fiat Doblò têm exatamente 110cm de distância entre seus centros (±0.55m).
       const longarinaX = 0.55;
       const risersPos = [
-        [-longarinaX, riserY, zFront],
-        [longarinaX, riserY, zFront],
-        [-longarinaX, riserY, zRear],
-        [longarinaX, riserY, zRear]
+        [-longarinaX, riserY, zClampFront],
+        [longarinaX, riserY, zClampFront],
+        [-longarinaX, riserY, zClampRear],
+        [longarinaX, riserY, zClampRear]
       ];
       risersPos.forEach((p, idx) => {
         const clamp = UClampBracketBuilder.create({

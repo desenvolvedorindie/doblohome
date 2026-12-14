@@ -194,7 +194,7 @@ export class RackTechnical2DBuilder {
     ));
 
     // Cota 4: Largura da Bandeja Solar
-    const maxTrayW = stackLevels === 2 ? Math.max(trayWidthL1, trayWidthL2) : trayWidthL1;
+    const maxTrayW = stackLevels >= 2 ? Math.max(trayWidthL1, trayWidthL2) : trayWidthL1;
     const trayWMm = Math.round(maxTrayW * 1000);
     group.add(this.createTechnicalDimension(
       new THREE.Vector3(-maxTrayW / 2, yPlane, rackCenterZ),
@@ -257,7 +257,7 @@ export class RackTechnical2DBuilder {
     ));
 
     // Cota 4: Largura da Bandeja Solar Superior (se 2 níveis)
-    if (stackLevels === 2) {
+    if (stackLevels >= 2) {
       const l2WMm = Math.round(trayWidthL2 * 1000);
       group.add(this.createTechnicalDimension(
         new THREE.Vector3(-trayWidthL2 / 2, upperTrayY, zFront),

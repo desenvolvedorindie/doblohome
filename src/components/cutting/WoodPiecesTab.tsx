@@ -29,7 +29,7 @@ export const WoodPiecesTab: React.FC<WoodPiecesTabProps> = ({
   setActiveGroupKey,
   setActiveTab
 }) => {
-  const { sceneManager } = useSolar();
+  const { sceneManager, internalGrid } = useSolar();
   // Modo de visualização: 'module' (Por Módulo com ferragens/conectores) vs 'category' (Por Espessura/Material clássico)
   const [viewMode, setViewMode] = useState<'module' | 'category'>(() => {
     try {
@@ -56,8 +56,8 @@ export const WoodPiecesTab: React.FC<WoodPiecesTabProps> = ({
 
   // Resumo modular estruturado
   const moduleData = useMemo(() => {
-    return extractModuleSummaries(effectiveCutGroups, internalBoxes);
-  }, [effectiveCutGroups, internalBoxes]);
+    return extractModuleSummaries(effectiveCutGroups, internalBoxes, internalGrid);
+  }, [effectiveCutGroups, internalBoxes, internalGrid]);
 
   // Controle de colapso de módulos individuais (todos abertos por padrão)
   const [collapsedModules, setCollapsedModules] = useState<Record<string, boolean>>({});
@@ -476,10 +476,14 @@ export const WoodPiecesTab: React.FC<WoodPiecesTabProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
                 <div>
                   <strong style={{ fontSize: '12px', color: '#38bdf8' }}>
-                    {cat.woodMaterial} {cat.thicknessMm}mm
+                    {cat.isSolidWood
+                      ? `Barrote ${cat.woodMaterial} ${cat.barWidthMm || 45}×${cat.thicknessMm}mm`
+                      : `${cat.woodMaterial} ${cat.thicknessMm}mm`}
                   </strong>
                   <span style={{ fontSize: '10.5px', color: '#94a3b8', marginLeft: '6px' }}>
-                    ({cat.totalPieces} {cat.totalPieces === 1 ? 'peça' : 'peças'} • {cat.totalAreaM2.toFixed(2)} m²)
+                    {cat.isSolidWood
+                      ? `(${cat.totalPieces} ${cat.totalPieces === 1 ? 'peça' : 'peças'} • ${(cat.totalLinearM || 0).toFixed(2)} m · ~${cat.estimatedBars || 1} ${(cat.estimatedBars || 1) === 1 ? 'barrote' : 'barrotes'} de 3m)`
+                      : `(${cat.totalPieces} ${cat.totalPieces === 1 ? 'peça' : 'peças'} • ${cat.totalAreaM2.toFixed(2)} m²)`}
                   </span>
                 </div>
                 <button

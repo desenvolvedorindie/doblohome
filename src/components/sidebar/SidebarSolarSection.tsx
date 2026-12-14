@@ -16,6 +16,11 @@ export const SidebarSolarSection: React.FC = () => {
     setLevel2Panels,
     setLevel2Direction,
     setLevel2Orientation,
+    setLevel2SubLevels,
+    level3,
+    setLevel3Panels,
+    setLevel3Direction,
+    setLevel3Orientation,
     openModal,
     panelPresets,
     activePanelPreset,
@@ -32,6 +37,13 @@ export const SidebarSolarSection: React.FC = () => {
 
   const panelW = activePanelPreset.powerWatts;
   const panelCmW = Math.round(activePanelPreset.width * 100);
+  const level3Directions: Array<{ id: 'fixed' | 'longitudinal' | 'front_only' | 'rear_only' | 'lateral'; icon: string; label: string }> = [
+    { id: 'fixed', icon: '🔒', label: 'Fixo no Topo' },
+    { id: 'longitudinal', icon: '🔄', label: 'Frente / Trás' },
+    { id: 'front_only', icon: '⬆️', label: 'Só pra Frente' },
+    { id: 'rear_only', icon: '⬇️', label: 'Apenas Trás' },
+    { id: 'lateral', icon: '↔️', label: 'Lateral Duplo' },
+  ];
 
   return (
       <CollapsiblePanel
@@ -158,7 +170,7 @@ export const SidebarSolarSection: React.FC = () => {
           <div className="config-group-header">
             <span>1. NÍVEIS EMPILHADOS (STACK)</span>
             <span className="tag" id="tag-stack-levels">
-              {stackLevels === 1 ? '1 Nível' : '2 Níveis'}
+              {stackLevels === 1 ? '1 Nível' : stackLevels === 3 ? '3 Níveis (teste)' : '2 Níveis'}
             </span>
           </div>
           <div className="config-btn-grid">
@@ -175,6 +187,14 @@ export const SidebarSolarSection: React.FC = () => {
             >
               <span>2 Níveis (Duplo)</span>
               <small>Topo + Gavetas</small>
+            </button>
+            <button
+              className={`cfg-btn ${stackLevels === 3 ? 'active' : ''}`}
+              onClick={() => setStackLevels(3)}
+              title="3 níveis de placas solares (modo de teste, funciona com ou sem baú e caixa d'água)"
+            >
+              <span>3 Níveis (Teste)</span>
+              <small>Modo de teste</small>
             </button>
           </div>
         </div>
@@ -355,7 +375,7 @@ export const SidebarSolarSection: React.FC = () => {
         </div>
 
         {/* SEGUNDO NO PAINEL: NÍVEL 2 (EM CIMA / SUPERIOR) */}
-        {stackLevels === 2 && (
+        {stackLevels >= 2 && (
           <div
             className="level-config-card"
             id="card-level-2"
@@ -470,6 +490,135 @@ export const SidebarSolarSection: React.FC = () => {
               <button
                 className={`cfg-btn ${level2.orientation === 'transverse' ? 'active' : ''}`}
                 onClick={() => setLevel2Orientation('transverse')}
+              >
+                <span>➡️ Transversal</span>
+                <small>Na largura</small>
+              </button>
+            </div>
+
+            {/* Opção de 2 Sub-Níveis Escalonados para o Nível 2 */}
+            {level2.panels >= 2 && level2.direction !== 'fixed' && (
+              <div
+                style={{
+                  marginTop: '10px',
+                  padding: '9px 10px',
+                  background: 'rgba(56, 189, 248, 0.08)',
+                  borderRadius: '6px',
+                  border: '1px solid rgba(56, 189, 248, 0.28)'
+                }}
+              >
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    cursor: 'pointer',
+                    fontSize: '11.5px',
+                    color: 'var(--primary)',
+                    fontWeight: 600,
+                    userSelect: 'none'
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    id="chk-level2-sublevels"
+                    checked={Boolean(level2.subLevels)}
+                    onChange={(e) => setLevel2SubLevels(e.target.checked)}
+                    style={{
+                      width: '15px',
+                      height: '15px',
+                      accentColor: '#38bdf8',
+                      cursor: 'pointer'
+                    }}
+                  />
+                  <span>2 Sub-Níveis Escalonados (Sobrepostos)</span>
+                </label>
+                <div
+                  style={{
+                    fontSize: '10px',
+                    color: 'var(--text-muted)',
+                    marginTop: '4px',
+                    lineHeight: '1.35',
+                    paddingLeft: '23px'
+                  }}
+                >
+                  {level2.subLevels
+                    ? '✅ Gavetas escalonadas em 2 alturas: ficam 100% recolhidas dentro do perímetro do rack sem estourar as laterais/pontas.'
+                    : '⚠️ No mesmo nível: as duas gavetas dividem o mesmo plano, podendo projetar para fora da largura do rack.'}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TERCEIRO NO PAINEL: NÍVEL 3 (TOPO / MODO DE TESTE) */}
+        {stackLevels === 3 && (
+          <div
+            className="level-config-card"
+            id="card-level-3"
+            style={{
+              border: '1px solid rgba(251, 191, 36, 0.45)',
+              borderRadius: '8px',
+              padding: '11px',
+              marginBottom: '12px'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <strong style={{ color: '#fbbf24', fontSize: '12px', letterSpacing: '0.5px' }}>
+                🔺🔺 NÍVEL 3 (TOPO / TESTE)
+              </strong>
+              <span className="tag" id="tag-level3-summary" style={{ borderColor: '#fbbf24', color: '#fbbf24' }}>
+                {level3.panels} Placa{level3.panels > 1 ? 's' : ''} • {level3.panels * panelW}W
+              </span>
+            </div>
+
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px', fontWeight: 600 }}>
+              Quantidade de Placas:
+            </div>
+            <div className="config-btn-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: '8px' }}>
+              {[1, 2, 3, 4].map(p => (
+                <button
+                  key={p}
+                  className={`cfg-btn ${level3.panels === p ? 'active' : ''}`}
+                  onClick={() => setLevel3Panels(p)}
+                >
+                  <span>{p}</span>
+                  <small>{p * panelW}W</small>
+                </button>
+              ))}
+            </div>
+
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px', fontWeight: 600 }}>
+              Direção de Abertura / Movimento:
+            </div>
+            <div className="config-btn-grid" style={{ gridTemplateColumns: '1fr', gap: '5px', marginBottom: '8px' }}>
+              {level3Directions.map(d => (
+                <button
+                  key={d.id}
+                  className={`cfg-btn ${level3.direction === d.id ? 'active' : ''}`}
+                  onClick={() => setLevel3Direction(d.id)}
+                  style={{ flexDirection: 'row', justifyContent: 'flex-start', alignItems: 'center', gap: '8px', padding: '7px 16px 7px 10px', textAlign: 'left' }}
+                >
+                  <span style={{ fontSize: '13px' }}>{d.icon}</span>
+                  <span style={{ fontWeight: 700, fontSize: '11.5px' }}>{d.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px', fontWeight: 600 }}>
+              Direção / Orientação das Placas:
+            </div>
+            <div className="config-btn-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <button
+                className={`cfg-btn ${level3.orientation === 'longitudinal' ? 'active' : ''}`}
+                onClick={() => setLevel3Orientation('longitudinal')}
+              >
+                <span>⬆️ Longitudinal</span>
+                <small>No comprimento</small>
+              </button>
+              <button
+                className={`cfg-btn ${level3.orientation === 'transverse' ? 'active' : ''}`}
+                onClick={() => setLevel3Orientation('transverse')}
               >
                 <span>➡️ Transversal</span>
                 <small>Na largura</small>

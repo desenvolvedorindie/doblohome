@@ -44,8 +44,8 @@ export class DimensionOverlayBuilder {
     dims.add(this.createDimensionCallout(
       new THREE.Vector3(-0.76, baseRackTopY, zCenter),
       new THREE.Vector3(-0.76, upperTrayY, zCenter),
-      (stackLevels === 1 ? "1 Nível (Fixo)" : "2 Níveis (Duplo)"),
-      (stackLevels === 1 ? "Apenas Nível Superior Fixo" : "1 Topo Fixo + Gavetas Telescópicas"),
+      (stackLevels === 1 ? "1 Nível (Fixo)" : stackLevels === 3 ? "3 Níveis (Triplo - Teste)" : "2 Níveis (Duplo)"),
+      (stackLevels === 1 ? "Apenas Nível Superior Fixo" : stackLevels === 3 ? "Níveis 1, 2 e 3 empilhados" : "1 Topo Fixo + Gavetas Telescópicas"),
       new THREE.Vector3(-1.02, (baseRackTopY + upperTrayY) / 2, zCenter)
     ));
 

@@ -37,6 +37,7 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
     setAwning,
     showerTent,
     internalBoxes,
+    internalGrid,
     sceneManager,
   } = useSolar();
 
@@ -52,8 +53,8 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
     [showerTent, awning.side]
   );
   const moduleSummaries = useMemo(
-    () => extractModuleSummaries(cutGroups, internalBoxes),
-    [cutGroups, internalBoxes]
+    () => extractModuleSummaries(cutGroups, internalBoxes, internalGrid),
+    [cutGroups, internalBoxes, internalGrid]
   );
   const totalSheetsCount = 4 + moduleSummaries.modules.length;
   const activeModule: ModulePiecesSummary | undefined = activeSheet.startsWith('module:')
@@ -2631,11 +2632,37 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
         const W = dims.widthMm;
         const L = dims.lengthMm;
         const H = dims.heightMm;
-        const maxDim = Math.max(W, L, H, 200);
-        const isoScale = 115 / maxDim;
-        const isoW = Math.max(40, W * isoScale);
-        const isoL = Math.max(40, L * isoScale);
-        const isoH = Math.max(32, H * isoScale);
+
+        // Dimensões do Armário Aéreo Superior (quando ativo no módulo)
+        const hasUpperCab = Boolean(box?.upperCabinet);
+        const cabSide = box?.upperCabinetSides?.[0] || 'rear';
+        const cabDepthMm = Math.max(100, Math.round(box?.upperCabinetDepthMm ?? 300));
+        const cabBottomGapMm = Math.max(0, Math.round(box?.upperCabinetBottomGapMm ?? 0));
+        const ceilingThickMm = internalGrid?.ceiling?.enabled ? (internalGrid.ceiling.thicknessMm || 10) : 0;
+        const cabHeightMm = Math.max(150, Math.round((1240 - ceilingThickMm) - (H + cabBottomGapMm)));
+        const cabTrimStart = Math.max(0, Math.round(box?.upperCabinetTrimStartMm || 0));
+        const cabTrimEnd = Math.max(0, Math.round(box?.upperCabinetTrimEndMm || 0));
+        const isCabLateral = cabSide === 'left' || cabSide === 'right';
+        const cabW = isCabLateral
+          ? cabDepthMm
+          : Math.max(100, Math.round((box?.upperCabinetWidthMm ?? W) - cabTrimStart - cabTrimEnd));
+        const cabL = isCabLateral
+          ? Math.max(100, Math.round((box?.upperCabinetWidthMm ?? L) - cabTrimStart - cabTrimEnd))
+          : cabDepthMm;
+        const cabX0 = isCabLateral
+          ? (cabSide === 'left' ? 0 : Math.max(0, W - cabW))
+          : cabTrimStart;
+        const cabZ0 = isCabLateral
+          ? cabTrimStart
+          : (cabSide === 'front' ? 0 : Math.max(0, L - cabL));
+        const cabY0 = H + cabBottomGapMm;
+        const totalH = hasUpperCab ? (cabY0 + cabHeightMm) : H;
+
+        const maxDim = Math.max(W, L, totalH, 100);
+        const isoScale = (hasUpperCab ? 145 : 115) / maxDim;
+        const isoW = Math.max(8, W * isoScale);
+        const isoL = Math.max(8, L * isoScale);
+        const isoH = Math.max(8, H * isoScale);
         const sheetNum = 5 + activeModuleIndex;
         const paddedSheet = String(sheetNum).padStart(2, '0');
         const paddedTotal = String(totalSheetsCount).padStart(2, '0');
@@ -2672,6 +2699,22 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
         const pWH0 = iso(isoW, isoH, 0);
         const p0HL = iso(0, isoH, isoL);
         const pWHL = iso(isoW, isoH, isoL);
+
+        // Pontos isométricos do Armário Aéreo (separado acima do módulo base)
+        const cX0 = cabX0 * isoScale;
+        const cX1 = (cabX0 + cabW) * isoScale;
+        const cY0 = cabY0 * isoScale;
+        const cY1 = (cabY0 + cabHeightMm) * isoScale;
+        const cZ0 = cabZ0 * isoScale;
+        const cZ1 = (cabZ0 + cabL) * isoScale;
+        const c000 = iso(cX0, cY0, cZ0);
+        const cW00 = iso(cX1, cY0, cZ0);
+        const c00L = iso(cX0, cY0, cZ1);
+        const cW0L = iso(cX1, cY0, cZ1);
+        const c0H0 = iso(cX0, cY1, cZ0);
+        const cWH0 = iso(cX1, cY1, cZ0);
+        const c0HL = iso(cX0, cY1, cZ1);
+        const cWHL = iso(cX1, cY1, cZ1);
         void pt;
 
         const modSubFill = isWhite ? '#f8fafc' : '#1e293b';
@@ -2744,7 +2787,7 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
                 1. VISTA ISOMÉTRICA DE MONTAGEM — {activeModule.moduleName.toUpperCase()}
               </text>
               <text x="0" y="14" fontSize="8" fontWeight="600" fill="#64748b">
-                {typeLabel} • Dimensões externas: {W} × {L} × {H} mm
+                {typeLabel} • Base: {W} × {L} × {H} mm{hasUpperCab ? ` • Armário Aéreo: ${cabW} × ${cabL} × ${cabHeightMm} mm` : ''}
               </text>
 
               {/* Base / Piso do módulo */}
@@ -2810,6 +2853,65 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
                 />
               )}
 
+              {/* Armário Aéreo Superior (separado visualmente acima do módulo base) */}
+              {hasUpperCab && (
+                <g>
+                  {/* Base do Aéreo */}
+                  <polygon
+                    points={`${c000.x},${c000.y} ${cW00.x},${cW00.y} ${cW0L.x},${cW0L.y} ${c00L.x},${c00L.y}`}
+                    fill="rgba(139, 92, 246, 0.12)"
+                    stroke={modAccent}
+                    strokeWidth="1.2"
+                  />
+                  {/* Parede Traseira do Aéreo */}
+                  <polygon
+                    points={`${c00L.x},${c00L.y} ${cW0L.x},${cW0L.y} ${cWHL.x},${cWHL.y} ${c0HL.x},${c0HL.y}`}
+                    fill="rgba(139, 92, 246, 0.08)"
+                    stroke={modAccent}
+                    strokeWidth="1.1"
+                    strokeDasharray="3,2"
+                  />
+                  {/* Lateral Esquerda do Aéreo */}
+                  <polygon
+                    points={`${c000.x},${c000.y} ${c00L.x},${c00L.y} ${c0HL.x},${c0HL.y} ${c0H0.x},${c0H0.y}`}
+                    fill="rgba(139, 92, 246, 0.16)"
+                    stroke={modAccent}
+                    strokeWidth="1.4"
+                  />
+                  {/* Lateral Direita do Aéreo */}
+                  <polygon
+                    points={`${cW00.x},${cW00.y} ${cW0L.x},${cW0L.y} ${cWHL.x},${cWHL.y} ${cWH0.x},${cWH0.y}`}
+                    fill="rgba(139, 92, 246, 0.14)"
+                    stroke={modAccent}
+                    strokeWidth="1.4"
+                  />
+                  {/* Frente do Aéreo */}
+                  <polygon
+                    points={`${c000.x},${c000.y} ${cW00.x},${cW00.y} ${cWH0.x},${cWH0.y} ${c0H0.x},${c0H0.y}`}
+                    fill="rgba(139, 92, 246, 0.20)"
+                    stroke={modAccent}
+                    strokeWidth="1.5"
+                  />
+                  {/* Topo do Aéreo */}
+                  <polygon
+                    points={`${c0H0.x},${c0H0.y} ${cWH0.x},${cWH0.y} ${cWHL.x},${cWHL.y} ${c0HL.x},${c0HL.y}`}
+                    fill="rgba(139, 92, 246, 0.14)"
+                    stroke={modAccent}
+                    strokeWidth="1.4"
+                  />
+                  {/* Cota de altura do Aéreo */}
+                  <line x1={cW00.x + 16} y1={cW00.y} x2={cWH0.x + 16} y2={cWH0.y} stroke={modAccent} strokeWidth="1.1" markerStart="url(#arrow)" markerEnd="url(#arrow)" />
+                  <text x={cWH0.x + 22} y={(cW00.y + cWH0.y) / 2 + 3} fontSize="8" fontWeight="800" fill={modAccent}>
+                    Aéreo H = {cabHeightMm} mm
+                  </text>
+                  {cabBottomGapMm > 0 && (
+                    <text x={cW00.x + 22} y={(pWH0.y + cW00.y) / 2 + 3} fontSize="7.2" fontWeight="700" fill="#94a3b8">
+                      Vão = {cabBottomGapMm} mm
+                    </text>
+                  )}
+                </g>
+              )}
+
               {/* Marcadores das Cantoneiras L Inox nos cantos */}
               {!isVerticalLift && activeModule.totalConnectors > 0 && (
                 [p000, pW00, p00L, p0H0, pWH0].map((cp, cIdx) => (
@@ -2849,6 +2951,14 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
                     ? 'Elevador vertical (sem cantoneiras internas)'
                     : `${activeModule.totalConnectors}× Cantoneiras L Inox 90° (${activeModule.totalScrews} parafusos)`}
                 </text>
+                {hasUpperCab && (
+                  <g transform="translate(270, 0)">
+                    <rect x="0" y="1" width="9" height="8" rx="1.5" fill="rgba(139, 92, 246, 0.25)" stroke={modAccent} strokeWidth="1.1" />
+                    <text x="13" y="8" fontSize="7.5" fontWeight="700" fill={modAccent}>
+                      Armário Aéreo ({cabW}×{cabL}×{cabHeightMm} mm)
+                    </text>
+                  </g>
+                )}
               </g>
             </g>
 

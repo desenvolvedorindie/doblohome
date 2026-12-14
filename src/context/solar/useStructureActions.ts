@@ -24,7 +24,7 @@ export function useStructureActions(
   const initialCfg = getSavedConfigSync();
 
   const [stackLevels, setStackLevelsState] = useState<StackLevels>(() => {
-    return initialCfg?.stackLevels === 1 || initialCfg?.stackLevels === 2 ? initialCfg.stackLevels : 2;
+    return initialCfg?.stackLevels === 1 || initialCfg?.stackLevels === 2 || initialCfg?.stackLevels === 3 ? initialCfg.stackLevels : 2;
   });
   const [level1, setLevel1State] = useState<LevelConfig>(() => {
     if (initialCfg?.level1 && typeof initialCfg.level1.panels === 'number' && [1, 2, 3, 4].includes(initialCfg.level1.panels)) {
@@ -39,6 +39,16 @@ export function useStructureActions(
   const [level2, setLevel2State] = useState<LevelConfig>(() => {
     if (initialCfg?.level2 && typeof initialCfg.level2.panels === 'number' && [1, 2, 3, 4].includes(initialCfg.level2.panels)) {
       return initialCfg.level2;
+    }
+    return {
+      panels: 2,
+      direction: 'fixed',
+      orientation: 'longitudinal'
+    };
+  });
+  const [level3, setLevel3State] = useState<LevelConfig>(() => {
+    if (initialCfg?.level3 && typeof initialCfg.level3.panels === 'number' && [1, 2, 3, 4].includes(initialCfg.level3.panels)) {
+      return initialCfg.level3;
     }
     return {
       panels: 2,
@@ -159,6 +169,42 @@ export function useStructureActions(
     saveConfig({ level1: next });
   };
 
+  const setLevel3Panels = (count: number) => {
+    const next = { ...level3, panels: count };
+    setLevel3State(next);
+    if (sceneManager) {
+      sceneManager.cancelCurrentAnimation();
+      sceneManager.solarSystem.setLevel3Panels(count);
+      sceneManager.audio.playLockClick();
+      updateCalculations();
+    }
+    saveConfig({ level3: next });
+  };
+
+  const setLevel3Direction = (direction: SlideDirection) => {
+    const next = { ...level3, direction };
+    setLevel3State(next);
+    if (sceneManager) {
+      sceneManager.cancelCurrentAnimation();
+      sceneManager.solarSystem.setLevel3Direction(direction);
+      sceneManager.audio.playLockClick();
+      updateCalculations();
+    }
+    saveConfig({ level3: next });
+  };
+
+  const setLevel3Orientation = (orientation: PanelOrientation) => {
+    const next = { ...level3, orientation };
+    setLevel3State(next);
+    if (sceneManager) {
+      sceneManager.cancelCurrentAnimation();
+      sceneManager.solarSystem.setLevel3Orientation(orientation);
+      sceneManager.audio.playLockClick();
+      updateCalculations();
+    }
+    saveConfig({ level3: next });
+  };
+
   const setLevel2Panels = (count: number) => {
     const next = { ...level2, panels: count };
     setLevel2State(next);
@@ -189,6 +235,18 @@ export function useStructureActions(
     if (sceneManager) {
       sceneManager.cancelCurrentAnimation();
       sceneManager.solarSystem.setLevel2Orientation(orientation);
+      sceneManager.audio.playLockClick();
+      updateCalculations();
+    }
+    saveConfig({ level2: next });
+  };
+
+  const setLevel2SubLevels = (enabled: boolean) => {
+    const next = { ...level2, subLevels: enabled };
+    setLevel2State(next);
+    if (sceneManager) {
+      sceneManager.cancelCurrentAnimation();
+      sceneManager.solarSystem.setLevel2SubLevels(enabled);
       sceneManager.audio.playLockClick();
       updateCalculations();
     }
@@ -397,6 +455,8 @@ export function useStructureActions(
     setLevel1State,
     level2,
     setLevel2State,
+    level3,
+    setLevel3State,
     structureMaterial,
     setStructureMaterialState,
     steelProfileUnit,
@@ -435,6 +495,10 @@ export function useStructureActions(
     setLevel2Panels,
     setLevel2Direction,
     setLevel2Orientation,
+    setLevel2SubLevels,
+    setLevel3Panels,
+    setLevel3Direction,
+    setLevel3Orientation,
     setStructureMaterial,
     setSlideRailType,
     setRackJointType,

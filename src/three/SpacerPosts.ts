@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MaterialLibrary } from './Materials';
 import { AluminumExtrusionFactory } from './AluminumExtrusion';
 import { MetalonTubeFactory } from './MetalonTube';
-import { StructureMaterial, AluminumColor, SteelProfileUnit, getSteelProfileSpec } from '../types';
+import { StructureMaterial, AluminumColor, SteelProfileUnit, getSteelProfileSpec, getAluminumProfileSpec, getProfileDimM } from '../types';
 import { MIN_RACK_WIDTH_M } from './solar/SolarDefaults';
 
 /**
@@ -27,7 +27,8 @@ export class SpacerPostsBuilder {
     includeUpperCrossbars: boolean = true,
     upperFrameGroup?: THREE.Group,
     lowerTrayWidth?: number,
-    rackLengthInput?: number
+    rackLengthInput?: number,
+    occupiedThreeBoltGuides?: { longitudinalX?: number[]; lateralZ?: number[] }
   ) {
     const destUpperGroup = upperFrameGroup ?? targetGroup;
     const mats = MaterialLibrary.materials;
@@ -45,13 +46,14 @@ export class SpacerPostsBuilder {
     const profileSpec30 = isTSlot
       ? 'Perfil T-Slot 30x30'
       : isAluTube
-        ? `Tubo Retangular Alumínio 30x30x${metalonThickness.toFixed(1)}mm`
+        ? getAluminumProfileSpec('30x30', steelProfileUnit, metalonThickness)
         : steelSpec30;
-    const postSize = 0.030; // 30 mm T-Slot
+    const postSize = getProfileDimM(30, steelProfileUnit); // 30 mm (mm) ou 1 ¼" = 31,75 mm (inch)
+    const baseProfileSize = getProfileDimM(40, steelProfileUnit); // 40 mm (mm) ou 1 ½" = 38,1 mm (inch)
 
-    // Longarinas externas do rack base (centros em ±(rackWidth / 2 - 0.04 / 2))
+    // Longarinas externas do rack base (centros em ±(rackWidth / 2 - baseProfileSize / 2))
     const rackWidth = rackWidthInput ?? MIN_RACK_WIDTH_M;
-    const rackOuterX = rackWidth / 2 - 0.04 / 2;
+    const rackOuterX = rackWidth / 2 - baseProfileSize / 2;
 
     // Longarinas laterais de apoio sob a bandeja L2
     const trayOuterX = l2Width / 2 - postSize / 2;
@@ -90,6 +92,17 @@ export class SpacerPostsBuilder {
 
     pillarsConfig.forEach(cfg => {
       const xP = cfg.xSign * pillarX;
+
+      // Quando há guia deslizante 40×20mm (sistema 3 parafusos) ocupando exatamente o mesmo alinhamento
+      // do pilar, a própria guia contínua já apoia o berço superior — omitir o pilar evita atravessar a corrediça.
+      const clearTol = (postSize + 0.020) / 2 + 0.004; // 29mm (meio pilar 15mm + meia guia 10mm + folga 4mm)
+      const hitsLongGuide = Boolean(
+        occupiedThreeBoltGuides?.longitudinalX?.some(rx => Math.abs(Math.abs(xP) - rx) < clearTol)
+      );
+      const hitsLatGuide = Boolean(
+        occupiedThreeBoltGuides?.lateralZ?.some(rz => Math.abs(cfg.z - rz) < clearTol)
+      );
+      if (hitsLongGuide || hitsLatGuide) return;
 
       let post;
       if (isTSlot) {

@@ -3,6 +3,7 @@ import { StackLevels, StructureMaterial, SteelProfileUnit } from '../../types';
 export interface SolarEnergyParams {
   level1: { panels: number; slideDirection: any; orientation: any };
   level2: { panels: number; slideDirection: any; orientation: any };
+  level3?: { panels: number; slideDirection: any; orientation: any };
   stackLevels: StackLevels;
   expansionProgress: number;
   structureMaterial: StructureMaterial;
@@ -21,6 +22,7 @@ export class SolarEnergyCalculator {
     const {
       level1,
       level2,
+      level3,
       stackLevels,
       expansionProgress,
       structureMaterial,
@@ -29,10 +31,12 @@ export class SolarEnergyCalculator {
     } = params;
 
     const l1Count = level1 ? level1.panels : 2;
-    const l2Count = (stackLevels === 2 && level2) ? level2.panels : 0;
-    const totalPanels = l1Count + l2Count;
+    const l2Count = (stackLevels >= 2 && level2) ? level2.panels : 0;
+    const l3Count = (stackLevels === 3 && level3) ? level3.panels : 0;
+    const totalPanels = l1Count + l2Count + l3Count;
 
-    const powerClosed = ((stackLevels === 2) ? l2Count : l1Count) * panelSpecs.powerWatts;
+    const topLevelCount = stackLevels === 3 ? l3Count : stackLevels === 2 ? l2Count : l1Count;
+    const powerClosed = topLevelCount * panelSpecs.powerWatts;
     const powerOpen = totalPanels * panelSpecs.powerWatts;
 
     const currentWatts = Math.round(powerClosed + (powerOpen - powerClosed) * expansionProgress);
@@ -67,6 +71,7 @@ export class SolarEnergyCalculator {
       panelsPerLevel: l1Count,
       level1Panels: l1Count,
       level2Panels: l2Count,
+      level3Panels: l3Count,
       slideDirection: level1 ? level1.slideDirection : 'longitudinal',
       panelOrientation: level1 ? level1.orientation : 'longitudinal',
       structureMaterial,

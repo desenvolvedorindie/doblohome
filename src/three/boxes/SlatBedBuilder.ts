@@ -306,8 +306,8 @@ export class SlatBedBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Cama Dobradiça - Pé Articulado Traseiro (${Math.round(legH * 1000)}×35×${slatTMm}mm)`,
-          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} ${slatTMm}mm` }
+          `${box.name} • Cama Dobradiça - Pé Articulado Traseiro (${Math.round(legH * 1000)}×35×35mm)`,
+          { thicknessMm: 35, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} 35mm` }
         );
         addPanel(
           hingePivot,
@@ -321,8 +321,8 @@ export class SlatBedBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Cama Dobradiça - Pé Articulado Dianteiro (${Math.round(legH * 1000)}×35×${slatTMm}mm)`,
-          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} ${slatTMm}mm` }
+          `${box.name} • Cama Dobradiça - Pé Articulado Dianteiro (${Math.round(legH * 1000)}×35×35mm)`,
+          { thicknessMm: 35, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} 35mm` }
         );
       } else {
         // Modo fechado: pés articulados rebatidos planos ao longo da quina da folha
@@ -344,8 +344,8 @@ export class SlatBedBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Cama Dobradiça - Pé Articulado Traseiro (${Math.round(legH * 1000)}×35×${slatTMm}mm)`,
-          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} ${slatTMm}mm` }
+          `${box.name} • Cama Dobradiça - Pé Articulado Traseiro (${Math.round(legH * 1000)}×35×35mm)`,
+          { thicknessMm: 35, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} 35mm` }
         );
         addPanel(
           foldedLegGroup,
@@ -359,8 +359,8 @@ export class SlatBedBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Cama Dobradiça - Pé Articulado Dianteiro (${Math.round(legH * 1000)}×35×${slatTMm}mm)`,
-          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} ${slatTMm}mm` }
+          `${box.name} • Cama Dobradiça - Pé Articulado Dianteiro (${Math.round(legH * 1000)}×35×35mm)`,
+          { thicknessMm: 35, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} 35mm` }
         );
         hingePivot.add(foldedLegGroup);
       }
@@ -465,8 +465,8 @@ export class SlatBedBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Cama Dobradiça - Pé Articulado Esq. (${Math.round(legH * 1000)}×35×${slatTMm}mm)`,
-          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} ${slatTMm}mm` }
+          `${box.name} • Cama Dobradiça - Pé Articulado Esq. (${Math.round(legH * 1000)}×35×35mm)`,
+          { thicknessMm: 35, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} 35mm` }
         );
         addPanel(
           hingePivot,
@@ -480,8 +480,8 @@ export class SlatBedBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Cama Dobradiça - Pé Articulado Dir. (${Math.round(legH * 1000)}×35×${slatTMm}mm)`,
-          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} ${slatTMm}mm` }
+          `${box.name} • Cama Dobradiça - Pé Articulado Dir. (${Math.round(legH * 1000)}×35×35mm)`,
+          { thicknessMm: 35, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} 35mm` }
         );
       } else {
         const foldedLegGroup = new THREE.Group();
@@ -501,8 +501,8 @@ export class SlatBedBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Cama Dobradiça - Pé Articulado Esq. (${Math.round(legH * 1000)}×35×${slatTMm}mm)`,
-          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} ${slatTMm}mm` }
+          `${box.name} • Cama Dobradiça - Pé Articulado Esq. (${Math.round(legH * 1000)}×35×35mm)`,
+          { thicknessMm: 35, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} 35mm` }
         );
         addPanel(
           foldedLegGroup,
@@ -516,8 +516,8 @@ export class SlatBedBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Cama Dobradiça - Pé Articulado Dir. (${Math.round(legH * 1000)}×35×${slatTMm}mm)`,
-          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} ${slatTMm}mm` }
+          `${box.name} • Cama Dobradiça - Pé Articulado Dir. (${Math.round(legH * 1000)}×35×35mm)`,
+          { thicknessMm: 35, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', isHingedBed: true, material: `${legWoodMat} 35mm` }
         );
         hingePivot.add(foldedLegGroup);
       }
@@ -839,8 +839,8 @@ export class SlatBedBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Pé de Apoio Traseiro (${slatTMm}mm)`,
-          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
+          `${box.name} • Pé de Apoio Traseiro (35×35mm)`,
+          { thicknessMm: 35, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} 35mm` }
         );
         addPanel(
           mobileGroup,
@@ -854,8 +854,8 @@ export class SlatBedBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Pé de Apoio Dianteiro (${slatTMm}mm)`,
-          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
+          `${box.name} • Pé de Apoio Dianteiro (35×35mm)`,
+          { thicknessMm: 35, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} 35mm` }
         );
       }
 
@@ -1042,8 +1042,8 @@ export class SlatBedBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Pé de Apoio Esq. (${slatTMm}mm)`,
-          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
+          `${box.name} • Pé de Apoio Esq. (35×35mm)`,
+          { thicknessMm: 35, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} 35mm` }
         );
         addPanel(
           mobileGroup,
@@ -1057,8 +1057,8 @@ export class SlatBedBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Pé de Apoio Dir. (${slatTMm}mm)`,
-          { thicknessMm: slatTMm, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} ${slatTMm}mm` }
+          `${box.name} • Pé de Apoio Dir. (35×35mm)`,
+          { thicknessMm: 35, woodMaterial: legWoodMat, moduleName: box.name, partType: 'leg', material: `${legWoodMat} 35mm` }
         );
       }
 

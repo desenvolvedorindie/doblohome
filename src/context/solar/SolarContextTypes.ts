@@ -88,6 +88,7 @@ export interface SolarContextType {
   stackLevels: StackLevels;
   level1: LevelConfig;
   level2: LevelConfig;
+  level3: LevelConfig;
   structureMaterial: StructureMaterial;
   steelProfileUnit: SteelProfileUnit;
   aluminumColor: AluminumColor;
@@ -267,6 +268,10 @@ export interface SolarContextType {
   setLevel2Panels: (count: number) => void;
   setLevel2Direction: (direction: SlideDirection) => void;
   setLevel2Orientation: (orientation: PanelOrientation) => void;
+  setLevel2SubLevels: (enabled: boolean) => void;
+  setLevel3Panels: (count: number) => void;
+  setLevel3Direction: (direction: SlideDirection) => void;
+  setLevel3Orientation: (orientation: PanelOrientation) => void;
   setStructureMaterial: (mat: StructureMaterial) => void;
   setSlideRailType: (type: SlideRailType) => void;
   setRackJointType: (type: RackJointType) => void;

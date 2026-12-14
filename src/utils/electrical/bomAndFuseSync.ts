@@ -21,6 +21,8 @@ import {
 } from './graphHelpers';
 import {
   calculateWireSpecs,
+  getWireMaxAmps,
+  normalizeBreakerRating,
   suggestBreakerRating,
   suggestSwitchRating,
   suggestTransferSwitchRating
@@ -210,14 +212,16 @@ export function syncSwitchAndBreakerNodes(
       nodeMap
     );
 
-    // Sincroniza tensão propagada no circuito DC para disjuntores/chaves (ex.: string solar 20.1V ou 19V)
-    const connectedPowerEdges = edges.filter((e) => {
+    // Sincroniza tensão propagada no circuito DC para disjuntores/chaves/fusíveis (inclui fallback para fios de sinal como D+)
+    const connectedCircuitEdges = edges.filter((e) => {
       if (e.source !== node.id && e.target !== node.id) return false;
-      const pol = e.data?.polarity;
-      return pol !== 'signal' && pol !== 'ac_ground';
+      return e.data?.polarity !== 'ac_ground';
     });
+    const connectedPowerEdges = connectedCircuitEdges.filter((e) => e.data?.polarity !== 'signal');
     const circuitVoltage =
       connectedPowerEdges.find((e) => typeof e.data?.voltage === 'number' && e.data.voltage > 0)
+        ?.data?.voltage ??
+      connectedCircuitEdges.find((e) => typeof e.data?.voltage === 'number' && e.data.voltage > 0)
         ?.data?.voltage;
 
     if (isSwitch || isTransfer) {
@@ -275,10 +279,16 @@ export function syncSwitchAndBreakerNodes(
       const fuseType = d.inlineFuseType || 'midi';
       const fuseMeta = INLINE_FUSE_META[fuseType] || INLINE_FUSE_META.midi;
       const isManual = Boolean(d.isManualBreaker && d.breakerAmps && d.breakerAmps > 0);
+      const wireAmpacities = connectedCircuitEdges
+        .map((e) => e.data?.gaugeMm2)
+        .filter((g): g is number => typeof g === 'number' && g > 0)
+        .map((g) => getWireMaxAmps(g));
+      const maxWireAmpacity =
+        wireAmpacities.length > 0 ? Math.min(...wireAmpacities) : undefined;
       const targetAmps = isManual
         ? d.breakerAmps
         : measuredAmps > 0
-          ? suggestInlineFuseRating(measuredAmps, fuseType)
+          ? suggestInlineFuseRating(measuredAmps, fuseType, maxWireAmpacity)
           : undefined;
       const targetVoltage =
         circuitVoltage && circuitVoltage > 0 ? +circuitVoltage.toFixed(1) : d.voltage;
@@ -322,10 +332,16 @@ export function syncSwitchAndBreakerNodes(
       d.catalogId === 'breaker_ac' ||
       d.ports.some((p) => p.polarity === 'ac_phase' || p.polarity === 'ac_neutral');
     const isManual = Boolean(d.isManualBreaker && d.breakerAmps && d.breakerAmps > 0);
+    const breakerWireAmpacities = connectedCircuitEdges
+      .map((e) => e.data?.gaugeMm2)
+      .filter((g): g is number => typeof g === 'number' && g > 0)
+      .map((g) => getWireMaxAmps(g));
+    const maxBreakerWireAmpacity =
+      breakerWireAmpacities.length > 0 ? Math.min(...breakerWireAmpacities) : undefined;
     const targetAmps = isManual
-      ? d.breakerAmps
+      ? normalizeBreakerRating(d.breakerAmps!, isAc)
       : measuredAmps > 0
-        ? suggestBreakerRating(measuredAmps, isAc)
+        ? suggestBreakerRating(measuredAmps, isAc, maxBreakerWireAmpacity)
         : undefined;
     const targetVoltage =
       !isAc && circuitVoltage && circuitVoltage > 0
@@ -592,6 +608,13 @@ export function calculateElectricalBom(
         (e) => e.data?.currentAmps || 0,
         nodeMap
       );
+      const nodeWireAmpacities = edges
+        .filter((e) => (e.source === node.id || e.target === node.id) && e.data?.polarity !== 'ac_ground')
+        .map((e) => e.data?.gaugeMm2)
+        .filter((g): g is number => typeof g === 'number' && g > 0)
+        .map((g) => getWireMaxAmps(g));
+      const maxNodeWireAmpacity =
+        nodeWireAmpacities.length > 0 ? Math.min(...nodeWireAmpacities) : undefined;
       let isManual = false;
       let poles: 1 | 2 | undefined;
       if (isInlineFuse) {
@@ -600,7 +623,7 @@ export function calculateElectricalBom(
         resolvedRatedAmps = isManual
           ? d.breakerAmps
           : measuredAmps > 0
-            ? suggestInlineFuseRating(measuredAmps, fuseType)
+            ? suggestInlineFuseRating(measuredAmps, fuseType, maxNodeWireAmpacity)
             : undefined;
       } else if (isBreaker) {
         const isAc =
@@ -608,9 +631,9 @@ export function calculateElectricalBom(
           d.ports.some((p) => p.polarity === 'ac_phase' || p.polarity === 'ac_neutral');
         isManual = Boolean(d.isManualBreaker && d.breakerAmps && d.breakerAmps > 0);
         resolvedRatedAmps = isManual
-          ? d.breakerAmps
+          ? normalizeBreakerRating(d.breakerAmps!, isAc)
           : measuredAmps > 0
-            ? suggestBreakerRating(measuredAmps, isAc)
+            ? suggestBreakerRating(measuredAmps, isAc, maxNodeWireAmpacity)
             : undefined;
         poles = d.breakerPoles || 2;
       } else {

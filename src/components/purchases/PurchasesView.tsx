@@ -49,6 +49,7 @@ export const PurchasesView: React.FC = () => {
   const {
     sceneManager,
     structureMaterial,
+    steelProfileUnit,
     metalonThickness40,
     metalonThickness30,
     stackLevels,
@@ -241,7 +242,7 @@ export const PurchasesView: React.FC = () => {
   const moduleSummaries = useMemo(() => {
     if (!sceneManager) return [];
     const { cutGroups } = extractWoodCutGroups(sceneManager);
-    return extractModuleSummaries(cutGroups, internalBoxes).modules;
+    return extractModuleSummaries(cutGroups, internalBoxes, internalGrid).modules;
   }, [sceneManager, internalBoxes, internalGrid]);
 
   const barProfiles = useMemo(() => {
@@ -251,6 +252,7 @@ export const PurchasesView: React.FC = () => {
   }, [
     sceneManager,
     structureMaterial,
+    steelProfileUnit,
     metalonThickness40,
     metalonThickness30,
     stackLevels,
@@ -455,8 +457,10 @@ export const PurchasesView: React.FC = () => {
       if (it.purchased) purchasedCount += 1;
       if (it.weightKg) totalWeightKg += it.weightKg;
 
-      const isVehicle = it.sourceId === 'project_vehicle' || it.category === 'veiculo';
-      if (isVehicle) {
+      // Apenas o veículo base (ex.: Fiat Doblò) fica fora de "Sem o carro";
+      // acessórios/peças cadastrados na categoria Veículo (molas, multimídia, etc.) contabilizam normalmente.
+      const isBaseVehicle = it.sourceId === 'project_vehicle';
+      if (isBaseVehicle) {
         vehicleTotal += lineTotal;
         continue;
       }
@@ -509,10 +513,10 @@ export const PurchasesView: React.FC = () => {
   }, [filteredItems]);
 
   const buildChartData = (onlyPurchased: boolean) => {
-    const raw = PURCHASE_CATEGORIES.filter((c) => chartIncludeCar || c.id !== 'veiculo')
+    const raw = PURCHASE_CATEGORIES
       .map((cat) => {
         const catTotal = items
-          .filter((it) => it.category === cat.id)
+          .filter((it) => it.category === cat.id && (chartIncludeCar || it.sourceId !== 'project_vehicle'))
           .reduce(
             (acc, it) =>
               acc +

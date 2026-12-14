@@ -1,5 +1,7 @@
 import {
   StructureMaterial,
+  SteelProfileUnit,
+  getProfileDimM,
   SlideRailType,
   RackJointType,
   SolarPanelPreset,
@@ -29,12 +31,13 @@ const PROFILE_30 = 0.03;
 export function getProfileLinearWeightKgPerM(
   material: StructureMaterial,
   sizeMm: 40 | 30,
-  wallThicknessMm: number
+  wallThicknessMm: number,
+  unit: SteelProfileUnit = 'mm'
 ): number {
   if (material === 'aluminum') {
     return sizeMm === 40 ? 1.55 : 0.90;
   }
-  const s = sizeMm / 1000;
+  const s = getProfileDimM(sizeMm, unit);
   const t = Math.max(0.0005, Math.min(s * 0.4, (wallThicknessMm || (sizeMm === 40 ? 2.0 : 1.5)) / 1000));
   const areaM2 = 4 * t * (s - t);
   const density = material === 'steel' ? 7850 : 2700;
@@ -122,6 +125,7 @@ function computeTrayDimsM(
 
 export interface RackWeightParams {
   structureMaterial: StructureMaterial;
+  steelProfileUnit?: SteelProfileUnit;
   metalonThickness40: number;
   metalonThickness30: number;
   slideRailType: SlideRailType;
@@ -160,6 +164,7 @@ export interface RackWeightResult {
 export function calculateRackWeightItems(params: RackWeightParams): RackWeightResult {
   const {
     structureMaterial,
+    steelProfileUnit = 'mm',
     metalonThickness40,
     metalonThickness30,
     slideRailType,
@@ -189,8 +194,8 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
   const hasOwnPanelFrame = Boolean(activePanelPreset?.hasAluminumFrame);
   const isSelfFramed = Boolean(isThreeBolts && hasOwnPanelFrame);
 
-  const kgPerM40 = getProfileLinearWeightKgPerM(structureMaterial, 40, metalonThickness40);
-  const kgPerM30 = getProfileLinearWeightKgPerM(structureMaterial, 30, metalonThickness30);
+  const kgPerM40 = getProfileLinearWeightKgPerM(structureMaterial, 40, metalonThickness40, steelProfileUnit);
+  const kgPerM30 = getProfileLinearWeightKgPerM(structureMaterial, 30, metalonThickness30, steelProfileUnit);
 
   // Dimensões efetivas dos níveis solares
   const { widthM: panelW, lengthM: panelL } = getPanelDimsM(activePanelPreset);
@@ -645,7 +650,7 @@ export function calculateRackWeightItems(params: RackWeightParams): RackWeightRe
       ? 'Presilhas em U, Dobradiças Inox, Pistões a Gás & Cortiça'
       : 'Presilhas em U, Parafusos Inox & Filetes de Cortiça',
     specification: cargoBox?.enabled
-      ? `4 presilhas em U (longarinas Doblò), 2 dobradiças inox 304, 2 fechos toggle clamp, 2 pistões a gás${isTelescopic ? ', pinos telescópicos' : ''}, sapatas EPDM e cortiça`
+      ? `4 presilhas em U (longarinas Doblò), 2 dobradiças inox 304, 2 fechos toggle clamp inox 304, 2 pistões a gás${isTelescopic ? ', pinos telescópicos' : ''}, sapatas EPDM e cortiça`
       : '4 presilhas em U c/ 8 parafusos M8 inox (fixação nas longarinas da Doblò) + filetes de cortiça emborrachada',
     category: 'roof',
     categoryLabel: 'Teto & Estrutura',

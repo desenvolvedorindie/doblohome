@@ -40,9 +40,5 @@ npm run build
   - `src/components/modals/`: LoadsModal (Editor de Cargas & Balanço), BatteryModal (Kingbo 560Ah), MpptModal (MPPT 60A) e BomModal (Lista de Materiais e Cortes).
 
 # Correções Implementadas
- - Falta a amperagens do disjuntor avulso
- - por trava na gaveta corrediça
  - remover bau de cadastrável
- - por quadriciclo
- - por 3 níveis de placa solar
  - caixa de disjuntor -> renomear para disjuntor e criar caixa (frame) para por mais de 1 disjuntor para contabilizar os slots

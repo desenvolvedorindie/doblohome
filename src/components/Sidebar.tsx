@@ -5,7 +5,7 @@ import { PlannerActionBar } from './planner/PlannerActionBar';
 import { CuttingPlanSidePanel, CuttingTabId } from './cutting/CuttingPlanSidePanel';
 import { SidebarSolarSection } from './sidebar/SidebarSolarSection';
 import { SidebarStructureSection } from './sidebar/SidebarStructureSection';
-import { SidebarPositionSection } from './sidebar/SidebarPositionSection';
+import { SidebarRackPositionSection, SidebarBoxesPositionSection } from './sidebar/SidebarPositionSection';
 import { SidebarCargoBoxSection } from './sidebar/SidebarCargoBoxSection';
 import { SidebarWaterTankSection } from './sidebar/SidebarWaterTankSection';
 import { SidebarAwningSection } from './sidebar/SidebarAwningSection';
@@ -303,11 +303,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
                       <PlannerActionBar hasUpperCabinets={hasUpperCabinets} />
                     </div>
                   )}
-                  {(assembledTab === 'all' || assembledTab === 'solar') && <SidebarSolarSection />}
+                  {(assembledTab === 'all' || assembledTab === 'solar') && (
+                    <>
+                      <SidebarSolarSection />
+                      <SidebarRackPositionSection />
+                    </>
+                  )}
                   {(assembledTab === 'all' || assembledTab === 'structure') && (
                     <>
                       <SidebarStructureSection />
-                      <SidebarPositionSection />
+                      <SidebarBoxesPositionSection />
                     </>
                   )}
                   {(assembledTab === 'all' || assembledTab === 'accessories') && (

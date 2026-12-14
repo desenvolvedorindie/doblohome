@@ -7,6 +7,7 @@ import { MIN_RACK_WIDTH_MM } from '../../three/solar/SolarDefaults';
 export function useRackWeightAndHeight() {
   const {
     structureMaterial,
+    steelProfileUnit,
     metalonThickness40,
     metalonThickness30,
     slideRailType,
@@ -42,6 +43,7 @@ export function useRackWeightAndHeight() {
 
     const rackCalc = calculateRackWeightItems({
       structureMaterial,
+      steelProfileUnit,
       metalonThickness40: t40,
       metalonThickness30: t30,
       slideRailType: slideRailType || 'window_profile',
@@ -134,6 +136,7 @@ export function useRackWeightAndHeight() {
     };
   }, [
     structureMaterial,
+    steelProfileUnit,
     metalonThickness40,
     metalonThickness30,
     slideRailType,
@@ -162,14 +165,20 @@ export function useRackWeightAndHeight() {
 
     if (cargoBox.enabled) {
       cargoBoxH_Mm = cargoBox.height || 330;
-      clearanceHingesMm = 8;
+      clearanceHingesMm = 5;
       const maxLiftMm = isTelescopic ? Math.max(60, cargoBoxH_Mm - 100) : 0;
       verticalLiftMm = isTelescopic ? Math.min(maxLiftMm, Math.max(0, cargoBox.verticalLiftMm || 0)) : 0;
     }
 
+    const isL1Fixed = !level1?.direction || level1.direction === 'fixed' || (level1 as any).slideDirection === 'fixed';
     const isL2Fixed = !level2?.direction || level2.direction === 'fixed' || (level2 as any).slideDirection === 'fixed';
-    const subLevelsH_Mm = Boolean(level1?.subLevels) ? 40 : 0;
-    const solarTraysH_Mm = (stackLevels === 2 ? (isL2Fixed ? 45 : 75) : 30) + subLevelsH_Mm;
+    const subLevelsH_Mm =
+      (!isL1Fixed && Boolean(level1?.subLevels) ? 40 : 0) +
+      (stackLevels >= 2 && !isL2Fixed && Boolean(level2?.subLevels) ? 40 : 0);
+    const l1H_Mm = (stackLevels === 1 && isL1Fixed) ? 0 : 40;
+    const l2H_Mm = stackLevels >= 2 ? (isL2Fixed ? 30 : 40) : 0;
+    const l3H_Mm = stackLevels === 3 ? 30 : 0;
+    const solarTraysH_Mm = l1H_Mm + l2H_Mm + l3H_Mm + subLevelsH_Mm;
     const panelThicknessMm = Math.round((activePanelPreset?.thickness ?? 0.003) * 1000);
 
     const totalRackHeightMm = baseProfileMm + cargoBoxH_Mm + clearanceHingesMm + verticalLiftMm + solarTraysH_Mm + panelThicknessMm;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MaterialLibrary } from './Materials';
-import { SlideRailType } from '../types';
+import { SlideRailType, SteelProfileUnit, getAluminumProfileSpec, getProfileDimM } from '../types';
 
 /**
  * Construtor do Sistema Deslizante do Rack de Teto
@@ -755,7 +755,8 @@ export class TelescopicRailsBuilder {
     rackBaseTopY?: number,
     rackCenterZ?: number,
     l2Length?: number,
-    skipRailTubes: boolean = false
+    skipRailTubes: boolean = false,
+    profileUnit: SteelProfileUnit = 'mm'
   ) {
     const mats = MaterialLibrary.materials;
     const railH = 0.020;
@@ -814,8 +815,8 @@ export class TelescopicRailsBuilder {
     // Uma fenda longitudinal contínua fresada de 10mm de uma ponta à outra na face voltada para a bandeja
     // permite a passagem e o deslizamento dos parafusos guia M8 e arruelas de teflon com alinhamento perfeito,
     // encostando diretamente na estrutura inferior e superior para solda/fixação contínua.
-    const tubeW = 0.020; // 20mm de largura horizontal
-    const tubeH = 0.040; // 40mm de altura vertical (perfil 40x20)
+    const tubeW = getProfileDimM(20, profileUnit); // 20mm (mm) ou ¾" = 19,05mm (inch)
+    const tubeH = getProfileDimM(40, profileUnit); // 40mm (mm) ou 1 ½" = 38,1mm (inch)
     const wallThick = 0.002; // 2mm de espessura de parede do perfil tubular
     const slotH = 0.010; // 10mm de fenda usinada de ponta a ponta ("cavado de um canto a outro")
 
@@ -833,7 +834,7 @@ export class TelescopicRailsBuilder {
       isSlottedGuideTube: true,
       barLength: baseTrackLength,
       barLabel: 'Tubo Retangular Guia Deslizante c/ Fenda M8 (Esquerda)',
-      profileSpec: 'Tubo Retangular Alumínio 40×20×2mm c/ Fenda Longitudinal M8',
+      profileSpec: `${getAluminumProfileSpec('40x20', profileUnit, 2.0)} c/ Fenda Longitudinal M8`,
       material: 'Alumínio Estrutural 6063-T5'
     };
     if (fixedGroup && !skipRailTubes) fixedGroup.add(leftTube);
@@ -849,14 +850,14 @@ export class TelescopicRailsBuilder {
       isSlottedGuideTube: true,
       barLength: baseTrackLength,
       barLabel: 'Tubo Retangular Guia Deslizante c/ Fenda M8 (Direita)',
-      profileSpec: 'Tubo Retangular Alumínio 40×20×2mm c/ Fenda Longitudinal M8',
+      profileSpec: `${getAluminumProfileSpec('40x20', profileUnit, 2.0)} c/ Fenda Longitudinal M8`,
       material: 'Alumínio Estrutural 6063-T5'
     };
     if (fixedGroup && !skipRailTubes) fixedGroup.add(rightTube);
 
     // 1.1 LIGAÇÃO VERTICAL DE BAIXO PARA CIMA ENTRE OS TUBOS RETANGULARES DESLIZANTES (2 SUB-NÍVEIS)
     if (hasSubLevels && directionSign > 0 && fixedGroup) {
-      const subLevelDeltaY = 0.040;
+      const subLevelDeltaY = tubeH;
       const gapY = +(subLevelDeltaY - tubeH).toFixed(4);
       const yGapCenter = +(yLevel - (tubeH / 2) - (gapY / 2)).toFixed(4);
 
@@ -1031,7 +1032,8 @@ export class TelescopicRailsBuilder {
     hasSubLevels?: boolean,
     rackWidth?: number,
     _rackBaseTopY?: number,
-    skipRailTubes: boolean = false
+    skipRailTubes: boolean = false,
+    profileUnit: SteelProfileUnit = 'mm'
   ) {
     const mats = MaterialLibrary.materials;
     const railH = 0.020;
@@ -1059,8 +1061,8 @@ export class TelescopicRailsBuilder {
     // 1. TUBOS RETANGULARES DE ALUMÍNIO TRANSVERSAIS C/ FENDA LONGITUDINAL CONTÍNUA M8
     // Substitui as 4 barras chatas transversais soltas por 2 tubos retangulares de alumínio (40×20×2mm)
     // usinados/cavados com fenda contínua de 10mm de ponta a ponta para o curso dos parafusos guia M8
-    const tubeW = 0.020; // 20mm de largura longitudinal
-    const tubeH = 0.040; // 40mm de altura vertical (perfil 40x20)
+    const tubeW = getProfileDimM(20, profileUnit); // 20mm (mm) ou ¾" = 19,05mm (inch)
+    const tubeH = getProfileDimM(40, profileUnit); // 40mm (mm) ou 1 ½" = 38,1mm (inch)
     const wallThick = 0.002; // 2mm de espessura de parede
     const slotH = 0.010; // 10mm de rasgo fresado contínuo
 
@@ -1079,7 +1081,7 @@ export class TelescopicRailsBuilder {
       isSlottedGuideTube: true,
       barLength: baseTrackWidth,
       barLabel: 'Tubo Retangular Guia Deslizante Transversal c/ Fenda M8 (Dianteiro)',
-      profileSpec: 'Tubo Retangular Alumínio 40×20×2mm c/ Fenda Longitudinal M8',
+      profileSpec: `${getAluminumProfileSpec('40x20', profileUnit, 2.0)} c/ Fenda Longitudinal M8`,
       material: 'Alumínio Estrutural 6063-T5'
     };
     if (fixedGroup && !skipRailTubes) fixedGroup.add(frontTube);
@@ -1096,14 +1098,15 @@ export class TelescopicRailsBuilder {
       isSlottedGuideTube: true,
       barLength: baseTrackWidth,
       barLabel: 'Tubo Retangular Guia Deslizante Transversal c/ Fenda M8 (Traseiro)',
-      profileSpec: 'Tubo Retangular Alumínio 40×20×2mm c/ Fenda Longitudinal M8',
+      profileSpec: `${getAluminumProfileSpec('40x20', profileUnit, 2.0)} c/ Fenda Longitudinal M8`,
       material: 'Alumínio Estrutural 6063-T5'
     };
     if (fixedGroup && !skipRailTubes) fixedGroup.add(rearTube);
 
     // 1.1 LIGAÇÃO VERTICAL DE BAIXO PARA CIMA ENTRE OS TUBOS RETANGULARES TRANSVERSAIS (2 SUB-NÍVEIS)
-    if (hasSubLevels && directionSign > 0 && fixedGroup) {
-      const subLevelDeltaY = 0.040;
+    // No modo lateral, a asa esquerda (directionSign < 0) fica no sub-nível superior (yUpper)
+    if (hasSubLevels && directionSign < 0 && fixedGroup) {
+      const subLevelDeltaY = tubeH;
       const gapY = +(subLevelDeltaY - tubeH).toFixed(4);
       const yGapCenter = +(yLevel - (tubeH / 2) - (gapY / 2)).toFixed(4);
 
@@ -1253,7 +1256,8 @@ export class TelescopicRailsBuilder {
     slideRailType: SlideRailType = 'window_profile',
     rackCenterZ?: number,
     l2Length?: number,
-    skipRailTubes: boolean = false
+    skipRailTubes: boolean = false,
+    profileUnit: SteelProfileUnit = 'mm'
   ) {
     if (slideRailType === 'heavy_duty') {
       return this.addLongitudinalHeavyDutyRails(
@@ -1292,7 +1296,8 @@ export class TelescopicRailsBuilder {
         rackBaseTopY,
         rackCenterZ,
         l2Length,
-        skipRailTubes
+        skipRailTubes,
+        profileUnit
       );
     }
     const mats = MaterialLibrary.materials;
@@ -1501,7 +1506,8 @@ export class TelescopicRailsBuilder {
     rackWidth?: number,
     rackBaseTopY?: number,
     slideRailType: SlideRailType = 'window_profile',
-    skipRailTubes: boolean = false
+    skipRailTubes: boolean = false,
+    profileUnit: SteelProfileUnit = 'mm'
   ) {
     if (slideRailType === 'heavy_duty') {
       return this.addLateralHeavyDutyRails(
@@ -1537,7 +1543,8 @@ export class TelescopicRailsBuilder {
         hasSubLevels,
         rackWidth,
         rackBaseTopY,
-        skipRailTubes
+        skipRailTubes,
+        profileUnit
       );
     }
     const mats = MaterialLibrary.materials;

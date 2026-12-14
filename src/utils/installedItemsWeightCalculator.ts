@@ -24,7 +24,7 @@ import { DEFAULT_STOVE_PRESETS } from '../data/stovePresets';
 import { DEFAULT_BATTERY_PRESETS } from '../data/batteryPresets';
 import { DEFAULT_MPPT_PRESETS } from '../data/mpptPresets';
 import { loadWaterPumpPresets, loadActiveWaterPumpPresetId } from '../data/waterPumpPresets';
-import { isPopMotorcycleItem } from '../three/CabinCargoVisualizer';
+import { isPopMotorcycleItem, isQuadricicloItem } from '../three/CabinCargoVisualizer';
 import { extractMotoTrailerCutStats } from './motoTrailerCuttingUtils';
 import { loadInverterPresets, loadActiveInverterPresetId } from '../data/inverterPresets';
 import { DEFAULT_B2B_PRESETS } from '../data/b2bPresets';
@@ -811,16 +811,17 @@ export function calculateInstalledItemsAndOccupants(
       const totalKg = +(unitKg * qty).toFixed(1);
       if (totalKg <= 0) return;
 
-      if (isPopMotorcycleItem(item)) {
+      if (isPopMotorcycleItem(item) || isQuadricicloItem(item)) {
         const trailerStats = extractMotoTrailerCutStats(true);
         const combinedTowedKg = +(totalKg + trailerStats.totalWeightKg).toFixed(1);
-        const tonguePct = 0.12; // 12% do conjunto rebocado (moto + reboque) descarregado no engate/guincho traseiro
+        const tonguePct = 0.12; // 12% do conjunto rebocado (moto/quadriciclo + reboque) descarregado no engate/guincho traseiro
         const hitchLoadKg = +(combinedTowedKg * tonguePct).toFixed(1);
+        const vehicleLabel = isQuadricicloItem(item) ? 'Quadriciclo' : 'Moto';
 
         items.push({
           id: `cabin_item_${item.id}`,
           name: `Engate / Guincho — ${item.name} + Reboque (12%)`,
-          specification: `Não entra no balanço interno • Rebocado: Moto ${totalKg} kg + Reboque ${trailerStats.totalWeightKg} kg = ${combinedTowedKg} kg (12% = ${hitchLoadKg} kg no engate)`,
+          specification: `Não entra no balanço interno • Rebocado: ${vehicleLabel} ${totalKg} kg + Reboque ${trailerStats.totalWeightKg} kg = ${combinedTowedKg} kg (12% = ${hitchLoadKg} kg no engate)`,
           category: 'hitch',
           categoryLabel: 'Engate & Reboque',
           location: 'Engate / Guincho Traseiro (Z:-2060mm, X:0mm)',

@@ -3,7 +3,7 @@ import { MaterialLibrary } from '../Materials';
 import { AluminumExtrusionFactory } from '../AluminumExtrusion';
 import { MetalonTubeFactory } from '../MetalonTube';
 import { SolarPanelBuilder } from '../SolarPanelBuilder';
-import { StructureMaterial, AluminumColor, SteelProfileUnit, RackJointType, SlideRailType, getSteelProfileSpec } from '../../types';
+import { StructureMaterial, AluminumColor, SteelProfileUnit, RackJointType, SlideRailType, getSteelProfileSpec, getAluminumProfileSpec, getProfileDimM } from '../../types';
 import { TrayDimensions } from './TrayTypes';
 import { WeldBeadBuilder } from '../WeldBead';
 
@@ -50,12 +50,12 @@ export class TrayLevelBuilder {
     const profileSpec30 = isTSlot
       ? 'Perfil T-Slot 30x30'
       : isAluTube
-        ? `Tubo Retangular Alumínio 30x30x${metalonThickness.toFixed(1)}mm`
+        ? getAluminumProfileSpec('30x30', steelProfileUnit, metalonThickness)
         : steelSpec30;
 
     const tW = trayDims.trayWidth;
     const tL = trayDims.trayLength;
-    const profileH = 0.030; // Perfil 30x30
+    const profileH = getProfileDimM(30, steelProfileUnit); // 30mm (mm) ou 1 ¼" = 31,75mm (inch)
     const innerTrayW = Math.max(0.10, tW - (profileH * 2));
 
     // Na fixação por 3 parafusos, a longarina da bandeja se estende para dentro da estrutura
@@ -73,11 +73,11 @@ export class TrayLevelBuilder {
       let sideL, sideR;
 
       if (isTSlot) {
-        sideL = AluminumExtrusionFactory.createProfileMesh(longarinaLength, frameMat, { axis: 'z', size: 0.030, showCutFace: true, addCaps: true });
-        sideR = AluminumExtrusionFactory.createProfileMesh(longarinaLength, frameMat, { axis: 'z', size: 0.030, showCutFace: true, addCaps: true });
+        sideL = AluminumExtrusionFactory.createProfileMesh(longarinaLength, frameMat, { axis: 'z', size: profileH, showCutFace: true, addCaps: true });
+        sideR = AluminumExtrusionFactory.createProfileMesh(longarinaLength, frameMat, { axis: 'z', size: profileH, showCutFace: true, addCaps: true });
       } else {
-        sideL = MetalonTubeFactory.createTubeMesh(longarinaLength, frameMat, { axis: 'z', size: 0.030, thickness: thicknessM, showCutFace: true, addCaps: true });
-        sideR = MetalonTubeFactory.createTubeMesh(longarinaLength, frameMat, { axis: 'z', size: 0.030, thickness: thicknessM, showCutFace: true, addCaps: true });
+        sideL = MetalonTubeFactory.createTubeMesh(longarinaLength, frameMat, { axis: 'z', size: profileH, thickness: thicknessM, showCutFace: true, addCaps: true });
+        sideR = MetalonTubeFactory.createTubeMesh(longarinaLength, frameMat, { axis: 'z', size: profileH, thickness: thicknessM, showCutFace: true, addCaps: true });
       }
 
       sideL.position.set(xCenter - tW / 2 + profileH / 2, yLevel, longarinaZ);
@@ -91,8 +91,8 @@ export class TrayLevelBuilder {
 
       if (includeFrontBar) {
         const frontBar = isTSlot
-          ? AluminumExtrusionFactory.createProfileMesh(innerTrayW, frameMat, { axis: 'x', size: 0.030 })
-          : MetalonTubeFactory.createTubeMesh(innerTrayW, frameMat, { axis: 'x', size: 0.030, thickness: thicknessM });
+          ? AluminumExtrusionFactory.createProfileMesh(innerTrayW, frameMat, { axis: 'x', size: profileH })
+          : MetalonTubeFactory.createTubeMesh(innerTrayW, frameMat, { axis: 'x', size: profileH, thickness: thicknessM });
         frontBar.position.set(xCenter, yLevel, zCenter + tL / 2 - profileH / 2);
         frontBar.userData = { isBar: true, barLength: innerTrayW, barLabel: `Travessa Frontal da Bandeja (${labelText})`, profileSpec: profileSpec30 };
         tray.add(frontBar);
@@ -100,8 +100,8 @@ export class TrayLevelBuilder {
 
       if (includeRearBar) {
         const rearBar = isTSlot
-          ? AluminumExtrusionFactory.createProfileMesh(innerTrayW, frameMat, { axis: 'x', size: 0.030 })
-          : MetalonTubeFactory.createTubeMesh(innerTrayW, frameMat, { axis: 'x', size: 0.030, thickness: thicknessM });
+          ? AluminumExtrusionFactory.createProfileMesh(innerTrayW, frameMat, { axis: 'x', size: profileH })
+          : MetalonTubeFactory.createTubeMesh(innerTrayW, frameMat, { axis: 'x', size: profileH, thickness: thicknessM });
         rearBar.position.set(xCenter, yLevel, zCenter - tL / 2 + profileH / 2);
         rearBar.userData = { isBar: true, barLength: innerTrayW, barLabel: `Travessa Traseira da Bandeja (${labelText})`, profileSpec: profileSpec30 };
         tray.add(rearBar);
@@ -111,9 +111,9 @@ export class TrayLevelBuilder {
       if (tailExtension > 0 && directionSign !== 0) {
         let tailBar;
         if (isTSlot) {
-          tailBar = AluminumExtrusionFactory.createProfileMesh(innerTrayW, frameMat, { axis: 'x', size: 0.030 });
+          tailBar = AluminumExtrusionFactory.createProfileMesh(innerTrayW, frameMat, { axis: 'x', size: profileH });
         } else {
-          tailBar = MetalonTubeFactory.createTubeMesh(innerTrayW, frameMat, { axis: 'x', size: 0.030, thickness: thicknessM });
+          tailBar = MetalonTubeFactory.createTubeMesh(innerTrayW, frameMat, { axis: 'x', size: profileH, thickness: thicknessM });
         }
         const tailZ = +(zCenter - directionSign * (tL / 2 + tailExtension - profileH / 2)).toFixed(4);
         tailBar.position.set(xCenter, yLevel, tailZ);
@@ -161,9 +161,9 @@ export class TrayLevelBuilder {
           }
           let midLongBar;
           if (isTSlot) {
-            midLongBar = AluminumExtrusionFactory.createProfileMesh(divLength, frameMat, { axis: 'z', size: 0.030 });
+            midLongBar = AluminumExtrusionFactory.createProfileMesh(divLength, frameMat, { axis: 'z', size: profileH });
           } else {
-            midLongBar = MetalonTubeFactory.createTubeMesh(divLength, frameMat, { axis: 'z', size: 0.030, thickness: thicknessM });
+            midLongBar = MetalonTubeFactory.createTubeMesh(divLength, frameMat, { axis: 'z', size: profileH, thickness: thicknessM });
           }
           midLongBar.position.set(xDiv, yLevel, zCenter);
           midLongBar.castShadow = true;
@@ -180,9 +180,9 @@ export class TrayLevelBuilder {
             const divWidth = tW - (profileH * 2);
             let midCrossBar;
             if (isTSlot) {
-              midCrossBar = AluminumExtrusionFactory.createProfileMesh(divWidth, frameMat, { axis: 'x', size: 0.030 });
+              midCrossBar = AluminumExtrusionFactory.createProfileMesh(divWidth, frameMat, { axis: 'x', size: profileH });
             } else {
-              midCrossBar = MetalonTubeFactory.createTubeMesh(divWidth, frameMat, { axis: 'x', size: 0.030, thickness: thicknessM });
+              midCrossBar = MetalonTubeFactory.createTubeMesh(divWidth, frameMat, { axis: 'x', size: profileH, thickness: thicknessM });
             }
             midCrossBar.position.set(xCenter, yLevel, zDiv);
             midCrossBar.castShadow = true;
@@ -204,9 +204,9 @@ export class TrayLevelBuilder {
               const segCenterX = (xLeft + xRight) / 2;
               let segMesh;
               if (isTSlot) {
-                segMesh = AluminumExtrusionFactory.createProfileMesh(segW, frameMat, { axis: 'x', size: 0.030 });
+                segMesh = AluminumExtrusionFactory.createProfileMesh(segW, frameMat, { axis: 'x', size: profileH });
               } else {
-                segMesh = MetalonTubeFactory.createTubeMesh(segW, frameMat, { axis: 'x', size: 0.030, thickness: thicknessM });
+                segMesh = MetalonTubeFactory.createTubeMesh(segW, frameMat, { axis: 'x', size: profileH, thickness: thicknessM });
               }
               segMesh.position.set(segCenterX, yLevel, zDiv);
               segMesh.castShadow = true;

@@ -255,9 +255,7 @@ export const BarTooltip: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <span style={{ color: '#94a3b8' }}>Comprimento:</span>
               <span style={{ fontWeight: 800, color: '#38bdf8', fontFamily: 'monospace', fontSize: '13px' }}>
-                {structureMaterial === 'steel' && steelProfileUnit === 'inch'
-                  ? `${(hoveredBar.barLength * 39.3701).toFixed(1)}" (${Math.round(hoveredBar.barLength * 1000)} mm)`
-                  : `${Math.round(hoveredBar.barLength * 1000)} mm`}
+                {`${Math.round(hoveredBar.barLength * 1000)} mm`}
               </span>
             </div>
           )}

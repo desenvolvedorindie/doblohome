@@ -93,5 +93,12 @@ export const DEFAULT_LEVEL1_CONFIG = {
 export const DEFAULT_LEVEL2_CONFIG = {
   panels: 2,
   slideDirection: 'fixed' as SlideDirection,
+  orientation: 'longitudinal' as PanelOrientation,
+  subLevels: false
+};
+
+export const DEFAULT_LEVEL3_CONFIG = {
+  panels: 2,
+  slideDirection: 'fixed' as SlideDirection,
   orientation: 'longitudinal' as PanelOrientation
 };
