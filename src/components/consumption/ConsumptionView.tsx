@@ -670,28 +670,32 @@ export const ConsumptionView: React.FC = () => {
                     })()}
                   </td>
                   <td style={{ textAlign: 'center' }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const lockReason = getLockReason(app);
-                        if (lockReason) {
-                          flashToast(`🔒 ${app.name}: ${lockReason}`);
-                          return;
-                        }
-                        removeAppliance(app.id);
-                      }}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: '#ef4444',
-                        cursor: getLockReason(app) ? 'not-allowed' : 'pointer',
-                        opacity: getLockReason(app) ? 0.4 : 1,
-                        fontSize: '15px'
-                      }}
-                      title={getLockReason(app) ?? 'Excluir equipamento'}
-                    >
-                      🗑️
-                    </button>
+                    {(() => {
+                      const lockReason = getLockReason(app);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (lockReason) {
+                              flashToast(`🔒 ${app.name}: ${lockReason}`);
+                              return;
+                            }
+                            removeAppliance(app.id);
+                          }}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: lockReason ? '#f59e0b' : '#ef4444',
+                            cursor: lockReason ? 'not-allowed' : 'pointer',
+                            opacity: lockReason ? 0.75 : 1,
+                            fontSize: '15px'
+                          }}
+                          title={lockReason ?? 'Excluir equipamento'}
+                        >
+                          {lockReason ? '🔒' : '🗑️'}
+                        </button>
+                      );
+                    })()}
                   </td>
                 </tr>
               ))}

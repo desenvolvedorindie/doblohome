@@ -534,14 +534,14 @@ export const LoadsModal: React.FC = () => {
                       style={{
                         background: 'transparent',
                         border: 'none',
-                        color: '#ef4444',
+                        color: getLockReason(app) ? '#f59e0b' : '#ef4444',
                         cursor: getLockReason(app) ? 'not-allowed' : 'pointer',
-                        opacity: getLockReason(app) ? 0.4 : 1,
+                        opacity: getLockReason(app) ? 0.75 : 1,
                         fontSize: '15px'
                       }}
                       title={getLockReason(app) ?? 'Excluir equipamento'}
                     >
-                      🗑️
+                      {getLockReason(app) ? '🔒' : '🗑️'}
                     </button>
                   </td>
                 </tr>
