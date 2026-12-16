@@ -58,7 +58,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   });
   const [assembledTab, setAssembledTab] = useState<AssembledRightTab>('all');
 
-  if (viewMode === 'project_config' || viewMode === 'electrical_planar' || viewMode === 'hydraulic_planar' || viewMode === 'weights' || viewMode === 'purchases' || viewMode === 'technical_drawing' || viewMode === 'execution_plan') {
+  if (viewMode === 'project_config' || viewMode === 'electrical_planar' || viewMode === 'module_wiring' || viewMode === 'hydraulic_planar' || viewMode === 'weights' || viewMode === 'purchases' || viewMode === 'technical_drawing' || viewMode === 'execution_plan') {
     return null;
   }
 

@@ -444,8 +444,13 @@ export class InternalBoxesBuilder {
         this.accessoriesBuilder.buildBoxLedCorner(boxContainer, boxWM, boxLM, boxHM, box, isSelected);
       }
 
-      // --- COMPONENTES ELÉTRICOS & INSTALAÇÃO TÉCNICA (Bateria LiFePO4, MPPT, B2B, Usina) ---
-      if ((box.electronics && box.electronics.length > 0) || box.hasBattery) {
+      // --- GELADEIRA 12V / 24V EMBARCADA ---
+      if (box.hasFridge) {
+        this.accessoriesBuilder.buildFridgeAppliance(boxContainer, boxWM, boxLM, boxHM, box, isSelected);
+      }
+
+      // --- COMPONENTES ELÉTRICOS, BARRAMENTOS, SAÍDAS E FIOS 3D ---
+      if ((box.electronics && box.electronics.length > 0) || (box.wireRoutes && box.wireRoutes.length > 0) || box.hasBattery) {
         const effectiveBox = box.hasBattery && (!box.electronics || !box.electronics.some((e) => e.id === 'battery'))
           ? {
             ...box,
@@ -462,11 +467,6 @@ export class InternalBoxesBuilder {
           }
           : box;
         this.electronicsBuilder.buildBoxElectronics(boxContainer, boxWM, boxLM, boxHM, effectiveBox, isSelected);
-      }
-
-      // --- GELADEIRA 12V / 24V EMBARCADA ---
-      if (box.hasFridge) {
-        this.accessoriesBuilder.buildFridgeAppliance(boxContainer, boxWM, boxLM, boxHM, box, isSelected);
       }
 
       // --- VASO SANITÁRIO QUÍMICO PORTÁTIL (PORTA POTTI) EMBARCADO ---

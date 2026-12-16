@@ -32,6 +32,7 @@ import { InverterPresetsModal } from './components/modals/InverterPresetsModal';
 import { AboutModal } from './components/modals/AboutModal';
 import { TechnicalDrawingModal, TechnicalDrawingView } from './components/modals/TechnicalDrawingModal';
 import { ElectricalPlanarView } from './components/electrical/ElectricalPlanarView';
+import { ModuleWiringView } from './components/module-wiring/ModuleWiringView';
 import { HydraulicPlanarView } from './components/hydraulic/HydraulicPlanarView';
 import { WeightsView } from './components/weights/WeightsView';
 import { ExecutionPlanView } from './components/execution/ExecutionPlanView';
@@ -63,6 +64,7 @@ export const App: React.FC = () => {
     viewMode === 'project_config' ||
     viewMode === 'consumption' ||
     viewMode === 'electrical_planar' ||
+    viewMode === 'module_wiring' ||
     viewMode === 'hydraulic_planar' ||
     viewMode === 'weights' ||
     viewMode === 'purchases' ||
@@ -160,6 +162,8 @@ export const App: React.FC = () => {
               onToggleLeftSidebar={toggleLeftSidebar}
               onToggleRightSidebar={toggleRightSidebar}
             />
+
+            <ModuleWiringView />
 
             <HydraulicPlanarView
               leftSidebarVisible={leftSidebarVisible}

@@ -4,10 +4,12 @@ import { FLOOR_Y, CEILING_Y, getBoxThickness, getWoodMaterialName } from './BoxG
 import { UpperCabinetContext } from './UpperCabinetContext';
 import { UpperCabinetTransverseBuilder } from './UpperCabinetTransverseBuilder';
 import { UpperCabinetLongitudinalBuilder } from './UpperCabinetLongitudinalBuilder';
+import { BoxElectronicsBuilder } from './BoxElectronicsBuilder';
 
 export class UpperCabinetBuilder {
   private transverseBuilder = new UpperCabinetTransverseBuilder();
   private longitudinalBuilder = new UpperCabinetLongitudinalBuilder();
+  private electronicsBuilder = new BoxElectronicsBuilder();
 
   buildUpperCabinet(
     container: THREE.Group,
@@ -158,6 +160,37 @@ export class UpperCabinetBuilder {
         this.transverseBuilder.buildTransverseCabinet(ctx);
       } else {
         this.longitudinalBuilder.buildLongitudinalCabinet(ctx);
+      }
+
+      // Renderiza os componentes elétricos, tomadas, interruptores, barramentos, saídas e fios 3D montados no armário aéreo
+      if (
+        side === activeSides[0] &&
+        ((box.upperCabinetElectronics && box.upperCabinetElectronics.length > 0) ||
+          (box.upperCabinetWireRoutes && box.upperCabinetWireRoutes.length > 0))
+      ) {
+        const isLateral = side === 'left' || side === 'right';
+        const depthM = (box.upperCabinetDepthMm || 280) / 1000;
+        const widthM = box.upperCabinetWidthMm
+          ? box.upperCabinetWidthMm / 1000
+          : (isLateral ? boxLM : boxWM);
+        const cabW = isLateral ? depthM : widthM;
+        const cabL = isLateral ? widthM : depthM;
+        const upperVirtualBox: InternalBoxItem = {
+          ...box,
+          hasBattery: false,
+          hasFridge: false,
+          electronics: box.upperCabinetElectronics || [],
+          wireRoutes: box.upperCabinetWireRoutes || [],
+          panels: {
+            bottom: hasBasePanel,
+            top: true,
+            left: true,
+            right: true,
+            rear: true,
+            front: false,
+          },
+        };
+        this.electronicsBuilder.buildBoxElectronics(upperGroup, cabW, cabL, cabinetH, upperVirtualBox, isSelected);
       }
 
       container.add(upperGroup);

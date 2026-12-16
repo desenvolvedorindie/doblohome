@@ -227,6 +227,7 @@ export interface ElectricalNodeData {
   suggestedInputGaugeMm2?: number;
   busbarPolarity?: ElectricalPortPolarity;
   busbarTermCount?: number;
+  busbarStudSize?: 'M4' | 'M5' | 'M6' | 'M8' | 'M10';
   busbarSimultaneityPct?: number;
   breakerAmps?: number;
   breakerPoles?: 1 | 2;
@@ -384,6 +385,7 @@ export interface ElectricalCatalogTemplate {
   suggestedInputGaugeMm2?: number;
   busbarPolarity?: ElectricalPortPolarity;
   busbarTermCount?: number;
+  busbarStudSize?: 'M4' | 'M5' | 'M6' | 'M8' | 'M10';
   busbarSimultaneityPct?: number;
   breakerAmps?: number;
   breakerPoles?: 1 | 2;

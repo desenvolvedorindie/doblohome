@@ -403,14 +403,18 @@ export function syncProjectItemsToPurchases({
     if (isModuleWoodStructureItem(wItem.id)) continue;
 
     if (wItem.id === 'rack_hardware') {
+      const hasTiltingHardware =
+        wItem.name.toLowerCase().includes('dobradiç') || wItem.totalWeightKg > 2.0;
       upsertSynced({
         sourceId: 'rack_hw_u_clamps',
         name: 'Presilhas em U c/ Parafusos M8 Inox',
         category: 'estrutura_rack',
         essential: true,
-        weightKg: 1.4,
-        quantity: 4,
-        notes: 'Fixação do rack nas longarinas da Doblò',
+        weightKg: hasTiltingHardware ? 2.4 : 1.4,
+        quantity: hasTiltingHardware ? 8 : 4,
+        notes: hasTiltingHardware
+          ? '4 nas longarinas da Doblò + 4 fixando o baú nas travessas 40×80'
+          : 'Fixação do rack nas longarinas da Doblò',
       });
       upsertSynced({
         sourceId: 'rack_hw_cork',
@@ -422,8 +426,6 @@ export function syncProjectItemsToPurchases({
         notes: 'Apoio e isolamento entre rack e teto',
       });
 
-      const hasTiltingHardware =
-        wItem.name.toLowerCase().includes('dobradiç') || wItem.totalWeightKg > 2.0;
       if (hasTiltingHardware) {
         upsertSynced({
           sourceId: 'rack_hw_hinges',

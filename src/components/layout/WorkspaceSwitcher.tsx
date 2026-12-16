@@ -34,28 +34,33 @@ const WORKSPACES: Array<{ id: ViewMode; label: string; title: string }> = [
     title: 'Esquemático Elétrico Planar (DC/AC, Fusíveis, Cabos)',
   },
   {
+    id: 'module_wiring',
+    label: '6. Montagem',
+    title: 'Editor de Instalação nas Paredes dos Módulos e Armários Aéreos, Barramentos e Saídas de Fio',
+  },
+  {
     id: 'consumption',
-    label: '6. Consumo',
+    label: '7. Consumo',
     title: 'Calculadora de Consumo Diário & Balanço Energético',
   },
   {
     id: 'hydraulic_planar',
-    label: '7. Hidráulica',
+    label: '8. Hidráulica',
     title: 'Esquemático Hidráulico Planar (Água Fria, Quente, Cinza)',
   },
   {
     id: 'weights',
-    label: '8. Pesos & Cargas',
+    label: '9. Pesos & Cargas',
     title: 'Balanço de Peso Total e Distribuição de Carga da Fiat Doblò',
   },
   {
     id: 'purchases',
-    label: '9. Compras',
+    label: '10. Compras',
     title: 'Lista de Compras, Orçamento e Controle de Itens do Projeto',
   },
   {
     id: 'execution_plan',
-    label: '10. Plano de Execução',
+    label: '11. Plano de Execução',
     title: 'Passo a Passo Completo de Construção do Motorhome (Checklist de Obra)',
   },
 ];
@@ -88,7 +93,11 @@ export const WorkspaceSwitcher: React.FC = () => {
   }, []);
 
   return (
-    <div ref={barRef} className="ide-workspace-switcher">
+    <div
+      ref={barRef}
+      className="ide-workspace-switcher"
+      style={{ overflowX: 'auto', scrollbarWidth: 'none' }}
+    >
       <div ref={tabsRef} className="ide-workspace-pill-group">
         {WORKSPACES.map((ws) => {
           const isActive = viewMode === ws.id;

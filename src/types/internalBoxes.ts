@@ -1,4 +1,4 @@
-import type { InstalledElectronicItem } from './electronics';
+import type { InstalledElectronicItem, InstalledWireRoute } from './electronics';
 import type { SinkShape, SinkFinish, FaucetType, FaucetPosition } from './sink';
 import type { WaterJugPlacement } from './waterJug';
 import type { CargoBoxItem } from './solar';
@@ -648,6 +648,9 @@ export interface InternalBoxItem {
   panelThickness?: BoxPanelThicknessConfig; // Espessura individual por face/parte do módulo
   panelTrims?: BoxPanelTrimsConfig; // Recorte/redução linear (em mm) nas bordas (cima, baixo, laterais) de cada tampo/parede
   electronics?: InstalledElectronicItem[]; // Componentes elétricos instalados no interior deste módulo
+  wireRoutes?: InstalledWireRoute[];      // Rotas de fios 3D conectando componentes, barramentos e saídas de fio neste módulo
+  upperCabinetElectronics?: InstalledElectronicItem[]; // Componentes elétricos instalados no armário aéreo deste módulo
+  upperCabinetWireRoutes?: InstalledWireRoute[];       // Rotas de fios 3D no armário aéreo deste módulo
 }
 
 export interface InternalGridConfig {

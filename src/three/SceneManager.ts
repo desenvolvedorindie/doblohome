@@ -1082,7 +1082,7 @@ export class SceneManager {
         new THREE.Vector3(centerX + camDist * 0.15, camDist * 0.80, centerZ + camDist * 0.90),
         new THREE.Vector3(centerX, 0.05, centerZ)
       );
-    } else if (mode === 'project_config' || mode === 'consumption' || mode === 'electrical_planar' || mode === 'hydraulic_planar' || mode === 'weights' || mode === 'purchases' || mode === 'technical_drawing' || mode === 'execution_plan') {
+    } else if (mode === 'project_config' || mode === 'consumption' || mode === 'electrical_planar' || mode === 'module_wiring' || mode === 'hydraulic_planar' || mode === 'weights' || mode === 'purchases' || mode === 'technical_drawing' || mode === 'execution_plan') {
       this.airConditionerSystem.group.visible = false;
       if (this.tvMonitorSystem) this.tvMonitorSystem.group.visible = false;
       if (this.cabinFansSystem) this.cabinFansSystem.group.visible = false;

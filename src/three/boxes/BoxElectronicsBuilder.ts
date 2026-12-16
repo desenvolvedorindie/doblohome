@@ -10,8 +10,342 @@ import { loadMpptPresets, loadActiveMpptPresetId } from '../../data/mpptPresets'
 import { loadB2bPresets, loadActiveB2bPresetId } from '../../data/b2bPresets';
 import { loadWaterPumpPresets, loadActiveWaterPumpPresetId } from '../../data/waterPumpPresets';
 import { loadInverterPresets, loadActiveInverterPresetId } from '../../data/inverterPresets';
+import { loadFridgePresets, DEFAULT_FRIDGE_PRESETS } from '../../data/fridgePresets';
 
 export class BoxElectronicsBuilder {
+  private createBusbarMesh(
+    isPositive: boolean,
+    termCount = 6,
+    studSize: 'M4' | 'M5' | 'M6' | 'M8' | 'M10' = 'M8'
+  ): THREE.Group {
+    const g = new THREE.Group();
+    const safeCount = Math.max(2, Math.min(20, Math.round(termCount || 6)));
+    const studRadiusMap: Record<string, number> = {
+      M4: 0.0020,
+      M5: 0.0025,
+      M6: 0.0030,
+      M8: 0.0040,
+      M10: 0.0050
+    };
+    const pitchMap: Record<string, number> = {
+      M4: 0.018,
+      M5: 0.020,
+      M6: 0.024,
+      M8: 0.028,
+      M10: 0.034
+    };
+    const studR = studRadiusMap[studSize] ?? 0.0040;
+    const pitch = pitchMap[studSize] ?? 0.028;
+    const barW = Math.max(0.064, (safeCount - 1) * pitch + Math.max(0.028, studR * 7));
+    const baseW = barW + 0.034; // Abas de fixação laterais (+17mm cada lado)
+    const barH = Math.max(0.018, studR * 5.2);
+    const baseH = Math.max(0.034, barH + 0.016);
+    const studH = Math.max(0.014, studR * 4.2);
+
+    const baseMat = new THREE.MeshStandardMaterial({
+      color: isPositive ? 0xb91c1c : 0x1e293b,
+      roughness: 0.45,
+      metalness: 0.15
+    });
+    const copperMat = new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      metalness: 0.88,
+      roughness: 0.22
+    });
+    const studMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      metalness: 0.92,
+      roughness: 0.18
+    });
+
+    // Base isolante com abas de parafusamento nas pontas
+    const base = new THREE.Mesh(new THREE.BoxGeometry(baseW, baseH, 0.012), baseMat);
+    base.position.z = -0.008;
+    base.castShadow = true;
+    g.add(base);
+
+    // Barra condutora de cobre
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(barW, barH, 0.008), copperMat);
+    bar.position.z = 0.002;
+    g.add(bar);
+
+    // Prisioneiros reais (quantidade exata + diâmetro M4..M10)
+    const startX = -((safeCount - 1) * pitch) / 2;
+    for (let i = 0; i < safeCount; i++) {
+      const sx = startX + i * pitch;
+      const stud = new THREE.Mesh(new THREE.CylinderGeometry(studR, studR, studH, 12), studMat);
+      stud.rotation.x = Math.PI / 2;
+      stud.position.set(sx, 0, 0.004 + studH / 2);
+      g.add(stud);
+
+      // Porca sextavada na base de cada prisioneiro
+      const nut = new THREE.Mesh(new THREE.CylinderGeometry(studR * 1.65, studR * 1.65, 0.005, 6), studMat);
+      nut.rotation.x = Math.PI / 2;
+      nut.position.set(sx, 0, 0.0085);
+      g.add(nut);
+    }
+
+    return g;
+  }
+
+  private createFuseBoxMesh(wayCount = 12): THREE.Group {
+    const g = new THREE.Group();
+    const safeWays = Math.max(2, Math.min(24, Math.round(wayCount || 12)));
+    const cols = Math.max(1, Math.ceil(safeWays / 2));
+    const pitch = 0.017;
+    const bodyW = Math.max(0.088, cols * pitch + 0.044);
+    const bodyH = 0.085;
+
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.2 });
+    const lidMat = new THREE.MeshPhysicalMaterial({
+      color: 0x94a3b8,
+      transparent: true,
+      opacity: 0.35,
+      roughness: 0.15
+    });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(bodyW, bodyH, 0.026), bodyMat);
+    body.castShadow = true;
+    g.add(body);
+
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(bodyW - 0.008, bodyH - 0.007, 0.010), lidMat);
+    lid.position.z = 0.016;
+    g.add(lid);
+
+    // Barramento de entrada central
+    const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.014, 12), brassMat);
+    stud.rotation.x = Math.PI / 2;
+    stud.position.set(-bodyW / 2 + 0.018, 0, 0.014);
+    g.add(stud);
+
+    // Quantidade exata de fusíveis lâmina em duas fileiras
+    const fuseColors = [0xef4444, 0x3b82f6, 0xeab308, 0x22c55e, 0xf97316, 0xa855f7];
+    const startX = -((cols - 1) * pitch) / 2 + 0.010;
+    for (let i = 0; i < safeWays; i++) {
+      const col = i % cols;
+      const isTopRow = i < cols;
+      const x = startX + col * pitch;
+      const y = isTopRow ? 0.018 : -0.018;
+      const fMat = new THREE.MeshStandardMaterial({ color: fuseColors[i % fuseColors.length], roughness: 0.4 });
+      const fuseMesh = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.018, 0.008), fMat);
+      fuseMesh.position.set(x, y, 0.012);
+      g.add(fuseMesh);
+    }
+
+    return g;
+  }
+
+  private createBreakerMesh(): THREE.Group {
+    const g = new THREE.Group();
+    const housingMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.1 });
+    const toggleMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35, metalness: 0.15 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.85, roughness: 0.3 });
+
+    const dinRail = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.035, 0.007), railMat);
+    dinRail.position.z = -0.030;
+    g.add(dinRail);
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.082, 0.056), housingMat);
+    body.castShadow = true;
+    g.add(body);
+
+    const toggle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.014, 0.016), toggleMat);
+    toggle.position.set(0, 0.004, 0.032);
+    g.add(toggle);
+
+    return g;
+  }
+
+  private createInlineFuseMesh(): THREE.Group {
+    const g = new THREE.Group();
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.038, 0.022), baseMat);
+    base.castShadow = true;
+    g.add(base);
+
+    const fusePlate = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.014, 0.006), brassMat);
+    fusePlate.position.z = 0.013;
+    g.add(fusePlate);
+
+    [-0.028, 0.028].forEach((sx) => {
+      const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.012, 10), brassMat);
+      nut.rotation.x = Math.PI / 2;
+      nut.position.set(sx, 0, 0.014);
+      g.add(nut);
+    });
+    return g;
+  }
+
+  private createBatterySwitchMesh(): THREE.Group {
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
+    const knobMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.070, 0.070, 0.050), bodyMat);
+    body.castShadow = true;
+    g.add(body);
+    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.044, 0.022), knobMat);
+    knob.position.z = 0.034;
+    g.add(knob);
+    return g;
+  }
+
+  private createShuntMesh(): THREE.Group {
+    const g = new THREE.Group();
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.88, roughness: 0.22 });
+    const pcbMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.046, 0.014), baseMat);
+    base.castShadow = true;
+    g.add(base);
+    const shuntBlock = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.022, 0.014), brassMat);
+    shuntBlock.position.z = 0.012;
+    g.add(shuntBlock);
+    const pcb = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.024, 0.008), pcbMat);
+    pcb.position.set(0, 0, 0.020);
+    g.add(pcb);
+    return g;
+  }
+
+  private createWireExitMesh(): THREE.Group {
+    const g = new THREE.Group();
+    const grommetMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.75, metalness: 0.1 });
+    const innerHoleMat = new THREE.MeshStandardMaterial({ color: 0x020617, roughness: 0.9 });
+    const ringMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4, metalness: 0.4 });
+
+    const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.008, 20), grommetMat);
+    flange.rotation.x = Math.PI / 2;
+    flange.castShadow = true;
+    g.add(flange);
+
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.016, 20), ringMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.z = 0.006;
+    g.add(collar);
+
+    const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.020, 16), innerHoleMat);
+    hole.rotation.x = Math.PI / 2;
+    hole.position.z = 0.004;
+    g.add(hole);
+
+    return g;
+  }
+
+  private createDcdcConverterMesh(): THREE.Group {
+    const g = new THREE.Group();
+    const aluMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.78, roughness: 0.28 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55 });
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+
+    // Base com abas de fixação
+    const flange = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.074, 0.006), aluMat);
+    flange.position.z = -0.012;
+    g.add(flange);
+
+    // Corpo principal aletado
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.060, 0.068, 0.024), aluMat);
+    body.castShadow = true;
+    g.add(body);
+
+    for (let i = -3; i <= 3; i++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.066, 0.008), aluMat);
+      fin.position.set(i * 0.008, 0, 0.013);
+      g.add(fin);
+    }
+
+    // Bloco de bornes inferior e LED de status
+    const block = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.014, 0.012), darkMat);
+    block.position.set(0, -0.028, 0.010);
+    g.add(block);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.003, 10, 10), ledMat);
+    led.position.set(0.020, 0.022, 0.014);
+    g.add(led);
+
+    return g;
+  }
+
+  private createSwitch12vMesh(): THREE.Group {
+    const g = new THREE.Group();
+    const bezelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+    const rockerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.048, 0.012), bezelMat);
+    bezel.castShadow = true;
+    g.add(bezel);
+
+    const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.036, 0.010), rockerMat);
+    rocker.rotation.x = 0.14;
+    rocker.position.z = 0.008;
+    g.add(rocker);
+
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.004, 0.003), ledMat);
+    strip.position.set(0, 0.011, 0.014);
+    g.add(strip);
+
+    return g;
+  }
+
+  private createOutletUsbMesh(): THREE.Group {
+    const g = new THREE.Group();
+    const housingMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 });
+    const portMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 });
+    const ledRingMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.010, 24), housingMat);
+    flange.rotation.x = Math.PI / 2;
+    flange.castShadow = true;
+    g.add(flange);
+
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.020, 20), housingMat);
+    body.rotation.x = Math.PI / 2;
+    body.position.z = -0.010;
+    g.add(body);
+
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0018, 8, 24), ledRingMat);
+    ring.position.z = 0.0055;
+    g.add(ring);
+
+    const usbA = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.006, 0.004), portMat);
+    usbA.position.set(0, 0.005, 0.0045);
+    g.add(usbA);
+
+    const usbC = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.004, 0.004), portMat);
+    usbC.position.set(0, -0.006, 0.0045);
+    g.add(usbC);
+
+    return g;
+  }
+
+  private createOutlet12vMesh(): THREE.Group {
+    const g = new THREE.Group();
+    const housingMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+    const innerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25 });
+
+    const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.010, 24), housingMat);
+    flange.rotation.x = Math.PI / 2;
+    flange.castShadow = true;
+    g.add(flange);
+
+    const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.028, 20), innerMat);
+    socket.rotation.x = Math.PI / 2;
+    socket.position.z = -0.012;
+    g.add(socket);
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.015, 0.0022, 8, 24), housingMat);
+    rim.position.z = 0.006;
+    g.add(rim);
+
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.012, 12), brassMat);
+    pin.rotation.x = Math.PI / 2;
+    pin.position.z = 0.001;
+    g.add(pin);
+
+    return g;
+  }
+
   buildBoxElectronics(
     container: THREE.Group,
     w: number,
@@ -20,7 +354,7 @@ export class BoxElectronicsBuilder {
     box: InternalBoxItem,
     isSelected: boolean
   ) {
-    if (!box.electronics || box.electronics.length === 0) return;
+    if ((!box.electronics || box.electronics.length === 0) && (!box.wireRoutes || box.wireRoutes.length === 0)) return;
 
     // Se for gaveta deslizante, anexa ao grupo da gaveta móvel para deslizar junto ao abrir
     const targetParent = (container.getObjectByName('DrawerSlide') as THREE.Group) || container;
@@ -53,7 +387,10 @@ export class BoxElectronicsBuilder {
     const screwHeadGeo = new THREE.CylinderGeometry(0.004, 0.004, 0.003, 10);
     screwHeadGeo.rotateX(Math.PI / 2);
 
-    box.electronics.forEach((item) => {
+    // Mapa de centros 3D de cada componente instalado (para roteamento de fios 3D)
+    const mountedCenters = new Map<string, THREE.Vector3>();
+
+    (box.electronics || []).forEach((item) => {
       const catalogMeta = ELECTRONIC_COMPONENTS_CATALOG[item.id];
       if (!catalogMeta) return;
 
@@ -126,6 +463,11 @@ export class BoxElectronicsBuilder {
         mesh = PowerStorageBuilder.createB2BMesh({ includeCables: false });
       } else if (item.id === 'usina') {
         mesh = PowerStorageBuilder.createUsinaMesh({ includeCables: false });
+        // A Usina tem a chapa/abas de parafusamento na face inferior (-Y);
+        // ao fixar na parede, gira +90° em X para encostar a base plana na madeira.
+        if ((item.mountFace || 'bottom') !== 'bottom') {
+          mesh.rotation.x = Math.PI / 2;
+        }
       } else if (item.id === 'seaflo_pump') {
         mesh = SeafloPumpBuilder.createSeafloPumpMesh();
         const scaleX = compW / (203 / 1000);
@@ -133,6 +475,9 @@ export class BoxElectronicsBuilder {
         const scaleZ = compD / (125 / 1000);
         if (Math.abs(scaleX - 1) > 0.01 || Math.abs(scaleY - 1) > 0.01 || Math.abs(scaleZ - 1) > 0.01) {
           mesh.scale.set(scaleX, scaleY, scaleZ);
+        }
+        if ((item.mountFace || 'bottom') !== 'bottom') {
+          mesh.rotation.x = Math.PI / 2;
         }
       } else if (item.id === 'inverter') {
         mesh = InverterBuilder.createInverterMesh();
@@ -142,22 +487,115 @@ export class BoxElectronicsBuilder {
         if (Math.abs(scaleX - 1) > 0.01 || Math.abs(scaleY - 1) > 0.01 || Math.abs(scaleZ - 1) > 0.01) {
           mesh.scale.set(scaleX, scaleY, scaleZ);
         }
+        if ((item.mountFace || 'bottom') !== 'bottom') {
+          mesh.rotation.x = Math.PI / 2;
+        }
+      } else if (item.id === 'busbar_pos') {
+        mesh = this.createBusbarMesh(true, item.busbarTermCount, item.busbarStudSize);
+      } else if (item.id === 'busbar_neg') {
+        mesh = this.createBusbarMesh(false, item.busbarTermCount, item.busbarStudSize);
+      } else if (item.id === 'fuse_box') {
+        mesh = this.createFuseBoxMesh(item.fuseWayCount);
+      } else if (item.id === 'breaker') {
+        mesh = this.createBreakerMesh();
+      } else if (item.id === 'inline_fuse') {
+        mesh = this.createInlineFuseMesh();
+      } else if (item.id === 'battery_switch') {
+        mesh = this.createBatterySwitchMesh();
+      } else if (item.id === 'shunt_monitor') {
+        mesh = this.createShuntMesh();
+      } else if (item.id === 'wire_exit') {
+        mesh = this.createWireExitMesh();
+      } else if (item.id === 'dcdc_converter') {
+        mesh = this.createDcdcConverterMesh();
+      } else if (item.id === 'switch_12v') {
+        mesh = this.createSwitch12vMesh();
+      } else if (item.id === 'outlet_usb') {
+        mesh = this.createOutletUsbMesh();
+      } else if (item.id === 'outlet_12v') {
+        mesh = this.createOutlet12vMesh();
+      } else if (item.id === 'fridge') {
+        // Se a geladeira detalhada (FridgeAppliance) já existir no módulo, não duplica a malha
+        const existingFridge = targetParent.getObjectByName(`FridgeAppliance_${box.id}`);
+        if (existingFridge) {
+          mountedCenters.set(item.instanceId || item.id, existingFridge.position.clone());
+          return;
+        }
+        const allFridges = loadFridgePresets();
+        const fp = (box.fridgePresetId && allFridges.find((p) => p.id === box.fridgePresetId)) || DEFAULT_FRIDGE_PRESETS[0];
+        const fw = (fp?.width || 378) / 1000;
+        const fh = (fp?.height || 386) / 1000;
+        const fd = (fp?.depth || 652) / 1000;
+        compW = fw;
+        compH = fh;
+        compD = fd;
+        const fg = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(fw, fh * 0.88, fd),
+          new THREE.MeshStandardMaterial({ color: 0x1f2630, roughness: 0.55, metalness: 0.15 })
+        );
+        body.position.y = -fh * 0.06;
+        const lid = new THREE.Mesh(
+          new THREE.BoxGeometry(fw * 0.98, fh * 0.12, fd * 0.98),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45 })
+        );
+        lid.position.y = fh * 0.44;
+        fg.add(body, lid);
+        mesh = fg;
       } else {
         return;
       }
 
-      // Vincula metadados ao grupo e filhos para seleção e hover
+      const isFloorNative =
+        item.id === 'battery' ||
+        item.id === 'fridge' ||
+        item.id === 'usina' ||
+        item.id === 'inverter' ||
+        item.id === 'seaflo_pump';
+      if ((item.mountFace || 'bottom') === 'bottom' && !isFloorNative) {
+        // Componentes com base de parafusamento em -Z deitam no piso (-90° em X) para encostar a base na chapa
+        mesh.rotation.x = -Math.PI / 2;
+      }
+
+      // Vincula metadados elétricos completos para hover/tooltip em 1. Módulos e 2. Doblò
+      const alreadyHasElectricalMeta = Boolean(mesh.userData?.isElectricalRoot);
+      const customSuffix =
+        item.id === 'busbar_pos' || item.id === 'busbar_neg'
+          ? ` (${Math.max(2, item.busbarTermCount || 8)}× ${item.busbarStudSize || 'M8'})`
+          : item.id === 'fuse_box'
+            ? ` (${Math.max(2, item.fuseWayCount || 12)} Vias)`
+            : '';
+      const displayTitle = `${item.label || catalogMeta.name}${customSuffix}`;
+      const baseHoverMeta = alreadyHasElectricalMeta
+        ? mesh.userData
+        : {
+            isElectrical: true,
+            isElectricalRoot: true,
+            electricalType: item.id,
+            name: displayTitle,
+            category: `${catalogMeta.icon} ${catalogMeta.category}`,
+            voltage: catalogMeta.voltage,
+            current: catalogMeta.current,
+            power: catalogMeta.power,
+            capacity: catalogMeta.capacity,
+            description: `${catalogMeta.description} (Módulo: ${box.name} · Lado: ${item.mountSide === 'outer' ? 'Por fora' : 'Por dentro'})`,
+            features: catalogMeta.features,
+            weightKg: catalogMeta.weightKg,
+          };
+
       mesh.userData = {
-        ...mesh.userData,
+        ...baseHoverMeta,
         boxId: box.id,
-        boxName: box.name
+        boxName: box.name,
       };
       mesh.traverse((child: any) => {
         if (child.isMesh) {
           child.userData = {
-            ...child.userData,
+            ...baseHoverMeta,
+            isElectricalRoot: false,
+            electricalRoot: mesh,
             boxId: box.id,
-            boxName: box.name
+            boxName: box.name,
           };
         }
       });
@@ -176,9 +614,9 @@ export class BoxElectronicsBuilder {
         localBounds.getSize(realSize);
         localBounds.getCenter(realCenter);
         mesh.position.sub(realCenter);
-        compW = Math.max(compW, realSize.x);
-        compH = Math.max(compH, realSize.y);
-        compD = Math.max(compD, realSize.z);
+        compW = realSize.x;
+        compH = realSize.y;
+        compD = realSize.z;
       }
 
       // Grupo interno de rotação para girar o componente em torno de seu próprio centro
@@ -187,12 +625,26 @@ export class BoxElectronicsBuilder {
       contentGroup.add(mesh);
       compWrapper.add(contentGroup);
 
-      // Bateria é sempre na base ('bottom')
-      const face = item.id === 'battery' ? 'bottom' : (item.mountFace || 'bottom');
+      const face = item.mountFace || 'bottom';
+      const isOuter =
+        item.mountSide === 'outer' &&
+        face !== 'bottom' &&
+        item.id !== 'battery' &&
+        item.id !== 'fridge';
+      const isRecessedOuter =
+        isOuter &&
+        (item.id === 'switch_12v' ||
+          item.id === 'outlet_usb' ||
+          item.id === 'outlet_12v' ||
+          item.id === 'wire_exit' ||
+          item.id === 'battery_switch');
       const pos = item.position || 'center';
       const rotDeg = Number(item.rotationDeg || 0);
       const isRotated90 = (rotDeg === 90 || rotDeg === 270);
       const rotRad = (rotDeg * Math.PI) / 180;
+      const hasWallUV = item.wallUMm !== undefined && item.wallVMm !== undefined;
+      const uM = (item.wallUMm || 0) / 1000;
+      const vM = (item.wallVMm || 0) / 1000;
 
       // Micro-deslocamentos customizados pelo usuário em milímetros
       const customOffX = (item.customOffsetXmm || 0) / 1000;
@@ -220,159 +672,270 @@ export class BoxElectronicsBuilder {
         let posX = (xMin + xMax) / 2;
         let posZ = (zMin + zMax) / 2;
 
-        if (xMax >= xMin) {
-          if (pos.includes('left')) posX = xMax;
-          else if (pos.includes('right')) posX = xMin;
-        }
+        if (hasWallUV) {
+          posX = Math.max(xMin, Math.min(xMax, (w / 2 - tLeft) - uM));
+          posZ = Math.max(zMin, Math.min(zMax, (-l / 2 + tRear) + vM));
+        } else {
+          if (xMax >= xMin) {
+            if (pos.includes('left')) posX = xMax;
+            else if (pos.includes('right')) posX = xMin;
+          }
 
-        if (zMax >= zMin) {
-          if (pos.includes('front')) posZ = zMax;
-          else if (pos.includes('rear')) posZ = zMin;
+          if (zMax >= zMin) {
+            if (pos.includes('front')) posZ = zMax;
+            else if (pos.includes('rear')) posZ = zMin;
+          }
         }
 
         compWrapper.position.set(posX + customOffX, posY, posZ + customOffZ);
         compWrapper.rotation.set(0, 0, 0);
         contentGroup.rotation.y = rotRad;
+
+        if (item.id !== 'battery' && item.id !== 'fridge' && item.id !== 'wire_exit') {
+          [
+            [-compW / 2 - 0.006, -compH / 2 + 0.002, -compD / 2 + 0.012],
+            [compW / 2 + 0.006, -compH / 2 + 0.002, -compD / 2 + 0.012],
+            [-compW / 2 - 0.006, -compH / 2 + 0.002, compD / 2 - 0.012],
+            [compW / 2 + 0.006, -compH / 2 + 0.002, compD / 2 - 0.012],
+          ].forEach(([sx, sy, sz]) => {
+            const screw = new THREE.Mesh(screwHeadGeo, screwMat);
+            screw.rotation.x = -Math.PI / 2;
+            screw.userData.isScrew = true;
+            screw.position.set(sx, sy, sz);
+            contentGroup.add(screw);
+          });
+        }
       }
       // ─────────────────────────────────────────────────────────────
       // FIXAÇÃO 2: PARAFUSADO NA PAREDE TRASEIRA (FACE: 'rear_wall')
       // ─────────────────────────────────────────────────────────────
       else if (face === 'rear_wall') {
-        // Verso (dissipador) encostado na face interna da parede traseira (Z = -l/2 + tRear)
-        const posZ = -l / 2 + tRear + compD / 2 + customOffZ;
+        const inset = isRecessedOuter ? Math.min(compD * 0.65, tRear) : 0;
+        const posZ = isOuter
+          ? -l / 2 - compD / 2 + inset + customOffZ
+          : -l / 2 + tRear + compD / 2 + customOffZ;
 
         const effW = isRotated90 ? compH : compW;
         const effH = isRotated90 ? compW : compH;
 
-        // X ao longo da parede
         const xMin = -w / 2 + tRight + effW / 2;
         const xMax = w / 2 - tLeft - effW / 2;
-        let posX = (xMin + xMax) / 2;
-        if (xMax >= xMin) {
-          if (pos.includes('left')) posX = xMax;
-          else if (pos.includes('right')) posX = xMin;
-        }
-
-        // Y na parede
         const yMin = (drawerSlide && drawerSlide.userData?.trayTopY !== undefined)
           ? (drawerSlide.userData.trayTopY + effH / 2)
           : (-h / 2 + bottomThickness + effH / 2);
         const yMax = h / 2 - topThickness - effH / 2;
+
+        let posX = (xMin + xMax) / 2;
         let posY = yMin;
-        if (pos.startsWith('top')) posY = yMax;
-        else if (pos.startsWith('mid')) posY = (yMin + yMax) / 2;
-        else if (pos.startsWith('bottom')) posY = yMin;
+
+        if (hasWallUV) {
+          posX = Math.max(xMin, Math.min(xMax, (w / 2 - tLeft) - uM));
+          posY = Math.max(yMin, Math.min(yMax, (h / 2 - topThickness) - vM));
+        } else {
+          if (xMax >= xMin) {
+            if (pos.includes('left')) posX = xMax;
+            else if (pos.includes('right')) posX = xMin;
+          }
+          if (pos.startsWith('top')) posY = yMax;
+          else if (pos.startsWith('mid')) posY = (yMin + yMax) / 2;
+          else if (pos.startsWith('bottom')) posY = yMin;
+        }
 
         compWrapper.position.set(posX + customOffX, posY + customOffY, posZ);
-        compWrapper.rotation.set(0, 0, 0); // Frente voltada para a frente (+Z)
-        contentGroup.rotation.z = -rotRad; // Rotação no plano da parede
+        compWrapper.rotation.set(0, isOuter ? Math.PI : 0, 0);
+        contentGroup.rotation.z = isOuter ? rotRad : -rotRad;
 
-        // 4 Parafusos de fixação nas abas contra a parede de compensado
-        this.addWallMountingScrews(compWrapper, effW, effH, -compD / 2, screwHeadGeo, screwMat);
+        if (item.id !== 'wire_exit') {
+          this.addWallMountingScrews(contentGroup, compW, compH, -compD / 2, screwHeadGeo, screwMat);
+        }
       }
       // ─────────────────────────────────────────────────────────────
       // FIXAÇÃO 3: PARAFUSADO NA PAREDE DIANTEIRA (FACE: 'front_wall')
       // ─────────────────────────────────────────────────────────────
       else if (face === 'front_wall') {
-        // Verso (dissipador) encostado na face interna da parede dianteira (Z = +l/2 - tFront)
-        const posZ = l / 2 - tFront - compD / 2 + customOffZ;
+        const inset = isRecessedOuter ? Math.min(compD * 0.65, tFront) : 0;
+        const posZ = isOuter
+          ? l / 2 + compD / 2 - inset + customOffZ
+          : l / 2 - tFront - compD / 2 + customOffZ;
 
         const effW = isRotated90 ? compH : compW;
         const effH = isRotated90 ? compW : compH;
 
         const xMin = -w / 2 + tRight + effW / 2;
         const xMax = w / 2 - tLeft - effW / 2;
-        let posX = (xMin + xMax) / 2;
-        if (xMax >= xMin) {
-          if (pos.includes('left')) posX = xMax;
-          else if (pos.includes('right')) posX = xMin;
-        }
-
         const yMin = (drawerSlide && drawerSlide.userData?.trayTopY !== undefined)
           ? (drawerSlide.userData.trayTopY + effH / 2)
           : (-h / 2 + bottomThickness + effH / 2);
         const yMax = h / 2 - topThickness - effH / 2;
+
+        let posX = (xMin + xMax) / 2;
         let posY = yMin;
-        if (pos.startsWith('top')) posY = yMax;
-        else if (pos.startsWith('mid')) posY = (yMin + yMax) / 2;
-        else if (pos.startsWith('bottom')) posY = yMin;
+
+        if (hasWallUV) {
+          posX = Math.max(xMin, Math.min(xMax, (w / 2 - tLeft) - uM));
+          posY = Math.max(yMin, Math.min(yMax, (h / 2 - topThickness) - vM));
+        } else {
+          if (xMax >= xMin) {
+            if (pos.includes('left')) posX = xMax;
+            else if (pos.includes('right')) posX = xMin;
+          }
+          if (pos.startsWith('top')) posY = yMax;
+          else if (pos.startsWith('mid')) posY = (yMin + yMax) / 2;
+          else if (pos.startsWith('bottom')) posY = yMin;
+        }
 
         compWrapper.position.set(posX + customOffX, posY + customOffY, posZ);
-        compWrapper.rotation.set(0, Math.PI, 0); // Frente voltada para trás (-Z)
-        contentGroup.rotation.z = rotRad;
+        compWrapper.rotation.set(0, isOuter ? 0 : Math.PI, 0);
+        contentGroup.rotation.z = isOuter ? -rotRad : rotRad;
 
-        this.addWallMountingScrews(compWrapper, effW, effH, -compD / 2, screwHeadGeo, screwMat);
+        if (item.id !== 'wire_exit') {
+          this.addWallMountingScrews(contentGroup, compW, compH, -compD / 2, screwHeadGeo, screwMat);
+        }
       }
       // ─────────────────────────────────────────────────────────────
       // FIXAÇÃO 4: PARAFUSADO NA PAREDE LATERAL ESQUERDA (FACE: 'left_wall')
       // ─────────────────────────────────────────────────────────────
       else if (face === 'left_wall') {
-        // Verso (dissipador) encostado na face interna da parede esquerda (+X = +w/2 - tLeft)
-        const posX = w / 2 - tLeft - compD / 2 + customOffX;
+        const inset = isRecessedOuter ? Math.min(compD * 0.65, tLeft) : 0;
+        const posX = isOuter
+          ? w / 2 + compD / 2 - inset + customOffX
+          : w / 2 - tLeft - compD / 2 + customOffX;
 
         const effZ = isRotated90 ? compH : compW;
         const effH = isRotated90 ? compW : compH;
 
-        // Z ao longo da lateral
         const zMin = -l / 2 + tRear + effZ / 2;
         const zMax = l / 2 - tFront - effZ / 2;
-        let posZ = (zMin + zMax) / 2;
-        if (zMax >= zMin) {
-          if (pos.includes('left')) posZ = zMin; // Em direção à traseira
-          else if (pos.includes('right')) posZ = zMax; // Em direção à frente
-        }
-
         const yMin = (drawerSlide && drawerSlide.userData?.trayTopY !== undefined)
           ? (drawerSlide.userData.trayTopY + effH / 2)
           : (-h / 2 + bottomThickness + effH / 2);
         const yMax = h / 2 - topThickness - effH / 2;
+
+        let posZ = (zMin + zMax) / 2;
         let posY = yMin;
-        if (pos.startsWith('top')) posY = yMax;
-        else if (pos.startsWith('mid')) posY = (yMin + yMax) / 2;
-        else if (pos.startsWith('bottom')) posY = yMin;
+
+        if (hasWallUV) {
+          posZ = Math.max(zMin, Math.min(zMax, (-l / 2 + tRear) + uM));
+          posY = Math.max(yMin, Math.min(yMax, (h / 2 - topThickness) - vM));
+        } else {
+          if (zMax >= zMin) {
+            if (pos.includes('left')) posZ = zMin;
+            else if (pos.includes('right')) posZ = zMax;
+          }
+          if (pos.startsWith('top')) posY = yMax;
+          else if (pos.startsWith('mid')) posY = (yMin + yMax) / 2;
+          else if (pos.startsWith('bottom')) posY = yMin;
+        }
 
         compWrapper.position.set(posX, posY + customOffY, posZ + customOffZ);
-        compWrapper.rotation.set(0, -Math.PI / 2, 0); // Frente voltada para a direita (-X)
-        contentGroup.rotation.z = -rotRad;
+        compWrapper.rotation.set(0, isOuter ? Math.PI / 2 : -Math.PI / 2, 0);
+        contentGroup.rotation.z = isOuter ? rotRad : -rotRad;
 
-        this.addWallMountingScrews(compWrapper, effZ, effH, -compD / 2, screwHeadGeo, screwMat);
+        if (item.id !== 'wire_exit') {
+          this.addWallMountingScrews(contentGroup, compW, compH, -compD / 2, screwHeadGeo, screwMat);
+        }
       }
       // ─────────────────────────────────────────────────────────────
       // FIXAÇÃO 5: PARAFUSADO NA PAREDE LATERAL DIREITA (FACE: 'right_wall')
       // ─────────────────────────────────────────────────────────────
       else if (face === 'right_wall') {
-        // Verso (dissipador) encostado na face interna da parede direita (-X = -w/2 + tRight)
-        const posX = -w / 2 + tRight + compD / 2 + customOffX;
+        const inset = isRecessedOuter ? Math.min(compD * 0.65, tRight) : 0;
+        const posX = isOuter
+          ? -w / 2 - compD / 2 + inset + customOffX
+          : -w / 2 + tRight + compD / 2 + customOffX;
 
         const effZ = isRotated90 ? compH : compW;
         const effH = isRotated90 ? compW : compH;
 
         const zMin = -l / 2 + tRear + effZ / 2;
         const zMax = l / 2 - tFront - effZ / 2;
-        let posZ = (zMin + zMax) / 2;
-        if (zMax >= zMin) {
-          if (pos.includes('left')) posZ = zMax; // Em direção à frente
-          else if (pos.includes('right')) posZ = zMin; // Em direção à traseira
-        }
-
         const yMin = (drawerSlide && drawerSlide.userData?.trayTopY !== undefined)
           ? (drawerSlide.userData.trayTopY + effH / 2)
           : (-h / 2 + bottomThickness + effH / 2);
         const yMax = h / 2 - topThickness - effH / 2;
+
+        let posZ = (zMin + zMax) / 2;
         let posY = yMin;
-        if (pos.startsWith('top')) posY = yMax;
-        else if (pos.startsWith('mid')) posY = (yMin + yMax) / 2;
-        else if (pos.startsWith('bottom')) posY = yMin;
+
+        if (hasWallUV) {
+          posZ = Math.max(zMin, Math.min(zMax, (-l / 2 + tRear) + uM));
+          posY = Math.max(yMin, Math.min(yMax, (h / 2 - topThickness) - vM));
+        } else {
+          if (zMax >= zMin) {
+            if (pos.includes('left')) posZ = zMax;
+            else if (pos.includes('right')) posZ = zMin;
+          }
+          if (pos.startsWith('top')) posY = yMax;
+          else if (pos.startsWith('mid')) posY = (yMin + yMax) / 2;
+          else if (pos.startsWith('bottom')) posY = yMin;
+        }
 
         compWrapper.position.set(posX, posY + customOffY, posZ + customOffZ);
-        compWrapper.rotation.set(0, Math.PI / 2, 0); // Frente voltada para a esquerda (+X)
-        contentGroup.rotation.z = rotRad;
+        compWrapper.rotation.set(0, isOuter ? -Math.PI / 2 : Math.PI / 2, 0);
+        contentGroup.rotation.z = isOuter ? -rotRad : rotRad;
 
-        this.addWallMountingScrews(compWrapper, effZ, effH, -compD / 2, screwHeadGeo, screwMat);
+        if (item.id !== 'wire_exit') {
+          this.addWallMountingScrews(contentGroup, compW, compH, -compD / 2, screwHeadGeo, screwMat);
+        }
       }
 
+      const compKey = item.instanceId || item.id;
+      mountedCenters.set(compKey, compWrapper.position.clone());
       targetParent.add(compWrapper);
     });
+
+    // Caso a geladeira esteja ativa via flag box.hasFridge (sem estar em box.electronics), registra sua posição para os fios 3D
+    if (box.hasFridge && !mountedCenters.has('fridge')) {
+      const fridgeObj = targetParent.getObjectByName(`FridgeAppliance_${box.id}`);
+      if (fridgeObj) {
+        mountedCenters.set('fridge', fridgeObj.position.clone());
+      } else {
+        mountedCenters.set('fridge', new THREE.Vector3(0, -h / 2 + bottomThickness + 0.19, 0));
+      }
+    }
+
+    // ─── RENDERIZAÇÃO DE FIOS INTERNOS 3D ENTRE COMPONENTES, BARRAMENTOS E SAÍDAS ───
+    if (box.wireRoutes && box.wireRoutes.length > 0) {
+      const wireColors: Record<string, number> = {
+        pos: 0xef4444,
+        neg: 0x334155,
+        signal: 0xeab308,
+        ac: 0xf97316
+      };
+
+      box.wireRoutes.forEach((route) => {
+        const pFrom = mountedCenters.get(route.fromKey);
+        const pTo = mountedCenters.get(route.toKey);
+        if (!pFrom || !pTo) return;
+
+        // Ponto intermediário suavemente recuado em direção ao centro interno para evitar atravessar quinas
+        const mid = pFrom.clone().lerp(pTo, 0.5);
+        mid.multiplyScalar(0.88);
+        const curve = new THREE.CatmullRomCurve3([pFrom.clone(), mid, pTo.clone()]);
+        const gauge = route.gaugeMm2 || 10;
+        const radius = Math.max(0.0022, Math.min(0.0075, Math.sqrt(gauge) * 0.0011));
+        const tubeGeo = new THREE.TubeGeometry(curve, 18, radius, 8, false);
+        const tubeMat = new THREE.MeshStandardMaterial({
+          color: wireColors[route.polarity] ?? 0xef4444,
+          roughness: 0.45,
+          metalness: 0.1
+        });
+        const wireMesh = new THREE.Mesh(tubeGeo, tubeMat);
+        wireMesh.castShadow = true;
+        wireMesh.userData = {
+          isElectrical: true,
+          isElectricalRoot: true,
+          isWireRoute: true,
+          routeId: route.id,
+          boxId: box.id,
+          boxName: box.name,
+          name: route.label || `Cabo ${gauge}mm² (${route.polarity === 'pos' ? '+ Positivo' : route.polarity === 'neg' ? '- Negativo' : route.polarity === 'ac' ? 'AC' : 'Sinal'})`,
+          category: '🔌 Fiação Interna do Módulo',
+          description: `Ligação interna no módulo "${box.name}" com cabo de ${gauge} mm².`,
+        };
+        targetParent.add(wireMesh);
+      });
+    }
   }
 
   /**

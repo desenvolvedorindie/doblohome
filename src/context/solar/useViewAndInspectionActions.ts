@@ -639,14 +639,16 @@ export function useViewAndInspectionActions(
         flashToast('📐 Modo 4: Prancha de Desenho Técnico Mecânico 2D (Folha ABNT)');
       } else if (mode === 'electrical_planar') {
         flashToast('⚡ Modo 5: Planejamento Elétrico Planar (2D)');
+      } else if (mode === 'module_wiring') {
+        flashToast('🔩 Modo 6: Montagem Elétrica nas Paredes (Editor 2D/3D)');
       } else if (mode === 'consumption') {
-        flashToast('🔌 Modo 6: Calculadora & Consumo Diário de Cargas');
+        flashToast('🔌 Modo 7: Calculadora & Consumo Diário de Cargas');
       } else if (mode === 'hydraulic_planar') {
-        flashToast('💧 Modo 7: Planejamento Hidráulico Planar (2D)');
+        flashToast('💧 Modo 8: Planejamento Hidráulico Planar (2D)');
       } else if (mode === 'weights') {
-        flashToast('⚖️ Modo 8: Balanço de Peso Total e Distribuição de Carga');
+        flashToast('⚖️ Modo 9: Balanço de Peso Total e Distribuição de Carga');
       } else if (mode === 'execution_plan') {
-        flashToast('📋 Modo 10: Plano de Execução — Passo a Passo da Obra do Motorhome');
+        flashToast('📋 Modo 11: Plano de Execução — Passo a Passo da Obra do Motorhome');
       } else {
         flashToast('🚐 Modo 2: Doblò + Estrutura Solar Completa');
       }

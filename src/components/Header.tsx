@@ -48,6 +48,7 @@ const WORKSPACE_SUBTITLES: Record<ViewMode, string> = {
   technical_drawing: 'Prancha Técnica',
   consumption: 'Consumo',
   electrical_planar: 'Elétrica',
+  module_wiring: 'Montagem',
   hydraulic_planar: 'Hidráulica',
   weights: 'Pesos & Cargas',
   purchases: 'Compras',
@@ -645,7 +646,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             {openMenu === 'visualizar' && (
               <div className="ide-menu-dropdown">
-                {(['project_config', 'internal_boxes', 'assembled', 'bars_lineup', 'technical_drawing', 'electrical_planar', 'consumption', 'hydraulic_planar', 'weights', 'purchases', 'execution_plan'] as ViewMode[]).map((mode) => (
+                {(['project_config', 'internal_boxes', 'assembled', 'bars_lineup', 'technical_drawing', 'electrical_planar', 'module_wiring', 'consumption', 'hydraulic_planar', 'weights', 'purchases', 'execution_plan'] as ViewMode[]).map((mode) => (
                   <button
                     key={mode}
                     type="button"

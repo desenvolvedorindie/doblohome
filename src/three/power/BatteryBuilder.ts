@@ -82,24 +82,24 @@ export class BatteryBuilder {
     boltNeg.position.set(width / 2 - 0.065, height / 2 + 0.052, -length / 2 + 0.08);
     batGroup.add(boltNeg);
 
-    // 8. Alças Laterais de Transporte
+    // 8. Alças de Transporte nos lados menores (270 mm, extremidades em ±Z)
     [-1, 1].forEach((dir) => {
       const handleGroup = new THREE.Group();
-      const barGeo = new THREE.BoxGeometry(0.012, 0.024, 0.14);
+      const barGeo = new THREE.BoxGeometry(0.14, 0.024, 0.012);
       const barMesh = new THREE.Mesh(barGeo, mats.kingboHandle);
       barMesh.position.set(0, 0, 0);
       handleGroup.add(barMesh);
 
-      const standGeo = new THREE.BoxGeometry(0.025, 0.012, 0.016);
+      const standGeo = new THREE.BoxGeometry(0.016, 0.012, 0.025);
       const stand1 = new THREE.Mesh(standGeo, mats.kingboHandle);
-      stand1.position.set(-0.012, 0, 0.06);
+      stand1.position.set(0.06, 0, -0.012);
       handleGroup.add(stand1);
 
       const stand2 = new THREE.Mesh(standGeo, mats.kingboHandle);
-      stand2.position.set(-0.012, 0, -0.06);
+      stand2.position.set(-0.06, 0, -0.012);
       handleGroup.add(stand2);
 
-      handleGroup.position.set(dir * (width / 2 + 0.018), height / 2 - 0.04, 0);
+      handleGroup.position.set(0, height / 2 - 0.04, dir * (length / 2 + 0.018));
       if (dir < 0) handleGroup.rotation.y = Math.PI;
       batGroup.add(handleGroup);
     });

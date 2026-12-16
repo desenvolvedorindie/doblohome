@@ -236,6 +236,19 @@ export function calculateInstalledItemsAndOccupants(
     usina: 0,
     seaflo_pump: 0,
     inverter: 0,
+    busbar_pos: 0,
+    busbar_neg: 0,
+    fuse_box: 0,
+    breaker: 0,
+    inline_fuse: 0,
+    battery_switch: 0,
+    shunt_monitor: 0,
+    wire_exit: 0,
+    fridge: 0,
+    dcdc_converter: 0,
+    switch_12v: 0,
+    outlet_usb: 0,
+    outlet_12v: 0,
   };
   let primaryElecCoords: { x: number; y: number; z: number } | null = null;
   let totalLedMeters = 0;

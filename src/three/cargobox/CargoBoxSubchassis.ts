@@ -235,13 +235,17 @@ export class CargoBoxSubchassis {
     });
 
     // 3. Presilhas em U com 2 Parafusos abraçando por baixo a longarina Ø32mm da Doblò encaixada dentro do Perfil U
+    // Deslocadas para frente das travessas 40×80 de apoio ao baú para não colidir com a fixação do baú
     const riserY = yBase - 0.018;
     const longarinaX = 0.55;
+    const clampOffset = crossW / 2 + 0.065; // ~10,5 cm fora do centro de cada travessa 40×80
+    const zClampFront = Math.min(frontTowerZ - pSize / 2 - 0.04, zBoxFront + clampOffset);
+    const zClampRear = Math.max(rearTowerZ + pSize / 2 + 0.04, zBoxRear - clampOffset);
     const risersPos = [
-      [-longarinaX, riserY, zBoxFront],
-      [longarinaX, riserY, zBoxFront],
-      [-longarinaX, riserY, zBoxRear],
-      [longarinaX, riserY, zBoxRear]
+      [-longarinaX, riserY, zClampFront],
+      [longarinaX, riserY, zClampFront],
+      [-longarinaX, riserY, zClampRear],
+      [longarinaX, riserY, zClampRear]
     ];
     risersPos.forEach((p, idx) => {
       const clamp = UClampBracketBuilder.create({
@@ -251,6 +255,28 @@ export class CargoBoxSubchassis {
       });
       clamp.position.set(p[0], p[1], p[2]);
       targetGroup.add(clamp);
+    });
+
+    // 3b. 4 Presilhas em U fixando o Baú de Teto nas 2 travessas 40×80 (abraçando a travessa por baixo)
+    const boxClampX = Math.min(boxW * 0.34, fullCrossLength * 0.40);
+    const boxClampY = yCross - 0.006;
+    const boxClampScaleX = (crossW + 0.012) / 0.052; // Ajusta o vão entre parafusos M8 para abraçar a travessa 40×80 (ou 1½"×3")
+    const boxClampsPos: [number, number, number][] = [
+      [-boxClampX, boxClampY, zBoxFront],
+      [boxClampX, boxClampY, zBoxFront],
+      [-boxClampX, boxClampY, zBoxRear],
+      [boxClampX, boxClampY, zBoxRear]
+    ];
+    boxClampsPos.forEach((p, idx) => {
+      const boxClamp = UClampBracketBuilder.create({
+        label: `Presilha em U Fixação do Baú na Travessa (#${idx + 1})`,
+        profileSpec: 'Presilha em U Larga (80mm) c/ 2 Parafusos M8 e Porcas Travantes',
+        isSubchassis: true
+      });
+      boxClamp.rotation.y = Math.PI / 2;
+      boxClamp.scale.set(boxClampScaleX, 1.0, 1.0);
+      boxClamp.position.set(p[0], p[1], p[2]);
+      targetGroup.add(boxClamp);
     });
 
     // 4. Torres Verticais de Sustentação

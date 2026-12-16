@@ -11,11 +11,12 @@ const WORKSPACE_NAMES: Record<ViewMode, string> = {
   bars_lineup: '3. Peças & Corte',
   technical_drawing: '4. Prancha Técnica',
   electrical_planar: '5. Elétrica',
-  consumption: '6. Consumo',
-  hydraulic_planar: '7. Hidráulica',
-  weights: '8. Pesos & Cargas',
-  purchases: '9. Compras',
-  execution_plan: '10. Plano de Execução',
+  module_wiring: '6. Montagem',
+  consumption: '7. Consumo',
+  hydraulic_planar: '8. Hidráulica',
+  weights: '9. Pesos & Cargas',
+  purchases: '10. Compras',
+  execution_plan: '11. Plano de Execução',
 };
 
 export const StatusBar: React.FC = () => {

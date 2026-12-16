@@ -78,18 +78,7 @@ export class CargoBoxBody {
     flangeMesh.castShadow = true;
     tubGroup.add(flangeMesh);
 
-    const clampZOffsets = [-L * 0.35, L * 0.35];
-    clampZOffsets.forEach(cz => {
-      const uClampL = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, effectiveW * 0.18, 12), mats.stainlessHinge);
-      uClampL.rotation.z = Math.PI / 2;
-      uClampL.position.set(-effectiveW * 0.32, -0.01, cz);
-      tubGroup.add(uClampL);
-
-      const uClampR = uClampL.clone();
-      uClampR.position.x = effectiveW * 0.32;
-      tubGroup.add(uClampR);
-    });
-
+    // As 4 presilhas em U reais de fixação do baú nas travessas 40×80 são construídas em CargoBoxSubchassis.ts
     tubGroup.position.set(0, yBase, boxCenterZ);
     boxGroup.add(tubGroup);
 
