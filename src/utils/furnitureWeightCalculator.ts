@@ -826,11 +826,13 @@ export function calculateFurnitureWeightItems(
         boardDimLabel = `${Math.round(bw * 1000)}×${Math.round(bl * 1000)}×18mm`;
       }
 
-      const boardKg = +(Math.max(0.2, boardAreaM2 * cbThickM * getWoodDensityKgM3('teak'))).toFixed(1);
+      const isRoundBoard = preset?.shape === 'round';
+      const basketKg = isRoundBoard ? 0 : 0.45; // Cesto coador inox (~450g)
+      const boardKg = +(Math.max(0.2, boardAreaM2 * cbThickM * getWoodDensityKgM3('teak')) + basketKg).toFixed(1);
       items.push({
         id: `cutting_board_${box.id}`,
-        name: `Tábua de Corte Embutida: ${box.name}`,
-        specification: `Teca Nobre Maciça ${boardDimLabel} (embutida na cuba)`,
+        name: `Tábua de Corte Embutida${isRoundBoard ? '' : ' + Cesto Inox'}: ${box.name}`,
+        specification: `Teca Nobre Maciça ${boardDimLabel}${isRoundBoard ? '' : ' + Cesto Coador Inox'} (embutida na cuba)`,
         category: 'furniture',
         categoryLabel: 'Marcenaria & Móveis',
         location: `Bancada: ${box.name}`,

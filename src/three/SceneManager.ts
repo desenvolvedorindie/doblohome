@@ -1143,10 +1143,7 @@ export class SceneManager {
   syncAirConditionerVisibility() {
     if (!this.airConditionerSystem) return;
     const modeAllows = this.viewMode === 'assembled';
-    const hasContent =
-      Boolean(this.airConditionerSystem.config.enabled) ||
-      this.airConditionerSystem.config.leftDoorEnabled !== false;
-    this.airConditionerSystem.group.visible = modeAllows && hasContent;
+    this.airConditionerSystem.group.visible = modeAllows;
     this.airConditionerSystem.setAcUnitsVisible(this.airConditionerVisible);
     this.airConditionerSystem.setAcStructureVisible(this.airConditionerStructureVisible);
   }

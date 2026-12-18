@@ -1441,13 +1441,24 @@ export function extractModuleSummaries(
         const cbL = Math.max(80, (isRound ? sinkW - 2 * flangeMm : sinkL - 2 * flangeMm) - 4);
         hardware.push({
           key: `${box.id}_sink_cutting_board`,
-          label: `Tábua de Corte Embutida na Cuba (${isRound ? 'Redonda' : 'Retangular'} em Madeira Nobre Teca)`,
+          label: `Tábua de Corte Embutida na Cuba (${isRound ? 'Redonda' : 'Retangular c/ Recorte'} em Madeira Nobre Teca)`,
           category: '🪵 Acessórios & Marcenaria',
-          spec: `Tábua de corte em madeira nobre teca maciça 18mm no formato interno da cuba (${cbW}×${cbL}mm), rente com a madeira do tampo, com furo náutico passante Ø24mm e canaleta coletora de sucos`,
+          spec: `Tábua de corte em madeira nobre teca maciça 18mm no formato interno da cuba (${cbW}×${cbL}mm), rente com a madeira do tampo, com furo náutico passante Ø24mm e canaleta coletora de sucos${!isRound ? ' + recorte para cesto coador' : ''}`,
           qty: 1,
           icon: '🪵',
           purpose: 'Ampliação contínua da bancada rente ao tampo e preparo de alimentos dentro da cuba sem deslocamento no trânsito rodoviário'
         });
+        if (!isRound) {
+          hardware.push({
+            key: `${box.id}_sink_strainer_basket`,
+            label: 'Cesto Coador em Aço Inox (Encaixe na Tábua da Cuba)',
+            category: '🪵 Acessórios & Marcenaria',
+            spec: 'Cesto coador/escorredor perfurado em aço inox (ref. Tramontina 325×175×68,7mm) compatível com o recorte da tábua de corte',
+            qty: 1,
+            icon: '🧺',
+            purpose: 'Lavar e escorrer alimentos diretamente na tábua encaixada sobre a cuba'
+          });
+        }
       }
     }
 

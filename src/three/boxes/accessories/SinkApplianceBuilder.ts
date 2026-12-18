@@ -583,11 +583,37 @@ export function buildSinkApplianceAccessory(
       const outerPath = createRoundedRectPath(boardW, boardL, boardCornerR);
       const slabShape = new THREE.Shape(outerPath.getPoints());
 
-      // Furo náutico pega passante Ø24mm próximo a uma das quinas
+      // Recorte oval (stadium) para Cesto Coador em Aço Inox no lado direito da tábua
+      const basketW = Math.min(0.175, boardW * 0.38);
+      const basketL = Math.min(0.325, boardL * 0.80);
+      const basketCenterX = (boardW / 2) - 0.022 - (basketW / 2);
+      const basketR = basketW / 2;
+
+      const createStadiumPath = (cx: number, cy: number, wM: number, lM: number, rM: number) => {
+        const p = new THREE.Path();
+        const hw = wM / 2;
+        const hl = lM / 2;
+        const r = Math.min(rM, hw, hl);
+        p.moveTo(cx - hw + r, cy + hl);
+        p.lineTo(cx + hw - r, cy + hl);
+        p.quadraticCurveTo(cx + hw, cy + hl, cx + hw, cy + hl - r);
+        p.lineTo(cx + hw, cy - hl + r);
+        p.quadraticCurveTo(cx + hw, cy - hl, cx + hw - r, cy - hl);
+        p.lineTo(cx - hw + r, cy - hl);
+        p.quadraticCurveTo(cx - hw, cy - hl, cx - hw, cy - hl + r);
+        p.lineTo(cx - hw, cy + hl - r);
+        p.quadraticCurveTo(cx - hw, cy + hl, cx - hw + r, cy + hl);
+        return p;
+      };
+
+      const basketCutout = createStadiumPath(basketCenterX, 0, basketW - 0.012, basketL - 0.012, Math.max(0.01, basketR - 0.006));
+      slabShape.holes.push(basketCutout);
+
+      // Furo náutico pega passante Ø24mm no lado esquerdo da tábua
       const fingerHole = new THREE.Path();
       const holeRadius = 0.012; // Ø24mm
-      const holePosX = (boardW / 2) - 0.035;
-      const holePosZ = (boardL / 2) - 0.035;
+      const holePosX = -(boardW / 2) + 0.032;
+      const holePosZ = (boardL / 2) - 0.032;
       fingerHole.absarc(holePosX, holePosZ, holeRadius, 0, Math.PI * 2, true);
       slabShape.holes.push(fingerHole);
 
@@ -606,13 +632,82 @@ export function buildSinkApplianceAccessory(
       boardMesh.castShadow = true;
       boardMesh.receiveShadow = true;
 
-      // Canaleta perimetral de sucos retangular rente à face superior
-      const grooveW = boardW - 0.024;
+      // Cesto Coador em Aço Inox encaixado na abertura da tábua
+      const sinkDepthM = Math.max(0.08, (preset.depth || 140) / 1000);
+      const basketDepth = Math.min(0.0687, Math.max(0.032, sinkDepthM - cbThickness - 0.015));
+      const basketMat = new THREE.MeshStandardMaterial({
+        color: 0xd1d5db,
+        metalness: 0.88,
+        roughness: 0.24,
+        side: THREE.DoubleSide
+      });
+
+      // Aba superior do cesto apoiada sobre a tábua
+      const rimOuter = createStadiumPath(basketCenterX, 0, basketW, basketL, basketR);
+      const rimShape = new THREE.Shape(rimOuter.getPoints());
+      const rimInner = createStadiumPath(basketCenterX, 0, basketW - 0.016, basketL - 0.016, Math.max(0.01, basketR - 0.008));
+      rimShape.holes.push(rimInner);
+      const rimGeo = new THREE.ExtrudeGeometry(rimShape, {
+        depth: 0.0018,
+        bevelEnabled: false
+      });
+      const rimMesh = new THREE.Mesh(rimGeo, basketMat);
+      rimMesh.rotation.x = -Math.PI / 2;
+      rimMesh.position.y = 0.0003;
+      rimMesh.castShadow = true;
+      cuttingBoardGroup.add(rimMesh);
+
+      // Paredes do cesto coador (anel extrudado para baixo)
+      const wallOuter = createStadiumPath(basketCenterX, 0, basketW - 0.016, basketL - 0.016, Math.max(0.01, basketR - 0.008));
+      const wallShape = new THREE.Shape(wallOuter.getPoints());
+      const wallInner = createStadiumPath(basketCenterX, 0, basketW - 0.020, basketL - 0.020, Math.max(0.008, basketR - 0.010));
+      wallShape.holes.push(wallInner);
+      const wallGeo = new THREE.ExtrudeGeometry(wallShape, {
+        depth: basketDepth,
+        bevelEnabled: false
+      });
+      const wallMesh = new THREE.Mesh(wallGeo, basketMat);
+      wallMesh.rotation.x = -Math.PI / 2;
+      wallMesh.position.y = -basketDepth;
+      wallMesh.castShadow = true;
+      wallMesh.receiveShadow = true;
+      cuttingBoardGroup.add(wallMesh);
+
+      // Fundo perfurado do cesto coador
+      const bottomOuter = createStadiumPath(basketCenterX, 0, basketW - 0.018, basketL - 0.018, Math.max(0.009, basketR - 0.009));
+      const bottomShape = new THREE.Shape(bottomOuter.getPoints());
+      const holeR = 0.0032;
+      const cols = 3;
+      const rows = 5;
+      const spanX = (basketW - 0.055) / Math.max(1, cols - 1);
+      const spanZ = (basketL - 0.08) / Math.max(1, rows - 1);
+      for (let c = 0; c < cols; c++) {
+        for (let r = 0; r < rows; r++) {
+          const hx = basketCenterX - (basketW - 0.055) / 2 + c * spanX;
+          const hy = -(basketL - 0.08) / 2 + r * spanZ;
+          const drainDot = new THREE.Path();
+          drainDot.absarc(hx, hy, holeR, 0, Math.PI * 2, true);
+          bottomShape.holes.push(drainDot);
+        }
+      }
+      const bottomGeo = new THREE.ExtrudeGeometry(bottomShape, {
+        depth: 0.0015,
+        bevelEnabled: false
+      });
+      const bottomMesh = new THREE.Mesh(bottomGeo, basketMat);
+      bottomMesh.rotation.x = -Math.PI / 2;
+      bottomMesh.position.y = -basketDepth;
+      bottomMesh.receiveShadow = true;
+      cuttingBoardGroup.add(bottomMesh);
+
+      // Canaleta perimetral de sucos na área útil de corte (lado esquerdo)
+      const grooveW = Math.max(0.04, boardW - basketW - 0.036);
       const grooveL = boardL - 0.024;
       const grooveR = Math.max(0.004, boardCornerR - 0.008);
-      const grooveOuterPath = createRoundedRectPath(grooveW, grooveL, grooveR);
+      const grooveCenterX = -(boardW / 2) + 0.012 + grooveW / 2;
+      const grooveOuterPath = createStadiumPath(grooveCenterX, 0, grooveW, grooveL, grooveR);
       const grooveShape = new THREE.Shape(grooveOuterPath.getPoints());
-      const grooveInnerPath = createRoundedRectPath(grooveW - 0.006, grooveL - 0.006, Math.max(0.002, grooveR - 0.003));
+      const grooveInnerPath = createStadiumPath(grooveCenterX, 0, grooveW - 0.006, grooveL - 0.006, Math.max(0.002, grooveR - 0.003));
       grooveShape.holes.push(grooveInnerPath);
 
       const grooveGeo = new THREE.ShapeGeometry(grooveShape);

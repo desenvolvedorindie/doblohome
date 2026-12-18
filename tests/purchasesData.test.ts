@@ -388,6 +388,16 @@ describe('purchasesData - syncProjectItemsToPurchases', () => {
     expect(fan?.category).toBe('eletrodomestico');
     expect(fan?.quantity).toBe(2);
 
+    const sockets = syncProjectItemsToPurchases({
+      savedState: { items: [], hiddenSourceIds: [], updatedAt: '' },
+      currentProject: null,
+      appliances: [{ id: 'app_tomadas', name: 'Tomadas 12V', watts: 60, hoursPerDay: 2, qty: 5 }],
+      weightItems: [],
+    });
+    const socketsItem = sockets.find((i) => i.sourceId === 'appliance_app_tomadas');
+    expect(socketsItem?.category).toBe('eletrica');
+    expect(socketsItem?.quantity).toBe(5);
+
     const acItems = items.filter((i) => i.name.toLowerCase().includes('ar condicionado'));
     expect(acItems).toHaveLength(1);
     expect(acItems[0].sourceId).toBe('weight_ac_unit');

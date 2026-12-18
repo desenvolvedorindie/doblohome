@@ -325,14 +325,29 @@ export const ModuleWiringView: React.FC = () => {
 
   const selectedBox = useMemo(() => {
     if (!baseBox) return null;
-    if (!isUpperSelected) return baseBox;
+    const dedupe = (list?: InstalledElectronicItem[]) => {
+      if (!list || list.length <= 1) return list || [];
+      const seen = new Set<string>();
+      return list.filter((it) => {
+        const k = getItemKey(it);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    };
+    if (!isUpperSelected) {
+      const cleaned = dedupe(baseBox.electronics);
+      return cleaned.length === (baseBox.electronics?.length || 0)
+        ? baseBox
+        : { ...baseBox, electronics: cleaned };
+    }
     return {
       ...baseBox,
       id: `upper::${baseBox.id}`,
       name: `Armário Aéreo — ${baseBox.name}`,
       hasBattery: false,
       hasFridge: false,
-      electronics: baseBox.upperCabinetElectronics || [],
+      electronics: dedupe(baseBox.upperCabinetElectronics),
       wireRoutes: baseBox.upperCabinetWireRoutes || [],
       panels: {
         bottom: baseBox.upperCabinetHasBasePanel ?? true,
@@ -572,8 +587,6 @@ export const ModuleWiringView: React.FC = () => {
 
   void netLayout;
 
-  if (viewMode !== 'module_wiring') return null;
-
   const updateSelectedBox = (updater: (box: typeof selectedBox) => typeof selectedBox) => {
     if (!selectedBox || !baseBox) return;
     const nextVirtual = updater(selectedBox);
@@ -656,16 +669,22 @@ export const ModuleWiringView: React.FC = () => {
       prev.map((b) => {
         if (baseBox && b.id === baseBox.id) {
           if (isUpperSelected) {
+            const baseList = isMulti
+              ? (b.upperCabinetElectronics || [])
+              : (b.upperCabinetElectronics || []).filter((e) => e.id !== compId);
             return {
               ...b,
-              upperCabinetElectronics: [...(b.upperCabinetElectronics || []), newItem],
+              upperCabinetElectronics: [...baseList, newItem],
             };
           }
+          const baseList = isMulti
+            ? (b.electronics || [])
+            : (b.electronics || []).filter((e) => e.id !== compId);
           return {
             ...b,
             ...(compId === 'fridge' ? { hasFridge: true } : {}),
             ...(compId === 'battery' ? { hasBattery: true } : {}),
-            electronics: [...(b.electronics || []), newItem],
+            electronics: [...baseList, newItem],
           };
         }
         // Para itens únicos (geladeira, bateria, mppt, etc.), remove de outro módulo/armário ao mover para este
@@ -725,6 +744,8 @@ export const ModuleWiringView: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [viewMode, selectedKey, selectedBox?.id]);
+
+  if (viewMode !== 'module_wiring') return null;
 
   const clientToSvgMm = (clientX: number, clientY: number) => {
     const svg = svgRef.current;

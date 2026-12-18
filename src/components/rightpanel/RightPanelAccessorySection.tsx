@@ -327,7 +327,6 @@ export const RightPanelAccessorySection: React.FC = () => {
           </span>
         </div>
 
-        {airConditioner.enabled && (
           <div
             style={{
               background: (airConditioner.doorOpenAngleDeg || 0) > 0 ? 'rgba(245, 158, 11, 0.12)' : 'rgba(15, 23, 42, 0.55)',
@@ -367,7 +366,7 @@ export const RightPanelAccessorySection: React.FC = () => {
               step="5"
               value={Math.min(90, airConditioner.doorOpenAngleDeg || 0)}
               onChange={(e) => setAirConditioner({ doorOpenAngleDeg: parseInt(e.target.value, 10) })}
-              title="Girar a porta direita traseira até 90° para posicionar o ar condicionado de lado"
+              title="Girar a porta direita traseira até 90°"
             />
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
@@ -384,13 +383,12 @@ export const RightPanelAccessorySection: React.FC = () => {
                 className={`btn-compact ${(airConditioner.doorOpenAngleDeg || 0) >= 90 ? 'active accent-amber' : ''}`}
                 onClick={() => setAirConditioner({ doorOpenAngleDeg: 90 })}
                 style={{ fontSize: '9.8px', padding: '5px 4px', fontWeight: 700 }}
-                title="Abre a porta direita em 90° deixando o ar condicionado de lado e o porta-malas livre"
+                title="Abre a porta direita em 90° deixando o porta-malas livre"
               >
                 🚪 De Lado (90°)
               </button>
             </div>
           </div>
-        )}
 
         <div
           style={{

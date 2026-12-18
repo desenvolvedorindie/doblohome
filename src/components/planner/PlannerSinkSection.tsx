@@ -637,7 +637,7 @@ export const PlannerSinkSection: React.FC<PlannerSinkSectionProps> = ({
                   onChange={(e) => updateInternalBox(selectedBox.id, { hasCuttingBoard: e.target.checked })}
                   style={{ accentColor: '#f59e0b', width: '15px', height: '15px', cursor: 'pointer' }}
                 />
-                <span>🪵 Tábua de Corte Embutida na Cuba (Rente ao Tampo)</span>
+                <span>🪵 Tábua de Corte Embutida + Cesto Coador Inox</span>
               </label>
               <span
                 style={{
@@ -649,7 +649,7 @@ export const PlannerSinkSection: React.FC<PlannerSinkSectionProps> = ({
                   borderRadius: '4px'
                 }}
               >
-                {hasCuttingBoard ? `Rente ao Tampo • ${isRound ? 'Redonda' : 'Retangular'}` : 'Sem Tábua'}
+                {hasCuttingBoard ? `Rente ao Tampo • ${isRound ? 'Redonda' : 'c/ Cesto Inox'}` : 'Sem Tábua'}
               </span>
             </div>
 
@@ -674,9 +674,11 @@ export const PlannerSinkSection: React.FC<PlannerSinkSectionProps> = ({
                 <div style={{ color: '#94a3b8', fontSize: '9px' }}>
                   • <strong>Instalação embutida dentro da cuba:</strong> A tábua assenta sobre o batente interno da cuba e sua face superior fica 100% rente (flush) com a madeira do tampo da bancada.
                   <br />
+                  • <strong>Cesto coador em aço inox incluso:</strong> Para cubas retangulares, inclui recorte oval na tábua com cesto escorredor em inox (ref. Tramontina 32,5 × 17,5 × 6,87 cm) para lavar e escorrer alimentos diretamente sobre a cuba.
+                  <br />
                   • <strong>Dimensões adaptadas com folga:</strong> Perímetro ligeiramente menor que o vão interno (-2 mm por lado) para encaixe e retirada suave sem emperrar.
                   <br />
-                  • <strong>Puxador náutico e canaleta:</strong> Furo passante usinado Ø24 mm para saque rápido com um dedo e canaleta perimetral coletora de sucos/líquidos.
+                  • <strong>Puxador náutico e canaleta:</strong> Furo passante usinado Ø24 mm para saque rápido com um dedo e canaleta coletora de sucos/líquidos.
                   <br />
                   • <strong>Madeira maciça nobre:</strong> Teca tratada com óleo mineral atóxico puro e cera de abelha alimentícia.
                 </div>

@@ -247,6 +247,35 @@ export const DEFAULT_SINK_PRESETS: SinkPreset[] = [
     isDefault: false
   },
   {
+    id: 'sink-rect-tramontina-lavinia-40bl',
+    name: 'Cuba de Embutir Tramontina Lavínia 40 BL 40 × 34 cm Inox',
+    brand: 'Tramontina',
+    model: 'Lavínia 40 BL (40x34 cm) Inox 304 Escovado',
+    shape: 'rectangular',
+    width: 430,
+    length: 370,
+    depth: 170,
+    flangeWidthMm: 15,
+    drainDiameterMm: 114,
+    cornerRadMm: 25,
+    weightKg: 1.39,
+    material: 'Aço Inox AISI 304 Escovado (Espessura 0.6 mm) c/ Manta Antirruído',
+    finish: 'inox',
+    hasFaucetHole: false,
+    cutoutWidthMm: 400,
+    cutoutLengthMm: 340,
+    features: [
+      'Bojo interno: 400 × 340 mm (dimensões externas c/ aba: 430 × 370 mm)',
+      'Profundidade generosa de 170 mm (capacidade 20,5 litros)',
+      'Aço Inox AISI 304 escovado (0,6 mm) com manta adesiva antirruído',
+      'Furação para válvula de 4 1/2" (Ø114 mm)',
+      'Gabarito de corte no tampo: 400 × 340 mm (instalação de embutir)',
+      'Peso real do fabricante: 1,39 kg'
+    ],
+    description: 'Cuba de embutir Tramontina Lavínia 40 BL em aço inox AISI 304 escovado (40×34 cm úteis, 17 cm de profundidade), com manta antirruído e peso leve de 1,39 kg.',
+    isDefault: false
+  },
+  {
     id: 'sink-custom',
     name: 'Cuba Personalizada sob Medida (Custom)',
     brand: 'Configuração sob Medida',
@@ -280,21 +309,31 @@ const ACTIVE_SINK_PRESET_KEY = 'doblo_active_sink_preset_id_v1';
 let memorySinkPresets = [...DEFAULT_SINK_PRESETS];
 let memoryActivePresetId = DEFAULT_SINK_PRESETS[0].id;
 
+function mergeWithDefaultSinkPresets(saved: SinkPreset[]): SinkPreset[] {
+  const existingIds = new Set(saved.map((p) => p.id));
+  const missing = DEFAULT_SINK_PRESETS.filter((p) => !existingIds.has(p.id));
+  if (missing.length === 0) return saved;
+  const customIdx = saved.findIndex((p) => p.id === 'sink-custom');
+  if (customIdx === -1) return [...saved, ...missing];
+  return [...saved.slice(0, customIdx), ...missing, ...saved.slice(customIdx)];
+}
+
 export function loadSinkPresets(): SinkPreset[] {
   try {
     const raw = localStorage.getItem(SINK_PRESETS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        memorySinkPresets = parsed;
-        return parsed;
+        const merged = mergeWithDefaultSinkPresets(parsed);
+        memorySinkPresets = merged;
+        return merged;
       }
     }
   } catch { }
 
   dbGet<SinkPreset[]>(SINK_PRESETS_STORAGE_KEY).then((fromDb) => {
     if (fromDb && Array.isArray(fromDb) && fromDb.length > 0) {
-      memorySinkPresets = fromDb;
+      memorySinkPresets = mergeWithDefaultSinkPresets(fromDb);
     }
   }).catch(() => { });
 

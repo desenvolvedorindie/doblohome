@@ -1005,7 +1005,12 @@ export function syncProjectItemsToPurchases({
       lower.includes('ilumina') ||
       lower.includes('roteador') ||
       lower.includes('carregador') ||
-      lower.includes('usb');
+      lower.includes('usb') ||
+      lower.includes('tomada') ||
+      lower.includes('interruptor') ||
+      lower.includes('conversor') ||
+      lower.includes('fonte') ||
+      lower.includes('inversor');
 
     upsertSynced({
       sourceId: `appliance_${app.id}`,

@@ -312,11 +312,6 @@ export class AirConditionerSystem {
     const isAcEnabled = Boolean(cfg.enabled);
     const isLeftDoorEnabled = cfg.leftDoorEnabled !== false;
 
-    if (!isAcEnabled && !isLeftDoorEnabled) {
-      this.group.visible = false;
-      return;
-    }
-
     this.group.visible = true;
 
     const extW = Math.max(0.25, (cfg.externalWidthMm || 490) / 1000);
@@ -407,11 +402,8 @@ export class AirConditionerSystem {
       });
     }
 
-    if (!isAcEnabled) {
-      return;
-    }
-
     // Grupo pivô na dobradiça direita traseira da Fiat Doblò (-0.735, 0, -2.075)
+    // A folha da porta direita traseira (40%) sempre existe no veículo; quando o AC está desligado usa vidro original.
     const doorPivot = new THREE.Group();
     doorPivot.name = 'AC_RightRearDoorPivot';
     doorPivot.position.set(hingeX, 0, hingeZ);
@@ -426,7 +418,7 @@ export class AirConditionerSystem {
     const outerDoorZ = AirConditionerSystem.DOOR_OUTER_Z - hingeZ;
     const innerDoorZ = AirConditionerSystem.DOOR_INNER_Z - hingeZ;
 
-    // Folha da porta direita traseira (40%) em chapa arredondada (Y = 0.42m .. 1.805m) + vidro fumê + dobradiças
+    // Folha da porta direita traseira (40%) em chapa arredondada (Y = 0.42m .. 1.805m) + vidro fumê ou ACM + dobradiças
     const doorFrameGroup = new THREE.Group();
     doorFrameGroup.name = 'AC_RightRearDoorFrame';
     const doorD = 0.048;
@@ -439,7 +431,6 @@ export class AirConditionerSystem {
       xSeam: xSeamR,
       doorD
     });
-    rightGlassGeo.dispose();
 
     const rightDoorMesh = new THREE.Mesh(rightBodyGeo, carPaintMat);
     rightDoorMesh.castShadow = true;
@@ -447,57 +438,67 @@ export class AirConditionerSystem {
     rightDoorMesh.userData = { ignoreHover: true };
     doorFrameGroup.add(rightDoorMesh);
 
-    // Chapa de ACM 6mm substituindo o vidro original da porta direita traseira
     const acCutStats = extractAirConditionerCutStats(cfg);
-    const acmMat = new THREE.MeshStandardMaterial({
-      color: 0x1e242d, // ACM Preto Fosco / Grafite Automotivo
-      metalness: 0.55,
-      roughness: 0.34
-    });
-    const acmGeo = new THREE.ExtrudeGeometry(rightWindowShape, {
-      depth: 0.006, // Chapa ACM 6mm
-      bevelEnabled: false,
-      curveSegments: 16
-    });
-    const rightAcmPanel = new THREE.Mesh(acmGeo, acmMat);
-    rightAcmPanel.name = 'AC_AcmPanel';
-    rightAcmPanel.position.z = doorD / 2 - 0.003;
-    rightAcmPanel.castShadow = true;
-    rightAcmPanel.receiveShadow = true;
-    rightAcmPanel.userData = {
-      isAppliance: true,
-      isAcmPanel: true,
-      applianceRoot: rightAcmPanel,
-      name: 'Chapa de ACM 6mm (Substituição do Vidro — Porta Direita)',
-      category: '🛡️ Fechamento ACM • Porta Direita Traseira',
-      barProfile: '490 × 560 × 6 mm (ACM Alumínio Composto + Vedação PU)',
-      material: 'Chapa ACM 6mm (Núcleo Polietileno + Dupla Face Alumínio)',
-      capacity: `${(acCutStats.acmItems[0]?.weightKg ?? 2.0).toFixed(2)} kg · Vedação térmica/estanque entre Evaporadora e Frame Externo`,
-      purpose: 'Substitui o vidro traseiro direito original, permitindo passagem vedada das mangueiras e apoio conjunto com o frame de alumínio.'
-    };
-    doorFrameGroup.add(rightAcmPanel);
+    if (isAcEnabled) {
+      rightGlassGeo.dispose();
 
-    // Rebites / parafusos inox perimetrais fixando a chapa de ACM no quadro da janela
-    const acmRivetCoords = [
-      [xOuterR + 0.075, 1.155],
-      [(xOuterR + xSeamR) / 2, 1.155],
-      [xSeamR - 0.068, 1.155],
-      [xOuterR + 0.075, 1.660],
-      [(xOuterR + xSeamR) / 2, 1.660],
-      [xSeamR - 0.068, 1.660],
-      [xOuterR + 0.075, 1.405],
-      [xSeamR - 0.068, 1.405]
-    ];
-    acmRivetCoords.forEach(([rx, ry]) => {
-      const rivet = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.004, 0.004, 0.008, 10),
-        aluFittingMat
-      );
-      rivet.rotation.x = Math.PI / 2;
-      rivet.position.set(rx, ry, doorD / 2 - 0.004);
-      rivet.userData = { ignoreHover: true };
-      doorFrameGroup.add(rivet);
-    });
+      // Chapa de ACM 6mm substituindo o vidro original da porta direita traseira
+      const acmMat = new THREE.MeshStandardMaterial({
+        color: 0x1e242d, // ACM Preto Fosco / Grafite Automotivo
+        metalness: 0.55,
+        roughness: 0.34
+      });
+      const acmGeo = new THREE.ExtrudeGeometry(rightWindowShape, {
+        depth: 0.006, // Chapa ACM 6mm
+        bevelEnabled: false,
+        curveSegments: 16
+      });
+      const rightAcmPanel = new THREE.Mesh(acmGeo, acmMat);
+      rightAcmPanel.name = 'AC_AcmPanel';
+      rightAcmPanel.position.z = doorD / 2 - 0.003;
+      rightAcmPanel.castShadow = true;
+      rightAcmPanel.receiveShadow = true;
+      rightAcmPanel.userData = {
+        isAppliance: true,
+        isAcmPanel: true,
+        applianceRoot: rightAcmPanel,
+        name: 'Chapa de ACM 6mm (Substituição do Vidro — Porta Direita)',
+        category: '🛡️ Fechamento ACM • Porta Direita Traseira',
+        barProfile: '490 × 560 × 6 mm (ACM Alumínio Composto + Vedação PU)',
+        material: 'Chapa ACM 6mm (Núcleo Polietileno + Dupla Face Alumínio)',
+        capacity: `${(acCutStats.acmItems[0]?.weightKg ?? 2.0).toFixed(2)} kg · Vedação térmica/estanque entre Evaporadora e Frame Externo`,
+        purpose: 'Substitui o vidro traseiro direito original, permitindo passagem vedada das mangueiras e apoio conjunto com o frame de alumínio.'
+      };
+      doorFrameGroup.add(rightAcmPanel);
+
+      // Rebites / parafusos inox perimetrais fixando a chapa de ACM no quadro da janela
+      const acmRivetCoords = [
+        [xOuterR + 0.075, 1.155],
+        [(xOuterR + xSeamR) / 2, 1.155],
+        [xSeamR - 0.068, 1.155],
+        [xOuterR + 0.075, 1.660],
+        [(xOuterR + xSeamR) / 2, 1.660],
+        [xSeamR - 0.068, 1.660],
+        [xOuterR + 0.075, 1.405],
+        [xSeamR - 0.068, 1.405]
+      ];
+      acmRivetCoords.forEach(([rx, ry]) => {
+        const rivet = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.004, 0.004, 0.008, 10),
+          aluFittingMat
+        );
+        rivet.rotation.x = Math.PI / 2;
+        rivet.position.set(rx, ry, doorD / 2 - 0.004);
+        rivet.userData = { ignoreHover: true };
+        doorFrameGroup.add(rivet);
+      });
+    } else {
+      const rightGlass = new THREE.Mesh(rightGlassGeo, doorGlassMat);
+      rightGlass.position.z = doorD / 2;
+      rightGlass.material.side = THREE.DoubleSide;
+      rightGlass.userData = { ignoreHover: true };
+      doorFrameGroup.add(rightGlass);
+    }
 
     // Borracha de vedação central na emenda entre as duas portas
     const seamSealR = new THREE.Mesh(
@@ -521,6 +522,10 @@ export class AirConditionerSystem {
 
     this.doorFrameGroup = doorFrameGroup;
     doorPivot.add(doorFrameGroup);
+
+    if (!isAcEnabled) {
+      return;
+    }
 
     // ═══════════════════════════════════════════════════════════════════════
     // 0. CAIXA ESTRUTURAL 3D EM METALON 10×10 MM COM PROFUNDIDADE (ESPAÇO P/ FIOS E MANGUEIRAS)
