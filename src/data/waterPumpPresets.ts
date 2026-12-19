@@ -51,34 +51,20 @@ export const DEFAULT_WATER_PUMP_PRESETS: WaterPumpPreset[] = [
 const WATER_PUMP_PRESETS_STORAGE_KEY = 'doblo_water_pump_presets';
 const ACTIVE_WATER_PUMP_PRESET_KEY = 'doblo_water_pump_preset_active';
 
-let memoryWaterPumpPresets: WaterPumpPreset[] = [...DEFAULT_WATER_PUMP_PRESETS];
 let memoryActiveWaterPumpPresetId: string = DEFAULT_WATER_PUMP_PRESETS[0].id;
 
-export function loadWaterPumpPresets(): WaterPumpPreset[] {
-  try {
-    const raw = localStorage.getItem(WATER_PUMP_PRESETS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        memoryWaterPumpPresets = parsed;
-        return parsed;
-      }
-    }
-  } catch {}
-
-  dbGet<WaterPumpPreset[]>(WATER_PUMP_PRESETS_STORAGE_KEY)
-    .then((fromDb) => {
-      if (fromDb && Array.isArray(fromDb) && fromDb.length > 0) {
-        memoryWaterPumpPresets = fromDb;
-      }
-    })
-    .catch(() => {});
-
-  return memoryWaterPumpPresets;
+function resolveValidActiveId(id: string | null | undefined): string {
+  if (id && DEFAULT_WATER_PUMP_PRESETS.some((p) => p.id === id)) return id;
+  return DEFAULT_WATER_PUMP_PRESETS[0].id;
 }
 
+/** Retorna somente os presets curados (ignora listas legadas/customizadas salvas). */
+export function loadWaterPumpPresets(): WaterPumpPreset[] {
+  return [...DEFAULT_WATER_PUMP_PRESETS];
+}
+
+/** Compatibilidade com o syncEngine; não altera a lista curada. */
 export function saveWaterPumpPresets(presets: WaterPumpPreset[]): void {
-  memoryWaterPumpPresets = presets;
   try {
     localStorage.setItem(WATER_PUMP_PRESETS_STORAGE_KEY, JSON.stringify(presets));
   } catch {}
@@ -89,31 +75,32 @@ export function loadActiveWaterPumpPresetId(): string {
   try {
     const raw = localStorage.getItem(ACTIVE_WATER_PUMP_PRESET_KEY);
     if (raw) {
-      memoryActiveWaterPumpPresetId = raw;
-      return raw;
+      const valid = resolveValidActiveId(raw);
+      memoryActiveWaterPumpPresetId = valid;
+      return valid;
     }
   } catch {}
 
   dbGet<string>(ACTIVE_WATER_PUMP_PRESET_KEY)
     .then((fromDb) => {
-      if (fromDb) memoryActiveWaterPumpPresetId = fromDb;
+      if (fromDb) memoryActiveWaterPumpPresetId = resolveValidActiveId(fromDb);
     })
     .catch(() => {});
 
-  return memoryActiveWaterPumpPresetId;
+  return resolveValidActiveId(memoryActiveWaterPumpPresetId);
 }
 
 export function saveActiveWaterPumpPresetId(id: string): void {
-  memoryActiveWaterPumpPresetId = id;
+  const valid = resolveValidActiveId(id);
+  memoryActiveWaterPumpPresetId = valid;
   try {
-    localStorage.setItem(ACTIVE_WATER_PUMP_PRESET_KEY, id);
+    localStorage.setItem(ACTIVE_WATER_PUMP_PRESET_KEY, valid);
   } catch {}
-  dbSet(ACTIVE_WATER_PUMP_PRESET_KEY, id).catch(() => {});
+  dbSet(ACTIVE_WATER_PUMP_PRESET_KEY, valid).catch(() => {});
 }
 
 export function resetWaterPumpPresets(): WaterPumpPreset[] {
   const defaults = [...DEFAULT_WATER_PUMP_PRESETS];
-  saveWaterPumpPresets(defaults);
   saveActiveWaterPumpPresetId(defaults[0].id);
   return defaults;
 }

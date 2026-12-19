@@ -831,7 +831,7 @@ export const Header: React.FC<HeaderProps> = ({
                     closeMenu();
                   }}
                 >
-                  <span>🔄 Carregadores DC-DC B2B</span>
+                  <span>🔄 Carregadores DC-DC B2B (Presets)</span>
                 </button>
                 <button
                   type="button"
@@ -841,7 +841,7 @@ export const Header: React.FC<HeaderProps> = ({
                     closeMenu();
                   }}
                 >
-                  <span>🔌 Inversores (DC → AC)</span>
+                  <span>🔌 Inversores (DC → AC) (Presets)</span>
                 </button>
                 <button
                   type="button"
@@ -851,7 +851,7 @@ export const Header: React.FC<HeaderProps> = ({
                     closeMenu();
                   }}
                 >
-                  <span>⚙️ Bombas d&apos;Água (12V)</span>
+                  <span>⚙️ Bombas d&apos;Água (12V) (Presets)</span>
                 </button>
                 <div className="ide-menu-separator" />
                 <button

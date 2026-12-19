@@ -5,62 +5,62 @@ import { ViewMode } from '../../types';
 const WORKSPACES: Array<{ id: ViewMode; label: string; title: string }> = [
   {
     id: 'project_config',
-    label: '0. Configuração',
+    label: '1. Configuração',
     title: 'Configurações do Projeto: Proprietários, Valor do Veículo e Ano',
   },
   {
     id: 'internal_boxes',
-    label: '1. Módulos',
+    label: '2. Módulos',
     title: 'Planejamento do Grid Interno, Módulos Camper e Teto/Forro',
   },
   {
     id: 'assembled',
-    label: '2. Doblò',
+    label: '3. Doblò',
     title: 'Visualização 3D Completa da Fiat Doblò e Rack Solar Retrátil',
   },
   {
     id: 'bars_lineup',
-    label: '3. Peças & Corte',
+    label: '4. Peças & Corte',
     title: 'Bancada 3D de Peças e Otimizador de Plano de Corte 2D',
   },
   {
     id: 'technical_drawing',
-    label: '4. Prancha Técnica',
+    label: '5. Prancha Técnica',
     title: 'Prancha de Desenho Técnico Mecânico 2D (Folha ABNT com Vistas CAD, Cotas e Detalhes)',
   },
   {
     id: 'electrical_planar',
-    label: '5. Elétrica',
+    label: '6. Elétrica',
     title: 'Esquemático Elétrico Planar (DC/AC, Fusíveis, Cabos)',
   },
   {
     id: 'module_wiring',
-    label: '6. Montagem',
+    label: '7. Montagem',
     title: 'Editor de Instalação nas Paredes dos Módulos e Armários Aéreos, Barramentos e Saídas de Fio',
   },
   {
     id: 'consumption',
-    label: '7. Consumo',
+    label: '8. Consumo',
     title: 'Calculadora de Consumo Diário & Balanço Energético',
   },
   {
     id: 'hydraulic_planar',
-    label: '8. Hidráulica',
+    label: '9. Hidráulica',
     title: 'Esquemático Hidráulico Planar (Água Fria, Quente, Cinza)',
   },
   {
     id: 'weights',
-    label: '9. Pesos & Cargas',
+    label: '10. Pesos & Cargas',
     title: 'Balanço de Peso Total e Distribuição de Carga da Fiat Doblò',
   },
   {
     id: 'purchases',
-    label: '10. Compras',
+    label: '11. Compras',
     title: 'Lista de Compras, Orçamento e Controle de Itens do Projeto',
   },
   {
     id: 'execution_plan',
-    label: '11. Plano de Execução',
+    label: '12. Plano de Execução',
     title: 'Passo a Passo Completo de Construção do Motorhome (Checklist de Obra)',
   },
 ];

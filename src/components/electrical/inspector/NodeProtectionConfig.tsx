@@ -35,6 +35,8 @@ import {
   suggestTransferSwitchRating
 } from '../../../utils/electricalCalculations';
 import { ConnectorIllustration } from '../schematic/ConnectorIllustration';
+import { FUSE_BOX_PRESETS, getFuseBoxPreset } from '../../../data/fuseBoxPresets';
+import { BUSBAR_PRESETS, getBusbarPreset } from '../../../data/busbarPresets';
 
 interface NodeProtectionConfigProps {
   selectedNode: Node<ElectricalNodeData>;
@@ -827,20 +829,93 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
         </div>
       )}
 
-      {/* Config específica: Barramento */}
-      {selectedNode.data.kind === 'busbar' && (
+      {/* Config específica: Barramento (Modelos Predefinidos) */}
+      {selectedNode.data.kind === 'busbar' && (() => {
+        const isAcBusbar = selectedNode.data.busbarPolarity === 'ac_phase';
+        const activeBbPreset = !isAcBusbar
+          ? getBusbarPreset({
+              presetId: selectedNode.data.busbarPresetId,
+              termCount: selectedNode.data.busbarTermCount,
+              studSize: selectedNode.data.busbarStudSize
+            })
+          : null;
+        return (
         <div
           style={{
             padding: '7px',
             borderRadius: '6px',
             background: 'rgba(2, 6, 23, 0.5)',
+            border: !isAcBusbar ? '1px solid rgba(52, 211, 153, 0.35)' : undefined,
             display: 'flex',
             flexDirection: 'column',
             gap: '6px'
           }}
         >
+          {activeBbPreset && (
+            <>
+              <div style={{ fontSize: '10px', fontWeight: 800, color: '#34d399' }}>
+                🧱 Modelo do Barramento ({activeBbPreset.maxAmps}A)
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                {BUSBAR_PRESETS.map((preset) => {
+                  const isAct = activeBbPreset.id === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        const pol = selectedNode.data.busbarPolarity || 'pos';
+                        onUpdateNodeData(selectedNode.id, (prev) => ({
+                          ...prev,
+                          busbarPresetId: preset.id,
+                          busbarStudSize: preset.studSize,
+                          busbarTermCount: preset.defaultTermCount,
+                          subtitle: `${preset.shortName} (${preset.dimensionsMm.width}×${preset.dimensionsMm.height}mm) · ${preset.maxAmps}A`,
+                          ports: buildBusbarPorts(pol, preset.defaultTermCount)
+                        }));
+                      }}
+                      style={{
+                        padding: '5px 4px',
+                        borderRadius: '5px',
+                        cursor: 'pointer',
+                        fontSize: '9.5px',
+                        fontWeight: 800,
+                        textAlign: 'center',
+                        background: isAct
+                          ? 'rgba(52, 211, 153, 0.22)'
+                          : 'rgba(15, 23, 42, 0.85)',
+                        border: isAct
+                          ? '1.5px solid #34d399'
+                          : '1px solid rgba(148, 163, 184, 0.25)',
+                        color: isAct ? '#a7f3d0' : '#cbd5e1',
+                        lineHeight: 1.25
+                      }}
+                    >
+                      <div>{preset.shortName}</div>
+                      <div style={{ fontSize: '8px', fontWeight: 600, opacity: 0.85 }}>
+                        {preset.dimensionsMm.width}×{preset.dimensionsMm.height}mm
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                style={{
+                  padding: '4px 6px',
+                  borderRadius: '4px',
+                  background: 'rgba(15, 23, 42, 0.72)',
+                  fontSize: '8.8px',
+                  color: '#94a3b8',
+                  lineHeight: 1.35
+                }}
+              >
+                {activeBbPreset.dimensionsMm.width} × {activeBbPreset.dimensionsMm.height} × {activeBbPreset.dimensionsMm.depth} mm ·{' '}
+                {activeBbPreset.maxAmps}A · {activeBbPreset.weightKg.toFixed(2).replace('.', ',')} kg · Furos {activeBbPreset.mountingHoleSpacingMm} mm
+              </div>
+            </>
+          )}
           <div style={{ fontSize: '10px', fontWeight: 800, color: '#34d399' }}>
-            Terminais do Barramento
+            Conexões do Barramento
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '10.5px', color: '#cbd5e1' }}>
@@ -851,7 +926,7 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
                 type="button"
                 className="btn-compact"
                 onClick={() => {
-                  const next = Math.max(2, (selectedNode.data.busbarTermCount || 8) - 1);
+                  const next = Math.max(1, (selectedNode.data.busbarTermCount || 8) - 1);
                   const pol = selectedNode.data.busbarPolarity || 'pos';
                   onUpdateNodeData(selectedNode.id, (prev) => ({
                     ...prev,
@@ -914,49 +989,89 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
-      {/* Config específica: Caixa de Fusíveis */}
-      {selectedNode.data.kind === 'fuse_box' && (
+      {/* Config específica: Caixa de Fusíveis (Modelos Predefinidos 6WAY / 12WAY) */}
+      {selectedNode.data.kind === 'fuse_box' && (() => {
+        const activePreset = getFuseBoxPreset(
+          selectedNode.data.fuseBoxPresetId || selectedNode.data.fuseWayCount
+        );
+        return (
         <div
           style={{
             padding: '7px',
             borderRadius: '6px',
             background: 'rgba(2, 6, 23, 0.5)',
+            border: '1px solid rgba(251, 191, 36, 0.35)',
             display: 'flex',
             flexDirection: 'column',
             gap: '6px'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '10px', fontWeight: 800, color: '#fbbf24' }}>
-              🧰 Vias de Fusível ({selectedNode.data.fuseWayCount || 12})
-            </span>
-            <select
-              value={selectedNode.data.fuseWayCount || 12}
-              onChange={(e) => {
-                const ways = parseInt(e.target.value) || 12;
-                onUpdateNodeData(selectedNode.id, (prev) => ({
-                  ...prev,
-                  fuseWayCount: ways,
-                  ports: buildFuseBoxPorts(ways, prev.ports)
-                }));
-              }}
-              style={{
-                padding: '2px 5px',
-                borderRadius: '4px',
-                background: 'rgba(15, 23, 42, 0.9)',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
-                color: '#fff',
-                fontSize: '10px'
-              }}
-            >
-              {[4, 6, 8, 10, 12].map((w) => (
-                <option key={w} value={w}>
-                  {w} Vias
-                </option>
-              ))}
-            </select>
+          <div style={{ fontSize: '10px', fontWeight: 800, color: '#fbbf24' }}>
+            🧰 Modelo da Caixa de Fusíveis ({activePreset.wayCount} Vias)
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+            {FUSE_BOX_PRESETS.map((preset) => {
+              const isAct = activePreset.id === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() =>
+                    onUpdateNodeData(selectedNode.id, (prev) => ({
+                      ...prev,
+                      fuseWayCount: preset.wayCount,
+                      fuseBoxPresetId: preset.id,
+                      catalogId: preset.wayCount === 6 ? 'fuse_box_6' : 'fuse_box_12',
+                      subtitle: preset.hasNegativeBus
+                        ? `Modelo 12WAY (${preset.dimensionsMm.width}×${preset.dimensionsMm.height}mm) · Barra Negativa + 100A`
+                        : `Modelo 6WAY (${preset.dimensionsMm.width}×${preset.dimensionsMm.height}mm) · Compacta 30A/via`,
+                      ports: buildFuseBoxPorts(preset.wayCount, prev.ports)
+                    }))
+                  }
+                  style={{
+                    padding: '5px 6px',
+                    borderRadius: '5px',
+                    cursor: 'pointer',
+                    fontSize: '10px',
+                    fontWeight: 800,
+                    textAlign: 'center',
+                    background: isAct
+                      ? 'rgba(251, 191, 36, 0.22)'
+                      : 'rgba(15, 23, 42, 0.85)',
+                    border: isAct
+                      ? '1.5px solid #fbbf24'
+                      : '1px solid rgba(148, 163, 184, 0.25)',
+                    color: isAct ? '#fef08a' : '#cbd5e1',
+                    lineHeight: 1.25
+                  }}
+                >
+                  <div>{preset.wayCount} Vias</div>
+                  <div style={{ fontSize: '8.5px', fontWeight: 600, opacity: 0.85 }}>
+                    {preset.dimensionsMm.width}×{preset.dimensionsMm.height}mm
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            style={{
+              padding: '5px 6px',
+              borderRadius: '4px',
+              background: 'rgba(15, 23, 42, 0.72)',
+              fontSize: '9px',
+              color: '#94a3b8',
+              lineHeight: 1.35
+            }}
+          >
+            {activePreset.dimensionsMm.width} × {activePreset.dimensionsMm.height} × {activePreset.dimensionsMm.depth} mm ·{' '}
+            {activePreset.weightKg.toFixed(2).replace('.', ',')} kg ·{' '}
+            {activePreset.mountingHolesMm.count} furos M4 ({activePreset.mountingHolesMm.dx}×{activePreset.mountingHolesMm.dy})
+            {activePreset.hasNegativeBus ? ` · ${activePreset.maxBlockAmps}A · Barra Negativa` : ` · ${activePreset.maxCircuitAmps}A/via`}
           </div>
 
           <div
@@ -1082,7 +1197,8 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
               })}
           </div>
         </div>
-      )}
+        );
+      })()}
     </>
   );
 };

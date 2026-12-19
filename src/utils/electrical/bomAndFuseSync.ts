@@ -1,4 +1,5 @@
 import type { Edge, Node } from '@xyflow/react';
+import { getBusbarPreset } from '../../data/busbarPresets';
 import {
   CONNECTOR_META,
   ElectricalConnectorType,
@@ -687,7 +688,9 @@ export function calculateElectricalBom(
       d.kind === 'fuse_box'
         ? `${d.fuseWayCount || 12} Vias`
         : d.kind === 'busbar'
-          ? `${d.busbarTermCount || 8} Terminais`
+          ? d.busbarPresetId
+            ? `${getBusbarPreset(d.busbarPresetId).shortName} · ${d.busbarTermCount || getBusbarPreset(d.busbarPresetId).defaultTermCount}T`
+            : `${d.busbarTermCount || 8} Terminais`
           : isInlineFuse
             ? `${INLINE_FUSE_META[d.inlineFuseType || 'midi'].label} · ${resolvedRatedAmps ? `${resolvedRatedAmps}A` : 'Auto'}`
             : isBreaker

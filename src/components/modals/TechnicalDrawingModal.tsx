@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { useRackWeightAndHeight } from '../rightpanel/useRackWeightAndHeight';
 import { extractAwningHardwareStats } from '../../utils/awningHardwareUtils';
@@ -65,7 +65,23 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
     () => extractModuleSummaries(cutGroups, internalBoxes, internalGrid),
     [cutGroups, internalBoxes, internalGrid]
   );
-  const totalSheetsCount = 4 + moduleSummaries.modules.length;
+  const hasAwningSheet = Boolean(awning.enabled);
+  const hasShowerTentSheet = Boolean(showerTent.enabled);
+  const fixedSheetsCount = 1 + (hasAwningSheet ? 2 : 0) + (hasShowerTentSheet ? 1 : 0);
+  const totalSheetsCount = fixedSheetsCount + moduleSummaries.modules.length;
+  const paddedTotalSheets = String(totalSheetsCount).padStart(2, '0');
+  const awningSheetNum = hasAwningSheet ? 2 : 0;
+  const awningBagSheetNum = hasAwningSheet ? 3 : 0;
+  const showerTentSheetNum = hasShowerTentSheet ? (hasAwningSheet ? 4 : 2) : 0;
+  const moduleBaseSheetNum = fixedSheetsCount + 1;
+
+  useEffect(() => {
+    if (!hasAwningSheet && (activeSheet === 'awning' || activeSheet === 'awning_bag')) {
+      setActiveSheet('rack');
+    } else if (!hasShowerTentSheet && activeSheet === 'shower_tent') {
+      setActiveSheet('rack');
+    }
+  }, [hasAwningSheet, hasShowerTentSheet, activeSheet]);
   const activeModule: ModulePiecesSummary | undefined = activeSheet.startsWith('module:')
     ? moduleSummaries.modules.find((m) => m.moduleId === activeSheet.slice('module:'.length))
     : undefined;
@@ -235,106 +251,112 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveSheet('awning')}
-          style={{
-            width: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '3px',
-            padding: '8px 10px',
-            borderRadius: '8px',
-            border: activeSheet === 'awning' ? '1.5px solid #f59e0b' : '1px solid rgba(148, 163, 184, 0.15)',
-            background: activeSheet === 'awning' ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(217, 119, 6, 0.55))' : 'rgba(15, 23, 42, 0.6)',
-            color: activeSheet === 'awning' ? '#ffffff' : '#94a3b8',
-            cursor: 'pointer',
-            textAlign: 'left',
-            boxShadow: activeSheet === 'awning' ? '0 2px 10px rgba(245, 158, 11, 0.35)' : 'none',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontWeight: 800, fontSize: '11.5px', color: activeSheet === 'awning' ? '#ffffff' : '#f8fafc' }}>
-              ⛺ Folha 02: Toldo & Tecido
-            </span>
-            <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24', fontWeight: 700 }}>
-              FOLHA 2/{totalSheetsCount}
-            </span>
-          </div>
-          <span style={{ fontSize: '9.5px', color: activeSheet === 'awning' ? '#fde68a' : '#64748b', lineHeight: 1.3 }}>
-            Toldo Retrátil 270°, Postes de Solo e Gabarito de Corte da Lona
-          </span>
-        </button>
+        {hasAwningSheet && (
+          <>
+            <button
+              type="button"
+              onClick={() => setActiveSheet('awning')}
+              style={{
+                width: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '3px',
+                padding: '8px 10px',
+                borderRadius: '8px',
+                border: activeSheet === 'awning' ? '1.5px solid #f59e0b' : '1px solid rgba(148, 163, 184, 0.15)',
+                background: activeSheet === 'awning' ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(217, 119, 6, 0.55))' : 'rgba(15, 23, 42, 0.6)',
+                color: activeSheet === 'awning' ? '#ffffff' : '#94a3b8',
+                cursor: 'pointer',
+                textAlign: 'left',
+                boxShadow: activeSheet === 'awning' ? '0 2px 10px rgba(245, 158, 11, 0.35)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontWeight: 800, fontSize: '11.5px', color: activeSheet === 'awning' ? '#ffffff' : '#f8fafc' }}>
+                  ⛺ Folha {String(awningSheetNum).padStart(2, '0')}: Toldo & Tecido
+                </span>
+                <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24', fontWeight: 700 }}>
+                  FOLHA {awningSheetNum}/{totalSheetsCount}
+                </span>
+              </div>
+              <span style={{ fontSize: '9.5px', color: activeSheet === 'awning' ? '#fde68a' : '#64748b', lineHeight: 1.3 }}>
+                Toldo Retrátil 270°, Postes de Solo e Gabarito de Corte da Lona
+              </span>
+            </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveSheet('awning_bag')}
-          style={{
-            width: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '3px',
-            padding: '8px 10px',
-            borderRadius: '8px',
-            border: activeSheet === 'awning_bag' ? '1.5px solid #10b981' : '1px solid rgba(148, 163, 184, 0.15)',
-            background: activeSheet === 'awning_bag' ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(5, 150, 105, 0.55))' : 'rgba(15, 23, 42, 0.6)',
-            color: activeSheet === 'awning_bag' ? '#ffffff' : '#94a3b8',
-            cursor: 'pointer',
-            textAlign: 'left',
-            boxShadow: activeSheet === 'awning_bag' ? '0 2px 10px rgba(16, 185, 129, 0.35)' : 'none',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontWeight: 800, fontSize: '11.5px', color: activeSheet === 'awning_bag' ? '#ffffff' : '#f8fafc' }}>
-              🎒 Folha 03: Bolsa do Toldo
-            </span>
-            <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', fontWeight: 700 }}>
-              FOLHA 3/{totalSheetsCount}
-            </span>
-          </div>
-          <span style={{ fontSize: '9.5px', color: activeSheet === 'awning_bag' ? '#a7f3d0' : '#64748b', lineHeight: 1.3 }}>
-            Planificação da Capa, Cabeceiras, Zíper e Roteiro de Costura
-          </span>
-        </button>
+            <button
+              type="button"
+              onClick={() => setActiveSheet('awning_bag')}
+              style={{
+                width: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '3px',
+                padding: '8px 10px',
+                borderRadius: '8px',
+                border: activeSheet === 'awning_bag' ? '1.5px solid #10b981' : '1px solid rgba(148, 163, 184, 0.15)',
+                background: activeSheet === 'awning_bag' ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(5, 150, 105, 0.55))' : 'rgba(15, 23, 42, 0.6)',
+                color: activeSheet === 'awning_bag' ? '#ffffff' : '#94a3b8',
+                cursor: 'pointer',
+                textAlign: 'left',
+                boxShadow: activeSheet === 'awning_bag' ? '0 2px 10px rgba(16, 185, 129, 0.35)' : 'none',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontWeight: 800, fontSize: '11.5px', color: activeSheet === 'awning_bag' ? '#ffffff' : '#f8fafc' }}>
+                  🎒 Folha {String(awningBagSheetNum).padStart(2, '0')}: Bolsa do Toldo
+                </span>
+                <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(16, 185, 129, 0.2)', color: '#34d399', fontWeight: 700 }}>
+                  FOLHA {awningBagSheetNum}/{totalSheetsCount}
+                </span>
+              </div>
+              <span style={{ fontSize: '9.5px', color: activeSheet === 'awning_bag' ? '#a7f3d0' : '#64748b', lineHeight: 1.3 }}>
+                Planificação da Capa, Cabeceiras, Zíper e Roteiro de Costura
+              </span>
+            </button>
+          </>
+        )}
 
-        <button
-          type="button"
-          onClick={() => setActiveSheet('shower_tent')}
-          style={{
-            width: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '3px',
-            padding: '8px 10px',
-            borderRadius: '8px',
-            border: activeSheet === 'shower_tent' ? '1.5px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.15)',
-            background: activeSheet === 'shower_tent' ? 'linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(2, 132, 199, 0.55))' : 'rgba(15, 23, 42, 0.6)',
-            color: activeSheet === 'shower_tent' ? '#ffffff' : '#94a3b8',
-            cursor: 'pointer',
-            textAlign: 'left',
-            boxShadow: activeSheet === 'shower_tent' ? '0 2px 10px rgba(14, 165, 233, 0.35)' : 'none',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontWeight: 800, fontSize: '11.5px', color: activeSheet === 'shower_tent' ? '#ffffff' : '#f8fafc' }}>
-              🚿 Folha 04: Banheiro Dobrável
+        {hasShowerTentSheet && (
+          <button
+            type="button"
+            onClick={() => setActiveSheet('shower_tent')}
+            style={{
+              width: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '3px',
+              padding: '8px 10px',
+              borderRadius: '8px',
+              border: activeSheet === 'shower_tent' ? '1.5px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.15)',
+              background: activeSheet === 'shower_tent' ? 'linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(2, 132, 199, 0.55))' : 'rgba(15, 23, 42, 0.6)',
+              color: activeSheet === 'shower_tent' ? '#ffffff' : '#94a3b8',
+              cursor: 'pointer',
+              textAlign: 'left',
+              boxShadow: activeSheet === 'shower_tent' ? '0 2px 10px rgba(14, 165, 233, 0.35)' : 'none',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontWeight: 800, fontSize: '11.5px', color: activeSheet === 'shower_tent' ? '#ffffff' : '#f8fafc' }}>
+                🚿 Folha {String(showerTentSheetNum).padStart(2, '0')}: Banheiro Dobrável
+              </span>
+              <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8', fontWeight: 700 }}>
+                FOLHA {showerTentSheetNum}/{totalSheetsCount}
+              </span>
+            </div>
+            <span style={{ fontSize: '9.5px', color: activeSheet === 'shower_tent' ? '#bae6fd' : '#64748b', lineHeight: 1.3 }}>
+              2 Braços Dobráveis 90°, Cortina c/ Alças, Bolsa e Peças ({showerStats.totalWeightKg} kg)
             </span>
-            <span style={{ fontSize: '9px', padding: '1px 5px', borderRadius: '4px', background: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8', fontWeight: 700 }}>
-              FOLHA 4/{totalSheetsCount}
-            </span>
-          </div>
-          <span style={{ fontSize: '9.5px', color: activeSheet === 'shower_tent' ? '#bae6fd' : '#64748b', lineHeight: 1.3 }}>
-            2 Braços Dobráveis 90°, Cortina c/ Alças, Bolsa e Peças ({showerStats.totalWeightKg} kg)
-          </span>
-        </button>
+          </button>
+        )}
 
         {moduleSummaries.modules.map((mod, mIdx) => {
           const sheetKey = `module:${mod.moduleId}`;
           const isAct = activeSheet === sheetKey;
-          const sheetNum = 5 + mIdx;
+          const sheetNum = moduleBaseSheetNum + mIdx;
           const paddedNum = String(sheetNum).padStart(2, '0');
           return (
             <button
@@ -696,7 +718,7 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
       {/* ════════════════════════════════════════════════════════════════
           FOLHA 02 / 02: TOLDO RETRÁTIL OVERLAND & PLANO DE CORTE DE TECIDO
          ════════════════════════════════════════════════════════════════ */}
-      {activeSheet === 'awning' && (
+      {activeSheet === 'awning' && hasAwningSheet && (
         isBatwing ? (
           <g id="folha-02-toldo-batwing-270">
             {/* ────────────────────────────────────────────────────────
@@ -1180,7 +1202,7 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
 
               <text x="268" y="199" fontSize="8" fontWeight="700" fill="#64748b">FOLHA / NORMA:</text>
               <text x="268" y="214" fontSize="8.5" fontWeight="800" fill={textColor}>
-                02 / 02 • NBR 10067 / ISO 128
+                {String(awningSheetNum).padStart(2, '0')} / {paddedTotalSheets} • NBR 10067 / ISO 128
               </text>
               {/* Símbolo do 1º Diedro */}
               <g transform="translate(440, 192)">
@@ -1573,7 +1595,7 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
 
             <text x="268" y="199" fontSize="8" fontWeight="700" fill="#64748b">FOLHA / NORMA:</text>
             <text x="268" y="214" fontSize="8.5" fontWeight="800" fill={textColor}>
-              02 / 02 • NBR 10067 / ISO 128
+              {String(awningSheetNum).padStart(2, '0')} / {paddedTotalSheets} • NBR 10067 / ISO 128
             </text>
             {/* Símbolo do 1º Diedro */}
             <g transform="translate(440, 192)">
@@ -1595,7 +1617,7 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
       {/* ════════════════════════════════════════════════════════════════
           FOLHA 03 / 03: BOLSA PROTETORA DO TOLDO (CORTE & COSTURA)
          ════════════════════════════════════════════════════════════════ */}
-      {activeSheet === 'awning_bag' && (() => {
+      {activeSheet === 'awning_bag' && hasAwningSheet && (() => {
         const cc = fabricCut.coverCut || {
           material: 'Lona PVC 1000D Impermeável UV50+ (Preta)',
           color: 'Preto Fosco Overland',
@@ -1862,7 +1884,7 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
 
               <text x="268" y="199" fontSize="8" fontWeight="700" fill="#64748b">FOLHA / NORMA:</text>
               <text x="268" y="214" fontSize="8.5" fontWeight="800" fill={textColor}>
-                03 / 03 • NBR 10067 / ISO 128
+                {String(awningBagSheetNum).padStart(2, '0')} / {paddedTotalSheets} • NBR 10067 / ISO 128
               </text>
 
               <text x="14" y="256" fontSize="8" fontWeight="600" fill="#64748b">FIAT DOBLÒ • ALFAIATARIA OVERLAND</text>
@@ -1876,7 +1898,7 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
       {/* ════════════════════════════════════════════════════════════════
           FOLHA 04: BANHEIRO DOBRÁVEL OVERLAND (LADO OPOSTO AO TOLDO)
          ════════════════════════════════════════════════════════════════ */}
-      {activeSheet === 'shower_tent' && (
+      {activeSheet === 'shower_tent' && hasShowerTentSheet && (
         <g id="folha-04-banheiro-dobravel">
           {/* 1. VISTA SUPERIOR — DOBRA BILATERAL DOS 2 BRAÇOS (Superior Esquerda) */}
           <g transform="translate(45, 45)">
@@ -2036,7 +2058,7 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
 
             <text x="268" y="199" fontSize="8" fontWeight="700" fill="#64748b">FOLHA / NORMA:</text>
             <text x="268" y="214" fontSize="8.5" fontWeight="800" fill={textColor}>
-              04 / {String(totalSheetsCount).padStart(2, '0')} • NBR 10067 / ISO 128
+              {String(showerTentSheetNum).padStart(2, '0')} / {paddedTotalSheets} • NBR 10067 / ISO 128
             </text>
 
             <text x="14" y="256" fontSize="8" fontWeight="600" fill="#64748b">FIAT DOBLÒ • EXPEDIÇÃO OVERLAND</text>
@@ -2087,7 +2109,7 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
         const isoW = Math.max(8, W * isoScale);
         const isoL = Math.max(8, L * isoScale);
         const isoH = Math.max(8, H * isoScale);
-        const sheetNum = 5 + activeModuleIndex;
+        const sheetNum = moduleBaseSheetNum + activeModuleIndex;
         const paddedSheet = String(sheetNum).padStart(2, '0');
         const paddedTotal = String(totalSheetsCount).padStart(2, '0');
 
@@ -2892,14 +2914,14 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
             </div>
             <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>
               {activeSheet === 'rack'
-                ? `Folha 01/${String(totalSheetsCount).padStart(2, '0')} • Isométrica Cotada, Corte A-A, Elevação Lateral, Planta Baixa e Trilhos`
-                : activeSheet === 'awning'
-                  ? `Folha 02/${String(totalSheetsCount).padStart(2, '0')} • Isométrica Cotada, Planta de Abertura, Postes de Solo e Gabarito de Corte 2D`
-                  : activeSheet === 'awning_bag'
-                    ? `Folha 03/${String(totalSheetsCount).padStart(2, '0')} • Planificação da Capa, Corte Transversal, Cabeceiras, Zíper e Costura`
-                    : activeSheet === 'shower_tent'
-                      ? `Folha 04/${String(totalSheetsCount).padStart(2, '0')} • Dobra dos 2 Lados, Cortina c/ Alças 150mm, Lista de Peças e Bolsa`
-                      : `Folha ${String(5 + activeModuleIndex).padStart(2, '0')}/${String(totalSheetsCount).padStart(2, '0')} • Isométrica, Sequência de Montagem, Lista de Madeira e Ferragens`}
+                ? `Folha 01/${paddedTotalSheets} • Isométrica Cotada, Corte A-A, Elevação Lateral, Planta Baixa e Trilhos`
+                : activeSheet === 'awning' && hasAwningSheet
+                  ? `Folha ${String(awningSheetNum).padStart(2, '0')}/${paddedTotalSheets} • Isométrica Cotada, Planta de Abertura, Postes de Solo e Gabarito de Corte 2D`
+                  : activeSheet === 'awning_bag' && hasAwningSheet
+                    ? `Folha ${String(awningBagSheetNum).padStart(2, '0')}/${paddedTotalSheets} • Planificação da Capa, Corte Transversal, Cabeceiras, Zíper e Costura`
+                    : activeSheet === 'shower_tent' && hasShowerTentSheet
+                      ? `Folha ${String(showerTentSheetNum).padStart(2, '0')}/${paddedTotalSheets} • Dobra dos 2 Lados, Cortina c/ Alças 150mm, Lista de Peças e Bolsa`
+                      : `Folha ${String(moduleBaseSheetNum + activeModuleIndex).padStart(2, '0')}/${paddedTotalSheets} • Isométrica, Sequência de Montagem, Lista de Madeira e Ferragens`}
             </div>
           </div>
         </div>
@@ -2935,60 +2957,66 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
             >
               🏢 Folha 01: Rack
             </button>
-            <button
-              onClick={() => setActiveSheet('awning')}
-              style={{
-                background: activeSheet === 'awning' ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'transparent',
-                color: activeSheet === 'awning' ? '#ffffff' : '#94a3b8',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '6px 12px',
-                fontSize: '11.5px',
-                fontWeight: 800,
-                cursor: 'pointer',
-                boxShadow: activeSheet === 'awning' ? '0 2px 8px rgba(245, 158, 11, 0.45)' : 'none',
-                transition: 'all 0.15s ease'
-              }}
-              title="Folha 02: Toldo Retrátil Overland & Plano de Corte de Tecido"
-            >
-              ⛺ Folha 02: Toldo
-            </button>
-            <button
-              onClick={() => setActiveSheet('awning_bag')}
-              style={{
-                background: activeSheet === 'awning_bag' ? 'linear-gradient(135deg, #10b981, #059669)' : 'transparent',
-                color: activeSheet === 'awning_bag' ? '#ffffff' : '#94a3b8',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '6px 12px',
-                fontSize: '11.5px',
-                fontWeight: 800,
-                cursor: 'pointer',
-                boxShadow: activeSheet === 'awning_bag' ? '0 2px 8px rgba(16, 185, 129, 0.45)' : 'none',
-                transition: 'all 0.15s ease'
-              }}
-              title="Folha 03: Bolsa Protetora do Toldo (Corte & Costura)"
-            >
-              🎒 Folha 03: Bolsa
-            </button>
-            <button
-              onClick={() => setActiveSheet('shower_tent')}
-              style={{
-                background: activeSheet === 'shower_tent' ? 'linear-gradient(135deg, #0ea5e9, #0284c7)' : 'transparent',
-                color: activeSheet === 'shower_tent' ? '#ffffff' : '#94a3b8',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '6px 12px',
-                fontSize: '11.5px',
-                fontWeight: 800,
-                cursor: 'pointer',
-                boxShadow: activeSheet === 'shower_tent' ? '0 2px 8px rgba(14, 165, 233, 0.45)' : 'none',
-                transition: 'all 0.15s ease'
-              }}
-              title="Folha 04: Banheiro Dobrável Overland (Lado Oposto)"
-            >
-              🚿 Folha 04: Banheiro
-            </button>
+            {hasAwningSheet && (
+              <>
+                <button
+                  onClick={() => setActiveSheet('awning')}
+                  style={{
+                    background: activeSheet === 'awning' ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'transparent',
+                    color: activeSheet === 'awning' ? '#ffffff' : '#94a3b8',
+                    border: 'none',
+                    borderRadius: '6px',
+                    padding: '6px 12px',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    boxShadow: activeSheet === 'awning' ? '0 2px 8px rgba(245, 158, 11, 0.45)' : 'none',
+                    transition: 'all 0.15s ease'
+                  }}
+                  title={`Folha ${String(awningSheetNum).padStart(2, '0')}: Toldo Retrátil Overland & Plano de Corte de Tecido`}
+                >
+                  ⛺ Folha {String(awningSheetNum).padStart(2, '0')}: Toldo
+                </button>
+                <button
+                  onClick={() => setActiveSheet('awning_bag')}
+                  style={{
+                    background: activeSheet === 'awning_bag' ? 'linear-gradient(135deg, #10b981, #059669)' : 'transparent',
+                    color: activeSheet === 'awning_bag' ? '#ffffff' : '#94a3b8',
+                    border: 'none',
+                    borderRadius: '6px',
+                    padding: '6px 12px',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    boxShadow: activeSheet === 'awning_bag' ? '0 2px 8px rgba(16, 185, 129, 0.45)' : 'none',
+                    transition: 'all 0.15s ease'
+                  }}
+                  title={`Folha ${String(awningBagSheetNum).padStart(2, '0')}: Bolsa Protetora do Toldo (Corte & Costura)`}
+                >
+                  🎒 Folha {String(awningBagSheetNum).padStart(2, '0')}: Bolsa
+                </button>
+              </>
+            )}
+            {hasShowerTentSheet && (
+              <button
+                onClick={() => setActiveSheet('shower_tent')}
+                style={{
+                  background: activeSheet === 'shower_tent' ? 'linear-gradient(135deg, #0ea5e9, #0284c7)' : 'transparent',
+                  color: activeSheet === 'shower_tent' ? '#ffffff' : '#94a3b8',
+                  border: 'none',
+                  borderRadius: '6px',
+                  padding: '6px 12px',
+                  fontSize: '11.5px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  boxShadow: activeSheet === 'shower_tent' ? '0 2px 8px rgba(14, 165, 233, 0.45)' : 'none',
+                  transition: 'all 0.15s ease'
+                }}
+                title={`Folha ${String(showerTentSheetNum).padStart(2, '0')}: Banheiro Dobrável Overland (Lado Oposto)`}
+              >
+                🚿 Folha {String(showerTentSheetNum).padStart(2, '0')}: Banheiro
+              </button>
+            )}
             {moduleSummaries.modules.length > 0 && (
               <select
                 value={activeSheet.startsWith('module:') ? activeSheet : ''}
@@ -3019,7 +3047,7 @@ export const TechnicalDrawingModal: React.FC<TechnicalDrawingModalProps> = ({
                     value={`module:${mod.moduleId}`}
                     style={{ background: '#0f172a', color: '#f8fafc' }}
                   >
-                    Folha {String(5 + mIdx).padStart(2, '0')}: {mod.moduleName}
+                    Folha {String(moduleBaseSheetNum + mIdx).padStart(2, '0')}: {mod.moduleName}
                   </option>
                 ))}
               </select>

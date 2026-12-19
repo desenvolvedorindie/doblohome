@@ -2,147 +2,128 @@ import * as THREE from 'three';
 
 export class BatteryTextures {
   /**
-   * Gera textura frontal serigrafada oficial da Bateria Kingbo Power LiFePO4 560Ah
+   * Gera textura frontal adesiva brilhante oficial da Bateria Kingbo Power LiFePO4 (MB-12560)
+   * Fiel às fotos de referência: fundo preto brilhante à esquerda com transição verde-limão à direita,
+   * logotipo "KINGB" + emblema circular raio, "Power Technology", grande raio amarelo-dourado
+   * e rodapé branco "100% New | Long Cycle | Lifepo4 Battery".
    */
   static createKingboBatteryFrontTexture(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
-    canvas.height = 512;
+    canvas.height = 576;
     const ctx = canvas.getContext('2d');
     if (!ctx) return new THREE.CanvasTexture(canvas);
 
-    // 1. Fundo em aço escovado grafite escuro metálico
-    const bgGrad = ctx.createLinearGradient(0, 0, 1024, 512);
-    bgGrad.addColorStop(0, '#131820');
-    bgGrad.addColorStop(0.5, '#1e242d');
-    bgGrad.addColorStop(1, '#0e1319');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 1024, 512);
+    // 1. Fundo preto profundo brilhante com transição verde-limão / esmeralda no terço direito
+    ctx.fillStyle = '#070907';
+    ctx.fillRect(0, 0, 1024, 576);
 
-    // Efeito de escovado horizontal sutil
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.025)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 512; i += 3) {
-      ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(1024, i);
-      ctx.stroke();
-    }
+    // Brilho diagonal sutil do verniz laminado
+    const baseGrad = ctx.createLinearGradient(0, 0, 1024, 0);
+    baseGrad.addColorStop(0.0, '#070807');
+    baseGrad.addColorStop(0.56, '#0a0d09');
+    baseGrad.addColorStop(0.70, '#1e3a12');
+    baseGrad.addColorStop(0.86, '#48b522');
+    baseGrad.addColorStop(1.0, '#3fa31c');
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(0, 0, 1024, 576);
 
-    // Moldura chanfrada de proteção
-    ctx.strokeStyle = 'rgba(16, 185, 129, 0.4)';
+    // Glow vertical-diagonal mais vivo no lado direito atrás do raio
+    const greenGlow = ctx.createRadialGradient(845, 290, 40, 845, 290, 320);
+    greenGlow.addColorStop(0.0, 'rgba(132, 230, 52, 0.55)');
+    greenGlow.addColorStop(0.55, 'rgba(94, 198, 38, 0.28)');
+    greenGlow.addColorStop(1.0, 'rgba(30, 58, 18, 0)');
+    ctx.fillStyle = greenGlow;
+    ctx.fillRect(520, 0, 504, 576);
+
+    // Reflexo sutil no canto superior esquerdo (efeito adesivo glossy)
+    const glossGrad = ctx.createLinearGradient(0, 0, 420, 320);
+    glossGrad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+    glossGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.02)');
+    glossGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = glossGrad;
+    ctx.fillRect(0, 0, 1024, 576);
+
+    // 2. Moldura fina interna arredondada dourado-oliva (inset 18px)
+    const inset = 18;
+    ctx.strokeStyle = 'rgba(182, 165, 88, 0.72)';
     ctx.lineWidth = 3;
-    ctx.strokeRect(16, 16, 1024 - 32, 512 - 32);
-
-    // Parafusos sextavados nos 4 cantos
-    const corners = [
-      [36, 36], [1024 - 36, 36],
-      [36, 512 - 36], [1024 - 36, 512 - 36]
-    ];
-    corners.forEach(([cx, cy]) => {
-      ctx.fillStyle = '#64748b';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#334155';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    // Faixa superior verde esmeralda Kingbo Power
-    const stripeGrad = ctx.createLinearGradient(0, 48, 1024, 48);
-    stripeGrad.addColorStop(0, '#059669');
-    stripeGrad.addColorStop(0.5, '#10b981');
-    stripeGrad.addColorStop(1, '#047857');
-    ctx.fillStyle = stripeGrad;
-    ctx.fillRect(24, 48, 1024 - 48, 8);
-
-    // Ícone de energia verde neon
-    ctx.fillStyle = '#10b981';
     ctx.beginPath();
-    ctx.arc(100, 125, 36, 0, Math.PI * 2);
-    ctx.fill();
-    // Raio branco
-    ctx.fillStyle = '#ffffff';
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(inset, inset, 1024 - inset * 2, 576 - inset * 2, 18);
+    } else {
+      ctx.rect(inset, inset, 1024 - inset * 2, 576 - inset * 2);
+    }
+    ctx.stroke();
+
+    // 3. Logotipo "KINGB" + emblema circular verde formando o "O"
+    const logoY = 278;
+    ctx.save();
+    ctx.fillStyle = '#58c92c';
+    ctx.font = '900 106px "Arial Black", "Impact", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('KINGB', 74, logoY);
+
+    // Emblema circular do "O" com raio recortado
+    const oCx = 500;
+    const oCy = logoY - 38;
+    const oR = 40;
+    ctx.strokeStyle = '#58c92c';
+    ctx.lineWidth = 9;
     ctx.beginPath();
-    ctx.moveTo(102, 100);
-    ctx.lineTo(84, 126);
-    ctx.lineTo(100, 126);
-    ctx.lineTo(96, 150);
-    ctx.lineTo(116, 120);
-    ctx.lineTo(102, 120);
+    ctx.arc(oCx, oCy, oR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Raio estilizado dentro do círculo
+    ctx.fillStyle = '#58c92c';
+    ctx.beginPath();
+    ctx.moveTo(oCx + 6, oCy - 30);
+    ctx.lineTo(oCx - 17, oCy + 4);
+    ctx.lineTo(oCx + 1, oCy + 4);
+    ctx.lineTo(oCx - 8, oCy + 31);
+    ctx.lineTo(oCx + 18, oCy - 6);
+    ctx.lineTo(oCx + 0, oCy - 6);
     ctx.closePath();
     ctx.fill();
 
-    // Logotipo "KINGBO POWER"
-    ctx.font = '900 48px "Arial Black", "Montserrat", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = 'rgba(16, 185, 129, 0.6)';
-    ctx.shadowBlur = 12;
-    ctx.fillText('KINGBO POWER', 155, 125);
-    ctx.shadowBlur = 0;
+    // Subtítulo "Power Technology"
+    ctx.fillStyle = '#6bd13e';
+    ctx.font = '600 32px "Arial", "Helvetica", sans-serif';
+    ctx.fillText('Power Technology', 80, logoY + 46);
+    ctx.restore();
 
-    ctx.font = '700 18px "Arial", sans-serif';
-    ctx.fillStyle = '#34d399';
-    ctx.fillText('LITHIUM IRON PHOSPHATE ENERGY STORAGE TECHNOLOGY', 158, 155);
+    // 4. Grande raio amarelo-dourado atravessando quase toda a altura no lado direito
+    ctx.save();
+    const boltGrad = ctx.createLinearGradient(680, 10, 910, 560);
+    boltGrad.addColorStop(0.0, '#fef08a');
+    boltGrad.addColorStop(0.28, '#fde047');
+    boltGrad.addColorStop(0.75, '#facc15');
+    boltGrad.addColorStop(1.0, '#f59e0b');
 
-    // Card central de especificações técnicas
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
-    ctx.lineWidth = 2;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetX = 4;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = boltGrad;
     ctx.beginPath();
-    ctx.roundRect(40, 195, 944, 215, 12);
+    ctx.moveTo(735, 8);     // topo esquerdo (ultrapassa levemente a borda)
+    ctx.lineTo(918, 8);     // topo direito
+    ctx.lineTo(806, 240);   // dobra interna superior
+    ctx.lineTo(920, 240);   // ponta direita média
+    ctx.lineTo(662, 568);   // ponta inferior aguda (ultrapassa levemente a borda)
+    ctx.lineTo(748, 302);   // dobra interna inferior
+    ctx.lineTo(632, 302);   // ponta esquerda média
+    ctx.closePath();
     ctx.fill();
-    ctx.stroke();
+    ctx.restore();
 
-    // Título do modelo
-    ctx.font = '900 56px "Arial Black", "Inter", sans-serif';
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillText('12.8V  560Ah', 70, 265);
-
-    ctx.font = '900 40px "Arial", sans-serif';
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillText('7.168 kWh', 540, 265);
-
-    // Subtítulo e tecnologia
+    // 5. Micro-texto branco no rodapé
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
     ctx.font = '600 20px "Arial", sans-serif';
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText('Modelo: KINGBO MB12560  •  Química: LiFePO4 Grau A Prismático (4S)', 70, 310);
-
-    ctx.font = '600 18px "Arial", sans-serif';
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillText('JK Smart BMS Integrado 200A  •  Balanceamento Ativo 2A  •  App Bluetooth 5.0', 70, 345);
-
-    ctx.font = '500 16px "Arial", sans-serif';
-    ctx.fillStyle = '#a7f3d0';
-    ctx.fillText('≥9000 Ciclos de Vida  •  Descarga Máx: 200A Contínuos / 350A Pico  •  IP65 Heavy Duty', 70, 380);
-
-    // Badges inferiores (CE, RoHS, UN38.3, Reciclável)
-    const badges = ['CE', 'RoHS', 'UN38.3', 'ISO9001', 'LiFePO4'];
-    let bx = 60;
-    ctx.font = '700 13px "Arial", sans-serif';
-    badges.forEach(b => {
-      ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
-      ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(bx, 440, 85, 26, 6);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#cbd5e1';
-      ctx.textAlign = 'center';
-      ctx.fillText(b, bx + 42.5, 458);
-      bx += 105;
-    });
-
-    // Aviso de segurança lateral
-    ctx.textAlign = 'right';
-    ctx.font = '600 14px "Arial", sans-serif';
-    ctx.fillStyle = '#f87171';
-    ctx.fillText('⚠️ CAUTION: DO NOT SHORT CIRCUIT OR DISASSEMBLE', 970, 458);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('100% New  |  Long Cycle  |  Lifepo4 Battery', 430, 526);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.generateMipmaps = true;
@@ -151,7 +132,308 @@ export class BatteryTextures {
   }
 
   /**
-   * Gera textura ultra-detalhada da tela JK Smart BMS de 4.3" colorida
+   * Gera textura traseira branca + painel amarelo-âmbar de advertência em português
+   * Fiel à face traseira (-X) das fotos de referência:
+   * - Coluna esquerda: ícone Bluetooth + QR Code + tabela Technical Parameters
+   * - Painel direito: "Manual de instruções bateria Lifepo4", triângulo DANGER, ATENÇÃO! e instruções
+   * - Rodapé branco: marcas UN38.3, MSDS, CE, RoHS
+   */
+  static createKingboBatteryBackTexture(): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 600;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return new THREE.CanvasTexture(canvas);
+
+    // Fundo branco limpo
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, 1024, 600);
+
+    // Borda externa sutil cinza-claro
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, 1016, 592);
+
+    // ── COLUNA ESQUERDA (x: 20..330) ──
+    // Ícone Bluetooth ciano com arcos de sinal
+    const btX = 88;
+    const btY = 98;
+    ctx.save();
+    ctx.strokeStyle = '#0ea5e9';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(btX - 18, btY - 22);
+    ctx.lineTo(btX + 18, btY + 18);
+    ctx.lineTo(btX, btY + 38);
+    ctx.lineTo(btX, btY - 38);
+    ctx.lineTo(btX + 18, btY - 18);
+    ctx.lineTo(btX - 18, btY + 22);
+    ctx.stroke();
+
+    // Arcos de sinal wireless
+    ctx.lineWidth = 3.5;
+    [32, 46].forEach((r) => {
+      ctx.beginPath();
+      ctx.arc(btX + 2, btY, r, -0.58, 0.58);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(btX - 2, btY, r, Math.PI - 0.58, Math.PI + 0.58);
+      ctx.stroke();
+    });
+    ctx.restore();
+
+    // QR Code estilizado nítido
+    const qrX = 186;
+    const qrY = 38;
+    const qrSize = 118;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(qrX - 4, qrY - 4, qrSize + 8, qrSize + 8);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(qrX - 4, qrY - 4, qrSize + 8, qrSize + 8);
+
+    const cells = 17;
+    const cs = qrSize / cells;
+    ctx.fillStyle = '#0f172a';
+    const drawFinder = (gx: number, gy: number) => {
+      ctx.fillRect(qrX + gx * cs, qrY + gy * cs, 5 * cs, 5 * cs);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(qrX + (gx + 1) * cs, qrY + (gy + 1) * cs, 3 * cs, 3 * cs);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(qrX + (gx + 1.5) * cs, qrY + (gy + 1.5) * cs, 2 * cs, 2 * cs);
+    };
+    drawFinder(0, 0);
+    drawFinder(cells - 5, 0);
+    drawFinder(0, cells - 5);
+    for (let r = 0; r < cells; r++) {
+      for (let c = 0; c < cells; c++) {
+        const inTL = r < 6 && c < 6;
+        const inTR = r < 6 && c >= cells - 6;
+        const inBL = r >= cells - 6 && c < 6;
+        if (inTL || inTR || inBL) continue;
+        // Padrão determinístico tipo QR
+        if (((r * 7 + c * 13 + r * c) % 5) < 2) {
+          ctx.fillRect(qrX + c * cs, qrY + r * cs, cs - 0.3, cs - 0.3);
+        }
+      }
+    }
+    // Pequeno ponto verde central do logo no QR
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(qrX + 7.2 * cs, qrY + 7.2 * cs, 2.6 * cs, 2.6 * cs);
+
+    // Tabela "Technical Parameters"
+    const tblX = 24;
+    const tblY = 186;
+    const tblW = 304;
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '700 20px "Arial", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('Technical Parameters', tblX, tblY);
+
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(tblX, tblY + 10);
+    ctx.lineTo(tblX + tblW, tblY + 10);
+    ctx.stroke();
+
+    const params: [string, string][] = [
+      ['Model', 'MB-12560'],
+      ['Battery Type', 'LiFePO4'],
+      ['Nominal Voltage', '12.8V'],
+      ['Capacity', '560Ah / 7.168kWh'],
+      ['Max Continuous', '200A'],
+      ['Charge Voltage', '14.2V – 14.6V'],
+      ['Bluetooth', 'Built-in'],
+      ['Dimensions', '398*272*335mm'],
+      ['Weight', '~46.5kg'],
+      ['S/N', '']
+    ];
+
+    let rowY = tblY + 34;
+    const rowH = 31;
+    params.forEach(([k, v], i) => {
+      if (i % 2 === 0) {
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(tblX, rowY - 18, tblW, rowH);
+      }
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 13px "Arial", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(k + ':', tblX + 8, rowY + 2);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 13px "Arial", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(v, tblX + tblW - 8, rowY + 2);
+
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(tblX, rowY + 13);
+      ctx.lineTo(tblX + tblW, rowY + 13);
+      ctx.stroke();
+
+      rowY += rowH;
+    });
+
+    // ── PAINEL DIREITO AMARELO-ÂMBAR (x: 345..995) ──
+    const panX = 345;
+    const panY = 26;
+    const panW = 650;
+    const panH = 502;
+    const panGrad = ctx.createLinearGradient(panX, panY, panX, panY + panH);
+    panGrad.addColorStop(0, '#fbbf24');
+    panGrad.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = panGrad;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(panX, panY, panW, panH, 16);
+    } else {
+      ctx.rect(panX, panY, panW, panH);
+    }
+    ctx.fill();
+
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Título do painel
+    ctx.fillStyle = '#18181b';
+    ctx.font = '800 22px "Arial", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('Manual de instruções bateria Lifepo4', panX + 148, panY + 46);
+
+    // Triângulo DANGER à esquerda
+    const triX = panX + 74;
+    const triY = panY + 160;
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 9;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(triX, triY - 56);
+    ctx.lineTo(triX + 54, triY + 38);
+    ctx.lineTo(triX - 54, triY + 38);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Ponto de exclamação
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(triX - 5, triY - 28, 10, 36);
+    ctx.beginPath();
+    ctx.arc(triX, triY + 21, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = '900 18px "Arial Black", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('DANGER', triX, triY + 64);
+    ctx.restore();
+
+    // Primeiros avisos de perigo acima de ATENÇÃO!
+    const topBullets = [
+      '• Perigo! Tensão DC interna elevada.',
+      '• Perigo! Risco de arco elétrico e choque.',
+      '• Não exponha a bateria ao fogo; pode haver risco de explosão.',
+      '• Não abra ou perfure a bateria; eletrólitos podem causar lesões.',
+      '• Evite curto-circuito de alta corrente e superaquecimento.'
+    ];
+    ctx.fillStyle = '#18181b';
+    ctx.font = '600 13.5px "Arial", sans-serif';
+    ctx.textAlign = 'left';
+    let by = panY + 78;
+    topBullets.forEach((line) => {
+      ctx.fillText(line, panX + 148, by);
+      by += 22;
+    });
+
+    // Sub-cabeçalho ATENÇÃO! + ícones de segurança simples
+    const attY = panY + 208;
+    ctx.fillStyle = '#111827';
+    ctx.font = '900 20px "Arial Black", sans-serif';
+    ctx.fillText('ATENÇÃO!', panX + 148, attY);
+
+    // 4 mini ícones de advertência circulares
+    const iconLabels = ['!', '⚡', '🔥', '💧'];
+    iconLabels.forEach((sym, idx) => {
+      const ix = panX + 300 + idx * 42;
+      const iy = attY - 7;
+      ctx.fillStyle = '#18181b';
+      ctx.beginPath();
+      ctx.arc(ix, iy, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '700 13px "Arial", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sym, ix, iy + 0.5);
+    });
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+
+    // Lista de instruções em português
+    const bullets = [
+      '• Leia atentamente o manual de instruções antes do uso.',
+      '• Certifique-se de que a corrente de carregamento esteja correta.',
+      '• Utilize cabos dimensionados e proteção por disjuntor/fusível.',
+      '• Coloque a bateria fora do alcance de crianças e animais.',
+      '• Não mergulhe a bateria em água ou líquidos corrosivos.',
+      '• Não coloque objetos metálicos ou pesados sobre os bornes.',
+      '• Mantenha os terminais apertados (parafusos M8) e limpos.',
+      '• Em caso de fumaça ou superaquecimento, desligue o disjuntor.',
+      '• Utilize apenas carregadores compatíveis com química LiFePO4.',
+      '• Armazene em local seco, ventilado e longe de calor excessivo.'
+    ];
+    ctx.fillStyle = '#1f2937';
+    ctx.font = '600 13.5px "Arial", sans-serif';
+    by = attY + 28;
+    bullets.forEach((line) => {
+      ctx.fillText(line, panX + 148, by);
+      by += 25;
+    });
+
+    // ── RODAPÉ BRANCO DE CERTIFICAÇÕES ──
+    const footY = 562;
+    const certs = ['UN38.3', 'MSDS', 'CE', 'RoHS'];
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    certs.forEach((label, idx) => {
+      const cx = 420 + idx * 140;
+      if (label === 'CE') {
+        ctx.font = '800 28px "Arial Black", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('CE', cx, footY + 8);
+      } else if (label === 'RoHS') {
+        ctx.font = '800 22px "Arial", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('RoHS', cx, footY + 6);
+      } else {
+        ctx.strokeRect(cx - 46, footY - 15, 92, 30);
+        ctx.font = '700 16px "Arial", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, cx, footY + 6);
+      }
+    });
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.generateMipmaps = true;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    return texture;
+  }
+
+  /**
+   * Gera textura fiel à tela JK Smart BMS 4.3" azul real das fotos de referência:
+   * - Barra superior limpa
+   * - Linha "Vol: 13.21V" / "Cur: 0.0A"
+   * - Ícone horizontal grande de bateria com barras vermelhas/ciano + porcentagem em destaque
+   * - Duas linhas de status compactas (Delta Vol, MOS, Temp, Alarm / Ave Vol, Balance, Charge, Discharge)
+   * - 3 abas inferiores: STATUS | CELLS VOLTAGE | ALARM
    */
   static createKingboBmsScreenTexture(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
@@ -160,126 +442,136 @@ export class BatteryTextures {
     const ctx = canvas.getContext('2d');
     if (!ctx) return new THREE.CanvasTexture(canvas);
 
-    // 1. Fundo LCD azul escuro / preto de alta fidelidade
-    ctx.fillStyle = '#030712';
+    // 1. Fundo azul escuro LCD característico da tela JK 4.3"
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 320);
+    bgGrad.addColorStop(0, '#0f204c');
+    bgGrad.addColorStop(0.5, '#132659');
+    bgGrad.addColorStop(1, '#0b1635');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 512, 320);
 
-    // Grade de pixels LCD sutil
-    ctx.strokeStyle = 'rgba(14, 165, 233, 0.04)';
+    // Scanlines LCD muito sutis
+    ctx.strokeStyle = 'rgba(147, 197, 253, 0.04)';
     ctx.lineWidth = 1;
-    for (let x = 0; x < 512; x += 8) {
+    for (let y = 0; y < 320; y += 6) {
       ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, 320);
+      ctx.moveTo(0, y);
+      ctx.lineTo(512, y);
       ctx.stroke();
     }
 
-    // Moldura interna do display
-    ctx.strokeStyle = '#0284c7';
+    // Moldura interna sutil
+    ctx.strokeStyle = 'rgba(96, 165, 250, 0.45)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(6, 6, 500, 308);
+    ctx.strokeRect(4, 4, 504, 312);
 
-    // Barra superior de status
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(8, 8, 496, 36);
-
+    // 2. Barra superior fina de cabeçalho
+    ctx.fillStyle = 'rgba(59, 130, 246, 0.18)';
+    ctx.fillRect(6, 6, 500, 34);
+    ctx.fillStyle = '#bfdbfe';
     ctx.font = '700 16px "Arial", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillText('JK SMART BMS 4.3" LCD', 18, 32);
+    ctx.textAlign = 'center';
+    ctx.fillText('JK BMS  •  STATUS', 256, 29);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#4ade80';
-    ctx.fillText('📶 BT OK  •  NORMAL', 492, 32);
+    ctx.fillStyle = '#60a5fa';
+    ctx.font = '700 13px "Arial", sans-serif';
+    ctx.fillText('BT ON', 494, 28);
 
-    // Mostrador de Carga da Bateria (SOC %)
-    ctx.fillStyle = '#1e293b';
+    // 3. Linha principal de telemetria: Vol e Cur
+    ctx.textAlign = 'left';
+    ctx.font = '700 28px "Courier New", monospace';
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillText('Vol: ', 28, 82);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('13.21V', 106, 82);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillText('Cur: ', 396, 82);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText('0.0A', 484, 82);
+
+    // 4. Grande ícone horizontal de bateria + porcentagem grande
+    const batX = 34;
+    const batY = 104;
+    const batW = 282;
+    const batH = 84;
+    ctx.strokeStyle = '#93c5fd';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(batX, batY, batW, batH);
+    // Pino terminal direito da bateria
+    ctx.fillStyle = '#93c5fd';
+    ctx.fillRect(batX + batW, batY + 24, 12, 36);
+
+    // Barras segmentadas de carga (85% -> primeiras barras ciano/vermelha estilo JK)
+    const totalBars = 10;
+    const filledBars = 8;
+    const barGap = 6;
+    const barW = (batW - 20 - (totalBars - 1) * barGap) / totalBars;
+    for (let i = 0; i < filledBars; i++) {
+      const bx = batX + 10 + i * (barW + barGap);
+      ctx.fillStyle = i < 2 ? '#ef4444' : '#38bdf8';
+      ctx.fillRect(bx, batY + 11, barW, batH - 22);
+    }
+
+    // Porcentagem SOC grande em destaque à direita
+    ctx.textAlign = 'right';
+    ctx.font = '900 58px "Arial Black", sans-serif';
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('85%', 488, 166);
+
+    // 5. Duas linhas compactas de status
+    ctx.strokeStyle = 'rgba(147, 197, 253, 0.25)';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(18, 56, 170, 70, 8);
-    ctx.fill();
+    ctx.moveTo(16, 206);
+    ctx.lineTo(496, 206);
+    ctx.stroke();
 
     ctx.textAlign = 'left';
-    ctx.font = '600 12px "Arial", sans-serif';
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText('SOC CAPACIDADE', 28, 76);
+    ctx.font = '600 15px "Courier New", monospace';
+    ctx.fillStyle = '#dbeafe';
+    ctx.fillText('Delta Vol: 0.002V  MOS: 31C  Temp: 28C  Alarm: None', 18, 232);
 
-    ctx.font = '900 36px "Arial Black", sans-serif';
+    ctx.fillStyle = '#bfdbfe';
+    ctx.fillText('Ave Vol: 3.335V  Balance: ', 18, 258);
     ctx.fillStyle = '#4ade80';
-    ctx.fillText('85%', 28, 114);
-
-    // Ícone de bateria animada
-    ctx.strokeStyle = '#4ade80';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(120, 82, 50, 26);
-    ctx.fillRect(170, 88, 4, 14);
+    ctx.fillText('ON', 252, 258);
+    ctx.fillStyle = '#bfdbfe';
+    ctx.fillText(' Charge: ', 274, 258);
     ctx.fillStyle = '#4ade80';
-    ctx.fillRect(123, 85, 38, 20);
+    ctx.fillText('ON', 354, 258);
+    ctx.fillStyle = '#bfdbfe';
+    ctx.fillText(' Dis: ', 376, 258);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillText('ON', 430, 258);
 
-    // Bloco Central de Medição: Tensão e Corrente
-    ctx.fillStyle = '#1e293b';
-    ctx.beginPath();
-    ctx.roundRect(200, 56, 294, 70, 8);
-    ctx.fill();
-
-    ctx.font = '900 32px "Courier New", monospace';
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillText('13.34 V', 215, 96);
-
-    ctx.font = '900 24px "Courier New", monospace';
-    ctx.fillStyle = '#facc15';
-    ctx.fillText('+30.0 A', 370, 96);
-
-    ctx.font = '600 12px "Arial", sans-serif';
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText('POTÊNCIA: 400.2 W   •   TEMP: 24.8°C', 215, 116);
-
-    // Tensões Individuais das 4 Células Prismáticas LiFePO4 (4S)
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.roundRect(18, 136, 476, 120, 8);
-    ctx.fill();
-
-    ctx.font = '700 13px "Arial", sans-serif';
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillText('MONITORAMENTO DE CÉLULAS INDIVIDUAIS (4S BALANCER)', 30, 158);
-
-    const cells = [
-      { num: 'C1', volt: '3.335V', diff: '0mV' },
-      { num: 'C2', volt: '3.336V', diff: '+1mV' },
-      { num: 'C3', volt: '3.334V', diff: '-1mV' },
-      { num: 'C4', volt: '3.335V', diff: '0mV' }
-    ];
-
-    cells.forEach((c, idx) => {
-      const cx = 30 + idx * 115;
-      ctx.fillStyle = '#1e293b';
+    // 6. 3 abas inferiores: STATUS (ativa) | CELLS VOLTAGE | ALARM
+    const tabs = ['STATUS', 'CELLS VOLTAGE', 'ALARM'];
+    const tabW = 156;
+    const tabY = 274;
+    const tabH = 34;
+    tabs.forEach((label, idx) => {
+      const tx = 14 + idx * 164;
+      const isActive = idx === 0;
+      ctx.fillStyle = isActive ? '#38bdf8' : 'rgba(30, 58, 138, 0.72)';
+      ctx.strokeStyle = isActive ? '#bae6fd' : '#3b82f6';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(cx, 170, 105, 74, 6);
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(tx, tabY, tabW, tabH, 6);
+      } else {
+        ctx.rect(tx, tabY, tabW, tabH);
+      }
       ctx.fill();
+      ctx.stroke();
 
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '700 12px "Arial", sans-serif';
-      ctx.fillText(c.num, cx + 10, 190);
-
-      ctx.fillStyle = '#4ade80';
-      ctx.font = '900 16px "Courier New", monospace';
-      ctx.fillText(c.volt, cx + 10, 214);
-
-      ctx.fillStyle = '#38bdf8';
-      ctx.font = '600 11px "Courier New", monospace';
-      ctx.fillText(c.diff, cx + 10, 233);
+      ctx.fillStyle = isActive ? '#082f49' : '#e0f2fe';
+      ctx.font = '800 14px "Arial", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, tx + tabW / 2, tabY + 22);
     });
-
-    // Rodapé de proteção ativa
-    ctx.fillStyle = '#059669';
-    ctx.beginPath();
-    ctx.roundRect(18, 268, 476, 40, 6);
-    ctx.fill();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 14px "Arial", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('PROTEÇÃO BMS OK  •  MOSFET ON  •  EQUILÍBRIO ATIVO 2.0A LIGADO', 256, 293);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.generateMipmaps = true;
@@ -288,91 +580,25 @@ export class BatteryTextures {
   }
 
   /**
-   * Gera textura para a tampa superior da bateria Kingbo 560Ah com indicação dos bornes (+ / -)
+   * Textura sutil de aço carbono preto fosco pintado eletrostaticamente para a tampa superior.
+   * Mantida exportada para compatibilidade; sem gráficos falsos de bornes/tela pintados.
    */
   static createKingboBatteryTopTexture(): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
-    canvas.width = 1024;
+    canvas.width = 512;
     canvas.height = 512;
     const ctx = canvas.getContext('2d');
     if (!ctx) return new THREE.CanvasTexture(canvas);
 
-    // Fundo preto fosco eletrostático
-    ctx.fillStyle = '#14181f';
-    ctx.fillRect(0, 0, 1024, 512);
+    ctx.fillStyle = '#1b1d20';
+    ctx.fillRect(0, 0, 512, 512);
 
-    // Moldura e relevo dos bornes
-    ctx.strokeStyle = '#27303f';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(20, 20, 1024 - 40, 512 - 40);
-
-    // Círculo Borne Positivo (+)
-    ctx.fillStyle = '#991b1b';
-    ctx.beginPath();
-    ctx.arc(200, 256, 85, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.arc(200, 256, 75, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 78px "Arial Black", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('+', 200, 256);
-
-    ctx.font = '700 20px "Arial", sans-serif';
-    ctx.fillStyle = '#fca5a5';
-    ctx.fillText('POSITIVE (+)', 200, 370);
-
-    // Círculo Borne Negativo (-)
-    ctx.fillStyle = '#090d16';
-    ctx.beginPath();
-    ctx.arc(824, 256, 85, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#1e293b';
-    ctx.beginPath();
-    ctx.arc(824, 256, 75, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 90px "Arial Black", sans-serif';
-    ctx.fillText('−', 824, 256);
-
-    ctx.font = '700 20px "Arial", sans-serif';
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText('NEGATIVE (−)', 824, 370);
-
-    // Centro da tampa: indicação técnica
-    ctx.fillStyle = '#0f172a';
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(360, 150, 304, 180, 8);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#38bdf8';
-    ctx.font = '700 16px "Arial", sans-serif';
-    ctx.fillText('JK SMART BMS 4.3" DISPLAY', 512, 190);
-
-    ctx.fillStyle = '#10b981';
-    ctx.font = '900 24px "Arial Black", sans-serif';
-    ctx.fillText('KINGBO 560Ah', 512, 235);
-
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '600 14px "Arial", sans-serif';
-    ctx.fillText('12.8V • 7168Wh • 4S LiFePO4', 512, 275);
-
-    // Parafusos M4 de fixação da tampa
-    for (let x = 60; x <= 964; x += 150) {
-      [40, 472].forEach(y => {
-        ctx.fillStyle = '#64748b';
-        ctx.beginPath();
-        ctx.arc(x, y, 6, 0, Math.PI * 2);
-        ctx.fill();
-      });
+    // Granulação muito sutil de pintura eletrostática fosca
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.015)';
+    for (let y = 0; y < 512; y += 8) {
+      for (let x = (y % 16 === 0 ? 0 : 4); x < 512; x += 8) {
+        ctx.fillRect(x, y, 2, 2);
+      }
     }
 
     const texture = new THREE.CanvasTexture(canvas);

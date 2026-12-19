@@ -1,0 +1,27 @@
+﻿  /**
+   * Constrói o Carregador Inteligente DC-DC B2B1230 (Posicionado no Veículo)
+   */
+  static buildB2BCharger(targetGroup: THREE.Group, zCenter: number, labelsGroup?: THREE.Group) {
+    const b2b = this.createB2BMesh({ includeCables: true });
+    const H = 0.130;
+
+    const b2bLabel = TextureGenerator.createDimensionSprite(
+      "CARREGADOR DC-DC B2B1230",
+      "12V · 30A (390W) · Alternador Doblò → LiFePO4 · Bluetooth",
+      "rgba(15, 23, 42, 0.94)",
+      "#38bdf8"
+    );
+    b2bLabel.position.set(0.0, 0.62 + H / 2 + 0.18, zCenter - 0.25);
+    if (labelsGroup) {
+      labelsGroup.add(b2bLabel);
+    } else {
+      b2b.add(b2bLabel);
+    }
+
+    b2b.position.set(0.0, 0.62, zCenter - 0.25);
+    b2b.rotation.y = 0;
+
+    targetGroup.add(b2b);
+  }
+}
+

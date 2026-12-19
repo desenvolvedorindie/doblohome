@@ -5,18 +5,18 @@ import { SyncBadge } from '../auth/SyncBadge';
 import { ViewMode } from '../../types';
 
 const WORKSPACE_NAMES: Record<ViewMode, string> = {
-  project_config: '0. Configuração',
-  internal_boxes: '1. Módulos',
-  assembled: '2. Doblò',
-  bars_lineup: '3. Peças & Corte',
-  technical_drawing: '4. Prancha Técnica',
-  electrical_planar: '5. Elétrica',
-  module_wiring: '6. Montagem',
-  consumption: '7. Consumo',
-  hydraulic_planar: '8. Hidráulica',
-  weights: '9. Pesos & Cargas',
-  purchases: '10. Compras',
-  execution_plan: '11. Plano de Execução',
+  project_config: '1. Configuração',
+  internal_boxes: '2. Módulos',
+  assembled: '3. Doblò',
+  bars_lineup: '4. Peças & Corte',
+  technical_drawing: '5. Prancha Técnica',
+  electrical_planar: '6. Elétrica',
+  module_wiring: '7. Montagem',
+  consumption: '8. Consumo',
+  hydraulic_planar: '9. Hidráulica',
+  weights: '10. Pesos & Cargas',
+  purchases: '11. Compras',
+  execution_plan: '12. Plano de Execução',
 };
 
 export const StatusBar: React.FC = () => {

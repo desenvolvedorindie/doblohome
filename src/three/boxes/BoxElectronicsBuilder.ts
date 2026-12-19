@@ -3,8 +3,15 @@ import { InternalBoxItem } from '../../types';
 import { FLOOR_Y, PLYWOOD_THICKNESS, getBoxThickness } from './BoxGeometryHelpers';
 import { ELECTRONIC_COMPONENTS_CATALOG } from '../../types/electronics';
 import { PowerStorageBuilder } from '../PowerStorage';
+import { DcdcConverterBuilder } from '../power/DcdcConverterBuilder';
+import { getRealWireRadiusMm } from '../../utils/autoWireRouter';
+import { BatteryBuilder } from '../power/BatteryBuilder';
+import { FuseBoxBuilder } from '../power/FuseBoxBuilder';
+import { BusbarBuilder } from '../power/BusbarBuilder';
 import { SeafloPumpBuilder } from '../power/SeafloPumpBuilder';
 import { InverterBuilder } from '../power/InverterBuilder';
+import { getFuseBoxPreset } from '../../data/fuseBoxPresets';
+import { getBusbarPreset } from '../../data/busbarPresets';
 import { loadBatteryPresets, loadActiveBatteryPresetId } from '../../data/batteryPresets';
 import { loadMpptPresets, loadActiveMpptPresetId } from '../../data/mpptPresets';
 import { loadB2bPresets, loadActiveB2bPresetId } from '../../data/b2bPresets';
@@ -13,129 +20,6 @@ import { loadInverterPresets, loadActiveInverterPresetId } from '../../data/inve
 import { loadFridgePresets, DEFAULT_FRIDGE_PRESETS } from '../../data/fridgePresets';
 
 export class BoxElectronicsBuilder {
-  private createBusbarMesh(
-    isPositive: boolean,
-    termCount = 6,
-    studSize: 'M4' | 'M5' | 'M6' | 'M8' | 'M10' = 'M8'
-  ): THREE.Group {
-    const g = new THREE.Group();
-    const safeCount = Math.max(2, Math.min(20, Math.round(termCount || 6)));
-    const studRadiusMap: Record<string, number> = {
-      M4: 0.0020,
-      M5: 0.0025,
-      M6: 0.0030,
-      M8: 0.0040,
-      M10: 0.0050
-    };
-    const pitchMap: Record<string, number> = {
-      M4: 0.018,
-      M5: 0.020,
-      M6: 0.024,
-      M8: 0.028,
-      M10: 0.034
-    };
-    const studR = studRadiusMap[studSize] ?? 0.0040;
-    const pitch = pitchMap[studSize] ?? 0.028;
-    const barW = Math.max(0.064, (safeCount - 1) * pitch + Math.max(0.028, studR * 7));
-    const baseW = barW + 0.034; // Abas de fixação laterais (+17mm cada lado)
-    const barH = Math.max(0.018, studR * 5.2);
-    const baseH = Math.max(0.034, barH + 0.016);
-    const studH = Math.max(0.014, studR * 4.2);
-
-    const baseMat = new THREE.MeshStandardMaterial({
-      color: isPositive ? 0xb91c1c : 0x1e293b,
-      roughness: 0.45,
-      metalness: 0.15
-    });
-    const copperMat = new THREE.MeshStandardMaterial({
-      color: 0xd97706,
-      metalness: 0.88,
-      roughness: 0.22
-    });
-    const studMat = new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0,
-      metalness: 0.92,
-      roughness: 0.18
-    });
-
-    // Base isolante com abas de parafusamento nas pontas
-    const base = new THREE.Mesh(new THREE.BoxGeometry(baseW, baseH, 0.012), baseMat);
-    base.position.z = -0.008;
-    base.castShadow = true;
-    g.add(base);
-
-    // Barra condutora de cobre
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(barW, barH, 0.008), copperMat);
-    bar.position.z = 0.002;
-    g.add(bar);
-
-    // Prisioneiros reais (quantidade exata + diâmetro M4..M10)
-    const startX = -((safeCount - 1) * pitch) / 2;
-    for (let i = 0; i < safeCount; i++) {
-      const sx = startX + i * pitch;
-      const stud = new THREE.Mesh(new THREE.CylinderGeometry(studR, studR, studH, 12), studMat);
-      stud.rotation.x = Math.PI / 2;
-      stud.position.set(sx, 0, 0.004 + studH / 2);
-      g.add(stud);
-
-      // Porca sextavada na base de cada prisioneiro
-      const nut = new THREE.Mesh(new THREE.CylinderGeometry(studR * 1.65, studR * 1.65, 0.005, 6), studMat);
-      nut.rotation.x = Math.PI / 2;
-      nut.position.set(sx, 0, 0.0085);
-      g.add(nut);
-    }
-
-    return g;
-  }
-
-  private createFuseBoxMesh(wayCount = 12): THREE.Group {
-    const g = new THREE.Group();
-    const safeWays = Math.max(2, Math.min(24, Math.round(wayCount || 12)));
-    const cols = Math.max(1, Math.ceil(safeWays / 2));
-    const pitch = 0.017;
-    const bodyW = Math.max(0.088, cols * pitch + 0.044);
-    const bodyH = 0.085;
-
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.2 });
-    const lidMat = new THREE.MeshPhysicalMaterial({
-      color: 0x94a3b8,
-      transparent: true,
-      opacity: 0.35,
-      roughness: 0.15
-    });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.25 });
-
-    const body = new THREE.Mesh(new THREE.BoxGeometry(bodyW, bodyH, 0.026), bodyMat);
-    body.castShadow = true;
-    g.add(body);
-
-    const lid = new THREE.Mesh(new THREE.BoxGeometry(bodyW - 0.008, bodyH - 0.007, 0.010), lidMat);
-    lid.position.z = 0.016;
-    g.add(lid);
-
-    // Barramento de entrada central
-    const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.014, 12), brassMat);
-    stud.rotation.x = Math.PI / 2;
-    stud.position.set(-bodyW / 2 + 0.018, 0, 0.014);
-    g.add(stud);
-
-    // Quantidade exata de fusíveis lâmina em duas fileiras
-    const fuseColors = [0xef4444, 0x3b82f6, 0xeab308, 0x22c55e, 0xf97316, 0xa855f7];
-    const startX = -((cols - 1) * pitch) / 2 + 0.010;
-    for (let i = 0; i < safeWays; i++) {
-      const col = i % cols;
-      const isTopRow = i < cols;
-      const x = startX + col * pitch;
-      const y = isTopRow ? 0.018 : -0.018;
-      const fMat = new THREE.MeshStandardMaterial({ color: fuseColors[i % fuseColors.length], roughness: 0.4 });
-      const fuseMesh = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.018, 0.008), fMat);
-      fuseMesh.position.set(x, y, 0.012);
-      g.add(fuseMesh);
-    }
-
-    return g;
-  }
-
   private createBreakerMesh(): THREE.Group {
     const g = new THREE.Group();
     const housingMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.1 });
@@ -233,36 +117,7 @@ export class BoxElectronicsBuilder {
   }
 
   private createDcdcConverterMesh(): THREE.Group {
-    const g = new THREE.Group();
-    const aluMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.78, roughness: 0.28 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55 });
-    const ledMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-
-    // Base com abas de fixação
-    const flange = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.074, 0.006), aluMat);
-    flange.position.z = -0.012;
-    g.add(flange);
-
-    // Corpo principal aletado
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.060, 0.068, 0.024), aluMat);
-    body.castShadow = true;
-    g.add(body);
-
-    for (let i = -3; i <= 3; i++) {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.066, 0.008), aluMat);
-      fin.position.set(i * 0.008, 0, 0.013);
-      g.add(fin);
-    }
-
-    // Bloco de bornes inferior e LED de status
-    const block = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.014, 0.012), darkMat);
-    block.position.set(0, -0.028, 0.010);
-    g.add(block);
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.003, 10, 10), ledMat);
-    led.position.set(0.020, 0.022, 0.014);
-    g.add(led);
-
-    return g;
+    return DcdcConverterBuilder.createDcdcConverterMesh({ includeLeads: true });
   }
 
   private createSwitch12vMesh(): THREE.Group {
@@ -410,7 +265,7 @@ export class BoxElectronicsBuilder {
         }
       } else if (item.id === 'mppt') {
         const presets = loadMpptPresets();
-        const activeId = loadActiveMpptPresetId();
+        const activeId = item.presetId || loadActiveMpptPresetId();
         const found = presets.find(p => p.id === activeId) || presets[0];
         if (found) {
           compW = found.dimensionsMm.width / 1000;
@@ -419,7 +274,7 @@ export class BoxElectronicsBuilder {
         }
       } else if (item.id === 'b2b') {
         const presets = loadB2bPresets();
-        const activeId = loadActiveB2bPresetId();
+        const activeId = item.presetId || loadActiveB2bPresetId();
         const found = presets.find(p => p.id === activeId) || presets[0];
         if (found) {
           compW = found.dimensionsMm.width / 1000;
@@ -449,18 +304,19 @@ export class BoxElectronicsBuilder {
       // Cria a malha do componente correspondente
       if (item.id === 'battery') {
         mesh = PowerStorageBuilder.createBatteryMesh();
-        const scaleX = compW / (270 / 1000);
-        const scaleY = compH / (240 / 1000);
-        const scaleZ = compD / (520 / 1000);
+        const scaleX = compW / (BatteryBuilder.BASE_DIMENSIONS_MM.width / 1000);
+        const scaleY = compH / (BatteryBuilder.BASE_DIMENSIONS_MM.height / 1000);
+        const scaleZ = compD / (BatteryBuilder.BASE_DIMENSIONS_MM.depth / 1000);
         if (Math.abs(scaleX - 1) > 0.01 || Math.abs(scaleY - 1) > 0.01 || Math.abs(scaleZ - 1) > 0.01) {
           mesh.scale.set(scaleX, scaleY, scaleZ);
         }
       } else if (item.id === 'mppt') {
-        mesh = PowerStorageBuilder.createMPPTMesh({ includeCables: false });
-        // MPPT: gira Math.PI para alinhar o verso (aletas) com -Z e frente LCD com +Z
+        const mpptPresetId = item.presetId || loadActiveMpptPresetId();
+        mesh = PowerStorageBuilder.createMPPTMesh({ includeCables: false, presetId: mpptPresetId });
+        // MPPT: gira Math.PI para alinhar o verso (dissipador/abas) com -Z e frente LCD com +Z
         mesh.rotation.y = Math.PI;
       } else if (item.id === 'b2b') {
-        mesh = PowerStorageBuilder.createB2BMesh({ includeCables: false });
+        mesh = PowerStorageBuilder.createB2BMesh({ includeCables: false, presetId: item.presetId || loadActiveB2bPresetId() });
       } else if (item.id === 'usina') {
         mesh = PowerStorageBuilder.createUsinaMesh({ includeCables: false });
         // A Usina tem a chapa/abas de parafusamento na face inferior (-Y);
@@ -480,22 +336,27 @@ export class BoxElectronicsBuilder {
           mesh.rotation.x = Math.PI / 2;
         }
       } else if (item.id === 'inverter') {
-        mesh = InverterBuilder.createInverterMesh();
-        const scaleX = compW / (275 / 1000);
-        const scaleY = compH / (78 / 1000);
-        const scaleZ = compD / (320 / 1000);
-        if (Math.abs(scaleX - 1) > 0.01 || Math.abs(scaleY - 1) > 0.01 || Math.abs(scaleZ - 1) > 0.01) {
-          mesh.scale.set(scaleX, scaleY, scaleZ);
-        }
+        const invPresetId = item.presetId || loadActiveInverterPresetId();
+        mesh = InverterBuilder.createInverterMesh({ presetId: invPresetId });
         if ((item.mountFace || 'bottom') !== 'bottom') {
           mesh.rotation.x = Math.PI / 2;
         }
-      } else if (item.id === 'busbar_pos') {
-        mesh = this.createBusbarMesh(true, item.busbarTermCount, item.busbarStudSize);
-      } else if (item.id === 'busbar_neg') {
-        mesh = this.createBusbarMesh(false, item.busbarTermCount, item.busbarStudSize);
+      } else if (item.id === 'busbar_pos' || item.id === 'busbar_neg') {
+        const bbPreset = getBusbarPreset({
+          presetId: item.presetId,
+          termCount: item.busbarTermCount,
+          studSize: item.busbarStudSize,
+        });
+        compW = bbPreset.dimensionsMm.width / 1000;
+        compH = bbPreset.dimensionsMm.height / 1000;
+        compD = bbPreset.dimensionsMm.depth / 1000;
+        mesh = BusbarBuilder.createBusbarMesh(item.id === 'busbar_pos', bbPreset.id);
       } else if (item.id === 'fuse_box') {
-        mesh = this.createFuseBoxMesh(item.fuseWayCount);
+        const fbPreset = getFuseBoxPreset(item.presetId || item.fuseWayCount);
+        compW = fbPreset.dimensionsMm.width / 1000;
+        compH = fbPreset.dimensionsMm.height / 1000;
+        compD = fbPreset.dimensionsMm.depth / 1000;
+        mesh = FuseBoxBuilder.createFuseBoxMesh(fbPreset.id);
       } else if (item.id === 'breaker') {
         mesh = this.createBreakerMesh();
       } else if (item.id === 'inline_fuse') {
@@ -559,13 +420,24 @@ export class BoxElectronicsBuilder {
 
       // Vincula metadados elétricos completos para hover/tooltip em 1. Módulos e 2. Doblò
       const alreadyHasElectricalMeta = Boolean(mesh.userData?.isElectricalRoot);
-      const customSuffix =
+      const fbPresetMeta =
+        item.id === 'fuse_box'
+          ? getFuseBoxPreset(item.presetId || item.fuseWayCount)
+          : undefined;
+      const bbPresetMeta =
         item.id === 'busbar_pos' || item.id === 'busbar_neg'
-          ? ` (${Math.max(2, item.busbarTermCount || 8)}× ${item.busbarStudSize || 'M8'})`
-          : item.id === 'fuse_box'
-            ? ` (${Math.max(2, item.fuseWayCount || 12)} Vias)`
-            : '';
-      const displayTitle = `${item.label || catalogMeta.name}${customSuffix}`;
+          ? getBusbarPreset({
+              presetId: item.presetId,
+              termCount: item.busbarTermCount,
+              studSize: item.busbarStudSize,
+            })
+          : undefined;
+      const customSuffix = bbPresetMeta
+        ? ` (${bbPresetMeta.shortName} · ${bbPresetMeta.dimensionsMm.width}×${bbPresetMeta.dimensionsMm.height}mm)`
+        : fbPresetMeta
+          ? ` (${fbPresetMeta.wayCount} Vias · ${fbPresetMeta.dimensionsMm.width}×${fbPresetMeta.dimensionsMm.height}mm)`
+          : '';
+      const displayTitle = `${item.label || fbPresetMeta?.name || bbPresetMeta?.name || catalogMeta.name}${customSuffix}`;
       const baseHoverMeta = alreadyHasElectricalMeta
         ? mesh.userData
         : {
@@ -574,13 +446,23 @@ export class BoxElectronicsBuilder {
             electricalType: item.id,
             name: displayTitle,
             category: `${catalogMeta.icon} ${catalogMeta.category}`,
-            voltage: catalogMeta.voltage,
-            current: catalogMeta.current,
+            voltage: fbPresetMeta
+              ? `Até ${fbPresetMeta.maxVoltage}V DC`
+              : bbPresetMeta
+                ? `12–${bbPresetMeta.maxVoltage}V DC`
+                : catalogMeta.voltage,
+            current: fbPresetMeta
+              ? fbPresetMeta.hasNegativeBus
+                ? '100A Bloco · 30A por Via'
+                : '30A por Via · 40A Grupo'
+              : bbPresetMeta
+                ? `${bbPresetMeta.maxAmps}A Contínuos`
+                : catalogMeta.current,
             power: catalogMeta.power,
             capacity: catalogMeta.capacity,
-            description: `${catalogMeta.description} (Módulo: ${box.name} · Lado: ${item.mountSide === 'outer' ? 'Por fora' : 'Por dentro'})`,
-            features: catalogMeta.features,
-            weightKg: catalogMeta.weightKg,
+            description: `${fbPresetMeta?.description || bbPresetMeta?.description || catalogMeta.description} (Módulo: ${box.name} · Lado: ${item.mountSide === 'outer' ? 'Por fora' : 'Por dentro'})`,
+            features: fbPresetMeta?.features || bbPresetMeta?.features || catalogMeta.features,
+            weightKg: fbPresetMeta?.weightKg ?? bbPresetMeta?.weightKg ?? catalogMeta.weightKg,
           };
 
       mesh.userData = {
@@ -691,7 +573,7 @@ export class BoxElectronicsBuilder {
         compWrapper.rotation.set(0, 0, 0);
         contentGroup.rotation.y = rotRad;
 
-        if (item.id !== 'battery' && item.id !== 'fridge' && item.id !== 'wire_exit') {
+        if (item.id !== 'battery' && item.id !== 'fridge' && item.id !== 'wire_exit' && item.id !== 'fuse_box' && item.id !== 'busbar_pos' && item.id !== 'busbar_neg' && item.id !== 'usina' && item.id !== 'mppt' && item.id !== 'dcdc_converter' && item.id !== 'inverter') {
           [
             [-compW / 2 - 0.006, -compH / 2 + 0.002, -compD / 2 + 0.012],
             [compW / 2 + 0.006, -compH / 2 + 0.002, -compD / 2 + 0.012],
@@ -745,7 +627,7 @@ export class BoxElectronicsBuilder {
         compWrapper.rotation.set(0, isOuter ? Math.PI : 0, 0);
         contentGroup.rotation.z = isOuter ? rotRad : -rotRad;
 
-        if (item.id !== 'wire_exit') {
+        if (item.id !== 'wire_exit' && item.id !== 'fuse_box' && item.id !== 'busbar_pos' && item.id !== 'busbar_neg' && item.id !== 'usina' && item.id !== 'mppt' && item.id !== 'dcdc_converter' && item.id !== 'inverter') {
           this.addWallMountingScrews(contentGroup, compW, compH, -compD / 2, screwHeadGeo, screwMat);
         }
       }
@@ -788,7 +670,7 @@ export class BoxElectronicsBuilder {
         compWrapper.rotation.set(0, isOuter ? 0 : Math.PI, 0);
         contentGroup.rotation.z = isOuter ? -rotRad : rotRad;
 
-        if (item.id !== 'wire_exit') {
+        if (item.id !== 'wire_exit' && item.id !== 'fuse_box' && item.id !== 'busbar_pos' && item.id !== 'busbar_neg' && item.id !== 'usina' && item.id !== 'mppt' && item.id !== 'dcdc_converter' && item.id !== 'inverter') {
           this.addWallMountingScrews(contentGroup, compW, compH, -compD / 2, screwHeadGeo, screwMat);
         }
       }
@@ -831,7 +713,7 @@ export class BoxElectronicsBuilder {
         compWrapper.rotation.set(0, isOuter ? Math.PI / 2 : -Math.PI / 2, 0);
         contentGroup.rotation.z = isOuter ? rotRad : -rotRad;
 
-        if (item.id !== 'wire_exit') {
+        if (item.id !== 'wire_exit' && item.id !== 'fuse_box' && item.id !== 'busbar_pos' && item.id !== 'busbar_neg' && item.id !== 'usina' && item.id !== 'mppt' && item.id !== 'dcdc_converter' && item.id !== 'inverter') {
           this.addWallMountingScrews(contentGroup, compW, compH, -compD / 2, screwHeadGeo, screwMat);
         }
       }
@@ -874,7 +756,7 @@ export class BoxElectronicsBuilder {
         compWrapper.rotation.set(0, isOuter ? -Math.PI / 2 : Math.PI / 2, 0);
         contentGroup.rotation.z = isOuter ? -rotRad : rotRad;
 
-        if (item.id !== 'wire_exit') {
+        if (item.id !== 'wire_exit' && item.id !== 'fuse_box' && item.id !== 'busbar_pos' && item.id !== 'busbar_neg' && item.id !== 'usina' && item.id !== 'mppt' && item.id !== 'dcdc_converter' && item.id !== 'inverter') {
           this.addWallMountingScrews(contentGroup, compW, compH, -compD / 2, screwHeadGeo, screwMat);
         }
       }
@@ -908,13 +790,87 @@ export class BoxElectronicsBuilder {
         const pTo = mountedCenters.get(route.toKey);
         if (!pFrom || !pTo) return;
 
-        // Ponto intermediário suavemente recuado em direção ao centro interno para evitar atravessar quinas
-        const mid = pFrom.clone().lerp(pTo, 0.5);
-        mid.multiplyScalar(0.88);
-        const curve = new THREE.CatmullRomCurve3([pFrom.clone(), mid, pTo.clone()]);
         const gauge = route.gaugeMm2 || 10;
-        const radius = Math.max(0.0022, Math.min(0.0075, Math.sqrt(gauge) * 0.0011));
-        const tubeGeo = new THREE.TubeGeometry(curve, 18, radius, 8, false);
+        const radius = getRealWireRadiusMm(gauge) / 1000;
+        let curve: THREE.Curve<THREE.Vector3>;
+
+        if (route.waypoints3d && route.waypoints3d.length >= 2) {
+          const rawPts = route.waypoints3d.map(
+            (wp) => new THREE.Vector3(wp.xMm / 1000, wp.yMm / 1000, wp.zMm / 1000)
+          );
+          // Remove pontos duplicados e funde micro-segmentos de transição entre paredes (< 3× raio)
+          // para que o raio da curva nunca fique menor que a própria bitola do cabo grosso.
+          const minSegLen = Math.max(radius * 3.2, 0.024);
+          const pts: THREE.Vector3[] = [];
+          for (let i = 0; i < rawPts.length; i++) {
+            const pt = rawPts[i];
+            if (pts.length === 0) {
+              pts.push(pt);
+              continue;
+            }
+            const isLast = i === rawPts.length - 1;
+            const prev = pts[pts.length - 1];
+            const dist = prev.distanceTo(pt);
+            if (dist < 0.001) continue;
+            if (!isLast && pts.length > 1 && dist < minSegLen) {
+              // Funde o micro-trecho no ponto médio para formar uma única curva ampla na quina
+              prev.lerp(pt, 0.5);
+              continue;
+            }
+            pts.push(pt);
+          }
+
+          if (pts.length < 2) {
+            curve = new THREE.LineCurve3(pFrom.clone(), pTo.clone());
+          } else if (route.relaxed) {
+            curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+          } else {
+            // Suaviza todas as quinas com arcos Bézier quadráticos proporcionais à bitola do cabo
+            const path = new THREE.CurvePath<THREE.Vector3>();
+            const targetFillet = Math.max(radius * 3.5, 0.026);
+            let cursor = pts[0].clone();
+
+            for (let i = 1; i < pts.length - 1; i++) {
+              const prev = pts[i - 1];
+              const corner = pts[i];
+              const next = pts[i + 1];
+              const lenIn = cursor.distanceTo(corner);
+              const lenOut = corner.distanceTo(next);
+              const d1 = corner.clone().sub(prev).normalize();
+              const d2 = next.clone().sub(corner).normalize();
+              const isCollinear = d1.dot(d2) > 0.995;
+
+              if (isCollinear || lenIn < 0.002 || lenOut < 0.002) {
+                continue;
+              }
+
+              const fillet = Math.min(targetFillet, lenIn * 0.45, lenOut * 0.45);
+              const entry = corner.clone().lerp(cursor, fillet / lenIn);
+              const exit = corner.clone().lerp(next, fillet / lenOut);
+
+              if (cursor.distanceTo(entry) > 0.0005) {
+                path.add(new THREE.LineCurve3(cursor, entry));
+              }
+              path.add(new THREE.QuadraticBezierCurve3(entry, corner, exit));
+              cursor = exit;
+            }
+
+            const lastPt = pts[pts.length - 1];
+            if (cursor.distanceTo(lastPt) > 0.0005) {
+              path.add(new THREE.LineCurve3(cursor, lastPt));
+            }
+
+            curve = path.curves.length > 0 ? path : new THREE.LineCurve3(pts[0], lastPt);
+          }
+        } else {
+          // Fallback: ponto intermediário suavemente recuado em direção ao centro interno
+          const mid = pFrom.clone().lerp(pTo, 0.5);
+          mid.multiplyScalar(0.88);
+          curve = new THREE.CatmullRomCurve3([pFrom.clone(), mid, pTo.clone()]);
+        }
+
+        const segs = route.waypoints3d ? Math.max(96, route.waypoints3d.length * 24) : 32;
+        const tubeGeo = new THREE.TubeGeometry(curve, segs, radius, 16, false);
         const tubeMat = new THREE.MeshStandardMaterial({
           color: wireColors[route.polarity] ?? 0xef4444,
           roughness: 0.45,
@@ -930,8 +886,10 @@ export class BoxElectronicsBuilder {
           boxId: box.id,
           boxName: box.name,
           name: route.label || `Cabo ${gauge}mm² (${route.polarity === 'pos' ? '+ Positivo' : route.polarity === 'neg' ? '- Negativo' : route.polarity === 'ac' ? 'AC' : 'Sinal'})`,
-          category: '🔌 Fiação Interna do Módulo',
-          description: `Ligação interna no módulo "${box.name}" com cabo de ${gauge} mm².`,
+          category: route.relaxed ? '🔌 Fiação Direta (Bateria/Inversor/Usina)' : '🔌 Fiação Automática na Parede',
+          description: route.lengthMm
+            ? `Ligação automática no módulo "${box.name}" com cabo de ${gauge} mm² (~${(route.lengthMm / 1000).toFixed(2)} m).`
+            : `Ligação interna no módulo "${box.name}" com cabo de ${gauge} mm².`,
         };
         targetParent.add(wireMesh);
       });

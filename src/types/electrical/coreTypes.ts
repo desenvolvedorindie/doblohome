@@ -1,3 +1,6 @@
+import type { FuseBoxPresetId } from '../../data/fuseBoxPresets';
+import type { BusbarPresetId } from '../../data/busbarPresets';
+
 export type ElectricalPortPolarity =
   | 'pos'
   | 'neg'
@@ -223,11 +226,13 @@ export interface ElectricalNodeData {
   amps: number;
   ports: ElectricalPort[];
   fuseWayCount?: number;
+  fuseBoxPresetId?: FuseBoxPresetId;
   fuseTotalAmps?: number;
   suggestedInputGaugeMm2?: number;
   busbarPolarity?: ElectricalPortPolarity;
   busbarTermCount?: number;
   busbarStudSize?: 'M4' | 'M5' | 'M6' | 'M8' | 'M10';
+  busbarPresetId?: BusbarPresetId;
   busbarSimultaneityPct?: number;
   breakerAmps?: number;
   breakerPoles?: 1 | 2;
@@ -381,11 +386,13 @@ export interface ElectricalCatalogTemplate {
   amps: number;
   isSource?: boolean;
   fuseWayCount?: number;
+  fuseBoxPresetId?: FuseBoxPresetId;
   fuseTotalAmps?: number;
   suggestedInputGaugeMm2?: number;
   busbarPolarity?: ElectricalPortPolarity;
   busbarTermCount?: number;
   busbarStudSize?: 'M4' | 'M5' | 'M6' | 'M8' | 'M10';
+  busbarPresetId?: BusbarPresetId;
   busbarSimultaneityPct?: number;
   breakerAmps?: number;
   breakerPoles?: 1 | 2;

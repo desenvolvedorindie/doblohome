@@ -4,6 +4,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { InternalBoxItem } from '../../types';
 import { BoxElectronicsBuilder } from '../../three/boxes/BoxElectronicsBuilder';
 import { buildFridgeApplianceAccessory } from '../../three/boxes/accessories/FridgePortaPottiBuilder';
+import { BoxToggleClampBuilder } from '../../three/boxes/accessories/BoxToggleClampBuilder';
+import { BoxCornerBracketBuilder } from '../../three/boxes/accessories/BoxCornerBracketBuilder';
 import { getBoxThickness, PLYWOOD_THICKNESS } from '../../three/boxes/BoxGeometryHelpers';
 
 interface Module3DPreviewProps {
@@ -188,6 +190,38 @@ export const Module3DPreview: React.FC<Module3DPreviewProps> = ({
     // Constrói a geladeira caso esteja ativa via hasFridge antes dos fios para registrar a posição
     if (box.hasFridge && !(box.electronics || []).some((e) => e.id === 'fridge')) {
       buildFridgeApplianceAccessory(grp, w, l, h, box, true);
+    }
+
+    // Fixação do móvel no chão (Grampos Toggle Clamp ou Cantoneira L 90°, meio transparentes)
+    if (!box.id.startsWith('upper::')) {
+      const mountType = box.floorMountType || 'clamps';
+      let mountObj: THREE.Object3D | undefined;
+      if (mountType === 'corner_bracket') {
+        BoxCornerBracketBuilder.buildModuleCornerBrackets(grp, w, l, h, box, true);
+        mountObj = grp.getObjectByName(`CornerBrackets_${box.id}`);
+      } else {
+        BoxToggleClampBuilder.buildModuleFloorToggleClamps(grp, w, l, h, box, true);
+        mountObj = grp.getObjectByName(`FloorToggleClamps_${box.id}`);
+      }
+      if (mountObj) {
+        mountObj.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          if (!mesh.isMesh || !mesh.material) return;
+          const cloneTranslucent = (mat: THREE.Material) => {
+            const c = mat.clone();
+            c.transparent = true;
+            c.opacity = 0.38;
+            c.depthWrite = false;
+            return c;
+          };
+          mesh.material = Array.isArray(mesh.material)
+            ? mesh.material.map(cloneTranslucent)
+            : cloneTranslucent(mesh.material);
+          mesh.castShadow = false;
+          mesh.receiveShadow = false;
+          mesh.renderOrder = 2;
+        });
+      }
     }
 
     // Constrói os componentes elétricos, parafusos, barramentos, saídas de fio e cabos 3D

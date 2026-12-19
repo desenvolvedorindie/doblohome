@@ -1,161 +1,208 @@
 import * as THREE from 'three';
-import { MaterialLibrary } from '../Materials';
 import { TextureGenerator } from '../Textures';
+import { B2bTextures } from '../textures/B2bTextures';
+import { getB2bPresetById } from '../../data/b2bPresets';
 
+/**
+ * Carregador OLYS DC-DC Battery Charger B2B 12V-12V (30A / 60A).
+ *
+ * Convenção local (unidades em metros):
+ *  - X = largura entre flanges (190 mm)
+ *  - Y = comprimento ao longo das aletas; bornes na extremidade -Y (+30 mm além do corpo)
+ *  - Z = profundidade (70 mm); chapa de fixação (flanges) em -Z, topo aletado em +Z
+ * O Box3 total é exatamente 190 × (194|215 + 30) × 70 mm.
+ */
 export class B2BChargerBuilder {
-  /**
-   * Constrói o grupo 3D do Carregador Inteligente DC-DC B2B1230 sem posicionamento fixo
-   */
-  static createB2BMesh(options?: { includeCables?: boolean }): THREE.Group {
-    const mats = MaterialLibrary.materials;
+  static readonly TERMINAL_PROTRUSION_MM = 30;
+  static readonly WIDTH_MM = 190;
+  static readonly DEPTH_MM = 70;
+
+  static createB2BMesh(options?: { includeCables?: boolean; presetId?: string }): THREE.Group {
+    const preset = getB2bPresetById(options?.presetId);
+    const is60 = preset.chargingAmps >= 60;
+    const amps: 30 | 60 = is60 ? 60 : 30;
+
+    const mm = 0.001;
+    const W = this.WIDTH_MM * mm;
+    const D = this.DEPTH_MM * mm;
+    const H = preset.dimensionsMm.height * mm;
+    const hood = this.TERMINAL_PROTRUSION_MM * mm;
+    const bodyLen = H - hood;
+    const yBody = hood / 2; // centro Y do corpo (corpo ocupa [-H/2+hood, +H/2])
+    const yFront = -H / 2 + hood; // plano da face frontal do corpo
+    const zBack = -D / 2;
+    const zTop = D / 2;
+    const zAt = (zMm: number) => zBack + zMm * mm;
+
     const b2b = new THREE.Group();
-    b2b.name = "B2BCharger1230";
+    b2b.name = is60 ? 'OlysB2B60A' : 'OlysB2B30A';
 
-    const W = 0.190; // largura (X) - 19 cm
-    const H = 0.130; // altura  (Y) - 13 cm
-    const D = 0.058; // espessura (Z) - 5.8 cm
+    // Materiais locais (sem MaterialLibrary.init para manter compatibilidade com testes headless)
+    const matBlack = new THREE.MeshStandardMaterial({ color: 0x14161a, metalness: 0.7, roughness: 0.42 });
+    const matFin = new THREE.MeshStandardMaterial({ color: 0x0f1115, metalness: 0.75, roughness: 0.38 });
+    const matFlange = new THREE.MeshStandardMaterial({ color: 0x1a1c20, metalness: 0.6, roughness: 0.5 });
+    const matSlot = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9, metalness: 0.1 });
+    const matRed = new THREE.MeshStandardMaterial({ color: 0x9f232c, roughness: 0.5, metalness: 0.15 });
+    const matHoodBlack = new THREE.MeshStandardMaterial({ color: 0x181a1e, roughness: 0.5, metalness: 0.15 });
+    const matSilver = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.25, metalness: 0.95 });
+    const matGreen = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.5, metalness: 0.1 });
+    const matDip = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.5, metalness: 0.1 });
+    const matWhite = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.6, metalness: 0.05 });
+    const matPort = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.7, metalness: 0.2 });
+    const ledMat = (c: number) => new THREE.MeshStandardMaterial({ color: c, emissive: new THREE.Color(c), emissiveIntensity: 0.9, roughness: 0.2 });
 
-    // 1. Carcaça principal em alumínio azul cobalto
-    const caseGeo = new THREE.BoxGeometry(W, H, D);
-    const caseMesh = new THREE.Mesh(caseGeo, mats.b2bCase || mats.mpptCase);
-    caseMesh.castShadow = true;
-    caseMesh.receiveShadow = true;
-    b2b.add(caseMesh);
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, name: string, shadow = true) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.name = name;
+      m.castShadow = shadow;
+      m.receiveShadow = true;
+      b2b.add(m);
+      return m;
+    };
 
-    // 2. Abas de montagem laterais com furos para parafusos
-    const flangeW = 0.016;
-    const flangeGeo = new THREE.BoxGeometry(flangeW, H * 0.85, 0.003);
-    const flangeL = new THREE.Mesh(flangeGeo, mats.aluminumProfileSilver || mats.b2bHeatsink);
-    flangeL.position.set(-W / 2 - flangeW / 2, 0, -D / 2 + 0.002);
-    b2b.add(flangeL);
+    // 1. Chassi extrudado (170 mm) — base até 8 mm abaixo do topo das aletas
+    const chassisW = 0.170;
+    const finH = 0.008;
+    const baseTop = zTop - finH;
+    add(new THREE.BoxGeometry(chassisW, bodyLen, baseTop - zAt(3)), matBlack, 0, yBody, (baseTop + zAt(3)) / 2, 'OlysChassis');
 
-    const flangeR = new THREE.Mesh(flangeGeo, mats.aluminumProfileSilver || mats.b2bHeatsink);
-    flangeR.position.set(W / 2 + flangeW / 2, 0, -D / 2 + 0.002);
-    b2b.add(flangeR);
-
-    // 3. Aletas de dissipação nas laterais
-    const finCount = 5;
-    const finH = H * 0.75;
-    const finSpacing = finH / (finCount - 1);
-    for (let i = 0; i < finCount; i++) {
-      const yOffset = -finH / 2 + i * finSpacing;
-      const finGeo = new THREE.BoxGeometry(0.008, 0.003, D * 0.7);
-
-      const finLeft = new THREE.Mesh(finGeo, mats.b2bHeatsink);
-      finLeft.position.set(-W / 2 - 0.004, yOffset, 0);
-      b2b.add(finLeft);
-
-      const finRight = new THREE.Mesh(finGeo, mats.b2bHeatsink);
-      finRight.position.set(W / 2 + 0.004, yOffset, 0);
-      b2b.add(finRight);
-    }
-
-    // 4. Painel frontal serigrafado
-    const faceW = W * 0.88;
-    const faceH = H * 0.82;
-    const faceGeo = new THREE.PlaneGeometry(faceW, faceH);
-    const faceMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
-      roughness: 0.35,
-      metalness: 0.7
+    // 2. Flanges de fixação (190 mm total) com furos rasgados (keyhole)
+    const flangeT = 0.003;
+    add(new THREE.BoxGeometry(W, bodyLen, flangeT), matFlange, 0, yBody, zBack + flangeT / 2, 'OlysMountingFlange');
+    [-1, 1].forEach((sx) => {
+      [-1, 1].forEach((sy) => {
+        const slot = add(new THREE.PlaneGeometry(0.0045, 0.012), matSlot, sx * 0.090, yBody + sy * (bodyLen / 2 - 0.028), zBack + flangeT + 0.0001, 'OlysFlangeSlot', false);
+        slot.castShadow = false;
+      });
     });
-    const face = new THREE.Mesh(faceGeo, faceMat);
-    face.position.set(0, 0, D / 2 + 0.001);
-    b2b.add(face);
 
-    // 5. LED Indicador Bluetooth
-    const btLedGeo = new THREE.CylinderGeometry(0.004, 0.004, 0.004, 12);
-    btLedGeo.rotateX(Math.PI / 2);
-    const btLed = new THREE.Mesh(btLedGeo, mats.b2bLedBlue);
-    btLed.position.set(W * 0.28, H * 0.22, D / 2 + 0.003);
-    b2b.add(btLed);
+    // 3. Aletas de dissipação (esquerda e direita da faixa lisa central)
+    const stripX0 = -0.003;
+    const stripX1 = 0.036;
+    const finW = 0.0016;
+    const finLen = bodyLen - 0.004;
+    const finBase = baseTop;
+    const finGeo = new THREE.BoxGeometry(finW, finLen, zTop - finBase);
+    const finZ = (zTop + finBase) / 2;
+    const placeFins = (xFrom: number, xTo: number, pitch: number, tag: string) => {
+      const n = Math.max(1, Math.floor((xTo - xFrom) / pitch));
+      for (let i = 0; i <= n; i++) {
+        const x = xFrom + (i * (xTo - xFrom)) / n;
+        add(finGeo, matFin, x, yBody, finZ, tag, false);
+      }
+    };
+    placeFins(-0.083, stripX0 - 0.003, 0.0045, 'OlysFinLeft');
+    placeFins(stripX1 + 0.003, 0.083, 0.0045, 'OlysFinRight');
 
-    const btBadgeGeo = new THREE.PlaneGeometry(0.016, 0.016);
-    const btBadgeMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+    // 4. Faixa lisa central + textura "OLYS / DC-DC BATTERY CHARGER / B2B: 12V-12V,xxA"
+    const stripW = stripX1 - stripX0;
+    const stripTop = zTop - 0.0004;
+    add(new THREE.BoxGeometry(stripW, bodyLen - 0.002, stripTop - baseTop), matBlack, (stripX0 + stripX1) / 2, yBody, (stripTop + baseTop) / 2, 'OlysTopStrip');
+    const topMat = new THREE.MeshStandardMaterial({ map: B2bTextures.createOlysB2bTopTexture(amps), roughness: 0.45, metalness: 0.5 });
+    const topPlane = add(new THREE.PlaneGeometry(stripW, bodyLen - 0.002), topMat, (stripX0 + stripX1) / 2, yBody, stripTop + 0.0001, 'OlysTopLabel', false);
+    topPlane.castShadow = false;
+
+    // 5. Tampa frontal (face de bornes) com serigrafia
+    const panelMat = new THREE.MeshStandardMaterial({
+      map: B2bTextures.createOlysB2bFrontPanelTexture(),
       transparent: true,
-      opacity: 0.95
+      roughness: 0.6,
+      metalness: 0.1,
+      depthWrite: false
     });
-    const btBadge = new THREE.Mesh(btBadgeGeo, btBadgeMat);
-    btBadge.position.set(W * 0.28, H * 0.22, D / 2 + 0.005);
-    b2b.add(btBadge);
+    const panelGeo = new THREE.PlaneGeometry(chassisW, D - flangeT);
+    panelGeo.rotateX(Math.PI / 2); // normal → -Y
+    add(panelGeo, panelMat, 0, yFront - 0.0002, zBack + flangeT + (D - flangeT) / 2, 'OlysFrontPanelLabel', false);
 
-    // 6. LEDs de Status do B2B
-    const ledSpacing = 0.014;
-    for (let i = 0; i < 3; i++) {
-      const ledGeo = new THREE.CylinderGeometry(0.003, 0.003, 0.003, 10);
-      ledGeo.rotateX(Math.PI / 2);
-      const led = new THREE.Mesh(ledGeo, mats.b2bLedGreen);
-      led.position.set(-W * 0.28 + i * ledSpacing, H * 0.22, D / 2 + 0.003);
-      b2b.add(led);
+    // 6. Três bornes com capa: Start II (+), Com. (−), Bord I (+)
+    const hoodW = 0.019;
+    const hoodZ = 0.034;
+    const hoodCenterZ = zAt(31);
+    const hoodLen = is60 ? 0.022 : hood; // 60A: terminal tubular se projeta além da capa
+    const terminals: Array<{ x: number; mat: THREE.Material; label: string }> = [
+      { x: -0.030, mat: matRed, label: 'StartII' },
+      { x: -0.010, mat: matHoodBlack, label: 'Com' },
+      { x: 0.010, mat: matRed, label: 'BordI' }
+    ];
+    terminals.forEach((t) => {
+      add(new THREE.BoxGeometry(hoodW, hoodLen, hoodZ), t.mat, t.x, yFront - hoodLen / 2, hoodCenterZ, `OlysHood_${t.label}`);
+      // parafuso de aperto no topo da capa
+      const screwGeo = new THREE.CylinderGeometry(0.0035, 0.0035, 0.0015, 14);
+      screwGeo.rotateX(Math.PI / 2);
+      add(screwGeo, matSilver, t.x, yFront - hoodLen * 0.7, hoodCenterZ + hoodZ / 2 - 0.0008, `OlysHoodScrew_${t.label}`, false);
+      if (is60) {
+        const lugLen = hood - hoodLen;
+        const lugGeo = new THREE.CylinderGeometry(0.0055, 0.0055, lugLen, 18);
+        add(lugGeo, matSilver, t.x, yFront - hoodLen - lugLen / 2, hoodCenterZ - 0.004, `OlysLug_${t.label}`);
+      } else {
+        add(new THREE.BoxGeometry(hoodW * 0.7, 0.0015, hoodZ * 0.55), matSilver, t.x, -H / 2 + 0.002, hoodCenterZ - 0.005, `OlysClamp_${t.label}`, false);
+      }
+    });
+
+    // 7. LEDs de status (Start II, Charge, Battery full, Bord I)
+    const ledColors = [0x22c55e, 0xfacc15, 0x22c55e, 0xef4444];
+    ledColors.forEach((c, i) => {
+      const g = new THREE.CylinderGeometry(0.0016, 0.0016, 0.001, 10);
+      add(g, ledMat(c), (28 + i * 8) * mm, yFront - 0.0004, zAt(45), `OlysLed_${i}`, false);
+    });
+
+    // 8. Chave DIP vermelha de 4 posições (tipo de bateria)
+    add(new THREE.BoxGeometry(0.020, 0.003, 0.007), matDip, 0.046, yFront - 0.0015, zAt(34), 'OlysDipSwitch', false);
+    for (let i = 0; i < 4; i++) {
+      add(new THREE.BoxGeometry(0.0025, 0.0012, 0.0035), matWhite, 0.039 + i * 0.0045, yFront - 0.0036, zAt(34), `OlysDipKnob_${i}`, false);
     }
 
-    // 7. Borneiras de Alta Corrente
-    const blockGeo = new THREE.BoxGeometry(0.026, 0.022, 0.020);
+    // 9. Conector Bluetooth (branco) e porta Display RJ11 (preta)
+    add(new THREE.BoxGeometry(0.010, 0.005, 0.0065), matWhite, 0.070, yFront - 0.0025, zAt(36), 'OlysBluetoothConnector', false);
+    add(new THREE.BoxGeometry(0.012, 0.006, 0.010), matPort, 0.070, yFront - 0.003, zAt(15), 'OlysDisplayPort', false);
 
-    const altPos = new THREE.Mesh(blockGeo, mats.b2bTerminalAlt || mats.mpptTerminalPV);
-    altPos.position.set(-W * 0.26, -H / 2 - 0.010, 0);
-    b2b.add(altPos);
+    // 10. Régua de bornes verde de 6 pinos (T, T, Ss-, Ss+, OK/TR, D+)
+    add(new THREE.BoxGeometry(0.026, 0.009, 0.011), matGreen, 0.045, yFront - 0.0045, zAt(15), 'OlysGreenTerminalBlock');
+    for (let i = 0; i < 6; i++) {
+      add(new THREE.BoxGeometry(0.0028, 0.0012, 0.0035), matPort, 0.034 + i * 0.0042, yFront - 0.0095, zAt(15), `OlysGreenPin_${i}`, false);
+    }
 
-    const altNeg = new THREE.Mesh(blockGeo, mats.weldedSteelMetalon);
-    altNeg.position.set(-W * 0.10, -H / 2 - 0.010, 0);
-    b2b.add(altNeg);
-
-    const dPlusGeo = new THREE.BoxGeometry(0.012, 0.014, 0.012);
-    const dPlusMat = new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.5, roughness: 0.3 });
-    const dPlus = new THREE.Mesh(dPlusGeo, dPlusMat);
-    dPlus.position.set(0, -H / 2 - 0.007, 0);
-    b2b.add(dPlus);
-
-    const outPos = new THREE.Mesh(blockGeo, mats.mpptTerminalBat);
-    outPos.position.set(W * 0.10, -H / 2 - 0.010, 0);
-    b2b.add(outPos);
-
-    const outNeg = new THREE.Mesh(blockGeo, mats.weldedSteelMetalon);
-    outNeg.position.set(W * 0.26, -H / 2 - 0.010, 0);
-    b2b.add(outNeg);
-
-    // 8. Cabos opcionais
+    // 11. Cabos opcionais
     if (options?.includeCables) {
-      const altCablePoints = [
-        new THREE.Vector3(-W * 0.26, -H / 2 - 0.010, 0),
-        new THREE.Vector3(-W * 0.26, -H / 2 - 0.10, 0),
-        new THREE.Vector3(-0.35, -H / 2 - 0.10, 0.50),
-        new THREE.Vector3(-0.35, -H / 2 - 0.05, 1.30)
-      ];
-      const altCurve = new THREE.CatmullRomCurve3(altCablePoints);
-      const altCableGeo = new THREE.TubeGeometry(altCurve, 14, 0.0055, 6, false);
-      b2b.add(new THREE.Mesh(altCableGeo, mats.cableRed));
-
-      const outCablePoints = [
-        new THREE.Vector3(W * 0.10, -H / 2 - 0.010, 0),
-        new THREE.Vector3(W * 0.10, -H / 2 - 0.08, 0),
-        new THREE.Vector3(-0.25, -H / 2 - 0.08, -0.15)
-      ];
-      const outCurve = new THREE.CatmullRomCurve3(outCablePoints);
-      const outCableGeo = new THREE.TubeGeometry(outCurve, 10, 0.0055, 6, false);
-      b2b.add(new THREE.Mesh(outCableGeo, mats.cableRed));
+      const yEnd = -H / 2;
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 });
+      const cable = (pts: THREE.Vector3[]) => {
+        const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, 0.0055, 6, false);
+        b2b.add(new THREE.Mesh(geo, redMat));
+      };
+      cable([
+        new THREE.Vector3(-0.030, yEnd, hoodCenterZ),
+        new THREE.Vector3(-0.030, yEnd - 0.10, hoodCenterZ),
+        new THREE.Vector3(-0.35, yEnd - 0.10, 0.50),
+        new THREE.Vector3(-0.35, yEnd - 0.05, 1.30)
+      ]);
+      cable([
+        new THREE.Vector3(0.010, yEnd, hoodCenterZ),
+        new THREE.Vector3(0.010, yEnd - 0.08, hoodCenterZ),
+        new THREE.Vector3(-0.25, yEnd - 0.08, -0.15)
+      ]);
     }
 
-    // 9. Metadados Elétricos
+    // 12. Metadados elétricos
     const b2bUserData = {
       isElectrical: true,
       isElectricalRoot: true,
       electricalType: 'b2b' as const,
-      name: 'Carregador DC-DC B2B1230 (30A)',
-      category: 'Recarga Veicular Alternador → LiFePO4',
-      voltage: 'Entrada: 10.5V–16V (Alternador) • Saída: 14.4V LiFePO4',
-      capacity: 'Injeta +30 Ah por hora de motor ligado',
-      current: '30 A contínuos de recarga',
-      power: '390 W a 432 W injetados continuamente',
-      material: 'Alumínio Azul Cobalto com Aletas de Refrigeração',
-      purpose: 'Recarrega a Kingbo 560Ah enquanto você dirige a Fiat Doblò',
+      name: `OLYS DC-DC B2B ${amps}A`,
+      category: 'Recarga Veicular Alternador → Bateria de Serviço',
+      voltage: 'Entrada: 12V (Start II / Alternador) • Saída: 14.4V (Bord I)',
+      capacity: `Injeta +${amps} Ah por hora de motor ligado`,
+      current: `${amps} A contínuos de recarga`,
+      power: `${Math.round(amps * 14.4)} W injetados continuamente`,
+      material: 'Alumínio anodizado preto com aletas de refrigeração',
+      purpose: 'Recarrega a bateria de serviço enquanto você dirige a Fiat Doblò',
       efficiency: 'Eficiência de conversão ≥ 92%',
       features: [
         'Detecção automática de motor ligado (sinal D+)',
-        'Proteção contra descarga da bateria de partida',
-        'Bluetooth 5.0 LE com aplicativo dedicado',
-        'Curva de carga LiFePO4 de 4 estágios'
+        'Chave DIP de tipo de bateria (GEL, Selada, Aberta, LiFePO4, Li-ion)',
+        'Bluetooth e porta Display',
+        'Proteção contra descarga da bateria de partida'
       ]
     };
     b2b.userData = b2bUserData;
@@ -169,17 +216,17 @@ export class B2BChargerBuilder {
   }
 
   /**
-   * Constrói o Carregador Inteligente DC-DC B2B1230 (Posicionado no Veículo)
+   * Constrói o carregador B2B posicionado no veículo.
    */
   static buildB2BCharger(targetGroup: THREE.Group, zCenter: number, labelsGroup?: THREE.Group) {
     const b2b = this.createB2BMesh({ includeCables: true });
-    const H = 0.130;
+    const H = 0.224;
 
     const b2bLabel = TextureGenerator.createDimensionSprite(
-      "CARREGADOR DC-DC B2B1230",
-      "12V · 30A (390W) · Alternador Doblò → LiFePO4 · Bluetooth",
-      "rgba(15, 23, 42, 0.94)",
-      "#38bdf8"
+      'CARREGADOR DC-DC B2B OLYS',
+      '12V · 30A · Alternador Doblò → Bateria de serviço',
+      'rgba(15, 23, 42, 0.94)',
+      '#38bdf8'
     );
     b2bLabel.position.set(0.0, 0.62 + H / 2 + 0.18, zCenter - 0.25);
     if (labelsGroup) {

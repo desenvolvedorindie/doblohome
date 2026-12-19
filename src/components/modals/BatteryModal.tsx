@@ -36,7 +36,7 @@ export const BatteryModal: React.FC = () => {
                 fontWeight: 700
               }}
             >
-              ⚙️ Trocar / Cadastrar Baterias
+              ⚙️ Modelos de Bateria
             </button>
             <button className="modal-close-btn" onClick={closeModal}>
               &times;

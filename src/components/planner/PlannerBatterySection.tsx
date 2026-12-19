@@ -49,9 +49,9 @@ export const PlannerBatterySection: React.FC<PlannerBatterySectionProps> = ({
   // Verificação dimensional
   const boxHMm = selectedBox.heightMm;
   const isRotated = (batteryInThisBox?.rotationDeg || 0) === 90;
-  const reqW = isRotated ? (selectedPreset?.dimensionsMm.depth || 520) : (selectedPreset?.dimensionsMm.width || 270);
-  const reqD = isRotated ? (selectedPreset?.dimensionsMm.width || 270) : (selectedPreset?.dimensionsMm.depth || 520);
-  const reqH = selectedPreset?.dimensionsMm.height || 240;
+  const reqW = isRotated ? (selectedPreset?.dimensionsMm.depth || 398) : (selectedPreset?.dimensionsMm.width || 272);
+  const reqD = isRotated ? (selectedPreset?.dimensionsMm.width || 272) : (selectedPreset?.dimensionsMm.depth || 398);
+  const reqH = selectedPreset?.dimensionsMm.height || 335;
 
   const clearanceW = boxWMm - reqW;
   const clearanceD = boxLMm - reqD;
@@ -346,9 +346,9 @@ export const PlannerBatterySection: React.FC<PlannerBatterySectionProps> = ({
                 borderRadius: '6px',
                 whiteSpace: 'nowrap'
               }}
-              title="Gerenciar e cadastrar novos presets de bateria"
+              title="Ver modelos predefinidos de bateria"
             >
-              ⚙️ Presets
+              🔋 Modelos
             </button>
           </div>
 

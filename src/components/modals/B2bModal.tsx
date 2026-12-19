@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { useSolar } from '../../context/SolarContext';
 
 export const B2bModal: React.FC = () => {
@@ -49,7 +49,7 @@ export const B2bModal: React.FC = () => {
                 fontWeight: 700
               }}
             >
-              ⚙️ Trocar / Cadastrar B2B
+              🔄 Modelos de B2B
             </button>
             <button className="modal-close-btn" onClick={closeModal}>
               &times;

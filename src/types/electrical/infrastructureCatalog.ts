@@ -72,7 +72,7 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
   {
     catalogId: 'fuse_box_12',
     label: 'Caixa de Fusíveis 12 Vias',
-    subtitle: 'Com Barramento Negativo + LEDs',
+    subtitle: 'Modelo 12WAY (84×163mm) · Barra Negativa + 100A',
     category: 'distribution_protection',
     kind: 'fuse_box',
     icon: '🧰',
@@ -80,12 +80,13 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
     watts: 0,
     amps: 0,
     fuseWayCount: 12,
+    fuseBoxPresetId: 'fuse_box_12way',
     ports: buildFuseBoxPorts(12)
   },
   {
     catalogId: 'fuse_box_6',
     label: 'Caixa de Fusíveis 6 Vias',
-    subtitle: 'Compacta com Barra Negativa',
+    subtitle: 'Modelo 6WAY (54×131mm) · Compacta 30A/via',
     category: 'distribution_protection',
     kind: 'fuse_box',
     icon: '📦',
@@ -93,6 +94,7 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
     watts: 0,
     amps: 0,
     fuseWayCount: 6,
+    fuseBoxPresetId: 'fuse_box_6way',
     ports: buildFuseBoxPorts(6)
   },
   {
@@ -116,7 +118,7 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
   {
     catalogId: 'busbar_pos',
     label: 'Barramento (+)',
-    subtitle: '250A',
+    subtitle: 'Heavy Duty 6× M8 (170×32mm) · 250A',
     category: 'distribution_protection',
     kind: 'busbar',
     icon: '🟥',
@@ -125,12 +127,14 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
     amps: 0,
     busbarPolarity: 'pos',
     busbarTermCount: 8,
+    busbarStudSize: 'M8',
+    busbarPresetId: 'busbar_hd_6m8',
     ports: buildBusbarPorts('pos', 8)
   },
   {
     catalogId: 'busbar_neg',
     label: 'Barramento (-)',
-    subtitle: '250A',
+    subtitle: 'Heavy Duty 6× M8 (170×32mm) · 250A',
     category: 'distribution_protection',
     kind: 'busbar',
     icon: '⬛',
@@ -139,6 +143,8 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
     amps: 0,
     busbarPolarity: 'neg',
     busbarTermCount: 10,
+    busbarStudSize: 'M8',
+    busbarPresetId: 'busbar_hd_6m8',
     ports: buildBusbarPorts('neg', 10)
   },
   {

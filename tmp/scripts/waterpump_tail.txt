@@ -1,0 +1,56 @@
+const WATER_PUMP_PRESETS_STORAGE_KEY = 'doblo_water_pump_presets';
+const ACTIVE_WATER_PUMP_PRESET_KEY = 'doblo_water_pump_preset_active';
+
+let memoryActiveWaterPumpPresetId: string = DEFAULT_WATER_PUMP_PRESETS[0].id;
+
+function resolveValidActiveId(id: string | null | undefined): string {
+  if (id && DEFAULT_WATER_PUMP_PRESETS.some((p) => p.id === id)) return id;
+  return DEFAULT_WATER_PUMP_PRESETS[0].id;
+}
+
+/** Retorna somente os presets curados (ignora listas legadas/customizadas salvas). */
+export function loadWaterPumpPresets(): WaterPumpPreset[] {
+  return [...DEFAULT_WATER_PUMP_PRESETS];
+}
+
+/** Compatibilidade com o syncEngine; não altera a lista curada. */
+export function saveWaterPumpPresets(presets: WaterPumpPreset[]): void {
+  try {
+    localStorage.setItem(WATER_PUMP_PRESETS_STORAGE_KEY, JSON.stringify(presets));
+  } catch {}
+  dbSet(WATER_PUMP_PRESETS_STORAGE_KEY, presets).catch(() => {});
+}
+
+export function loadActiveWaterPumpPresetId(): string {
+  try {
+    const raw = localStorage.getItem(ACTIVE_WATER_PUMP_PRESET_KEY);
+    if (raw) {
+      const valid = resolveValidActiveId(raw);
+      memoryActiveWaterPumpPresetId = valid;
+      return valid;
+    }
+  } catch {}
+
+  dbGet<string>(ACTIVE_WATER_PUMP_PRESET_KEY)
+    .then((fromDb) => {
+      if (fromDb) memoryActiveWaterPumpPresetId = resolveValidActiveId(fromDb);
+    })
+    .catch(() => {});
+
+  return resolveValidActiveId(memoryActiveWaterPumpPresetId);
+}
+
+export function saveActiveWaterPumpPresetId(id: string): void {
+  const valid = resolveValidActiveId(id);
+  memoryActiveWaterPumpPresetId = valid;
+  try {
+    localStorage.setItem(ACTIVE_WATER_PUMP_PRESET_KEY, valid);
+  } catch {}
+  dbSet(ACTIVE_WATER_PUMP_PRESET_KEY, valid).catch(() => {});
+}
+
+export function resetWaterPumpPresets(): WaterPumpPreset[] {
+  const defaults = [...DEFAULT_WATER_PUMP_PRESETS];
+  saveActiveWaterPumpPresetId(defaults[0].id);
+  return defaults;
+}

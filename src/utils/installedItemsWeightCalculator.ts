@@ -112,7 +112,7 @@ function getUsinaWeightByRating(rating?: number): number {
     case 120:
       return 2.6;
     case 150:
-      return 3.2;
+      return 2.9;
     case 200:
       return 3.8;
     default:
@@ -541,12 +541,18 @@ export function calculateInstalledItemsAndOccupants(
 
     if (equipCount + sbCount + fuseCount + connCount > 0) {
       const equipKg = electricalBom.equipment.reduce((s, e) => {
-        const low = `${e.key} ${e.label}`.toLowerCase();
+        const low = `${e.key} ${e.label} ${e.detail || ''}`.toLowerCase();
         const unit =
-          low.includes('busbar') || low.includes('barramento')
-            ? 0.35
+          low.includes('busbar') || low.includes('barramento') || low.includes('borne 1× m8')
+            ? low.includes('1× m8') || low.includes('single')
+              ? 0.09
+              : low.includes('2×m6') || low.includes('150a') || low.includes('combo')
+                ? 0.18
+                : low.includes('4× m8') || low.includes('4 terminais')
+                  ? 0.26
+                  : 0.34
             : low.includes('fuse_box') || low.includes('fusíveis')
-              ? 0.25
+              ? (low.includes('6 vias') || low.includes('fuse_box_6') || low.includes('6way') ? 0.16 : 0.31)
               : 0.2;
         return s + e.qty * unit;
       }, 0);

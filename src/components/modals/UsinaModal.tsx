@@ -41,13 +41,13 @@ const USINA_SPECS: Record<UsinaModelRating, UsinaModelSpec> = {
   150: {
     rating: 150,
     label: 'Usina 150A Smart Connect',
-    watts: 2160,
-    amps127V: 22,
-    amps220V: 13,
+    watts: 1875,
+    amps127V: 33,
+    amps220V: 17,
     cableGauge: '35 mm²',
     chargeTime560Ah: '~3,7 horas',
-    weight: '2,95 kg',
-    dimensions: '320 × 180 × 88 mm',
+    weight: '2,90 kg',
+    dimensions: '360 × 200 × 80 mm',
     recommended: true
   },
   200: {

@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+﻿import * as THREE from 'three';
 import { BatteryBuilder } from './power/BatteryBuilder';
 import { MpptBuilder } from './power/MpptBuilder';
 import { B2BChargerBuilder } from './power/B2BChargerBuilder';
@@ -20,7 +20,7 @@ export class PowerStorageBuilder {
     return BatteryBuilder.buildKingboBattery(targetGroup, zCenter, labelsGroup);
   }
 
-  static createMPPTMesh(options?: { includeCables?: boolean }): THREE.Group {
+  static createMPPTMesh(options?: { includeCables?: boolean; presetId?: string }): THREE.Group {
     return MpptBuilder.createMPPTMesh(options);
   }
 
@@ -28,7 +28,7 @@ export class PowerStorageBuilder {
     return MpptBuilder.buildKingboMPPT(targetGroup, zCenter, labelsGroup);
   }
 
-  static createB2BMesh(options?: { includeCables?: boolean }): THREE.Group {
+  static createB2BMesh(options?: { includeCables?: boolean; presetId?: string }): THREE.Group {
     return B2BChargerBuilder.createB2BMesh(options);
   }
 

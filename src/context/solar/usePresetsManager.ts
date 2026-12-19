@@ -44,7 +44,6 @@ import {
 } from '../../data/sinkPresets';
 import {
   loadBatteryPresets,
-  saveBatteryPresets,
   loadActiveBatteryPresetId,
   saveActiveBatteryPresetId,
   resetBatteryPresets
@@ -58,14 +57,12 @@ import {
 } from '../../data/mpptPresets';
 import {
   loadB2bPresets,
-  saveB2bPresets,
   loadActiveB2bPresetId,
   saveActiveB2bPresetId,
   resetB2bPresets
 } from '../../data/b2bPresets';
 import {
   loadWaterPumpPresets,
-  saveWaterPumpPresets,
   loadActiveWaterPumpPresetId,
   saveActiveWaterPumpPresetId,
   resetWaterPumpPresets
@@ -576,46 +573,16 @@ export function usePresetsManager(
     flashToast(`🔋 Bateria selecionada: ${found.name} (${found.capacityAh}Ah · ${found.voltageNominal}V)`);
   };
 
-  const addBatteryPreset = (presetData: Omit<BatteryPreset, 'id' | 'isDefault'>) => {
-    const newPreset: BatteryPreset = {
-      ...presetData,
-      id: `battery_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      isDefault: false
-    };
-    const next = [...batteryPresets, newPreset];
-    setBatteryPresetsState(next);
-    saveBatteryPresets(next);
-    selectBatteryPreset(newPreset.id);
-    flashToast(`✅ Nova bateria cadastrada: ${newPreset.name}`);
+  const addBatteryPreset = (_presetData: Omit<BatteryPreset, 'id' | 'isDefault'>) => {
+    flashToast('ℹ️ Baterias são modelos predefinidos no projeto (sem cadastro manual).');
   };
 
-  const updateBatteryPreset = (id: string, updates: Partial<BatteryPreset>) => {
-    const next = batteryPresets.map(p => (p.id === id ? { ...p, ...updates } : p));
-    setBatteryPresetsState(next);
-    saveBatteryPresets(next);
-    if (activeBatteryPresetId === id) {
-      const updated = next.find(p => p.id === id);
-      if (updated && sceneManager?.solarSim) {
-        sceneManager.solarSim.setBatterySpecs(updated.capacityAh, updated.voltageNominal);
-        updateCalculations();
-      }
-    }
-    flashToast('✏️ Preset de bateria atualizado!');
+  const updateBatteryPreset = (_id: string, _updates: Partial<BatteryPreset>) => {
+    flashToast('ℹ️ Baterias são modelos predefinidos e não podem ser editadas.');
   };
 
-  const removeBatteryPreset = (id: string) => {
-    const target = batteryPresets.find(p => p.id === id);
-    if (!target || target.isDefault) {
-      flashToast('⚠️ Não é permitido excluir o modelo padrão de fábrica.');
-      return;
-    }
-    const next = batteryPresets.filter(p => p.id !== id);
-    setBatteryPresetsState(next);
-    saveBatteryPresets(next);
-    if (activeBatteryPresetId === id && next.length > 0) {
-      selectBatteryPreset(next[0].id);
-    }
-    flashToast('🗑️ Preset de bateria removido');
+  const removeBatteryPreset = (_id: string) => {
+    flashToast('⚠️ Não é permitido excluir modelos predefinidos de bateria.');
   };
 
   const resetBatteryPresetsToDefault = () => {
@@ -703,52 +670,16 @@ export function usePresetsManager(
     flashToast(`🔄 B2B selecionado: ${found.name} (${found.chargingAmps}A · ${found.voltageIn}V→${found.voltageOut}V)`);
   };
 
-  const addB2bPreset = (presetData: Omit<B2bPreset, 'id' | 'isDefault'>) => {
-    const newPreset: B2bPreset = {
-      ...presetData,
-      id: `b2b_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      isDefault: false
-    };
-    const next = [...b2bPresets, newPreset];
-    setB2bPresetsState(next);
-    saveB2bPresets(next);
-    selectB2bPreset(newPreset.id);
-    flashToast(`✅ Novo B2B cadastrado: ${newPreset.name}`);
+  const addB2bPreset = (_presetData: Omit<B2bPreset, 'id' | 'isDefault'>) => {
+    flashToast('?? Carregadores B2B são modelos predefinidos no projeto (sem cadastro manual).');
   };
 
-  const updateB2bPreset = (id: string, updates: Partial<B2bPreset>) => {
-    const next = b2bPresets.map(p => (p.id === id ? { ...p, ...updates } : p));
-    setB2bPresetsState(next);
-    saveB2bPresets(next);
-    if (activeB2bPresetId === id) {
-      const updated = next.find(p => p.id === id);
-      if (updated && setB2BCharger) {
-        setB2BCharger((prev: any) => ({
-          ...prev,
-          chargingAmps: updated.chargingAmps,
-          voltageIn: updated.voltageIn,
-          voltageOut: updated.voltageOut,
-          watts: Math.round(updated.chargingAmps * updated.voltageOut)
-        }));
-        updateCalculations();
-      }
-    }
-    flashToast('✏️ Preset de B2B atualizado!');
+  const updateB2bPreset = (_id: string, _updates: Partial<B2bPreset>) => {
+    flashToast('?? Carregadores B2B são modelos predefinidos e não podem ser editados.');
   };
 
-  const removeB2bPreset = (id: string) => {
-    const target = b2bPresets.find(p => p.id === id);
-    if (!target || target.isDefault) {
-      flashToast('⚠️ Não é permitido excluir o modelo padrão de fábrica.');
-      return;
-    }
-    const next = b2bPresets.filter(p => p.id !== id);
-    setB2bPresetsState(next);
-    saveB2bPresets(next);
-    if (activeB2bPresetId === id && next.length > 0) {
-      selectB2bPreset(next[0].id);
-    }
-    flashToast('🗑️ Preset de B2B removido');
+  const removeB2bPreset = (_id: string) => {
+    flashToast('?? Não é permitido excluir modelos predefinidos de B2B.');
   };
 
   const resetB2bPresetsToDefault = () => {
@@ -771,42 +702,16 @@ export function usePresetsManager(
     flashToast(`⚙️ Bomba selecionada: ${found.name} (${found.flowLpm} L/min · ${found.nominalAmps}A)`);
   };
 
-  const addWaterPumpPreset = (presetData: Omit<WaterPumpPreset, 'id' | 'isDefault'>) => {
-    const newPreset: WaterPumpPreset = {
-      ...presetData,
-      id: 'pump_' + Date.now(),
-      isDefault: false
-    };
-    const next = [...waterPumpPresets, newPreset];
-    setWaterPumpPresetsState(next);
-    saveWaterPumpPresets(next);
-    selectWaterPumpPreset(newPreset.id);
-    flashToast(`✅ Nova bomba cadastrada: ${newPreset.name}`);
+  const addWaterPumpPreset = (_presetData: Omit<WaterPumpPreset, 'id' | 'isDefault'>) => {
+    flashToast('ℹ️ Bombas são modelos predefinidos no projeto (sem cadastro manual).');
   };
 
-  const updateWaterPumpPreset = (id: string, updates: Partial<WaterPumpPreset>) => {
-    const next = waterPumpPresets.map(p => (p.id === id ? { ...p, ...updates } : p));
-    setWaterPumpPresetsState(next);
-    saveWaterPumpPresets(next);
-    if (activeWaterPumpPresetId === id && sceneManager) {
-      sceneManager.internalBoxesBuilder?.buildFromData?.();
-    }
-    flashToast('✏️ Bomba atualizada!');
+  const updateWaterPumpPreset = (_id: string, _updates: Partial<WaterPumpPreset>) => {
+    flashToast('ℹ️ Bombas são modelos predefinidos e não podem ser editadas.');
   };
 
-  const removeWaterPumpPreset = (id: string) => {
-    const target = waterPumpPresets.find(p => p.id === id);
-    if (!target || target.isDefault) {
-      flashToast('⚠️ Não é permitido excluir os modelos padrão de fábrica.');
-      return;
-    }
-    const next = waterPumpPresets.filter(p => p.id !== id);
-    setWaterPumpPresetsState(next);
-    saveWaterPumpPresets(next);
-    if (activeWaterPumpPresetId === id && next.length > 0) {
-      selectWaterPumpPreset(next[0].id);
-    }
-    flashToast('🗑️ Bomba removida da lista');
+  const removeWaterPumpPreset = (_id: string) => {
+    flashToast('⚠️ Não é permitido excluir modelos predefinidos de bomba.');
   };
 
   const resetWaterPumpPresetsToDefault = () => {

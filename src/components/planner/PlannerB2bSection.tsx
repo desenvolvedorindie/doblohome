@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { InternalBoxItem, InstalledElectronicItem, ElectronicMountFace, ElectronicGridPosition } from '../../types';
 import { saveElectronicMemory, getElectronicMemory } from '../../utils/componentPositionMemory';
@@ -300,7 +300,7 @@ export const PlannerB2bSection: React.FC<PlannerB2bSectionProps> = ({
                 borderColor: '#f59e0b',
                 whiteSpace: 'nowrap'
               }}
-              title="Cadastrar, editar ou importar presets de B2B"
+              title="Escolher modelo de B2B (30A / 60A)"
             >
               ⚙️ Presets
             </button>

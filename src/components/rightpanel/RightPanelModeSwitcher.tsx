@@ -41,7 +41,7 @@ export const RightPanelModeSwitcher: React.FC = () => {
           boxShadow: viewMode === 'internal_boxes' ? '0 2px 10px rgba(245, 158, 11, 0.45)' : 'none'
         }}
       >
-        📦 1. Módulos
+        📦 2. Módulos
       </button>
       <button
         onClick={() => setViewMode('assembled')}
@@ -58,7 +58,7 @@ export const RightPanelModeSwitcher: React.FC = () => {
           boxShadow: viewMode === 'assembled' ? '0 2px 10px rgba(14, 165, 233, 0.45)' : 'none'
         }}
       >
-        🚐 2. Doblò
+        🚐 3. Doblò
       </button>
       <button
         onClick={() => setViewMode('bars_lineup')}
@@ -75,7 +75,7 @@ export const RightPanelModeSwitcher: React.FC = () => {
           boxShadow: viewMode === 'bars_lineup' ? '0 2px 10px rgba(16, 185, 129, 0.45)' : 'none'
         }}
       >
-        📏 3. Peças
+        📏 4. Peças
       </button>
       <button
         onClick={() => setViewMode('technical_drawing')}
@@ -92,7 +92,7 @@ export const RightPanelModeSwitcher: React.FC = () => {
           boxShadow: viewMode === 'technical_drawing' ? '0 2px 10px rgba(2, 132, 199, 0.45)' : 'none'
         }}
       >
-        📐 4. Prancha Técnica
+        📐 5. Prancha Técnica
       </button>
       <button
         onClick={() => setViewMode('electrical_planar')}
@@ -109,7 +109,7 @@ export const RightPanelModeSwitcher: React.FC = () => {
           boxShadow: viewMode === 'electrical_planar' ? '0 2px 10px rgba(234, 179, 8, 0.45)' : 'none'
         }}
       >
-        ⚡ 5. Elétrica 2D
+        ⚡ 6. Elétrica 2D
       </button>
       <button
         onClick={() => setViewMode('module_wiring')}
@@ -126,7 +126,7 @@ export const RightPanelModeSwitcher: React.FC = () => {
           boxShadow: viewMode === 'module_wiring' ? '0 2px 10px rgba(2, 132, 199, 0.45)' : 'none'
         }}
       >
-        🔩 6. Montagem
+        🔩 7. Montagem
       </button>
       <button
         onClick={() => setViewMode('hydraulic_planar')}
@@ -143,7 +143,7 @@ export const RightPanelModeSwitcher: React.FC = () => {
           boxShadow: viewMode === 'hydraulic_planar' ? '0 2px 10px rgba(2, 132, 199, 0.45)' : 'none'
         }}
       >
-        💧 8. Hidráulica 2D
+        💧 9. Hidráulica 2D
       </button>
     </div>
   );

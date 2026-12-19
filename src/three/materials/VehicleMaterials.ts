@@ -87,62 +87,105 @@ export function initVehicleMaterials(materials: Record<string, any>) {
     linewidth: 2
   });
 
-  // 8.9 Bateria LiFePO4 Kingbo 12.8V 560Ah (7.168 kWh com JK BMS 4.3")
+  // 8.9 Bateria LiFePO4 Kingbo MB-12560 12.8V 560Ah (398 x 272 x 335 mm com JK BMS 4.3")
   const kingboFrontTex = TextureGenerator.createKingboBatteryFrontTexture();
+  const kingboBackTex = TextureGenerator.createKingboBatteryBackTexture();
   const kingboScreenTex = TextureGenerator.createKingboBmsScreenTexture();
   const kingboTopTex = TextureGenerator.createKingboBatteryTopTexture();
 
   materials.kingboCase = new THREE.MeshStandardMaterial({
-    color: 0x181e26, // Carcaça em aço carbono preto fosco / grafite eletrostático
-    metalness: 0.62,
-    roughness: 0.38,
-    envMapIntensity: 1.2
+    color: 0x1b1d20, // Carcaça em aço carbono preto fosco eletrostático
+    metalness: 0.35,
+    roughness: 0.62,
+    envMapIntensity: 0.8
   });
 
   materials.kingboFrontLabel = new THREE.MeshStandardMaterial({
     map: kingboFrontTex,
-    roughness: 0.28,
-    metalness: 0.25,
-    bumpMap: kingboFrontTex,
-    bumpScale: 0.001
+    roughness: 0.22,
+    metalness: 0.08
+  });
+
+  materials.kingboBackLabel = new THREE.MeshStandardMaterial({
+    map: kingboBackTex,
+    roughness: 0.30,
+    metalness: 0.05
   });
 
   materials.kingboTop = new THREE.MeshStandardMaterial({
     map: kingboTopTex,
-    roughness: 0.32,
-    metalness: 0.35
+    roughness: 0.58,
+    metalness: 0.32
   });
 
   materials.kingboScreen = new THREE.MeshStandardMaterial({
     map: kingboScreenTex,
-    emissive: new THREE.Color(0x0ea5e9),
-    emissiveIntensity: 0.65,
-    roughness: 0.05,
+    emissive: new THREE.Color(0x2563eb),
+    emissiveMap: kingboScreenTex,
+    emissiveIntensity: 0.72,
+    roughness: 0.10,
     metalness: 0.05
   });
 
   materials.kingboTerminalPos = new THREE.MeshStandardMaterial({
-    color: 0xef4444, // Borne positivo (+) vermelho vivo
-    metalness: 0.75,
-    roughness: 0.22
+    color: 0xf95716, // Capa protetora positiva (+) ABS laranja segurança
+    metalness: 0.08,
+    roughness: 0.36
   });
 
   materials.kingboTerminalNeg = new THREE.MeshStandardMaterial({
-    color: 0x18181b, // Borne negativo (-) preto
-    metalness: 0.75,
-    roughness: 0.22
+    color: 0x15171a, // Capa protetora negativa (-) ABS preto fosco
+    metalness: 0.08,
+    roughness: 0.44
   });
 
   materials.kingboBrass = new THREE.MeshStandardMaterial({
-    color: 0xf59e0b, // Parafusos M8 de latão / cobre de alta condutividade
+    color: 0xf59e0b, // Barramentos/bornes de latão/cobre de alta condutividade (compartilhado)
     metalness: 0.95,
     roughness: 0.15
   });
 
   materials.kingboHandle = new THREE.MeshStandardMaterial({
-    color: 0x64748b, // Alças de transporte em aço inoxidável escovado
-    metalness: 0.88,
-    roughness: 0.22
+    color: 0xdbe2ea, // Alças retráteis de transporte em aço inox polido
+    metalness: 0.92,
+    roughness: 0.16
+  });
+
+  materials.kingboRubber = new THREE.MeshStandardMaterial({
+    color: 0x111317, // Punho emborrachado preto fosco da alça
+    metalness: 0.05,
+    roughness: 0.88
+  });
+
+  materials.kingboStainlessBolt = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0, // Parafusos sextavados M8, rebites e aro do botão power em inox escovado
+    metalness: 0.90,
+    roughness: 0.20
+  });
+
+  materials.kingboBlackScrew = new THREE.MeshStandardMaterial({
+    color: 0x121417, // Parafusos perimetrais da tampa e fixação do disjuntor (aço oxidado preto)
+    metalness: 0.72,
+    roughness: 0.32
+  });
+
+  materials.kingboBreakerBody = new THREE.MeshStandardMaterial({
+    color: 0xd4d4d8, // Corpo cinza claro do disjuntor de segurança embutido
+    metalness: 0.05,
+    roughness: 0.55
+  });
+
+  materials.kingboBreakerRed = new THREE.MeshStandardMaterial({
+    color: 0xdc2626, // Chave basculante vermelha ON do disjuntor de segurança
+    metalness: 0.12,
+    roughness: 0.35
+  });
+
+  materials.kingboButtonRing = new THREE.MeshStandardMaterial({
+    color: 0xe0f2fe, // Anel LED ciano-branco do botão power
+    emissive: new THREE.Color(0x38bdf8),
+    emissiveIntensity: 0.9,
+    roughness: 0.2
   });
 
   materials.mpptCase = new THREE.MeshStandardMaterial({
@@ -179,6 +222,52 @@ export function initVehicleMaterials(materials: Record<string, any>) {
     roughness: 0.5
   });
 
+  // Texturas e materiais fiéis para os 3 modelos MPPT 60A
+  const mpptKingboTex = TextureGenerator.createKingboMpk8FrontTexture();
+  const mpptWhite150Tex = TextureGenerator.createCompactWhite150VFrontTexture();
+  const mpptFglmvzTex = TextureGenerator.createFglmvz180VFrontTexture();
+
+  materials.mpptFrontKingbo = new THREE.MeshStandardMaterial({
+    map: mpptKingboTex,
+    roughness: 0.30,
+    metalness: 0.18
+  });
+  materials.mpptFrontWhite150 = new THREE.MeshStandardMaterial({
+    map: mpptWhite150Tex,
+    roughness: 0.34,
+    metalness: 0.08
+  });
+  materials.mpptFrontFglmvz = new THREE.MeshStandardMaterial({
+    map: mpptFglmvzTex,
+    roughness: 0.28,
+    metalness: 0.22
+  });
+  materials.mpptShellWhite = new THREE.MeshStandardMaterial({
+    color: 0xf1f5f9,
+    metalness: 0.12,
+    roughness: 0.42
+  });
+  materials.mpptShellSilver = new THREE.MeshStandardMaterial({
+    color: 0xd1d5db,
+    metalness: 0.45,
+    roughness: 0.36
+  });
+  materials.mpptSkirtBlack = new THREE.MeshStandardMaterial({
+    color: 0x111317,
+    metalness: 0.22,
+    roughness: 0.55
+  });
+  materials.mpptRailBlack = new THREE.MeshStandardMaterial({
+    color: 0x14161a,
+    metalness: 0.65,
+    roughness: 0.40
+  });
+  materials.mpptTempGreen = new THREE.MeshStandardMaterial({
+    color: 0x22c55e,
+    metalness: 0.10,
+    roughness: 0.45
+  });
+
   // 9.1 Carregador Inteligente DC-DC B2B1230 12V 30A (Alternador Doblò -> LiFePO4)
   materials.b2bCase = new THREE.MeshStandardMaterial({
     color: 0x1e3a8a, // Carcaça em alumínio anodizado azul cobalto automotivo
@@ -211,33 +300,54 @@ export function initVehicleMaterials(materials: Record<string, any>) {
     roughness: 0.20
   });
 
-  // 9.2 Fonte e Carregador Automotivo Smart Connect Usina 150A 12V Bivolt
+  // 9.2 Fonte e Carregador Automotivo Smart Connect Usina 150A 12V Bivolt (360 × 200 × 80 mm)
+  const usinaTopTex = TextureGenerator.createUsina150ATopTexture();
   materials.usinaCase = new THREE.MeshStandardMaterial({
-    color: 0xdc2626, // Vermelho Ferrari/Spark característico das fontes Usina
-    metalness: 0.52,
-    roughness: 0.28,
-    envMapIntensity: 1.1
+    color: 0x16181c, // Corpo preto fosco eletrostático
+    metalness: 0.42,
+    roughness: 0.52,
+    envMapIntensity: 0.9
+  });
+  materials.usinaEndCap = new THREE.MeshStandardMaterial({
+    color: 0x101216, // Laterais moldadas em ABS preto fosco com aletas
+    metalness: 0.10,
+    roughness: 0.62
+  });
+  materials.usinaTopPanel = new THREE.MeshStandardMaterial({
+    map: usinaTopTex,
+    roughness: 0.34,
+    metalness: 0.18
+  });
+  materials.usinaAluminumBlock = new THREE.MeshStandardMaterial({
+    color: 0xdbe2ea, // Bloco borne duplo em alumínio usinado (cabos 35mm²)
+    metalness: 0.90,
+    roughness: 0.22
+  });
+  materials.usinaSwitchWhite = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0, // Chave gangorra AC branca/cinza clara
+    roughness: 0.40,
+    metalness: 0.08
   });
   materials.usinaFace = new THREE.MeshStandardMaterial({
-    color: 0x18181b, // Frente preta serigrafada com aberturas de ventilação
+    color: 0x18181b, // Frente preta serigrafada (legado/compatibilidade)
     metalness: 0.35,
     roughness: 0.65
   });
   materials.usinaDisplay = new THREE.MeshStandardMaterial({
-    color: 0xef4444, // Display voltímetro/amperímetro digital vermelho de 7 segmentos
-    emissive: new THREE.Color(0xef4444),
-    emissiveIntensity: 1.4,
-    roughness: 0.05,
+    color: 0xe0f2fe, // Display digital 7 segmentos branco-azulado ("14.4")
+    emissive: new THREE.Color(0xbae6fd),
+    emissiveIntensity: 1.15,
+    roughness: 0.08,
     metalness: 0.0
   });
   materials.usinaBrassTerminal = new THREE.MeshStandardMaterial({
-    color: 0xeab308, // Bornes reforçados de 150A em latão polido
+    color: 0xeab308, // Bornes de latão polido (legado/compatibilidade)
     metalness: 0.95,
     roughness: 0.15
   });
   materials.usinaCooler = new THREE.MeshStandardMaterial({
-    color: 0x27272a,
-    metalness: 0.7,
-    roughness: 0.4
+    color: 0x14171c,
+    metalness: 0.35,
+    roughness: 0.55
   });
 }

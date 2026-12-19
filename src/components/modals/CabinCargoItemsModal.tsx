@@ -948,7 +948,7 @@ export const CabinCargoItemsModal: React.FC = () => {
                                 border: `1px solid ${isEnabled ? 'rgba(52, 211, 153, 0.45)' : 'rgba(148, 163, 184, 0.3)'}`,
                                 color: isEnabled ? '#34d399' : '#94a3b8',
                               }}
-                              title="Desenhado em 3D em escala real nos modos 1. Módulos e 2. Doblò"
+                              title="Desenhado em 3D em escala real nos modos 2. Módulos e 3. Doblò"
                             >
                               {isPopMotorcycleItem(item)
                                 ? (isEnabled ? '🛵 3D Ativo' : '🛵 3D Oculto')

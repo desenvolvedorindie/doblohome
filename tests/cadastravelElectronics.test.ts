@@ -41,19 +41,21 @@ describe('Componentes Cadastráveis: Bateria, MPPT e B2B', () => {
     localStorage.clear();
   });
 
-  describe('1. Presets de Bateria', () => {
-    it('deve carregar a bateria padrão Kingbo 560Ah', () => {
+  describe('1. Presets de Bateria (lista fixa curada)', () => {
+    it('deve carregar apenas a bateria predefinida Kingbo 560Ah (272 × 335 × 398 mm)', () => {
       const presets = loadBatteryPresets();
-      expect(presets.length).toBeGreaterThanOrEqual(1);
-      const def = presets.find(p => p.isDefault);
-      expect(def).toBeDefined();
-      expect(def?.capacityAh).toBe(560);
-      expect(def?.voltageNominal).toBe(12.8);
-      expect(def?.bmsAmps).toBe(200);
-      expect(def?.chemistry).toBe('LiFePO4');
+      expect(presets).toHaveLength(1);
+      const def = presets[0];
+      expect(def.id).toBe('kingbo-lifepo4-560ah');
+      expect(def.isDefault).toBe(true);
+      expect(def.capacityAh).toBe(560);
+      expect(def.voltageNominal).toBe(12.8);
+      expect(def.bmsAmps).toBe(200);
+      expect(def.chemistry).toBe('LiFePO4');
+      expect(def.dimensionsMm).toEqual({ width: 272, height: 335, depth: 398 });
     });
 
-    it('deve salvar e carregar nova bateria customizada', () => {
+    it('deve ignorar baterias customizadas salvas no localStorage e manter apenas os presets curados', () => {
       const custom: BatteryPreset = {
         id: 'bat_custom_200ah',
         name: 'Bateria LiFePO4 200Ah Compacta',
@@ -67,17 +69,17 @@ describe('Componentes Cadastráveis: Bateria, MPPT e B2B', () => {
         weightKg: 21
       };
 
-      const list = [...loadBatteryPresets(), custom];
-      saveBatteryPresets(list);
+      saveBatteryPresets([...loadBatteryPresets(), custom]);
 
       const loaded = loadBatteryPresets();
-      expect(loaded.find(p => p.id === 'bat_custom_200ah')).toBeDefined();
-      expect(loaded.find(p => p.id === 'bat_custom_200ah')?.capacityAh).toBe(200);
+      expect(loaded).toHaveLength(1);
+      expect(loaded[0].id).toBe('kingbo-lifepo4-560ah');
+      expect(loaded.find(p => p.id === 'bat_custom_200ah')).toBeUndefined();
     });
 
-    it('deve persistir active battery preset ID', () => {
+    it('deve fazer fallback para kingbo-lifepo4-560ah quando active ID for desconhecido', () => {
       saveActiveBatteryPresetId('bat_custom_200ah');
-      expect(loadActiveBatteryPresetId()).toBe('bat_custom_200ah');
+      expect(loadActiveBatteryPresetId()).toBe('kingbo-lifepo4-560ah');
     });
 
     it('deve restaurar presets para default', () => {
@@ -89,13 +91,15 @@ describe('Componentes Cadastráveis: Bateria, MPPT e B2B', () => {
   });
 
   describe('2. Presets de Controlador MPPT', () => {
-    it('deve carregar o MPPT padrão Kingbo 60A', () => {
+    it('deve carregar os 3 modelos padrão com Kingbo MPK8-6048 250V como padrão', () => {
       const presets = loadMpptPresets();
-      expect(presets.length).toBeGreaterThanOrEqual(1);
-      const def = presets.find(p => p.isDefault);
+      expect(presets.length).toBeGreaterThanOrEqual(3);
+      const def = presets.find(p => p.id === 'kingbo-mppt-60a');
       expect(def).toBeDefined();
       expect(def?.maxAmps).toBe(60);
-      expect(def?.maxPvVoltage).toBe(230);
+      expect(def?.maxPvVoltage).toBe(250);
+      expect(presets.find(p => p.id === 'mppt-60a-150v-white')?.maxPvVoltage).toBe(150);
+      expect(presets.find(p => p.id === 'fglmvz-mppt-60a-180v')?.maxPvVoltage).toBe(180);
     });
 
     it('deve cadastrar um novo MPPT de 40A', () => {
@@ -130,25 +134,12 @@ describe('Componentes Cadastráveis: Bateria, MPPT e B2B', () => {
       expect(def?.voltageOut).toBe(14.4);
     });
 
-    it('deve cadastrar um novo carregador B2B de 50A', () => {
-      const custom: B2bPreset = {
-        id: 'b2b_custom_50a',
-        name: 'Renogy DC-DC 50A',
-        brand: 'Renogy',
-        model: 'RBC50D1S',
-        chargingAmps: 50,
-        voltageIn: 12,
-        voltageOut: 14.6,
-        dimensionsMm: { width: 244, height: 146, depth: 77 },
-        weightKg: 2.4
-      };
-
-      const list = [...loadB2bPresets(), custom];
-      saveB2bPresets(list);
-
+    it('B2B são presets curados (30A e 60A) e ignoram cadastros salvos', () => {
+      const custom: B2bPreset = { ...loadB2bPresets()[0], id: 'b2b_custom_50a', chargingAmps: 50 };
+      saveB2bPresets([...loadB2bPresets(), custom]);
       const loaded = loadB2bPresets();
-      expect(loaded.find(p => p.id === 'b2b_custom_50a')).toBeDefined();
-      expect(loaded.find(p => p.id === 'b2b_custom_50a')?.chargingAmps).toBe(50);
+      expect(loaded.find(p => p.id === 'b2b_custom_50a')).toBeUndefined();
+      expect(loaded.map(p => p.chargingAmps)).toEqual([30, 60]);
     });
   });
 
