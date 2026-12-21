@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { CorkStatsResult, optimizeCorkRollPlan, optimizeCorkSheetPlan } from '../../utils/corkUtils';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 const CORK_PREFS_KEY = 'doblo_cork_cut_prefs_v1';
 
@@ -41,6 +42,20 @@ export const CorkPiecesTab: React.FC<CorkPiecesTabProps> = ({
   setViewMode,
   setPartsFilter,
 }) => {
+  const isLight = useIsLightTheme();
+  const cardBg = isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.8)';
+  const cardTableBg = isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.9)';
+  const theadBg = isLight ? '#f1f5f9' : 'rgba(30, 41, 59, 0.85)';
+  const cardAltBg = isLight ? '#f8fafc' : 'rgba(15, 23, 42, 0.7)';
+  const cardBorder = isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.2)';
+  const textPrimary = isLight ? '#0f172a' : '#f8fafc';
+  const textSecondary = isLight ? '#334155' : '#cbd5e1';
+  const textMuted = isLight ? '#475569' : '#94a3b8';
+  const cyanAccent = isLight ? '#0284c7' : '#38bdf8';
+  const amberAccent = isLight ? '#b45309' : '#f59e0b';
+  const amberLight = isLight ? '#b45309' : '#fbbf24';
+  const emeraldAccent = isLight ? '#047857' : '#34d399';
+  const rowBorder = isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.1)';
   const initialPrefs = useMemo(() => loadCorkPrefs(), []);
   const [cutMode, setCutMode] = useState<'sheet' | 'roll'>(initialPrefs.mode);
   const [sheetLengthMm, setSheetLengthMm] = useState<number>(initialPrefs.sheetLengthMm);
@@ -128,28 +143,28 @@ export const CorkPiecesTab: React.FC<CorkPiecesTabProps> = ({
 
         {/* Grade de Estatísticas */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))', gap: '6px' }}>
-          <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '6px 8px', borderRadius: '6px', border: '1px solid rgba(217, 119, 6, 0.25)' }}>
-            <span style={{ fontSize: '9px', color: '#94a3b8' }}>Total de Filetes:</span>
-            <div style={{ fontSize: '13px', fontWeight: 800, color: '#f59e0b' }}>{corkStats.totalPieces} peças</div>
+          <div style={{ background: cardAltBg, padding: '6px 8px', borderRadius: '6px', border: isLight ? '1px solid #fde68a' : '1px solid rgba(217, 119, 6, 0.25)' }}>
+            <span style={{ fontSize: '9px', color: textMuted }}>Total de Filetes:</span>
+            <div style={{ fontSize: '13px', fontWeight: 800, color: amberAccent }}>{corkStats.totalPieces} peças</div>
           </div>
 
-          <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '6px 8px', borderRadius: '6px', border: '1px solid rgba(217, 119, 6, 0.25)' }}>
-            <span style={{ fontSize: '9px', color: '#94a3b8' }}>Metragem Linear:</span>
-            <div style={{ fontSize: '13px', fontWeight: 800, color: '#38bdf8' }}>{corkStats.totalLinearMeters} m</div>
+          <div style={{ background: cardAltBg, padding: '6px 8px', borderRadius: '6px', border: isLight ? '1px solid #bae6fd' : '1px solid rgba(217, 119, 6, 0.25)' }}>
+            <span style={{ fontSize: '9px', color: textMuted }}>Metragem Linear:</span>
+            <div style={{ fontSize: '13px', fontWeight: 800, color: cyanAccent }}>{corkStats.totalLinearMeters} m</div>
           </div>
 
-          <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '6px 8px', borderRadius: '6px', border: '1px solid rgba(217, 119, 6, 0.25)' }}>
-            <span style={{ fontSize: '9px', color: '#94a3b8' }}>Área Superficial:</span>
-            <div style={{ fontSize: '13px', fontWeight: 800, color: '#34d399' }}>{corkStats.totalAreaM2} m²</div>
+          <div style={{ background: cardAltBg, padding: '6px 8px', borderRadius: '6px', border: isLight ? '1px solid #a7f3d0' : '1px solid rgba(217, 119, 6, 0.25)' }}>
+            <span style={{ fontSize: '9px', color: textMuted }}>Área Superficial:</span>
+            <div style={{ fontSize: '13px', fontWeight: 800, color: emeraldAccent }}>{corkStats.totalAreaM2} m²</div>
           </div>
 
-          <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '6px 8px', borderRadius: '6px', border: '1px solid rgba(217, 119, 6, 0.25)' }}>
-            <span style={{ fontSize: '9px', color: '#94a3b8' }}>
+          <div style={{ background: cardAltBg, padding: '6px 8px', borderRadius: '6px', border: isLight ? '1px solid #fde68a' : '1px solid rgba(217, 119, 6, 0.25)' }}>
+            <span style={{ fontSize: '9px', color: textMuted }}>
               {cutMode === 'sheet'
                 ? `Folhas (${sheetPlan.sheetLengthMm}×${sheetPlan.sheetWidthMm}mm):`
                 : `Rolos (${rollLengthM}m):`}
             </span>
-            <div style={{ fontSize: '13px', fontWeight: 800, color: '#fbbf24' }}>
+            <div style={{ fontSize: '13px', fontWeight: 800, color: amberLight }}>
               {cutMode === 'sheet'
                 ? `${sheetPlan.totalSheets} un (${sheetPlan.overallEfficiencyPct}%)`
                 : `${rollPlan.totalRolls} un (${rollPlan.overallEfficiencyPct}%)`}
@@ -739,29 +754,29 @@ export const CorkPiecesTab: React.FC<CorkPiecesTabProps> = ({
 
       {/* ─── 2. CARTOES TÉCNICOS INFORMATIVOS ─── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px' }}>
-        <div style={{ background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(217, 119, 6, 0.3)', borderRadius: '6px', padding: '8px' }}>
-          <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#f59e0b', marginBottom: '4px' }}>
+        <div style={{ background: cardBg, border: isLight ? '1px solid #fde68a' : '1px solid rgba(217, 119, 6, 0.3)', borderRadius: '6px', padding: '8px' }}>
+          <div style={{ fontSize: '10.5px', fontWeight: 800, color: amberAccent, marginBottom: '4px' }}>
             🪵 Assentamento de Placas
           </div>
-          <div style={{ fontSize: '9.5px', color: '#cbd5e1', lineHeight: 1.45 }}>
+          <div style={{ fontSize: '9.5px', color: textSecondary, lineHeight: 1.45 }}>
             Filete adesivado de <strong>1mm × 30mm</strong> colocado diretamente sob o perfil de alumínio das placas. Bloqueia a reação galvânica contra o rack de aço carbono e dissipa micro-vibrações da estrada.
           </div>
         </div>
 
-        <div style={{ background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(56, 189, 248, 0.3)', borderRadius: '6px', padding: '8px' }}>
-          <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#38bdf8', marginBottom: '4px' }}>
+        <div style={{ background: cardBg, border: isLight ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.3)', borderRadius: '6px', padding: '8px' }}>
+          <div style={{ fontSize: '10.5px', fontWeight: 800, color: cyanAccent, marginBottom: '4px' }}>
             ↔️ Juntas de Dilatação
           </div>
-          <div style={{ fontSize: '9.5px', color: '#cbd5e1', lineHeight: 1.45 }}>
+          <div style={{ fontSize: '9.5px', color: textSecondary, lineHeight: 1.45 }}>
             Filetes no espaçamento de <strong>1mm</strong> entre placas solares contíguas. Compensam a expansão térmica sob sol intenso e impedem ruído de atrito placa-a-placa em pistas irregulares.
           </div>
         </div>
 
-        <div style={{ background: 'rgba(15, 23, 42, 0.8)', border: '1px solid rgba(52, 211, 153, 0.3)', borderRadius: '6px', padding: '8px' }}>
-          <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#34d399', marginBottom: '4px' }}>
+        <div style={{ background: cardBg, border: isLight ? '1px solid #a7f3d0' : '1px solid rgba(52, 211, 153, 0.3)', borderRadius: '6px', padding: '8px' }}>
+          <div style={{ fontSize: '10.5px', fontWeight: 800, color: emeraldAccent, marginBottom: '4px' }}>
             🔲 Perímetro Placa-Estrutura
           </div>
-          <div style={{ fontSize: '9.5px', color: '#cbd5e1', lineHeight: 1.45 }}>
+          <div style={{ fontSize: '9.5px', color: textSecondary, lineHeight: 1.45 }}>
             Fitas amortecedoras nas bordas externas contra as longarinas e travessas. Garante vão livre perimetral de <strong>1mm</strong> e evita contato metal-metal com as gavetas.
           </div>
         </div>
@@ -770,10 +785,10 @@ export const CorkPiecesTab: React.FC<CorkPiecesTabProps> = ({
       {/* ─── 3. TABELAS DE CORTE POR CATEGORIA ─── */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: '11px', fontWeight: 800, color: '#f8fafc' }}>
+          <span style={{ fontSize: '11px', fontWeight: 800, color: textPrimary }}>
             📋 Lista Executiva de Peças e Filetes de Cortiça ({corkStats.totalPieces} peças):
           </span>
-          <span style={{ fontSize: '10px', color: '#94a3b8' }}>
+          <span style={{ fontSize: '10px', color: textMuted }}>
             Espessura padrão: 1.0 mm • Material: Cortiça Emborrachada Alta Densidade
           </span>
         </div>
@@ -782,8 +797,8 @@ export const CorkPiecesTab: React.FC<CorkPiecesTabProps> = ({
           <div
             key={cat.categoryKey}
             style={{
-              background: 'rgba(15, 23, 42, 0.9)',
-              border: '1px solid rgba(148, 163, 184, 0.2)',
+              background: cardTableBg,
+              border: cardBorder,
               borderRadius: '8px',
               overflow: 'hidden'
             }}
@@ -791,8 +806,8 @@ export const CorkPiecesTab: React.FC<CorkPiecesTabProps> = ({
             <div
               style={{
                 padding: '8px 10px',
-                background: 'rgba(30, 41, 59, 0.85)',
-                borderBottom: '1px solid rgba(148, 163, 184, 0.2)',
+                background: theadBg,
+                borderBottom: cardBorder,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -801,17 +816,17 @@ export const CorkPiecesTab: React.FC<CorkPiecesTabProps> = ({
               }}
             >
               <div>
-                <strong style={{ fontSize: '11px', color: '#f59e0b' }}>{cat.name}</strong>
-                <div style={{ fontSize: '9.5px', color: '#94a3b8' }}>{cat.description}</div>
+                <strong style={{ fontSize: '11px', color: amberAccent }}>{cat.name}</strong>
+                <div style={{ fontSize: '9.5px', color: textMuted }}>{cat.description}</div>
               </div>
-              <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#38bdf8' }}>
+              <div style={{ fontSize: '10.5px', fontWeight: 700, color: cyanAccent }}>
                 {cat.totalPieces} {cat.totalPieces === 1 ? 'peça' : 'peças'} • {cat.totalLinearMeters.toFixed(2)} m
               </div>
             </div>
 
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10px' }}>
               <thead>
-                <tr style={{ background: 'rgba(15, 23, 42, 0.6)', borderBottom: '1px solid rgba(148, 163, 184, 0.15)', color: '#94a3b8' }}>
+                <tr style={{ background: cardAltBg, borderBottom: rowBorder, color: textMuted }}>
                   <th style={{ padding: '6px 8px', textAlign: 'left' }}>Item / Descrição</th>
                   <th style={{ padding: '6px 8px', textAlign: 'center' }}>Comprimento (mm)</th>
                   <th style={{ padding: '6px 8px', textAlign: 'center' }}>Largura (mm)</th>
@@ -825,27 +840,27 @@ export const CorkPiecesTab: React.FC<CorkPiecesTabProps> = ({
                   <tr
                     key={item.id}
                     style={{
-                      borderBottom: idx < cat.items.length - 1 ? '1px solid rgba(148, 163, 184, 0.1)' : 'none',
-                      background: idx % 2 === 0 ? 'transparent' : 'rgba(30, 41, 59, 0.25)'
+                      borderBottom: idx < cat.items.length - 1 ? rowBorder : 'none',
+                      background: idx % 2 === 0 ? 'transparent' : (isLight ? '#f8fafc' : 'rgba(30, 41, 59, 0.25)')
                     }}
                   >
-                    <td style={{ padding: '6px 8px', color: '#f8fafc' }}>
+                    <td style={{ padding: '6px 8px', color: textPrimary }}>
                       <div style={{ fontWeight: 700 }}>{item.name}</div>
                       <div style={{ fontSize: '9px', color: '#64748b' }}>{item.purpose}</div>
                     </td>
-                    <td style={{ padding: '6px 8px', textAlign: 'center', color: '#38bdf8', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                    <td style={{ padding: '6px 8px', textAlign: 'center', color: cyanAccent, fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
                       {item.lengthMm} mm
                     </td>
-                    <td style={{ padding: '6px 8px', textAlign: 'center', color: '#cbd5e1', fontFamily: 'var(--font-mono)' }}>
+                    <td style={{ padding: '6px 8px', textAlign: 'center', color: textSecondary, fontFamily: 'var(--font-mono)' }}>
                       {item.widthMm} mm
                     </td>
-                    <td style={{ padding: '6px 8px', textAlign: 'center', color: '#f59e0b', fontFamily: 'var(--font-mono)' }}>
+                    <td style={{ padding: '6px 8px', textAlign: 'center', color: amberAccent, fontFamily: 'var(--font-mono)' }}>
                       {item.thicknessMm} mm
                     </td>
-                    <td style={{ padding: '6px 8px', textAlign: 'center', fontWeight: 800, color: '#34d399' }}>
+                    <td style={{ padding: '6px 8px', textAlign: 'center', fontWeight: 800, color: emeraldAccent }}>
                       {item.qty} un
                     </td>
-                    <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 800, color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+                    <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 800, color: cyanAccent, fontFamily: 'var(--font-mono)' }}>
                       {item.totalLengthM.toFixed(2)} m
                     </td>
                   </tr>

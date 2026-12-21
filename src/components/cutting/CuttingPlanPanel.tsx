@@ -7,6 +7,7 @@ import { CuttingSvgCanvas } from './CuttingSvgCanvas';
 import { CuttingPieceInspector } from './CuttingPieceInspector';
 import { printCuttingPlan } from '../../utils/printCuttingPlan';
 import { optimizeLinearBarCuts, LinearBarCutSegment } from '../../utils/woodUtils';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 const BAR_SEGMENT_COLORS = [
   '#d97706',
@@ -26,6 +27,7 @@ export const CuttingPlanPanel: React.FC<CuttingPlanPanelProps> = ({
   activeGroupKey: externalActiveGroupKey,
   onSelectGroupKey: onExternalSelectGroupKey
 }) => {
+  const isLight = useIsLightTheme();
   const {
     sheetStandard,
     setSheetStandard,
@@ -104,12 +106,12 @@ export const CuttingPlanPanel: React.FC<CuttingPlanPanelProps> = ({
         flexDirection: 'column',
         height: '100%',
         minHeight: '480px',
-        background: 'rgba(11, 17, 32, 0.95)',
+        background: isLight ? '#f8fafc' : 'rgba(11, 17, 32, 0.95)',
         borderRadius: '10px',
-        border: '1px solid rgba(245, 158, 11, 0.35)',
+        border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(245, 158, 11, 0.35)',
         padding: '12px',
         overflow: 'hidden',
-        color: '#f8fafc'
+        color: isLight ? '#0f172a' : '#f8fafc'
       }}
     >
       <CuttingToolbar
@@ -137,9 +139,9 @@ export const CuttingPlanPanel: React.FC<CuttingPlanPanelProps> = ({
             flexDirection: 'column',
             gap: '10px',
             padding: '10px',
-            background: 'radial-gradient(ellipse at center, #1e293b 0%, #0f172a 100%)',
+            background: isLight ? '#f1f5f9' : 'radial-gradient(ellipse at center, #1e293b 0%, #0f172a 100%)',
             borderRadius: '8px',
-            border: '1px solid rgba(245, 158, 11, 0.3)'
+            border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(245, 158, 11, 0.3)'
           }}
         >
           {/* Resumo de Barrotes Lineares */}
@@ -152,27 +154,27 @@ export const CuttingPlanPanel: React.FC<CuttingPlanPanelProps> = ({
                 flexWrap: 'wrap',
                 gap: '8px',
                 padding: '8px 10px',
-                background: 'rgba(15, 23, 42, 0.85)',
+                background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.85)',
                 borderRadius: '6px',
-                border: '1px solid rgba(245, 158, 11, 0.35)',
+                border: isLight ? '1px solid #f59e0b' : '1px solid rgba(245, 158, 11, 0.35)',
                 fontSize: '11px'
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <strong style={{ color: '#fbbf24' }}>
+                <strong style={{ color: isLight ? '#b45309' : '#fbbf24' }}>
                   🪵 Barrote {activeGroup.woodMaterial} {activeGroup.barWidthMm}×{activeGroup.thicknessMm} mm
                 </strong>
-                <span style={{ color: '#cbd5e1' }}>
-                  Comprimento Total: <strong style={{ color: '#38bdf8' }}>{linearSummary.totalLinearM.toFixed(2)} m</strong>
+                <span style={{ color: isLight ? '#334155' : '#cbd5e1' }}>
+                  Comprimento Total: <strong style={{ color: isLight ? '#0284c7' : '#38bdf8' }}>{linearSummary.totalLinearM.toFixed(2)} m</strong>
                 </span>
-                <span style={{ color: '#cbd5e1' }}>
+                <span style={{ color: isLight ? '#334155' : '#cbd5e1' }}>
                   • <strong>{linearSummary.totalBars}</strong> {linearSummary.totalBars === 1 ? 'barrote' : 'barrotes'} de {linearSummary.barLengthM.toFixed(2)} m
                 </span>
               </div>
               <span
                 style={{
                   fontWeight: 800,
-                  color: linearSummary.avgEff >= 80 ? '#34d399' : linearSummary.avgEff >= 60 ? '#fbbf24' : '#f87171',
+                  color: linearSummary.avgEff >= 80 ? (isLight ? '#059669' : '#34d399') : linearSummary.avgEff >= 60 ? (isLight ? '#b45309' : '#fbbf24') : (isLight ? '#dc2626' : '#f87171'),
                   fontFamily: 'var(--font-mono)'
                 }}
               >
@@ -186,8 +188,8 @@ export const CuttingPlanPanel: React.FC<CuttingPlanPanelProps> = ({
             <div
               key={bar.barIndex}
               style={{
-                background: 'rgba(15, 23, 42, 0.8)',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
+                background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.8)',
+                border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.25)',
                 borderRadius: '8px',
                 padding: '8px 10px',
                 display: 'flex',
@@ -196,12 +198,12 @@ export const CuttingPlanPanel: React.FC<CuttingPlanPanelProps> = ({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '10.5px' }}>
-                <strong style={{ color: '#f8fafc' }}>
+                <strong style={{ color: isLight ? '#0f172a' : '#f8fafc' }}>
                   Barrote #{bar.barIndex} ({(bar.barLengthMm / 1000).toFixed(2)} m)
                 </strong>
-                <div style={{ display: 'flex', gap: '10px', color: '#94a3b8', fontFamily: 'var(--font-mono)' }}>
-                  <span>Usado: <strong style={{ color: '#38bdf8' }}>{bar.usedMm} mm</strong></span>
-                  <span>Sobra: <strong style={{ color: '#fbbf24' }}>{bar.wasteMm} mm</strong></span>
+                <div style={{ display: 'flex', gap: '10px', color: isLight ? '#475569' : '#94a3b8', fontFamily: 'var(--font-mono)' }}>
+                  <span>Usado: <strong style={{ color: isLight ? '#0284c7' : '#38bdf8' }}>{bar.usedMm} mm</strong></span>
+                  <span>Sobra: <strong style={{ color: isLight ? '#b45309' : '#fbbf24' }}>{bar.wasteMm} mm</strong></span>
                   <span>({bar.efficiencyPct}%)</span>
                 </div>
               </div>

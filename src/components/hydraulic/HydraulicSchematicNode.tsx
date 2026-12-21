@@ -10,6 +10,7 @@ import {
   isPortHighlightedForNode,
   usePlanarEdgeHover
 } from '../layout/PlanarEdgeHoverContext';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 type HydraulicSchematicNodeType = Node<HydraulicNodeData, 'hydraulicSchematic'>;
 
@@ -139,6 +140,7 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
   data,
   selected
 }) => {
+  const isLight = useIsLightTheme();
   const { activeEdge } = usePlanarEdgeHover();
   const theme = CATEGORY_THEME[data.category] || CATEGORY_THEME.custom;
   const ports = data.ports || [];
@@ -167,19 +169,19 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
     <div
       style={{
         minWidth,
-        background: 'rgba(15, 23, 42, 0.95)',
+        background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.95)',
         border: selected
-          ? '2px solid #f8fafc'
+          ? (isLight ? '2px solid #0284c7' : '2px solid #f8fafc')
           : edgeAccent
             ? `1.5px solid ${edgeAccent}`
             : `1.5px solid ${theme.border}`,
         borderRadius: '10px',
         boxShadow: selected
-          ? `0 0 0 3px ${theme.badgeBg}, 0 10px 28px rgba(0,0,0,0.65)`
+          ? `0 0 0 3px ${theme.badgeBg}, 0 10px 28px ${isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(0,0,0,0.65)'}`
           : edgeAccent
-            ? `0 0 0 2px ${edgeAccent}44, 0 0 18px ${edgeAccent}55, 0 8px 20px rgba(0, 0, 0, 0.5)`
-            : '0 8px 20px rgba(0, 0, 0, 0.5)',
-        color: '#f1f5f9',
+            ? `0 0 0 2px ${edgeAccent}44, 0 0 18px ${edgeAccent}55, 0 8px 20px ${isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(0, 0, 0, 0.5)'}`
+            : (isLight ? '0 4px 14px rgba(15, 23, 42, 0.1)' : '0 8px 20px rgba(0, 0, 0, 0.5)'),
+        color: isLight ? '#0f172a' : '#f1f5f9',
         fontFamily: 'var(--font-sans)',
         position: 'relative',
         overflow: 'visible',
@@ -261,7 +263,7 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
               style={{
                 fontSize: '11.5px',
                 fontWeight: 800,
-                color: '#f8fafc',
+                color: isLight ? '#0f172a' : '#f8fafc',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis'
@@ -352,7 +354,7 @@ export const HydraulicSchematicNode: React.FC<NodeProps<HydraulicSchematicNodeTy
                 fontSize: '9.5px',
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 700,
-                color: '#cbd5e1',
+                color: isLight ? '#334155' : '#cbd5e1',
                 background: 'rgba(148, 163, 184, 0.14)',
                 padding: '1px 5px',
                 borderRadius: '4px'

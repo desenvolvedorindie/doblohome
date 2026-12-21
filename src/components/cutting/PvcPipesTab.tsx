@@ -1,5 +1,6 @@
 import React from 'react';
 import { PvcCuttingPlanResult } from '../../utils/pvcUtils';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 export interface PvcPipesTabProps {
   waterTankEnabled: boolean;
@@ -22,14 +23,29 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
   setPartsFilter,
   setViewMode
 }) => {
+  const isLight = useIsLightTheme();
+  const cardBg = isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.75)';
+  const cardAltBg = isLight ? '#f8fafc' : 'rgba(2, 6, 23, 0.55)';
+  const cardBorder = isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.25)';
+  const cyanBorder = isLight ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.2)';
+  const textPrimary = isLight ? '#0f172a' : '#f8fafc';
+  const textSecondary = isLight ? '#334155' : '#cbd5e1';
+  const textMuted = isLight ? '#475569' : '#94a3b8';
+  const cyanAccent = isLight ? '#0284c7' : '#38bdf8';
+  const amberAccent = isLight ? '#b45309' : '#fbbf24';
+  const greenAccent = isLight ? '#059669' : '#4ade80';
+  const emeraldAccent = isLight ? '#047857' : '#34d399';
+  const theadBg = isLight ? '#f1f5f9' : 'rgba(30, 41, 59, 0.6)';
+  const rowBorder = isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.15)';
+
   if (!waterTankEnabled) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <div
           style={{
             padding: '16px',
-            background: 'rgba(15, 23, 42, 0.85)',
-            border: '1px solid rgba(56, 189, 248, 0.3)',
+            background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.85)',
+            border: isLight ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.3)',
             borderRadius: '8px',
             textAlign: 'center',
             display: 'flex',
@@ -39,10 +55,10 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
           }}
         >
           <span style={{ fontSize: '28px' }}>💧</span>
-          <div style={{ fontSize: '13px', fontWeight: 800, color: '#38bdf8' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, color: cyanAccent }}>
             Reservatório de Água Potável em U Desativado
           </div>
-          <div style={{ fontSize: '11px', color: '#94a3b8', maxWidth: '420px', lineHeight: 1.5 }}>
+          <div style={{ fontSize: '11px', color: textMuted, maxWidth: '420px', lineHeight: 1.5 }}>
             O sistema de caixa d'água contínua em formato U instalada internamente no quadro de ferro ao redor do baú de teto está desativado no configurador.
           </div>
           <button
@@ -63,9 +79,9 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
       <div
         style={{
           padding: '10px 12px',
-          background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(2, 132, 199, 0.24))',
+          background: isLight ? '#f0f9ff' : 'linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(2, 132, 199, 0.24))',
           borderRadius: '8px',
-          border: '1px solid rgba(14, 165, 233, 0.4)',
+          border: isLight ? '1px solid #bae6fd' : '1px solid rgba(14, 165, 233, 0.4)',
           display: 'flex',
           flexDirection: 'column',
           gap: '6px'
@@ -75,10 +91,10 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '20px' }}>💧</span>
             <div>
-              <strong style={{ fontSize: '12px', color: '#38bdf8' }}>
+              <strong style={{ fontSize: '12px', color: cyanAccent }}>
                 CAIXA D'ÁGUA EM U • Ø{pvcStats.diameterMm} mm ({pvcStats.totalCapacityL} Litros)
               </strong>
-              <div style={{ fontSize: '10px', color: '#cbd5e1' }}>
+              <div style={{ fontSize: '10px', color: textSecondary }}>
                 2× Laterais ({pvcStats.singleLateralL}L cada) + 1× Circuito Frontal ({pvcStats.frontCircuitL}L) • 100% Embutido no Ferro
               </div>
             </div>
@@ -140,19 +156,19 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
             marginTop: '4px'
           }}
         >
-          <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
-            <span style={{ color: '#94a3b8' }}>Total Cortes Reta:</span>{' '}
-            <strong style={{ color: '#f8fafc' }}>{pvcStats.totalPieces} peças ({pvcStats.totalLinearMeters} m)</strong>
+          <div style={{ background: cardBg, border: cardBorder, padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
+            <span style={{ color: textMuted }}>Total Cortes Reta:</span>{' '}
+            <strong style={{ color: textPrimary }}>{pvcStats.totalPieces} peças ({pvcStats.totalLinearMeters} m)</strong>
           </div>
-          <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
-            <span style={{ color: '#94a3b8' }}>Barras Comerciais:</span>{' '}
-            <strong style={{ color: '#4ade80' }}>
+          <div style={{ background: cardBg, border: cardBorder, padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
+            <span style={{ color: textMuted }}>Barras Comerciais:</span>{' '}
+            <strong style={{ color: greenAccent }}>
               {pvcBarStandard === '6m' ? `${pvcStats.plan6m.length} barra de 6m` : `${pvcStats.plan3m.length} barras de 3m`}
             </strong>
           </div>
-          <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
-            <span style={{ color: '#94a3b8' }}>Diâmetro / Raio:</span>{' '}
-            <strong style={{ color: '#38bdf8' }}>Ø{pvcStats.diameterMm} mm (R={pvcStats.radiusMm} mm)</strong>
+          <div style={{ background: cardBg, border: cardBorder, padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
+            <span style={{ color: textMuted }}>Diâmetro / Raio:</span>{' '}
+            <strong style={{ color: cyanAccent }}>Ø{pvcStats.diameterMm} mm (R={pvcStats.radiusMm} mm)</strong>
           </div>
         </div>
       </div>
@@ -160,8 +176,8 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
       {/* Seletor de Padrão de Barra: 6m vs 3m */}
       <div
         style={{
-          background: 'rgba(15, 23, 42, 0.75)',
-          border: '1px solid rgba(148, 163, 184, 0.25)',
+          background: cardBg,
+          border: cardBorder,
           borderRadius: '8px',
           padding: '10px',
           display: 'flex',
@@ -170,7 +186,7 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-          <strong style={{ fontSize: '11.5px', color: '#f8fafc' }}>
+          <strong style={{ fontSize: '11.5px', color: textPrimary }}>
             📐 Diagrama de Aproveitamento das Barras de PVC:
           </strong>
           <div style={{ display: 'flex', gap: '4px' }}>
@@ -181,9 +197,9 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
                 fontSize: '9.5px',
                 padding: '3px 8px',
                 fontWeight: 800,
-                background: pvcBarStandard === '6m' ? 'rgba(14, 165, 233, 0.3)' : undefined,
+                background: pvcBarStandard === '6m' ? (isLight ? '#e0f2fe' : 'rgba(14, 165, 233, 0.3)') : undefined,
                 borderColor: pvcBarStandard === '6m' ? '#0ea5e9' : undefined,
-                color: pvcBarStandard === '6m' ? '#38bdf8' : undefined
+                color: pvcBarStandard === '6m' ? cyanAccent : undefined
               }}
             >
               📦 Barra 6 Metros (Padrão)
@@ -195,9 +211,9 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
                 fontSize: '9.5px',
                 padding: '3px 8px',
                 fontWeight: 800,
-                background: pvcBarStandard === '3m' ? 'rgba(14, 165, 233, 0.3)' : undefined,
+                background: pvcBarStandard === '3m' ? (isLight ? '#e0f2fe' : 'rgba(14, 165, 233, 0.3)') : undefined,
                 borderColor: pvcBarStandard === '3m' ? '#0ea5e9' : undefined,
-                color: pvcBarStandard === '3m' ? '#38bdf8' : undefined
+                color: pvcBarStandard === '3m' ? cyanAccent : undefined
               }}
             >
               📦 Barras 3 Metros (Varejo)
@@ -210,8 +226,8 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
           <div
             key={bar.barIndex}
             style={{
-              background: 'rgba(2, 6, 23, 0.75)',
-              border: '1px solid rgba(56, 189, 248, 0.25)',
+              background: cardAltBg,
+              border: cyanBorder,
               borderRadius: '6px',
               padding: '8px 10px',
               display: 'flex',
@@ -220,12 +236,12 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
-              <span style={{ fontWeight: 800, color: '#38bdf8' }}>
+              <span style={{ fontWeight: 800, color: cyanAccent }}>
                 Barra #{bar.barIndex} ({bar.barLengthMm / 1000} m)
               </span>
-              <span style={{ color: '#cbd5e1', fontSize: '10px' }}>
-                Cortes: <strong>{bar.usedMm} mm</strong> • Sobra: <strong style={{ color: '#94a3b8' }}>{bar.wasteMm} mm</strong> • Aproveitamento:{' '}
-                <strong style={{ color: bar.efficiencyPct >= 80 ? '#4ade80' : '#fbbf24' }}>{bar.efficiencyPct}%</strong>
+              <span style={{ color: textSecondary, fontSize: '10px' }}>
+                Cortes: <strong>{bar.usedMm} mm</strong> • Sobra: <strong style={{ color: textMuted }}>{bar.wasteMm} mm</strong> • Aproveitamento:{' '}
+                <strong style={{ color: bar.efficiencyPct >= 80 ? greenAccent : amberAccent }}>{bar.efficiencyPct}%</strong>
               </span>
             </div>
 
@@ -284,8 +300,8 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
       {/* Tabela Detalhada de Cortes dos Tubos de PVC Separada por Grupos */}
       <div
         style={{
-          background: 'rgba(15, 23, 42, 0.75)',
-          border: '1px solid rgba(148, 163, 184, 0.25)',
+          background: cardBg,
+          border: cardBorder,
           borderRadius: '8px',
           padding: '10px',
           display: 'flex',
@@ -293,7 +309,7 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
           gap: '8px'
         }}
       >
-        <strong style={{ fontSize: '11.5px', color: '#cbd5e1', display: 'block' }}>
+        <strong style={{ fontSize: '11.5px', color: textPrimary, display: 'block' }}>
           📏 Lista de Cortes dos Tubos de PVC por Grupo ({pvcStats.totalPieces} peças):
         </strong>
         {Array.from(new Set(pvcStats.cutItems.map((c) => c.category))).map((catName) => {
@@ -303,24 +319,24 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
             <div
               key={catName}
               style={{
-                background: 'rgba(2, 6, 23, 0.55)',
-                border: '1px solid rgba(56, 189, 248, 0.2)',
+                background: cardAltBg,
+                border: cyanBorder,
                 borderRadius: '6px',
                 padding: '7px 9px'
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <strong style={{ fontSize: '10.5px', color: '#38bdf8' }}>
+                <strong style={{ fontSize: '10.5px', color: cyanAccent }}>
                   🔹 {catName}
                 </strong>
-                <span style={{ fontSize: '9.5px', color: '#94a3b8' }}>
+                <span style={{ fontSize: '9.5px', color: textMuted }}>
                   {catItems.length} {catItems.length === 1 ? 'peça' : 'peças'} • {catTotalM.toFixed(2)} m
                 </span>
               </div>
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10.5px' }}>
                   <thead>
-                    <tr style={{ background: 'rgba(30, 41, 59, 0.6)', color: '#94a3b8', textAlign: 'left' }}>
+                    <tr style={{ background: theadBg, color: textMuted, textAlign: 'left' }}>
                       <th style={{ padding: '4px 6px' }}>Identificação</th>
                       <th style={{ padding: '4px 6px' }}>Diâmetro</th>
                       <th style={{ padding: '4px 6px' }}>Comprimento</th>
@@ -331,15 +347,15 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
                   </thead>
                   <tbody>
                     {catItems.map((c) => (
-                      <tr key={c.key} style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.15)' }}>
-                        <td style={{ padding: '4px 6px', fontWeight: 600, color: '#f8fafc' }}>{c.label}</td>
-                        <td style={{ padding: '4px 6px', color: '#38bdf8' }}>Ø{c.diameterMm} mm</td>
-                        <td style={{ padding: '4px 6px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#38bdf8' }}>
+                      <tr key={c.key} style={{ borderBottom: rowBorder }}>
+                        <td style={{ padding: '4px 6px', fontWeight: 600, color: textPrimary }}>{c.label}</td>
+                        <td style={{ padding: '4px 6px', color: cyanAccent }}>Ø{c.diameterMm} mm</td>
+                        <td style={{ padding: '4px 6px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: cyanAccent }}>
                           {c.lengthMm} mm
                         </td>
-                        <td style={{ padding: '4px 6px', fontWeight: 700, color: '#f59e0b' }}>{c.qty}</td>
-                        <td style={{ padding: '4px 6px', fontFamily: 'var(--font-mono)' }}>{c.totalLengthM.toFixed(2)} m</td>
-                        <td style={{ padding: '4px 6px', color: '#94a3b8', fontSize: '10px' }}>{c.notes}</td>
+                        <td style={{ padding: '4px 6px', fontWeight: 700, color: amberAccent }}>{c.qty}</td>
+                        <td style={{ padding: '4px 6px', fontFamily: 'var(--font-mono)', color: textPrimary }}>{c.totalLengthM.toFixed(2)} m</td>
+                        <td style={{ padding: '4px 6px', color: textMuted, fontSize: '10px' }}>{c.notes}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -350,7 +366,7 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
         })}
         <div
           style={{
-            background: 'rgba(14, 165, 233, 0.12)',
+            background: isLight ? '#e0f2fe' : 'rgba(14, 165, 233, 0.12)',
             padding: '6px 10px',
             borderRadius: '6px',
             display: 'flex',
@@ -360,18 +376,18 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
             fontWeight: 800
           }}
         >
-          <span style={{ color: '#38bdf8' }}>TOTAL TUBULAÇÃO PVC RETILÍNEA</span>
-          <span style={{ color: '#f59e0b' }}>{pvcStats.totalPieces} un</span>
-          <span style={{ color: '#34d399', fontFamily: 'var(--font-mono)' }}>{pvcStats.totalLinearMeters.toFixed(2)} m</span>
-          <span style={{ color: '#cbd5e1', fontSize: '10px' }}>Capacidade útil: {pvcStats.totalCapacityL} L</span>
+          <span style={{ color: cyanAccent }}>TOTAL TUBULAÇÃO PVC RETILÍNEA</span>
+          <span style={{ color: amberAccent }}>{pvcStats.totalPieces} un</span>
+          <span style={{ color: emeraldAccent, fontFamily: 'var(--font-mono)' }}>{pvcStats.totalLinearMeters.toFixed(2)} m</span>
+          <span style={{ color: textSecondary, fontSize: '10px' }}>Capacidade útil: {pvcStats.totalCapacityL} L</span>
         </div>
       </div>
 
       {/* Conexões e Acessórios Hidráulicos em Grupos Separados (Joelhos, Tê, CAPs, Válvulas, Fixação) */}
       <div
         style={{
-          background: 'rgba(15, 23, 42, 0.75)',
-          border: '1px solid rgba(148, 163, 184, 0.25)',
+          background: cardBg,
+          border: cardBorder,
           borderRadius: '8px',
           padding: '10px',
           display: 'flex',
@@ -379,7 +395,7 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
           gap: '8px'
         }}
       >
-        <strong style={{ fontSize: '11.5px', color: '#38bdf8', display: 'block' }}>
+        <strong style={{ fontSize: '11.5px', color: cyanAccent, display: 'block' }}>
           🔧 Conexões & Acessórios Hidráulicos por Grupo ({pvcStats.fittings.length} tipos):
         </strong>
         {Array.from(new Set(pvcStats.fittings.map((f) => f.group))).map((grpName) => {
@@ -389,22 +405,22 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
             <div
               key={grpName}
               style={{
-                background: 'rgba(2, 6, 23, 0.55)',
-                border: '1px solid rgba(56, 189, 248, 0.2)',
+                background: cardAltBg,
+                border: cyanBorder,
                 borderRadius: '6px',
                 padding: '7px 9px'
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <strong style={{ fontSize: '10.5px', color: '#38bdf8' }}>{grpName}</strong>
-                <span style={{ fontSize: '9.5px', color: '#4ade80', fontWeight: 700 }}>
+                <strong style={{ fontSize: '10.5px', color: cyanAccent }}>{grpName}</strong>
+                <span style={{ fontSize: '9.5px', color: greenAccent, fontWeight: 700 }}>
                   {totalUnits} {totalUnits === 1 ? 'item' : 'itens'}
                 </span>
               </div>
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10.5px' }}>
                   <thead>
-                    <tr style={{ background: 'rgba(30, 41, 59, 0.6)', color: '#94a3b8', textAlign: 'left' }}>
+                    <tr style={{ background: theadBg, color: textMuted, textAlign: 'left' }}>
                       <th style={{ padding: '4px 6px' }}>Conexão / Acessório</th>
                       <th style={{ padding: '4px 6px' }}>Especificação</th>
                       <th style={{ padding: '4px 6px' }}>Qtd</th>
@@ -413,13 +429,13 @@ export const PvcPipesTab: React.FC<PvcPipesTabProps> = ({
                   </thead>
                   <tbody>
                     {grpItems.map((f) => (
-                      <tr key={f.key} style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.15)' }}>
-                        <td style={{ padding: '4px 6px', fontWeight: 600, color: '#f8fafc' }}>{f.label}</td>
-                        <td style={{ padding: '4px 6px', color: '#38bdf8' }}>{f.spec}</td>
-                        <td style={{ padding: '4px 6px', fontWeight: 700, color: '#4ade80' }}>
+                      <tr key={f.key} style={{ borderBottom: rowBorder }}>
+                        <td style={{ padding: '4px 6px', fontWeight: 600, color: textPrimary }}>{f.label}</td>
+                        <td style={{ padding: '4px 6px', color: cyanAccent }}>{f.spec}</td>
+                        <td style={{ padding: '4px 6px', fontWeight: 700, color: greenAccent }}>
                           {f.qty} {f.unit}
                         </td>
-                        <td style={{ padding: '4px 6px', color: '#94a3b8', fontSize: '10px' }}>{f.notes}</td>
+                        <td style={{ padding: '4px 6px', color: textMuted, fontSize: '10px' }}>{f.notes}</td>
                       </tr>
                     ))}
                   </tbody>

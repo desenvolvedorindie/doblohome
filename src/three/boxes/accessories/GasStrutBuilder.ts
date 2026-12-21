@@ -118,4 +118,80 @@ export class GasStrutBuilder {
 
     return group;
   }
+
+  /**
+   * Constrói 1 pistão a gás pneumático conectado exatamente entre dois pontos 3D:
+   * `pBase` (carcaça/lateral interna) e `pDoor` (face interna da porta/tampa).
+   */
+  public static createGasStrutBetweenPoints(
+    box: InternalBoxItem,
+    pBase: THREE.Vector3,
+    pDoor: THREE.Vector3,
+    options: GasStrutOptions = {}
+  ): THREE.Group {
+    const { cylinderMat, rodMat, bracketMat } = this.getMaterials();
+    const group = new THREE.Group();
+    group.name = `GasStrut_${box.id}`;
+
+    const force = options.forceN || 80;
+    const dir = new THREE.Vector3().subVectors(pDoor, pBase);
+    const dist = Math.max(0.06, dir.length());
+    dir.normalize();
+
+    const cylinderRadius = 0.0065;
+    const rodRadius = 0.003;
+    const bodyLengthM = Math.min(dist * 0.56, 0.14);
+    const rodLengthM = Math.max(0.015, dist - bodyLengthM);
+
+    // 1. Corpo Cilíndrico Pressurizado (Preto acetinado) a partir da base (0 -> bodyLengthM)
+    const cylinderMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(cylinderRadius, cylinderRadius, bodyLengthM, 16),
+      cylinderMat
+    );
+    cylinderMesh.position.set(0, bodyLengthM / 2, 0);
+    group.add(cylinderMesh);
+
+    // Terminal olhal esférico e chapa na carcaça
+    const baseJoint = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 12, 12), bracketMat);
+    group.add(baseJoint);
+
+    const baseBracket = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.002, 0.022), bracketMat);
+    baseBracket.position.set(0, -0.002, 0);
+    group.add(baseBracket);
+
+    // 2. Haste Cromada Telescópica (bodyLengthM -> dist)
+    const rodMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(rodRadius, rodRadius, rodLengthM, 14),
+      rodMat
+    );
+    rodMesh.position.set(0, bodyLengthM + rodLengthM / 2, 0);
+    group.add(rodMesh);
+
+    // Terminal olhal e chapa na porta/tampa
+    const topJoint = new THREE.Mesh(new THREE.SphereGeometry(0.005, 12, 12), bracketMat);
+    topJoint.position.set(0, dist, 0);
+    group.add(topJoint);
+
+    const topBracket = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.002, 0.020), bracketMat);
+    topBracket.position.set(0, dist + 0.002, 0);
+    group.add(topBracket);
+
+    group.position.copy(pBase);
+    group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+
+    const partLabel = options.label || `Pistão a Gás Pneumático ${force}N para Porta Basculante`;
+    group.userData = {
+      isHardware: true,
+      partLabel,
+      name: `Pistão a Gás ${force}N Pneumático Amortecedor`,
+      category: '🔩 Ferragens Marítimas & Camper',
+      purpose: 'Sustentação e amortecimento com amortecedor a gás para abertura suave da tampa/porta',
+      moduleName: box.name,
+      boxId: box.id,
+      hardwareType: 'gas_strut',
+      forceN: force
+    };
+
+    return group;
+  }
 }

@@ -206,9 +206,16 @@ export class UpperCabinetLongitudinalBuilder {
     );
 
     // 6. Prateleiras Internas (com desconto frontal para as portas/trilhos e encostadas no fundo)
-    if (!isDrawer) {
+    const shelfSpacing = innerH / (numShelves + 1);
+    const getShelfY = (s: number) => {
+      const customMm = box.upperCabinetShelfHeightsMm?.[s - 1];
+      if (typeof customMm === 'number' && Number.isFinite(customMm)) {
+        return interiorBottomY + Math.max(0.03, Math.min(innerH - 0.03, customMm / 1000));
+      }
+      return interiorBottomY + s * shelfSpacing;
+    };
+    if (!isDrawer && numShelves > 0) {
       const shelfDepthM = Math.max(0.05, innerD - shelfDoorDiscountM);
-      const shelfSpacing = innerH / (numShelves + 1);
       // O fundo do armário (face interna) encostado na lataria lateral está em:
       // side === 'left' ? (+cabinetDepthM / 2 - t) : (-cabinetDepthM / 2 + t)
       // A prateleira encosta no fundo e termina recuada da frente (corredor) por shelfDoorDiscountM.
@@ -218,7 +225,7 @@ export class UpperCabinetLongitudinalBuilder {
         : (t - shelfDoorDiscountM) / 2;
 
       for (let s = 1; s <= numShelves; s++) {
-        const shelfY = interiorBottomY + s * shelfSpacing;
+        const shelfY = getShelfY(s);
         addPanel(
           upperGroup,
           shelfDepthM,
@@ -461,21 +468,27 @@ export class UpperCabinetLongitudinalBuilder {
       };
       doorPivot.add(knobMesh);
 
-      // Pistão a Gás Pneumático 80N para sustentação da porta basculante
-      const gasStrut = GasStrutBuilder.createGasStrutMesh(box, {
-        forceN: 80,
-        label: 'Pistão a Gás Pneumático 80N para Porta Basculante',
-        isOpen
+      // 2× Pistões a Gás Pneumáticos 80N (esquerdo e direito) ligando a lateral interna à porta
+      const dDoor = Math.min(doorH * 0.45, 0.14);
+      const insetFromFront = 0.095;
+      const yBase = cabinetH / 2 - Math.min(doorH * 0.68, 0.22);
+      const endOffsetZ = cabinetLengthM / 2 - t - 0.014;
+      [-endOffsetZ, endOffsetZ].forEach((endZ) => {
+        const pDoor = new THREE.Vector3(side === 'left' ? doorT / 2 : -doorT / 2, -dDoor, endZ)
+          .applyEuler(doorPivot.rotation)
+          .add(doorPivot.position);
+        const pBase = new THREE.Vector3(
+          frontX + (side === 'left' ? t + insetFromFront : -t - insetFromFront),
+          yBase,
+          endZ
+        );
+        const gasStrut = GasStrutBuilder.createGasStrutBetweenPoints(box, pBase, pDoor, {
+          forceN: 80,
+          label: 'Pistão a Gás Pneumático 80N para Porta Basculante',
+          isOpen
+        });
+        upperGroup.add(gasStrut);
       });
-      // Posiciona na lateral interna próxima à parede lateral do aéreo
-      const strutX = frontX + (side === 'left' ? t + 0.015 : -t - 0.015);
-      const strutZ = -cabinetLengthM / 2 + 0.04;
-      const strutY = interiorBottomY + 0.02;
-      gasStrut.position.set(strutX, strutY, strutZ);
-      if (isOpen) {
-        gasStrut.rotation.z = side === 'left' ? -0.35 : 0.35;
-      }
-      upperGroup.add(gasStrut);
 
       upperGroup.add(doorPivot);
     } else {
@@ -506,10 +519,9 @@ export class UpperCabinetLongitudinalBuilder {
       );
 
       // Friso anti-queda (beradinha) em TODAS as prateleiras do nicho aberto
-      if (!isDrawer) {
-        const shelfSpacing = innerH / (numShelves + 1);
+      if (!isDrawer && numShelves > 0) {
         for (let s = 1; s <= numShelves; s++) {
-          const shelfY = interiorBottomY + s * shelfSpacing;
+          const shelfY = getShelfY(s);
           const shelfLipY = shelfY + t / 2 + lipH / 2;
           addPanel(
             upperGroup,

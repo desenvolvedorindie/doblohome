@@ -247,6 +247,12 @@ export const ModuleCollisionChecker = {
           const b = entries[j];
           // Item sobre o tampo não divide o volume interno
           if (a.onTop !== b.onTop) continue;
+          // Disjuntor associado dentro da sua Caixa de Disjuntor não é colisão
+          const aParent = a.group.userData?.parentEnclosureKey;
+          const bParent = b.group.userData?.parentEnclosureKey;
+          const aKey = a.group.userData?.compKey;
+          const bKey = b.group.userData?.compKey;
+          if ((aParent && aParent === bKey) || (bParent && bParent === aKey)) continue;
           const vol = overlapVolume(a.box, b.box);
           if (vol < MIN_OVERLAP_VOLUME) continue;
           issues.push({

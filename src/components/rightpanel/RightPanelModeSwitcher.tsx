@@ -112,23 +112,6 @@ export const RightPanelModeSwitcher: React.FC = () => {
         ⚡ 6. Elétrica 2D
       </button>
       <button
-        onClick={() => setViewMode('module_wiring')}
-        style={{
-          border: 'none',
-          borderRadius: '999px',
-          padding: '7px 16px',
-          fontSize: '12px',
-          fontWeight: 800,
-          cursor: 'pointer',
-          transition: 'all 0.2s ease',
-          background: viewMode === 'module_wiring' ? 'linear-gradient(135deg, #0284c7, #0369a1)' : 'transparent',
-          color: viewMode === 'module_wiring' ? '#ffffff' : '#94a3b8',
-          boxShadow: viewMode === 'module_wiring' ? '0 2px 10px rgba(2, 132, 199, 0.45)' : 'none'
-        }}
-      >
-        🔩 7. Montagem
-      </button>
-      <button
         onClick={() => setViewMode('hydraulic_planar')}
         style={{
           border: 'none',
@@ -143,7 +126,24 @@ export const RightPanelModeSwitcher: React.FC = () => {
           boxShadow: viewMode === 'hydraulic_planar' ? '0 2px 10px rgba(2, 132, 199, 0.45)' : 'none'
         }}
       >
-        💧 9. Hidráulica 2D
+        💧 8. Hidráulica 2D
+      </button>
+      <button
+        onClick={() => setViewMode('module_wiring')}
+        style={{
+          border: 'none',
+          borderRadius: '999px',
+          padding: '7px 16px',
+          fontSize: '12px',
+          fontWeight: 800,
+          cursor: 'pointer',
+          transition: 'all 0.2s ease',
+          background: viewMode === 'module_wiring' ? 'linear-gradient(135deg, #0284c7, #0369a1)' : 'transparent',
+          color: viewMode === 'module_wiring' ? '#ffffff' : '#94a3b8',
+          boxShadow: viewMode === 'module_wiring' ? '0 2px 10px rgba(2, 132, 199, 0.45)' : 'none'
+        }}
+      >
+        🔩 9. Montagem
       </button>
     </div>
   );

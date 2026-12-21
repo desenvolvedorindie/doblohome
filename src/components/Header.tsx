@@ -984,7 +984,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="ide-quick-pill"
                 onClick={() => closeProject()}
                 title="Fechar Projeto e voltar à Tela Inicial (Welcome Screen)"
-                style={{ cursor: 'pointer', background: '#1e293b' }}
+                style={{ cursor: 'pointer' }}
               >
                 <HomeIcon size={13} />
                 <span>Fechar Projeto</span>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { InternalBoxItem, UpperCabinetClosure, BoxJointStyle, BackPanelCoverMode, getUpperCabinetClosure, getUpperCabinetShelfDoorDiscountMm } from '../../types';
+import { FLOOR_Y, CEILING_Y, getBoxThickness } from '../../three/boxes/BoxGeometryHelpers';
 
 interface PlannerUpperCabinetProps {
   selectedBox: InternalBoxItem;
@@ -537,19 +538,100 @@ export const PlannerUpperCabinetSection: React.FC<PlannerUpperCabinetProps> = ({
                 Prateleiras Internas Divisórias:
               </span>
               <div style={{ display: 'flex', gap: '4px' }}>
-                {[1, 2, 3].map(num => (
+                {[0, 1, 2, 3].map(num => (
                   <button
                     key={num}
                     type="button"
-                    className={`btn-compact ${(selectedBox.upperCabinetShelves || 1) === num ? 'active' : ''}`}
+                    className={`btn-compact ${(selectedBox.upperCabinetShelves ?? 1) === num ? 'active' : ''}`}
                     onClick={() => updateInternalBox(selectedBox.id, { upperCabinetShelves: num })}
-                    style={{ fontSize: '10px', padding: '3px 8px' }}
+                    style={{ fontSize: '10px', padding: '3px 7px' }}
                   >
-                    {num} {num === 1 ? 'Prateleira' : 'Prateleiras'}
+                    {num === 0 ? 'Sem' : `${num} ${num === 1 ? 'Prat.' : 'Prat.'}`}
                   </button>
                 ))}
               </div>
             </div>
+
+            {/* Ajuste Individual de Altura das Prateleiras */}
+            {(selectedBox.upperCabinetShelves ?? 1) > 0 && (() => {
+              const numShelves = Math.max(1, Math.min(3, selectedBox.upperCabinetShelves ?? 1));
+              const tMm = Math.round(getBoxThickness(selectedBox).cabinet * 1000);
+              const heightOffsetMm = internalGrid.ceiling?.heightOffsetMm ?? 0;
+              const isSlatted = (internalGrid.ceiling?.type || 'slatted') === 'slatted';
+              const ceilingThicknessMm = (internalGrid.ceiling && internalGrid.ceiling.enabled !== false)
+                ? (isSlatted ? (internalGrid.ceiling.slatThicknessMm || 12) : (internalGrid.ceiling.thicknessMm || 10))
+                : 0;
+              const boxHMm = selectedBox.heightMm ?? internalGrid.heightMm ?? 400;
+              const bottomGapMm = Math.max(0, selectedBox.upperCabinetBottomGapMm ?? 0);
+              const cabinetCeilingLimitMm = Math.round((CEILING_Y - FLOOR_Y) * 1000) + heightOffsetMm - ceilingThicknessMm;
+              const cabinetH = Math.max(150, cabinetCeilingLimitMm - (boxHMm + bottomGapMm));
+              const hasBase = selectedBox.upperCabinetHasBasePanel !== undefined
+                ? selectedBox.upperCabinetHasBasePanel
+                : (bottomGapMm > 1 || selectedBox.panels?.top === false);
+              const innerHMm = Math.max(100, cabinetH - (hasBase ? 2 * tMm : tMm));
+              const minMm = 35;
+              const maxMm = Math.max(minMm + 20, innerHMm - 35);
+              const customArr = selectedBox.upperCabinetShelfHeightsMm || [];
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', background: 'rgba(15, 23, 42, 0.35)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '9.5px', fontWeight: 700, color: '#cbd5e1' }}>
+                      📏 Altura das Prateleiras (da base interna · útil {innerHMm}mm):
+                    </span>
+                    {customArr.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn-compact"
+                        onClick={() => updateInternalBox(selectedBox.id, { upperCabinetShelfHeightsMm: undefined })}
+                        style={{ fontSize: '9px', padding: '2px 6px' }}
+                        title="Voltar todas as prateleiras para distribuição automática igual"
+                      >
+                        ↺ Auto
+                      </button>
+                    )}
+                  </div>
+                  {Array.from({ length: numShelves }, (_, idx) => {
+                    const autoMm = Math.round(((idx + 1) * innerHMm) / (numShelves + 1));
+                    const curMm = Math.max(minMm, Math.min(maxMm, customArr[idx] ?? autoMm));
+                    const isCustom = typeof customArr[idx] === 'number';
+                    const setHeight = (valMm: number) => {
+                      const clamped = Math.max(minMm, Math.min(maxMm, Math.round(valMm)));
+                      const next = Array.from({ length: numShelves }, (_, i) => {
+                        if (i === idx) return clamped;
+                        return customArr[i] ?? Math.round(((i + 1) * innerHMm) / (numShelves + 1));
+                      });
+                      updateInternalBox(selectedBox.id, { upperCabinetShelfHeightsMm: next });
+                    };
+                    return (
+                      <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10px' }}>
+                        <span style={{ minWidth: '72px', color: isCustom ? '#38bdf8' : '#94a3b8', fontWeight: 700 }}>
+                          Prat. #{idx + 1}:
+                        </span>
+                        <input
+                          type="range"
+                          min={minMm}
+                          max={maxMm}
+                          step={5}
+                          value={curMm}
+                          onChange={(e) => setHeight(Number(e.target.value))}
+                          style={{ flex: 1 }}
+                        />
+                        <input
+                          type="number"
+                          min={minMm}
+                          max={maxMm}
+                          step={5}
+                          value={curMm}
+                          onChange={(e) => setHeight(Number(e.target.value))}
+                          style={{ width: '54px', padding: '2px 4px', fontSize: '10px', textAlign: 'right', borderRadius: '4px', border: '1px solid rgba(148,163,184,0.3)', background: 'rgba(15,23,42,0.7)', color: '#f8fafc' }}
+                        />
+                        <span style={{ fontSize: '9px', color: '#94a3b8', minWidth: '20px' }}>mm</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
 
             {/* Desconto das Portas nas Prateleiras */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

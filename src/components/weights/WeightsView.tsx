@@ -9,8 +9,53 @@ import { SsfRiskDetailModal } from './SsfRiskDetailModal';
 import { dbGet } from '../../data/db';
 import { STORAGE_KEY_DIAGRAM } from '../electrical/planar/planarNodeNormalizers';
 import { ElectricalBomSummary, calculateElectricalBom } from '../../utils/electrical/bomAndFuseSync';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 export const WeightsView: React.FC = () => {
+  const isLight = useIsLightTheme();
+  const wt = isLight
+    ? {
+        cardBg: '#ffffff',
+        stripBg: '#ffffff',
+        border: '#cbd5e1',
+        borderSubtle: '#e2e8f0',
+        text: '#0f172a',
+        textSecondary: '#334155',
+        textMuted: '#475569',
+        accent: '#0284c7',
+        green: '#059669',
+        red: '#dc2626',
+        amber: '#b45309',
+        orange: '#c2410c',
+        chipBg: '#f1f5f9',
+        chipBorder: '#cbd5e1',
+        trackBg: '#e2e8f0',
+        rowStripe: 'rgba(15, 23, 42, 0.025)',
+        alertText: '#334155',
+        alertStrong: '#991b1b',
+        shadow: '0 2px 10px rgba(15, 23, 42, 0.06)',
+      }
+    : {
+        cardBg: 'rgba(15, 23, 42, 0.75)',
+        stripBg: '#090e17',
+        border: '#1e293b',
+        borderSubtle: 'rgba(255, 255, 255, 0.05)',
+        text: '#f8fafc',
+        textSecondary: '#cbd5e1',
+        textMuted: '#94a3b8',
+        accent: '#38bdf8',
+        green: '#34d399',
+        red: '#f87171',
+        amber: '#f59e0b',
+        orange: '#fb923c',
+        chipBg: '#1e293b',
+        chipBorder: '#334155',
+        trackBg: '#1e293b',
+        rowStripe: 'rgba(255, 255, 255, 0.015)',
+        alertText: '#cbd5e1',
+        alertStrong: '#fca5a5',
+        shadow: '0 4px 14px rgba(0, 0, 0, 0.25)',
+      };
   const {
     structureMaterial,
     steelProfileUnit,
@@ -241,7 +286,7 @@ export const WeightsView: React.FC = () => {
           flexWrap: 'wrap',
           gap: '16px',
           paddingBottom: '16px',
-          borderBottom: '1px solid #1f2937',
+          borderBottom: `1px solid ${wt.border}`,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -255,16 +300,16 @@ export const WeightsView: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#38bdf8',
+              color: wt.accent,
             }}
           >
             <ScaleIcon size={24} />
           </div>
           <div>
-            <h1 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: '#f8fafc' }}>
+            <h1 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: wt.text }}>
               Balanço de Peso & Distribuição de Cargas
             </h1>
-            <p style={{ fontSize: '12.5px', color: '#94a3b8', margin: '2px 0 0' }}>
+            <p style={{ fontSize: '12.5px', color: wt.textMuted, margin: '2px 0 0' }}>
               Estimativa do peso de todos os elementos e sistemas instalados na Fiat Doblò.
             </p>
           </div>
@@ -280,9 +325,9 @@ export const WeightsView: React.FC = () => {
                 height: '34px',
                 padding: '0 12px',
                 fontSize: '12.5px',
-                background: isWaterFull ? 'rgba(56, 189, 248, 0.15)' : '#1e293b',
-                borderColor: isWaterFull ? '#38bdf8' : '#334155',
-                color: isWaterFull ? '#38bdf8' : '#cbd5e1',
+                background: isWaterFull ? 'rgba(56, 189, 248, 0.15)' : (isLight ? '#ffffff' : '#1e293b'),
+                borderColor: isWaterFull ? (isLight ? '#0284c7' : '#38bdf8') : (isLight ? '#cbd5e1' : '#334155'),
+                color: isWaterFull ? (isLight ? '#0369a1' : '#38bdf8') : (isLight ? '#334155' : '#cbd5e1'),
               }}
               onClick={() => setIsWaterFull(!isWaterFull)}
               title="Alternar entre peso seco e peso com tanque de água do teto cheio"
@@ -300,9 +345,9 @@ export const WeightsView: React.FC = () => {
                 height: '34px',
                 padding: '0 12px',
                 fontSize: '12.5px',
-                background: isUnderbodyWaterFull ? 'rgba(56, 189, 248, 0.15)' : '#1e293b',
-                borderColor: isUnderbodyWaterFull ? '#38bdf8' : '#334155',
-                color: isUnderbodyWaterFull ? '#38bdf8' : '#cbd5e1',
+                background: isUnderbodyWaterFull ? 'rgba(56, 189, 248, 0.15)' : (isLight ? '#ffffff' : '#1e293b'),
+                borderColor: isUnderbodyWaterFull ? (isLight ? '#0284c7' : '#38bdf8') : (isLight ? '#cbd5e1' : '#334155'),
+                color: isUnderbodyWaterFull ? (isLight ? '#0369a1' : '#38bdf8') : (isLight ? '#334155' : '#cbd5e1'),
               }}
               onClick={() => setIsUnderbodyWaterFull(!isUnderbodyWaterFull)}
               title="Alternar entre peso seco e peso com caixa d'água sob o assoalho cheia"
@@ -319,9 +364,9 @@ export const WeightsView: React.FC = () => {
               height: '34px',
               padding: '0 12px',
               fontSize: '12.5px',
-              background: includeOccupants ? 'rgba(99, 102, 241, 0.18)' : '#1e293b',
-              borderColor: includeOccupants ? '#818cf8' : '#334155',
-              color: includeOccupants ? '#a5b4fc' : '#cbd5e1',
+              background: includeOccupants ? (isLight ? 'rgba(99, 102, 241, 0.14)' : 'rgba(99, 102, 241, 0.18)') : (isLight ? '#ffffff' : '#1e293b'),
+              borderColor: includeOccupants ? (isLight ? '#4f46e5' : '#818cf8') : (isLight ? '#cbd5e1' : '#334155'),
+              color: includeOccupants ? (isLight ? '#3730a3' : '#a5b4fc') : (isLight ? '#334155' : '#cbd5e1'),
             }}
             onClick={() => setIncludeOccupants(!includeOccupants)}
             title="Incluir ou excluir todos os ocupantes/bonecos no balanço de carga e CG"
@@ -348,9 +393,9 @@ export const WeightsView: React.FC = () => {
                   height: '34px',
                   padding: '0 10px',
                   fontSize: '12px',
-                  background: isIncluded ? 'rgba(99, 102, 241, 0.14)' : '#1e293b',
-                  borderColor: isIncluded ? '#6366f1' : '#334155',
-                  color: isIncluded ? '#c7d2fe' : '#64748b',
+                  background: isIncluded ? (isLight ? 'rgba(99, 102, 241, 0.12)' : 'rgba(99, 102, 241, 0.14)') : (isLight ? '#ffffff' : '#1e293b'),
+                  borderColor: isIncluded ? (isLight ? '#4f46e5' : '#6366f1') : (isLight ? '#cbd5e1' : '#334155'),
+                  color: isIncluded ? (isLight ? '#3730a3' : '#c7d2fe') : (isLight ? '#64748b' : '#64748b'),
                   opacity: isIncluded ? 1 : 0.72,
                 }}
                 onClick={() => updateHumanFigure(fig.id, { includeInWeight: !isIncluded })}
@@ -369,9 +414,9 @@ export const WeightsView: React.FC = () => {
               height: '34px',
               padding: '0 12px',
               fontSize: '12.5px',
-              background: isPortaPottiFull ? 'rgba(245, 158, 11, 0.15)' : '#1e293b',
-              borderColor: isPortaPottiFull ? '#f59e0b' : '#334155',
-              color: isPortaPottiFull ? '#fbbf24' : '#cbd5e1',
+              background: isPortaPottiFull ? 'rgba(245, 158, 11, 0.15)' : (isLight ? '#ffffff' : '#1e293b'),
+              borderColor: isPortaPottiFull ? (isLight ? '#d97706' : '#f59e0b') : (isLight ? '#cbd5e1' : '#334155'),
+              color: isPortaPottiFull ? (isLight ? '#b45309' : '#fbbf24') : (isLight ? '#334155' : '#cbd5e1'),
             }}
             onClick={() => setIsPortaPottiFull(!isPortaPottiFull)}
             title="Alternar estado de carga do reservatório do sanitário"
@@ -388,9 +433,9 @@ export const WeightsView: React.FC = () => {
                 height: '34px',
                 padding: '0 12px',
                 fontSize: '12.5px',
-                background: isCargoBoxFull ? 'rgba(245, 158, 11, 0.15)' : '#1e293b',
-                borderColor: isCargoBoxFull ? '#f59e0b' : '#334155',
-                color: isCargoBoxFull ? '#fbbf24' : '#cbd5e1',
+                background: isCargoBoxFull ? 'rgba(245, 158, 11, 0.15)' : (isLight ? '#ffffff' : '#1e293b'),
+                borderColor: isCargoBoxFull ? (isLight ? '#d97706' : '#f59e0b') : (isLight ? '#cbd5e1' : '#334155'),
+                color: isCargoBoxFull ? (isLight ? '#b45309' : '#fbbf24') : (isLight ? '#334155' : '#cbd5e1'),
               }}
               onClick={() => setIsCargoBoxFull(!isCargoBoxFull)}
               title="Alternar entre baú de teto vazio (apenas tara) e cheio (tara + itens cadastrados)"
@@ -408,9 +453,9 @@ export const WeightsView: React.FC = () => {
               height: '34px',
               padding: '0 12px',
               fontSize: '12.5px',
-              background: 'rgba(249, 115, 22, 0.14)',
-              borderColor: 'rgba(249, 115, 22, 0.45)',
-              color: '#fb923c',
+              background: isLight ? 'rgba(234, 88, 12, 0.1)' : 'rgba(249, 115, 22, 0.14)',
+              borderColor: isLight ? 'rgba(234, 88, 12, 0.45)' : 'rgba(249, 115, 22, 0.45)',
+              color: isLight ? '#c2410c' : '#fb923c',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
@@ -425,8 +470,8 @@ export const WeightsView: React.FC = () => {
                 fontSize: '10px',
                 padding: '1px 6px',
                 borderRadius: '999px',
-                background: 'rgba(249, 115, 22, 0.28)',
-                color: '#ffedd5',
+                background: isLight ? 'rgba(234, 88, 12, 0.18)' : 'rgba(249, 115, 22, 0.28)',
+                color: isLight ? '#9a3412' : '#ffedd5',
                 fontWeight: 800,
               }}
             >
@@ -442,9 +487,9 @@ export const WeightsView: React.FC = () => {
               height: '34px',
               padding: '0 12px',
               fontSize: '12.5px',
-              background: summary.isCargoBoxOverloaded ? 'rgba(239, 68, 68, 0.2)' : 'rgba(56, 189, 248, 0.12)',
-              borderColor: summary.isCargoBoxOverloaded ? '#ef4444' : 'rgba(56, 189, 248, 0.35)',
-              color: summary.isCargoBoxOverloaded ? '#f87171' : '#38bdf8',
+              background: summary.isCargoBoxOverloaded ? 'rgba(239, 68, 68, 0.15)' : (isLight ? 'rgba(14, 165, 233, 0.1)' : 'rgba(56, 189, 248, 0.12)'),
+              borderColor: summary.isCargoBoxOverloaded ? '#ef4444' : (isLight ? 'rgba(2, 132, 199, 0.45)' : 'rgba(56, 189, 248, 0.35)'),
+              color: summary.isCargoBoxOverloaded ? (isLight ? '#dc2626' : '#f87171') : (isLight ? '#0369a1' : '#38bdf8'),
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
@@ -459,8 +504,8 @@ export const WeightsView: React.FC = () => {
                 fontSize: '10px',
                 padding: '1px 6px',
                 borderRadius: '999px',
-                background: summary.isCargoBoxOverloaded ? '#ef4444' : 'rgba(56, 189, 248, 0.25)',
-                color: summary.isCargoBoxOverloaded ? '#fff' : '#bae6fd',
+                background: summary.isCargoBoxOverloaded ? '#ef4444' : (isLight ? 'rgba(2, 132, 199, 0.18)' : 'rgba(56, 189, 248, 0.25)'),
+                color: summary.isCargoBoxOverloaded ? '#fff' : (isLight ? '#0369a1' : '#bae6fd'),
                 fontWeight: 800,
               }}
             >
@@ -486,19 +531,20 @@ export const WeightsView: React.FC = () => {
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
           gap: '12px',
-          background: '#090e17',
+          background: wt.stripBg,
           padding: '12px 16px',
           borderRadius: '10px',
-          border: '1px solid #1e293b',
+          border: `1px solid ${wt.border}`,
+          boxShadow: wt.shadow,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ fontSize: '20px' }}>⚖️</span>
           <div>
-            <div style={{ fontSize: '11px', color: '#64748b' }}>Carga Total Ativa</div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: summary.isVehicleOverloaded ? '#f87171' : '#f8fafc' }}>
+            <div style={{ fontSize: '11px', color: wt.textMuted }}>Carga Total Ativa</div>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: summary.isVehicleOverloaded ? wt.red : wt.text }}>
               {summary.activeTotalKg} kg{' '}
-              <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
+              <span style={{ fontSize: '11px', color: wt.textMuted, fontWeight: 500 }}>
                 / {summary.dobloPayloadLimitKg} kg ({summary.payloadUsagePct}%)
               </span>
             </div>
@@ -511,14 +557,14 @@ export const WeightsView: React.FC = () => {
         >
           <span style={{ fontSize: '20px' }}>🚙</span>
           <div>
-            <div style={{ fontSize: '11px', color: '#64748b' }}>Peso Total c/ Doblò (PBT)</div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: summary.isVehicleOverloaded ? '#f87171' : '#f8fafc' }}>
+            <div style={{ fontSize: '11px', color: wt.textMuted }}>Peso Total c/ Doblò (PBT)</div>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: summary.isVehicleOverloaded ? wt.red : wt.text }}>
               {summary.totalVehicleWeightKg} kg{' '}
-              <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
+              <span style={{ fontSize: '11px', color: wt.textMuted, fontWeight: 500 }}>
                 / {summary.dobloPbtLimitKg} kg ({summary.pbtUsagePct}%)
               </span>
             </div>
-            <div style={{ fontSize: '10px', color: '#64748b' }}>
+            <div style={{ fontSize: '10px', color: wt.textMuted }}>
               Tara {summary.dobloBaseMassKg} kg + Carga {summary.activeTotalKg} kg
             </div>
           </div>
@@ -527,10 +573,10 @@ export const WeightsView: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ fontSize: '20px' }}>🚐</span>
           <div>
-            <div style={{ fontSize: '11px', color: '#64748b' }}>Carga no Teto</div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: summary.isRoofOverloaded ? '#f87171' : '#38bdf8' }}>
+            <div style={{ fontSize: '11px', color: wt.textMuted }}>Carga no Teto</div>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: summary.isRoofOverloaded ? wt.red : wt.accent }}>
               {summary.roofTotalKg} kg{' '}
-              <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
+              <span style={{ fontSize: '11px', color: wt.textMuted, fontWeight: 500 }}>
                 / 100 kg ({summary.roofDynamicUsagePct}%)
               </span>
             </div>
@@ -540,10 +586,10 @@ export const WeightsView: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ fontSize: '20px' }}>🎯</span>
           <div>
-            <div style={{ fontSize: '11px', color: '#64748b' }}>Centro de Gravidade (Y)</div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: '#34d399' }}>
+            <div style={{ fontSize: '11px', color: wt.textMuted }}>Centro de Gravidade (Y)</div>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: wt.green }}>
               {summary.cg.combinedCg.yMm} mm{' '}
-              <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
+              <span style={{ fontSize: '11px', color: wt.textMuted, fontWeight: 500 }}>
                 (Piso: {summary.floorSharePct}% | Teto: {summary.roofSharePct}%)
               </span>
             </div>
@@ -557,21 +603,21 @@ export const WeightsView: React.FC = () => {
         >
           <span style={{ fontSize: '20px' }}>🏎️</span>
           <div>
-            <div style={{ fontSize: '11px', color: '#64748b' }}>Vel. Máx. Recomendada</div>
+            <div style={{ fontSize: '11px', color: wt.textMuted }}>Vel. Máx. Recomendada</div>
             <div
               style={{
                 fontSize: '15px',
                 fontWeight: 800,
                 color:
                   summary.speedLimits.recommendedCruiseMaxKmh < 90
-                    ? '#f87171'
+                    ? wt.red
                     : summary.speedLimits.recommendedCruiseMaxKmh < 105
-                    ? '#f59e0b'
-                    : '#38bdf8',
+                    ? wt.amber
+                    : wt.accent,
               }}
             >
               {summary.speedLimits.recommendedCruiseMaxKmh} km/h{' '}
-              <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 500 }}>
+              <span style={{ fontSize: '11px', color: wt.textMuted, fontWeight: 500 }}>
                 (Top ~{summary.speedLimits.theoreticalTopSpeedKmh})
               </span>
             </div>
@@ -593,19 +639,19 @@ export const WeightsView: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <span style={{ fontSize: '20px' }}>🛡️</span>
             <div>
-              <div style={{ fontSize: '11px', color: '#64748b' }}>Estabilidade Dinâmica</div>
+              <div style={{ fontSize: '11px', color: wt.textMuted }}>Estabilidade Dinâmica</div>
               <div
                 style={{
                   fontSize: '12px',
                   fontWeight: 700,
                   color:
                     summary.cg.stabilityRating === 'excellent'
-                      ? '#34d399'
+                      ? wt.green
                       : summary.cg.stabilityRating === 'good'
-                      ? '#38bdf8'
+                      ? wt.accent
                       : summary.cg.stabilityRating === 'warning'
-                      ? '#f59e0b'
-                      : '#f87171',
+                      ? wt.amber
+                      : wt.red,
                 }}
               >
                 {summary.cg.stabilityRating === 'excellent'
@@ -627,9 +673,9 @@ export const WeightsView: React.FC = () => {
               fontSize: '10.5px',
               padding: '3px 8px',
               fontWeight: 800,
-              background: summary.cg.stabilityRating === 'critical' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(56, 189, 248, 0.15)',
-              borderColor: summary.cg.stabilityRating === 'critical' ? '#ef4444' : '#38bdf8',
-              color: summary.cg.stabilityRating === 'critical' ? '#fca5a5' : '#38bdf8',
+              background: summary.cg.stabilityRating === 'critical' ? 'rgba(239, 68, 68, 0.18)' : 'rgba(56, 189, 248, 0.15)',
+              borderColor: summary.cg.stabilityRating === 'critical' ? '#ef4444' : wt.accent,
+              color: summary.cg.stabilityRating === 'critical' ? wt.red : wt.accent,
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
@@ -668,10 +714,10 @@ export const WeightsView: React.FC = () => {
                   ? 'Alerta Crítico de Rollover: Centro de Gravidade Alto (SSF ' + summary.cg.staticStabilityFactor + ')'
                   : 'Atenção à Estabilidade: Massa Elevada no Teto (SSF ' + summary.cg.staticStabilityFactor + ')'}
               </div>
-              <div style={{ fontSize: '11.5px', color: '#cbd5e1', marginTop: '2px', lineHeight: 1.45 }}>
+              <div style={{ fontSize: '11.5px', color: wt.alertText, marginTop: '2px', lineHeight: 1.45 }}>
                 {summary.cg.stabilityMessage}{' '}
                 {summary.roofSharePct > 25 && (
-                  <strong style={{ color: '#fca5a5' }}>
+                  <strong style={{ color: wt.alertStrong }}>
                     O teto concentra {summary.roofSharePct}% da carga total (recomendado &lt; 25%).
                   </strong>
                 )}
@@ -709,10 +755,11 @@ export const WeightsView: React.FC = () => {
         style={{
           display: 'flex',
           gap: '8px',
-          background: '#0b1120',
+          background: wt.cardBg,
           padding: '4px',
           borderRadius: '10px',
-          border: '1px solid #1e293b',
+          border: `1px solid ${wt.border}`,
+          boxShadow: wt.shadow,
           width: 'fit-content',
           flexWrap: 'wrap',
         }}
@@ -723,7 +770,7 @@ export const WeightsView: React.FC = () => {
           style={{
             border: 'none',
             background: activeMainTab === 'list' ? '#0284c7' : 'transparent',
-            color: activeMainTab === 'list' ? '#ffffff' : '#94a3b8',
+            color: activeMainTab === 'list' ? '#ffffff' : wt.textMuted,
             padding: '8px 18px',
             fontSize: '13px',
             fontWeight: 700,
@@ -740,7 +787,8 @@ export const WeightsView: React.FC = () => {
           <span>Listagem de Elementos & Equipamentos</span>
           <span
             style={{
-              background: activeMainTab === 'list' ? 'rgba(255,255,255,0.25)' : '#1e293b',
+              background: activeMainTab === 'list' ? 'rgba(255,255,255,0.25)' : wt.chipBg,
+              color: activeMainTab === 'list' ? '#ffffff' : wt.textSecondary,
               padding: '2px 7px',
               borderRadius: '999px',
               fontSize: '11px',
@@ -756,7 +804,7 @@ export const WeightsView: React.FC = () => {
           style={{
             border: 'none',
             background: activeMainTab === 'axes' ? '#0284c7' : 'transparent',
-            color: activeMainTab === 'axes' ? '#ffffff' : '#94a3b8',
+            color: activeMainTab === 'axes' ? '#ffffff' : wt.textMuted,
             padding: '8px 18px',
             fontSize: '13px',
             fontWeight: 700,
@@ -779,7 +827,7 @@ export const WeightsView: React.FC = () => {
           style={{
             border: 'none',
             background: activeMainTab === 'kpis' ? '#0284c7' : 'transparent',
-            color: activeMainTab === 'kpis' ? '#ffffff' : '#94a3b8',
+            color: activeMainTab === 'kpis' ? '#ffffff' : wt.textMuted,
             padding: '8px 18px',
             fontSize: '13px',
             fontWeight: 700,
@@ -819,13 +867,13 @@ export const WeightsView: React.FC = () => {
           <div
             style={{
               padding: '12px 16px',
-              background: summary.isCargoBoxOverloaded ? 'rgba(239, 68, 68, 0.15)' : 'rgba(15, 23, 42, 0.75)',
-              border: `1px solid ${summary.isCargoBoxOverloaded ? 'rgba(239, 68, 68, 0.45)' : 'rgba(56, 189, 248, 0.3)'}`,
+              background: summary.isCargoBoxOverloaded ? 'rgba(239, 68, 68, 0.12)' : wt.cardBg,
+              border: `1px solid ${summary.isCargoBoxOverloaded ? 'rgba(239, 68, 68, 0.45)' : wt.border}`,
               borderRadius: '10px',
               display: 'flex',
               flexDirection: 'column',
               gap: '8px',
-              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.25)',
+              boxShadow: wt.shadow,
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -833,7 +881,7 @@ export const WeightsView: React.FC = () => {
                 style={{
                   fontSize: '12px',
                   fontWeight: 800,
-                  color: summary.isCargoBoxOverloaded ? '#f87171' : '#38bdf8',
+                  color: summary.isCargoBoxOverloaded ? wt.red : wt.accent,
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
@@ -847,12 +895,12 @@ export const WeightsView: React.FC = () => {
                 style={{
                   fontSize: '13px',
                   fontWeight: 900,
-                  color: summary.isCargoBoxOverloaded ? '#f87171' : '#f8fafc',
+                  color: summary.isCargoBoxOverloaded ? wt.red : wt.text,
                   fontFamily: 'var(--font-mono)',
                 }}
               >
                 {summary.cargoBoxItemsWeightKg} kg{' '}
-                <small style={{ color: '#94a3b8', fontSize: '10px', fontWeight: 600 }}>
+                <small style={{ color: wt.textMuted, fontSize: '10px', fontWeight: 600 }}>
                   / {summary.cargoBoxMaxLoadKg} kg
                 </small>
               </span>
@@ -863,7 +911,7 @@ export const WeightsView: React.FC = () => {
               style={{
                 width: '100%',
                 height: '7px',
-                background: 'rgba(30, 41, 59, 0.8)',
+                background: wt.trackBg,
                 borderRadius: '4px',
                 overflow: 'hidden',
               }}
@@ -884,7 +932,7 @@ export const WeightsView: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+              <span style={{ fontSize: '11px', color: wt.textMuted }}>
                 {cargoBox.items?.length || 0} {(cargoBox.items?.length || 0) === 1 ? 'item cadastrado' : 'itens cadastrados'}
                 {summary.cargoBoxPayloadUsagePct > 0 && ` (${summary.cargoBoxPayloadUsagePct}% ocupado)`}
                 {!cargoBox.enabled && ' • (Baú atualmente desativado no rack)'}
@@ -913,14 +961,14 @@ export const WeightsView: React.FC = () => {
           <div
             style={{
               padding: '12px 16px',
-              background: 'rgba(15, 23, 42, 0.75)',
-              border: '1px solid rgba(249, 115, 22, 0.35)',
+              background: wt.cardBg,
+              border: `1px solid ${isLight ? 'rgba(234, 88, 12, 0.35)' : 'rgba(249, 115, 22, 0.35)'}`,
               borderRadius: '10px',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
               gap: '8px',
-              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.25)',
+              boxShadow: wt.shadow,
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -928,7 +976,7 @@ export const WeightsView: React.FC = () => {
                 style={{
                   fontSize: '12px',
                   fontWeight: 800,
-                  color: '#fb923c',
+                  color: wt.orange,
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
@@ -942,7 +990,7 @@ export const WeightsView: React.FC = () => {
                 style={{
                   fontSize: '13px',
                   fontWeight: 900,
-                  color: '#f8fafc',
+                  color: wt.text,
                   fontFamily: 'var(--font-mono)',
                 }}
               >
@@ -950,7 +998,7 @@ export const WeightsView: React.FC = () => {
               </span>
             </div>
 
-            <div style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1.4 }}>
+            <div style={{ fontSize: '11px', color: wt.textMuted, lineHeight: 1.4 }}>
               {(() => {
                 const activeCabin = cabinCargoItems.filter((it) => it.enabled !== false);
                 if (cabinCargoItems.length === 0) {
@@ -969,7 +1017,7 @@ export const WeightsView: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+              <span style={{ fontSize: '11px', color: wt.textMuted }}>
                 {cabinCargoItems.filter((it) => it.enabled !== false).length}/{cabinCargoItems.length}{' '}
                 {cabinCargoItems.length === 1 ? 'item ativo' : 'itens ativos'} no interior
               </span>
@@ -985,9 +1033,9 @@ export const WeightsView: React.FC = () => {
                   alignItems: 'center',
                   gap: '6px',
                   cursor: 'pointer',
-                  background: 'rgba(249, 115, 22, 0.22)',
-                  borderColor: 'rgba(249, 115, 22, 0.55)',
-                  color: '#fed7aa',
+                  background: isLight ? 'rgba(234, 88, 12, 0.12)' : 'rgba(249, 115, 22, 0.22)',
+                  borderColor: isLight ? 'rgba(234, 88, 12, 0.45)' : 'rgba(249, 115, 22, 0.55)',
+                  color: isLight ? '#c2410c' : '#fed7aa',
                 }}
               >
                 <span>🛵</span>
@@ -1110,8 +1158,8 @@ export const WeightsView: React.FC = () => {
                           key={item.id}
                           className="weights-table-row"
                           style={{
-                            borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
-                            backgroundColor: idx % 2 === 0 ? 'transparent' : 'rgba(255, 255, 255, 0.015)',
+                            borderBottom: `1px solid ${wt.borderSubtle}`,
+                            backgroundColor: idx % 2 === 0 ? 'transparent' : wt.rowStripe,
                             transition: 'background-color 0.15s ease',
                           }}
                         >
@@ -1119,8 +1167,8 @@ export const WeightsView: React.FC = () => {
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <span style={{ fontSize: '16px' }}>{item.icon || '📦'}</span>
                               <div>
-                                <div style={{ fontWeight: 600, color: '#f1f5f9' }}>{item.name}</div>
-                                <div style={{ fontSize: '11px', color: '#64748b' }}>{item.specification}</div>
+                                <div style={{ fontWeight: 600, color: wt.text }}>{item.name}</div>
+                                <div style={{ fontSize: '11px', color: wt.textMuted }}>{item.specification}</div>
                               </div>
                             </div>
                           </td>
@@ -1131,36 +1179,36 @@ export const WeightsView: React.FC = () => {
                                 fontWeight: 600,
                                 padding: '2px 8px',
                                 borderRadius: '4px',
-                                background: '#1e293b',
-                                color: '#94a3b8',
-                                border: '1px solid #334155',
+                                background: wt.chipBg,
+                                color: wt.textSecondary,
+                                border: `1px solid ${wt.chipBorder}`,
                               }}
                             >
                               {item.categoryLabel}
                             </span>
                           </td>
-                          <td style={{ padding: '12px 16px', color: '#cbd5e1' }}>{item.location}</td>
-                          <td style={{ padding: '12px 16px', textAlign: 'center', color: '#94a3b8' }}>
+                          <td style={{ padding: '12px 16px', color: wt.textSecondary }}>{item.location}</td>
+                          <td style={{ padding: '12px 16px', textAlign: 'center', color: wt.textMuted }}>
                             {item.quantity}
                           </td>
-                          <td style={{ padding: '12px 16px', textAlign: 'right', color: '#94a3b8' }}>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', color: wt.textMuted }}>
                             {item.unitWeightKg} kg
                           </td>
-                          <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: '#38bdf8' }}>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 700, color: wt.accent }}>
                             {item.totalWeightKg} kg
                           </td>
                           <td style={{ padding: '12px 16px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <div style={{ flex: 1, height: '6px', background: '#1e293b', borderRadius: '3px', overflow: 'hidden' }}>
+                              <div style={{ flex: 1, height: '6px', background: wt.trackBg, borderRadius: '3px', overflow: 'hidden' }}>
                                 <div
                                   style={{
                                     height: '100%',
                                     width: `${Math.min(100, sharePct * 2)}%`,
-                                    background: sharePct > 15 ? '#f59e0b' : '#38bdf8',
+                                    background: sharePct > 15 ? '#f59e0b' : wt.accent,
                                   }}
                                 />
                               </div>
-                              <span style={{ fontSize: '10.5px', color: '#64748b', width: '32px', textAlign: 'right' }}>
+                              <span style={{ fontSize: '10.5px', color: wt.textMuted, width: '32px', textAlign: 'right' }}>
                                 {sharePct.toFixed(1)}%
                               </span>
                             </div>
@@ -1173,14 +1221,14 @@ export const WeightsView: React.FC = () => {
                 <tfoot>
                   <tr
                     style={{
-                      borderTop: '2px solid #334155',
+                      borderTop: `2px solid ${wt.border}`,
                       fontWeight: 700,
                     }}
                   >
-                    <td colSpan={5} style={{ padding: '14px 16px', textAlign: 'right', color: '#cbd5e1' }}>
+                    <td colSpan={5} style={{ padding: '14px 16px', textAlign: 'right', color: wt.textSecondary }}>
                       Subtotal dos Itens Listados ({filteredItems.length} itens):
                     </td>
-                    <td style={{ padding: '14px 16px', textAlign: 'right', fontSize: '15px', color: '#38bdf8' }}>
+                    <td style={{ padding: '14px 16px', textAlign: 'right', fontSize: '15px', color: wt.accent }}>
                       {filteredItems.reduce((acc, curr) => acc + curr.totalWeightKg, 0).toFixed(1)} kg
                     </td>
                     <td style={{ padding: '14px 16px' }} />

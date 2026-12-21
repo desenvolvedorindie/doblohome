@@ -10,6 +10,10 @@ import {
   BUSBAR_PRESETS,
   getBusbarPreset,
 } from '../../data/busbarPresets';
+import {
+  BREAKER_ENCLOSURE_PRESETS,
+  getBreakerEnclosurePreset,
+} from '../../types/electronics';
 import { getMpptPresetById } from '../../data/mpptPresets';
 import { getB2bPresetById } from '../../data/b2bPresets';
 import {
@@ -23,12 +27,14 @@ import { getBoxThickness, PLYWOOD_THICKNESS } from '../../three/boxes/BoxGeometr
 import { resolveWiringDragPosition } from '../../utils/moduleWiringDrag';
 import {
   computeAutoWireRoutes,
+  computeCrossLevelWireRoutes,
   getRealWireRadiusMm,
   mapSchematicNodeToComponentId,
   SchematicEdgeForWiring,
 } from '../../utils/autoWireRouter';
 import { Module3DPreview } from './Module3DPreview';
 import { SidebarResizer } from '../layout/SidebarResizer';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 function readSavedPanelWidth(key: string, fallback: number, min: number, max: number): number {
   try {
@@ -104,6 +110,9 @@ function buildConfigKeyForSchematicNode(
           : 0;
     return `inline_fuse::${fuseType}::${amps || 'auto'}::${node.id}`;
   }
+  if (compId === 'breaker') {
+    return `breaker::${node.id}`;
+  }
   return compId;
 }
 
@@ -127,6 +136,7 @@ const MULTI_INSTANCE_IDS = new Set<ElectronicComponentId>([
   'busbar_pos',
   'busbar_neg',
   'fuse_box',
+  'breaker_enclosure',
   'breaker',
   'inline_fuse',
   'battery_switch',
@@ -166,12 +176,77 @@ function getItemKey(item: InstalledElectronicItem): string {
 }
 
 export const ModuleWiringView: React.FC = () => {
+  const isLight = useIsLightTheme();
+  const t = isLight
+    ? {
+        rootBg: '#f1f5f9',
+        rootText: '#0f172a',
+        panelBg: '#ffffff',
+        panelHeaderBg: '#f8fafc',
+        cardBg: '#ffffff',
+        cardAltBg: '#f8fafc',
+        activeBg: 'rgba(14, 165, 233, 0.12)',
+        activeBorder: '#0284c7',
+        activeText: '#0369a1',
+        upperActiveBg: 'rgba(147, 51, 234, 0.12)',
+        upperActiveBorder: '#9333ea',
+        upperActiveText: '#6b21a8',
+        doneBg: 'rgba(16, 185, 129, 0.12)',
+        doneBorder: 'rgba(5, 150, 105, 0.45)',
+        doneText: '#065f46',
+        doneBadge: '#059669',
+        border: '#cbd5e1',
+        borderSubtle: '#e2e8f0',
+        text: '#0f172a',
+        textSecondary: '#334155',
+        textMuted: '#475569',
+        accent: '#0284c7',
+        accentWarn: '#b45309',
+        inputBg: '#ffffff',
+        inputText: '#0f172a',
+        canvasBg: '#e2e8f0',
+        wallFillActive: '#fef3c7',
+        wallFillInactive: '#f1f5f9',
+        labelOut: '#0f172a',
+      }
+    : {
+        rootBg: '#060b16',
+        rootText: '#f8fafc',
+        panelBg: 'rgba(15, 23, 42, 0.88)',
+        panelHeaderBg: 'rgba(15, 23, 42, 0.95)',
+        cardBg: 'rgba(30, 41, 59, 0.6)',
+        cardAltBg: 'rgba(2, 6, 23, 0.65)',
+        activeBg: 'rgba(56, 189, 248, 0.18)',
+        activeBorder: '#38bdf8',
+        activeText: '#7dd3fc',
+        upperActiveBg: 'rgba(168, 85, 247, 0.22)',
+        upperActiveBorder: '#a855f7',
+        upperActiveText: '#e9d5ff',
+        doneBg: 'rgba(16, 185, 129, 0.12)',
+        doneBorder: 'rgba(52, 211, 153, 0.45)',
+        doneText: '#f8fafc',
+        doneBadge: '#34d399',
+        border: 'rgba(148, 163, 184, 0.22)',
+        borderSubtle: 'rgba(148, 163, 184, 0.15)',
+        text: '#f8fafc',
+        textSecondary: '#cbd5e1',
+        textMuted: '#94a3b8',
+        accent: '#38bdf8',
+        accentWarn: '#fbbf24',
+        inputBg: 'rgba(15, 23, 42, 0.9)',
+        inputText: '#f8fafc',
+        canvasBg: '#050912',
+        wallFillActive: '#18130c',
+        wallFillInactive: '#11100c',
+        labelOut: '#f8fafc',
+      };
   const {
     viewMode,
     internalBoxes,
     setInternalBoxes,
     internalGrid,
     flashToast,
+    setHoverInfo,
     mpptPresets,
     activeMpptPresetId,
     selectMpptPreset,
@@ -207,14 +282,34 @@ export const ModuleWiringView: React.FC = () => {
     } catch { /* ignore */ }
   }, [leftPanelWidth, preview3dWidth, rightPanelWidth]);
 
-  // Dragging 2D state
+  // Dragging, Zoom/Pan & Hover 2D state
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const [activePart, setActivePart] = useState<'lower' | 'upper'>('lower');
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [hoveredWireId, setHoveredWireId] = useState<string | null>(null);
+  const [zoom2d, setZoom2d] = useState<number>(1);
+  const [pan2d, setPan2d] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [panning2d, setPanning2d] = useState<{
+    startClientX: number;
+    startClientY: number;
+    startPanX: number;
+    startPanY: number;
+  } | null>(null);
   const [dragging, setDragging] = useState<{
+    part: 'lower' | 'upper';
     key: string;
     face: ElectronicMountFace;
     grabOffsetX: number;
     grabOffsetY: number;
   } | null>(null);
+
+  useEffect(() => {
+    if (viewMode !== 'module_wiring') {
+      setHoveredKey(null);
+      setHoveredWireId(null);
+      setHoverInfo(null);
+    }
+  }, [viewMode, setHoverInfo]);
 
   // Sincronização com 5. Elétrica: apenas os componentes presentes no esquema elétrico (e suas quantidades máximas)
   const [schematicNodes, setSchematicNodes] = useState<SchematicNodeLite[]>([]);
@@ -262,6 +357,7 @@ export const ModuleWiringView: React.FC = () => {
     };
 
     const map = new Map<string, PaletteEntry>();
+    let breakerSeq = 0;
     for (const node of schematicNodes) {
       const compId = mapSchematicNodeToComponentId(node.data);
       if (!compId) continue;
@@ -326,6 +422,41 @@ export const ModuleWiringView: React.FC = () => {
           maxQty: 1,
           nodeLabel: connSummary ? `${baseName} · ${connSummary}` : baseName,
         });
+      } else if (compId === 'breaker') {
+        breakerSeq += 1;
+        const ampsRaw = node.data?.breakerAmps || node.data?.amps;
+        const amps = ampsRaw && ampsRaw > 0 ? Math.round(ampsRaw) : 0;
+        const rawLbl = (node.data?.label || meta.shortName).trim();
+        const displayName = `${rawLbl} #${breakerSeq}${amps > 0 ? ` (${amps}A)` : ''}`;
+        const inPeers: string[] = [];
+        const outPeers: string[] = [];
+        for (const e of schematicEdges) {
+          if (e.source !== node.id && e.target !== node.id) continue;
+          const isFrom = e.source === node.id;
+          const peerId = isFrom ? e.target : e.source;
+          const peerNode = nodeById.get(peerId);
+          const peerRaw = (peerNode?.data?.label || '').trim();
+          const peerClean = peerRaw.replace(/\s*\([^)]*\)/g, '').trim() || peerRaw;
+          if (!peerClean) continue;
+          const target = isFrom ? outPeers : inPeers;
+          if (!target.includes(peerClean)) target.push(peerClean);
+        }
+        const connLine =
+          inPeers.length > 0 && outPeers.length > 0
+            ? `${inPeers.join(', ')} → ${outPeers.join(', ')}`
+            : inPeers.length > 0
+              ? `← ${inPeers.join(', ')}`
+              : outPeers.length > 0
+                ? `→ ${outPeers.join(', ')}`
+                : undefined;
+        map.set(entryKey, {
+          entryKey,
+          compId,
+          displayLabel: displayName,
+          subLabel: connLine,
+          maxQty: 1,
+          nodeLabel: `${meta.shortName} #${breakerSeq}`,
+        });
       } else {
         map.set(entryKey, {
           entryKey,
@@ -352,6 +483,17 @@ export const ModuleWiringView: React.FC = () => {
         }
       }
     }
+    // Garante que Caixa de Disjuntor DIN esteja sempre disponível na paleta de Proteção & Distribuição
+    if (!map.has('breaker_enclosure')) {
+      const encMeta = ELECTRONIC_COMPONENTS_CATALOG.breaker_enclosure;
+      map.set('breaker_enclosure', {
+        entryKey: 'breaker_enclosure',
+        compId: 'breaker_enclosure',
+        displayLabel: encMeta.shortName,
+        subLabel: 'Agrupa disjuntores no trilho DIN',
+        maxQty: Infinity,
+      });
+    }
     return Array.from(map.values());
   }, [schematicNodes, schematicEdges, internalBoxes]);
 
@@ -363,14 +505,24 @@ export const ModuleWiringView: React.FC = () => {
       if (!where[key]) where[key] = [];
       if (!where[key].includes(boxName)) where[key].push(boxName);
     };
+    const breakerNodeKeys = schematicNodes
+      .filter((n) => mapSchematicNodeToComponentId(n.data) === 'breaker')
+      .map((n) => `breaker::${n.id}`);
+    const bumpItem = (item: InstalledElectronicItem, boxName: string) => {
+      const cfgKey = getItemConfigKey(item);
+      bump(cfgKey, boxName);
+      if (cfgKey !== item.id) {
+        bump(item.id, boxName);
+      } else if (item.id === 'breaker') {
+        const m = (item.label || '').match(/#(\d+)/);
+        const mappedKey = m ? breakerNodeKeys[Number(m[1]) - 1] : undefined;
+        if (mappedKey) bump(mappedKey, boxName);
+      }
+    };
     for (const b of internalBoxes || []) {
       const elecs = b.electronics || [];
       for (const e of elecs) {
-        const cfgKey = getItemConfigKey(e);
-        bump(cfgKey, b.name);
-        if (cfgKey !== e.id) {
-          bump(e.id, b.name);
-        }
+        bumpItem(e, b.name);
       }
       if (b.hasBattery && !elecs.some((e) => e.id === 'battery')) {
         bump('battery', b.name);
@@ -379,18 +531,15 @@ export const ModuleWiringView: React.FC = () => {
         bump('fridge', b.name);
       }
       for (const ue of b.upperCabinetElectronics || []) {
-        const uKey = getItemConfigKey(ue);
-        bump(uKey, `Armário Aéreo — ${b.name}`);
-        if (uKey !== ue.id) {
-          bump(ue.id, `Armário Aéreo — ${b.name}`);
-        }
+        bumpItem(ue, `Armário Aéreo — ${b.name}`);
       }
     }
     return { counts, where };
-  }, [internalBoxes]);
+  }, [internalBoxes, schematicNodes]);
 
-  const isUpperSelected = selectedBoxId.startsWith('upper::');
-  const rawSelectedBoxId = isUpperSelected ? selectedBoxId.replace(/^upper::/, '') : selectedBoxId;
+  const rawSelectedBoxId = selectedBoxId.startsWith('upper::')
+    ? selectedBoxId.replace(/^upper::/, '')
+    : selectedBoxId;
 
   const baseBox = useMemo(() => {
     if (!internalBoxes || internalBoxes.length === 0) return null;
@@ -402,31 +551,40 @@ export const ModuleWiringView: React.FC = () => {
     return withElec || internalBoxes[0];
   }, [internalBoxes, rawSelectedBoxId]);
 
-  const selectedBox = useMemo(() => {
-    if (!baseBox) return null;
-    const dedupe = (list?: InstalledElectronicItem[]) => {
-      if (!list || list.length <= 1) return list || [];
-      const seen = new Set<string>();
-      return list.filter((it) => {
-        const k = getItemKey(it);
-        if (seen.has(k)) return false;
-        seen.add(k);
-        return true;
-      });
-    };
-    if (!isUpperSelected) {
-      const cleaned = dedupe(baseBox.electronics);
-      return cleaned.length === (baseBox.electronics?.length || 0)
-        ? baseBox
-        : { ...baseBox, electronics: cleaned };
+  useEffect(() => {
+    if (!baseBox?.upperCabinet && activePart === 'upper') {
+      setActivePart('lower');
     }
+  }, [baseBox?.id, baseBox?.upperCabinet, activePart]);
+
+  const dedupeElectronics = (list?: InstalledElectronicItem[]) => {
+    if (!list || list.length <= 1) return list || [];
+    const seen = new Set<string>();
+    return list.filter((it) => {
+      const k = getItemKey(it);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  };
+
+  const lowerBox = useMemo(() => {
+    if (!baseBox) return null;
+    const cleaned = dedupeElectronics(baseBox.electronics);
+    return cleaned.length === (baseBox.electronics?.length || 0)
+      ? baseBox
+      : { ...baseBox, electronics: cleaned };
+  }, [baseBox]);
+
+  const upperVirtualBox = useMemo(() => {
+    if (!baseBox?.upperCabinet) return null;
     return {
       ...baseBox,
       id: `upper::${baseBox.id}`,
       name: `Armário Aéreo — ${baseBox.name}`,
       hasBattery: false,
       hasFridge: false,
-      electronics: dedupe(baseBox.upperCabinetElectronics),
+      electronics: dedupeElectronics(baseBox.upperCabinetElectronics),
       wireRoutes: baseBox.upperCabinetWireRoutes || [],
       panels: {
         bottom: baseBox.upperCabinetHasBasePanel ?? true,
@@ -437,78 +595,101 @@ export const ModuleWiringView: React.FC = () => {
         front: false,
       },
     };
-  }, [baseBox, isUpperSelected]);
+  }, [baseBox]);
+
+  const isUpperSelected = activePart === 'upper' && Boolean(upperVirtualBox);
+  const selectedBox = isUpperSelected && upperVirtualBox ? upperVirtualBox : lowerBox;
 
   // Garante que bateria/geladeira já instaladas via 1. Módulos apareçam em box.electronics para posicionamento 2D/3D
   useEffect(() => {
-    if (!selectedBox || viewMode !== 'module_wiring') return;
-    const cur = selectedBox.electronics || [];
+    if (!baseBox || viewMode !== 'module_wiring') return;
+    const cur = baseBox.electronics || [];
     const additions: InstalledElectronicItem[] = [];
-    if (selectedBox.hasBattery && !cur.some((e) => e.id === 'battery')) {
+    if (baseBox.hasBattery && !cur.some((e) => e.id === 'battery')) {
       additions.push({
         id: 'battery',
         mountFace: 'bottom',
         position: 'rear_center',
         rotationDeg: 0,
-        presetId: selectedBox.batteryPresetId,
+        presetId: baseBox.batteryPresetId,
       });
     }
-    if (selectedBox.hasFridge && !cur.some((e) => e.id === 'fridge')) {
+    if (baseBox.hasFridge && !cur.some((e) => e.id === 'fridge')) {
       additions.push({
         id: 'fridge',
         mountFace: 'bottom',
         position: 'center',
         rotationDeg: 0,
-        presetId: selectedBox.fridgePresetId,
+        presetId: baseBox.fridgePresetId,
       });
     }
     if (additions.length > 0) {
       setInternalBoxes((prev) =>
         prev.map((b) =>
-          b.id === selectedBox.id ? { ...b, electronics: [...(b.electronics || []), ...additions] } : b
+          b.id === baseBox.id ? { ...b, electronics: [...(b.electronics || []), ...additions] } : b
         )
       );
     }
-  }, [selectedBox, viewMode, setInternalBoxes]);
+  }, [baseBox, viewMode, setInternalBoxes]);
 
-  const boxDims = useMemo(() => {
-    if (!selectedBox || !baseBox) return { wMm: 500, lMm: 600, hMm: 400, wInMm: 470, lInMm: 570, hInMm: 370 };
+  const computeDimsForBox = (boxObj: NonNullable<typeof lowerBox>, asUpper: boolean) => {
     const colW = internalGrid.widthMm / Math.max(1, internalGrid.colsX);
     const rowL = internalGrid.lengthMm / Math.max(1, internalGrid.rowsZ);
-    const baseWMm = Math.round(colW * (baseBox.colSpan || 1));
-    const baseLMm = Math.round(rowL * (baseBox.rowSpan || 1));
-    const baseHMm = Math.round(baseBox.heightMm || internalGrid.heightMm || 400);
+    const baseWMm = Math.round(colW * (boxObj.colSpan || 1));
+    const baseLMm = Math.round(rowL * (boxObj.rowSpan || 1));
+    const baseHMm = Math.round(boxObj.heightMm || internalGrid.heightMm || 400);
 
     let wMm = baseWMm;
     let lMm = baseLMm;
     let hMm = baseHMm;
-    if (isUpperSelected) {
-      const side = baseBox.upperCabinetSides?.[0] || (baseBox.upperCabinetAlign && baseBox.upperCabinetAlign !== 'all' ? baseBox.upperCabinetAlign : 'rear');
+    if (asUpper) {
+      const side = boxObj.upperCabinetSides?.[0] || (boxObj.upperCabinetAlign && boxObj.upperCabinetAlign !== 'all' ? boxObj.upperCabinetAlign : 'rear');
       const isLateral = side === 'left' || side === 'right';
-      const depth = baseBox.upperCabinetDepthMm || 280;
-      const width = baseBox.upperCabinetWidthMm || (isLateral ? baseLMm : baseWMm);
-      const interiorH = internalGrid.interiorHeightMm || 1240;
-      const gap = baseBox.upperCabinetBottomGapMm || 0;
-      wMm = Math.max(180, Math.round(isLateral ? depth : width));
-      lMm = Math.max(180, Math.round(isLateral ? width : depth));
-      hMm = Math.max(180, Math.round(interiorH - baseHMm - gap));
+      const maxDepthMm = isLateral ? Math.max(baseWMm, 1000) : Math.max(baseLMm, 1200);
+      const depth = Math.max(50, Math.min(maxDepthMm, boxObj.upperCabinetDepthMm ?? 250));
+      const posMode = boxObj.upperCabinetPositionMode || 'on_box';
+      const transMode = boxObj.upperCabinetTransverseMode || 'on_box';
+      const hasTrimFields = boxObj.upperCabinetTrimStartMm !== undefined || boxObj.upperCabinetTrimEndMm !== undefined;
+      const spanRefMm = isLateral ? baseLMm : baseWMm;
+      const isOnBoxMode = isLateral ? posMode === 'on_box' : transMode === 'on_box';
+      const trimStartMm = isOnBoxMode ? Math.max(0, Math.min(spanRefMm - 100, boxObj.upperCabinetTrimStartMm ?? 0)) : 0;
+      const trimEndMm = isOnBoxMode ? Math.max(0, Math.min(spanRefMm - 100 - trimStartMm, boxObj.upperCabinetTrimEndMm ?? 0)) : 0;
+      const useTrimMode = isOnBoxMode && (hasTrimFields || boxObj.upperCabinetWidthMm === undefined);
+      const maxSpanMm = isOnBoxMode ? spanRefMm : Math.max(spanRefMm, isLateral ? 1800 : 1600);
+      const width = useTrimMode
+        ? Math.max(100, spanRefMm - trimStartMm - trimEndMm)
+        : Math.max(100, Math.min(maxSpanMm, boxObj.upperCabinetWidthMm ?? spanRefMm));
+
+      const heightOffsetMm = internalGrid.ceiling?.heightOffsetMm ?? 0;
+      const isSlatted = (internalGrid.ceiling?.type || 'slatted') === 'slatted';
+      const ceilingThickMm = (internalGrid.ceiling && internalGrid.ceiling.enabled !== false)
+        ? (isSlatted ? (internalGrid.ceiling.slatThicknessMm || 12) : (internalGrid.ceiling.thicknessMm || 10))
+        : 0;
+      const interiorH = (internalGrid.interiorHeightMm || 1240) + heightOffsetMm - ceilingThickMm;
+      const gap = Math.max(0, boxObj.upperCabinetBottomGapMm ?? 0);
+      wMm = Math.max(150, Math.round(isLateral ? depth : width));
+      lMm = Math.max(150, Math.round(isLateral ? width : depth));
+      hMm = Math.max(150, Math.round(interiorH - baseHMm - gap));
     }
 
-    const tc = getBoxThickness(selectedBox);
+    const tc = getBoxThickness(boxObj);
     const tDef = tc.default || PLYWOOD_THICKNESS;
-    const tLeft = Math.round((tc.left ?? tDef) * 1000);
-    const tRight = Math.round((tc.right ?? tDef) * 1000);
-    const tFront = Math.round((tc.front ?? tDef) * 1000);
-    const tRear = Math.round((tc.rear ?? tDef) * 1000);
-    const hasBottom = Boolean(selectedBox.panels?.bottom ?? true);
-    const hasTop = selectedBox.panels?.top ?? selectedBox.type === 'chest';
-    const tBot = hasBottom ? Math.round((tc.bottom ?? tDef) * 1000) : 0;
-    const tTop = hasTop ? Math.round((tc.top ?? tDef) * 1000) : 0;
+    const tLeft = Math.round((asUpper ? tc.cabinet : (tc.left ?? tDef)) * 1000);
+    const tRight = Math.round((asUpper ? tc.cabinet : (tc.right ?? tDef)) * 1000);
+    const tFront = Math.round((asUpper ? (tc.door ?? tc.cabinet) : (tc.front ?? tDef)) * 1000);
+    const tRear = Math.round((asUpper ? tc.cabinet : (tc.rear ?? tDef)) * 1000);
+    const hasBottom = Boolean(boxObj.panels?.bottom ?? true);
+    const hasTop = boxObj.panels?.top ?? boxObj.type === 'chest';
+    const tBot = hasBottom ? Math.round((asUpper ? tc.cabinet : (tc.bottom ?? tDef)) * 1000) : 0;
+    const tTop = hasTop ? Math.round((asUpper ? tc.cabinet : (tc.top ?? tDef)) * 1000) : 0;
 
     return {
       wMm,
       lMm,
       hMm,
+      baseWMm,
+      baseLMm,
+      baseHMm,
       tLeftMm: tLeft,
       tRightMm: tRight,
       tFrontMm: tFront,
@@ -519,17 +700,95 @@ export const ModuleWiringView: React.FC = () => {
       lInMm: Math.max(100, lMm - tFront - tRear),
       hInMm: Math.max(100, hMm - tBot - tTop),
     };
-  }, [selectedBox, internalGrid]);
+  };
 
-  const getFaceSizeMm = (face: ElectronicMountFace) => {
+  const lowerDims = useMemo(() => {
+    if (!lowerBox) {
+      return {
+        wMm: 500, lMm: 600, hMm: 400, baseWMm: 500, baseLMm: 600, baseHMm: 400,
+        tLeftMm: 15, tRightMm: 15, tFrontMm: 15, tRearMm: 15, tBottomMm: 15, tTopMm: 15,
+        wInMm: 470, lInMm: 570, hInMm: 370,
+      };
+    }
+    return computeDimsForBox(lowerBox, false);
+  }, [lowerBox, internalGrid]);
+
+  const upperDims = useMemo(() => {
+    if (!upperVirtualBox) return null;
+    return computeDimsForBox(upperVirtualBox, true);
+  }, [upperVirtualBox, internalGrid]);
+
+  const upperOffsetMm = useMemo(() => {
+    if (!baseBox?.upperCabinet || !upperDims) return { xMm: 0, yMm: 0, zMm: 0 };
+    const side = baseBox.upperCabinetSides?.[0] || (baseBox.upperCabinetAlign && baseBox.upperCabinetAlign !== 'all' ? baseBox.upperCabinetAlign : 'rear');
+    const gapMm = Math.max(0, baseBox.upperCabinetBottomGapMm ?? 0);
+    const yMm = lowerDims.hMm / 2 + gapMm + upperDims.hMm / 2;
+    const offsetMm = baseBox.upperCabinetOffsetMm ?? 0;
+    const depthOffsetMm = baseBox.upperCabinetDepthOffsetMm ?? 0;
+    const behindOffsetMm = Math.max(0, baseBox.upperCabinetBehindOffsetMm ?? 0);
+    const besideOffsetMm = Math.max(0, baseBox.upperCabinetBesideOffsetMm ?? 0);
+    const besideSide = baseBox.upperCabinetBesideSide || 'corridor';
+    const posMode = baseBox.upperCabinetPositionMode || 'on_box';
+    const transMode = baseBox.upperCabinetTransverseMode || 'on_box';
+    const hasTrimFields = baseBox.upperCabinetTrimStartMm !== undefined || baseBox.upperCabinetTrimEndMm !== undefined;
+    const isLateral = side === 'left' || side === 'right';
+
+    if (!isLateral) {
+      const useTrimMode = transMode === 'on_box' && (hasTrimFields || baseBox.upperCabinetWidthMm === undefined);
+      const trimStartMm = transMode === 'on_box' ? Math.max(0, Math.min(lowerDims.wMm - 100, baseBox.upperCabinetTrimStartMm ?? 0)) : 0;
+      const trimEndMm = transMode === 'on_box' ? Math.max(0, Math.min(lowerDims.wMm - 100 - trimStartMm, baseBox.upperCabinetTrimEndMm ?? 0)) : 0;
+      let xMm = useTrimMode
+        ? (trimStartMm - trimEndMm) / 2
+        : (-lowerDims.wMm / 2 + upperDims.wMm / 2) + offsetMm;
+      if (transMode === 'beside_box') {
+        xMm = besideSide === 'outer'
+          ? (-lowerDims.wMm / 2 - upperDims.wMm / 2 - besideOffsetMm)
+          : (lowerDims.wMm / 2 + upperDims.wMm / 2 + besideOffsetMm);
+      }
+      const zMm = posMode === 'behind_box'
+        ? (side === 'rear' ? -lowerDims.lMm / 2 - upperDims.lMm / 2 - behindOffsetMm : lowerDims.lMm / 2 + upperDims.lMm / 2 + behindOffsetMm)
+        : (side === 'rear' ? -lowerDims.lMm / 2 + upperDims.lMm / 2 + depthOffsetMm : lowerDims.lMm / 2 - upperDims.lMm / 2 - depthOffsetMm);
+      return { xMm, yMm, zMm };
+    }
+
+    const useTrimMode = posMode === 'on_box' && (hasTrimFields || baseBox.upperCabinetWidthMm === undefined);
+    const trimStartMm = posMode === 'on_box' ? Math.max(0, Math.min(lowerDims.lMm - 100, baseBox.upperCabinetTrimStartMm ?? 0)) : 0;
+    const trimEndMm = posMode === 'on_box' ? Math.max(0, Math.min(lowerDims.lMm - 100 - trimStartMm, baseBox.upperCabinetTrimEndMm ?? 0)) : 0;
+    let xMm = side === 'left'
+      ? lowerDims.wMm / 2 - upperDims.wMm / 2 - depthOffsetMm
+      : -lowerDims.wMm / 2 + upperDims.wMm / 2 + depthOffsetMm;
+    if (transMode === 'beside_box') {
+      if (side === 'left') {
+        xMm = besideSide === 'outer'
+          ? (lowerDims.wMm / 2 + upperDims.wMm / 2 + besideOffsetMm)
+          : (-lowerDims.wMm / 2 - upperDims.wMm / 2 - besideOffsetMm);
+      } else {
+        xMm = besideSide === 'outer'
+          ? (-lowerDims.wMm / 2 - upperDims.wMm / 2 - besideOffsetMm)
+          : (lowerDims.wMm / 2 + upperDims.wMm / 2 + besideOffsetMm);
+      }
+    }
+    const zMm = posMode === 'behind_box'
+      ? -lowerDims.lMm / 2 - upperDims.lMm / 2 - behindOffsetMm
+      : useTrimMode
+        ? (trimEndMm - trimStartMm) / 2
+        : (lowerDims.lMm / 2 - upperDims.lMm / 2) - offsetMm;
+    return { xMm, yMm, zMm };
+  }, [baseBox, lowerDims, upperDims]);
+
+  const boxDims = isUpperSelected && upperDims ? upperDims : lowerDims;
+
+  const getFaceSizeForDims = (dimsObj: typeof lowerDims, face: ElectronicMountFace) => {
     if (face === 'rear_wall' || face === 'front_wall') {
-      return { fw: boxDims.wInMm, fh: boxDims.hInMm };
+      return { fw: dimsObj.wInMm, fh: dimsObj.hInMm };
     }
     if (face === 'left_wall' || face === 'right_wall') {
-      return { fw: boxDims.lInMm, fh: boxDims.hInMm };
+      return { fw: dimsObj.lInMm, fh: dimsObj.hInMm };
     }
-    return { fw: boxDims.wInMm, fh: boxDims.lInMm };
+    return { fw: dimsObj.wInMm, fh: dimsObj.lInMm };
   };
+
+  const getFaceSizeMm = (face: ElectronicMountFace) => getFaceSizeForDims(boxDims, face);
 
   const getItemDimsMm = (item: InstalledElectronicItem) => {
     const meta = ELECTRONIC_COMPONENTS_CATALOG[item.id];
@@ -548,6 +807,15 @@ export const ModuleWiringView: React.FC = () => {
     }
     if (item.id === 'fuse_box') {
       const preset = getFuseBoxPreset(item.presetId || item.fuseWayCount);
+      const rotDeg = Number(item.rotationDeg || 0);
+      const isRot90 = rotDeg === 90 || rotDeg === 270;
+      return {
+        cw: isRot90 ? preset.dimensionsMm.height : preset.dimensionsMm.width,
+        ch: isRot90 ? preset.dimensionsMm.width : preset.dimensionsMm.height,
+      };
+    }
+    if (item.id === 'breaker_enclosure') {
+      const preset = getBreakerEnclosurePreset(item.enclosureWays);
       const rotDeg = Number(item.rotationDeg || 0);
       const isRot90 = rotDeg === 90 || rotDeg === 270;
       return {
@@ -610,9 +878,12 @@ export const ModuleWiringView: React.FC = () => {
     };
   };
 
-  const resolveItemUV = (item: InstalledElectronicItem): { u: number; v: number } => {
+  const resolveItemUV = (
+    item: InstalledElectronicItem,
+    dimsOverride?: typeof lowerDims
+  ): { u: number; v: number } => {
     const face = item.mountFace || 'rear_wall';
-    const { fw, fh } = getFaceSizeMm(face);
+    const { fw, fh } = getFaceSizeForDims(dimsOverride || boxDims, face);
     const { cw, ch } = getItemDimsMm(item);
     if (item.wallUMm !== undefined && item.wallVMm !== undefined) {
       return {
@@ -667,13 +938,13 @@ export const ModuleWiringView: React.FC = () => {
     };
   }, [boxDims, focusedFace]);
 
-  // Ajusta largura da parede esquerda quando no modo 'all' para exibir L x H sem sobrepor o fundo
-  const unfoldedBoxes = useMemo(() => {
+  // Constrói retângulos planificados para uma caixa (inferior ou armário aéreo)
+  const buildUnfolded = (dimsObj: typeof lowerDims) => {
     const pad = 28;
     const gap = 36;
-    const { wInMm: W, lInMm: L, hInMm: H } = boxDims;
+    const { wInMm: W, lInMm: L, hInMm: H } = dimsObj;
     if (focusedFace !== 'all') {
-      const { fw, fh } = getFaceSizeMm(focusedFace);
+      const { fw, fh } = getFaceSizeForDims(dimsObj, focusedFace);
       return {
         totalW: fw + pad * 2,
         totalH: fh + pad * 2,
@@ -693,9 +964,63 @@ export const ModuleWiringView: React.FC = () => {
         bottom: { x: centerX, y: centerY, w: W, h: L },
         right_wall: { x: centerX + W + gap, y: centerY + Math.max(0, (L - H) / 2), w: L, h: H },
         front_wall: { x: centerX, y: centerY + L + gap, w: W, h: H },
-      } as Record<ElectronicMountFace, { x: number; y: number; w: number; h: number }>,
+      } as Partial<Record<ElectronicMountFace, { x: number; y: number; w: number; h: number }>>,
     };
-  }, [boxDims, focusedFace]);
+  };
+
+  const unfoldedLayout = useMemo(() => {
+    const low = buildUnfolded(lowerDims);
+    if (!upperDims) {
+      return {
+        totalW: low.totalW,
+        totalH: low.totalH,
+        lowerRects: low.rects,
+        upperRects: null as Partial<Record<ElectronicMountFace, { x: number; y: number; w: number; h: number }>> | null,
+        upperHeaderY: null as number | null,
+        lowerHeaderY: null as number | null,
+        dividerY: null as number | null,
+      };
+    }
+    const upp = buildUnfolded(upperDims);
+    const totalW = Math.max(low.totalW, upp.totalW);
+    const uppOffX = (totalW - upp.totalW) / 2;
+    const lowOffX = (totalW - low.totalW) / 2;
+    const upperHeaderY = 22;
+    const uppOffY = 30;
+    const dividerY = uppOffY + upp.totalH + 18;
+    const lowerHeaderY = dividerY + 26;
+    const lowOffY = lowerHeaderY + 8;
+
+    const shiftRects = (
+      rects: Partial<Record<ElectronicMountFace, { x: number; y: number; w: number; h: number }>>,
+      dx: number,
+      dy: number
+    ) => {
+      const out: Partial<Record<ElectronicMountFace, { x: number; y: number; w: number; h: number }>> = {};
+      (Object.entries(rects) as [ElectronicMountFace, { x: number; y: number; w: number; h: number }][]).forEach(([k, r]) => {
+        out[k] = { x: r.x + dx, y: r.y + dy, w: r.w, h: r.h };
+      });
+      return out;
+    };
+
+    return {
+      totalW,
+      totalH: lowOffY + low.totalH,
+      upperRects: shiftRects(upp.rects, uppOffX, uppOffY),
+      lowerRects: shiftRects(low.rects, lowOffX, lowOffY),
+      upperHeaderY,
+      lowerHeaderY,
+      dividerY,
+    };
+  }, [lowerDims, upperDims, focusedFace]);
+
+  const unfoldedBoxes = {
+    totalW: unfoldedLayout.totalW,
+    totalH: unfoldedLayout.totalH,
+    rects: isUpperSelected && unfoldedLayout.upperRects
+      ? unfoldedLayout.upperRects
+      : unfoldedLayout.lowerRects,
+  };
 
   void netLayout;
 
@@ -723,10 +1048,10 @@ export const ModuleWiringView: React.FC = () => {
     const isMulti = MULTI_INSTANCE_IDS.has(compId);
     const meta = ELECTRONIC_COMPONENTS_CATALOG[compId];
     const entryKey = entry?.entryKey || compId;
-    const maxQty = compId === 'wire_exit' ? Infinity : (entry?.maxQty || 0);
+    const maxQty = compId === 'wire_exit' || compId === 'breaker_enclosure' ? Infinity : (entry?.maxQty || 0);
     const usedQty = globalUsedByConfig.counts[entryKey] || 0;
 
-    if (compId !== 'wire_exit' && usedQty >= maxQty) {
+    if (compId !== 'wire_exit' && compId !== 'breaker_enclosure' && usedQty >= maxQty) {
       const places = (globalUsedByConfig.where[entryKey] || []).join(', ');
       flashToast(
         maxQty === 0
@@ -753,8 +1078,20 @@ export const ModuleWiringView: React.FC = () => {
     }
 
     const existingCount = (selectedBox.electronics || []).filter((e) => e.id === compId).length;
+    // Evita numeração duplicada (#N) quando há itens removidos ou divididos entre Inferior e Armário Aéreo
+    const usedNums = new Set<number>();
+    for (const bx of internalBoxes) {
+      for (const it of [...(bx.electronics || []), ...(bx.upperCabinetElectronics || [])]) {
+        if (it.id !== compId) continue;
+        const m = (it.label || '').match(/#(\d+)/);
+        if (m) usedNums.add(Number(m[1]));
+      }
+    }
+    let nextNum = 1;
+    while (usedNums.has(nextNum)) nextNum += 1;
+
     const instanceId = isMulti
-      ? `${compId}_${Date.now().toString(36)}_${existingCount + 1}`
+      ? `${compId}_${Date.now().toString(36)}_${nextNum}`
       : undefined;
     const stagger = (existingCount % 4) * 35;
 
@@ -765,7 +1102,7 @@ export const ModuleWiringView: React.FC = () => {
       id: compId,
       instanceId,
       configKey: entry?.entryKey,
-      label: isMulti ? (entry?.nodeLabel || `${meta.shortName} #${existingCount + 1}`) : undefined,
+      label: isMulti ? (entry?.nodeLabel || `${meta.shortName} #${nextNum}`) : undefined,
       mountFace: effectiveFace,
       position: 'center',
       rotationDeg: 0,
@@ -777,6 +1114,7 @@ export const ModuleWiringView: React.FC = () => {
       ...(entry?.busbarPresetId ? { presetId: entry.busbarPresetId } : {}),
       ...(entry?.fuseWayCount ? { fuseWayCount: entry.fuseWayCount } : {}),
       ...(entry?.fuseBoxPresetId ? { presetId: entry.fuseBoxPresetId } : {}),
+      ...(compId === 'breaker_enclosure' ? { enclosureWays: 12 } : {}),
     };
 
     setInternalBoxes((prev) =>
@@ -818,30 +1156,162 @@ export const ModuleWiringView: React.FC = () => {
     flashToast(`${meta.icon} ${meta.shortName} instalado em ${FACE_LABELS[effectiveFace]}!`);
   };
 
+  const syncEnclosureChildren = (
+    elecs: InstalledElectronicItem[],
+    dimsObj: typeof lowerDims
+  ): InstalledElectronicItem[] => {
+    const encMap = new Map<string, InstalledElectronicItem>();
+    elecs.forEach((e) => {
+      if (e.id === 'breaker_enclosure') encMap.set(getItemKey(e), e);
+    });
+    if (encMap.size === 0) {
+      return elecs.map((e) => (e.parentEnclosureKey ? { ...e, parentEnclosureKey: undefined } : e));
+    }
+
+    const childrenByEnc = new Map<string, string[]>();
+    elecs.forEach((e) => {
+      if (e.id === 'breaker' && e.parentEnclosureKey && encMap.has(e.parentEnclosureKey)) {
+        const arr = childrenByEnc.get(e.parentEnclosureKey) || [];
+        arr.push(getItemKey(e));
+        childrenByEnc.set(e.parentEnclosureKey, arr);
+      }
+    });
+
+    return elecs.map((e) => {
+      if (e.id !== 'breaker' || !e.parentEnclosureKey) return e;
+      const enc = encMap.get(e.parentEnclosureKey);
+      if (!enc) return { ...e, parentEnclosureKey: undefined };
+
+      const list = childrenByEnc.get(e.parentEnclosureKey) || [];
+      const slotIdx = Math.max(0, list.indexOf(getItemKey(e)));
+      const preset = getBreakerEnclosurePreset(enc.enclosureWays);
+      const encUV = resolveItemUV(enc, dimsObj);
+      const rotDeg = Number(enc.rotationDeg || 0);
+      const rad = (rotDeg * Math.PI) / 180;
+
+      const perRow = preset.breakersPerRow;
+      const rowIdx = Math.floor(slotIdx / perRow);
+      const colIdx = slotIdx % perRow;
+      const countInRow = Math.min(perRow, Math.max(1, list.length - rowIdx * perRow));
+      // Largura real do disjuntor 2P (36mm) para ficarem encostados e centralizados no trilho DIN
+      const stepX = 36;
+      const localX = (colIdx - (countInRow - 1) / 2) * stepX;
+      const localY =
+        preset.rows === 2
+          ? rowIdx === 0
+            ? -preset.dimensionsMm.height * 0.22
+            : preset.dimensionsMm.height * 0.22
+          : rowIdx * 84;
+
+      const rx = localX * Math.cos(rad) - localY * Math.sin(rad);
+      const ry = localX * Math.sin(rad) + localY * Math.cos(rad);
+      const { fw, fh } = getFaceSizeForDims(dimsObj, enc.mountFace);
+
+      return {
+        ...e,
+        mountFace: enc.mountFace,
+        mountSide: enc.mountSide,
+        rotationDeg: enc.rotationDeg,
+        wallUMm: Math.round(Math.max(28, Math.min(fw - 28, encUV.u + rx))),
+        wallVMm: Math.round(Math.max(40, Math.min(fh - 40, encUV.v + ry))),
+      };
+    });
+  };
+
   const handleUpdateItem = (key: string, patch: Partial<InstalledElectronicItem>) => {
+    const dimsObj = isUpperSelected && upperDims ? upperDims : lowerDims;
     updateSelectedBox((b) => {
       if (!b) return b;
+      const updated = (b.electronics || []).map((it) =>
+        getItemKey(it) === key ? { ...it, ...patch } : it
+      );
       return {
         ...b,
-        electronics: (b.electronics || []).map((it) =>
-          getItemKey(it) === key ? { ...it, ...patch } : it
-        ),
+        electronics: syncEnclosureChildren(updated, dimsObj),
       };
     });
   };
 
   const handleRemoveItem = (key: string) => {
+    const dimsObj = isUpperSelected && upperDims ? upperDims : lowerDims;
     updateSelectedBox((b) => {
       if (!b) return b;
+      const remaining = (b.electronics || [])
+        .filter((it) => getItemKey(it) !== key)
+        .map((it) => (it.parentEnclosureKey === key ? { ...it, parentEnclosureKey: undefined } : it));
       return {
         ...b,
         ...(key === 'fridge' ? { hasFridge: false } : {}),
         ...(key === 'battery' ? { hasBattery: false } : {}),
-        electronics: (b.electronics || []).filter((it) => getItemKey(it) !== key),
+        electronics: syncEnclosureChildren(remaining, dimsObj),
         wireRoutes: (b.wireRoutes || []).filter((r) => r.fromKey !== key && r.toKey !== key),
       };
     });
     if (selectedKey === key) setSelectedKey(null);
+  };
+
+  const handleTransferItemPart = (key: string, targetPart: 'lower' | 'upper') => {
+    if (!baseBox || !upperVirtualBox || !upperDims) return;
+    const currentPart: 'lower' | 'upper' = isUpperSelected ? 'upper' : 'lower';
+    if (currentPart === targetPart) return;
+
+    const targetDims = targetPart === 'upper' ? upperDims : lowerDims;
+    let moved = false;
+
+    setInternalBoxes((prev) =>
+      prev.map((b) => {
+        if (b.id !== baseBox.id) return b;
+        const srcList = currentPart === 'upper' ? (b.upperCabinetElectronics || []) : (b.electronics || []);
+        const dstList = targetPart === 'upper' ? (b.upperCabinetElectronics || []) : (b.electronics || []);
+        const itemToMove = srcList.find((it) => getItemKey(it) === key);
+        if (!itemToMove) return b;
+
+        moved = true;
+        // Se for caixa de disjuntor, leva junto os disjuntores associados a ela para manter a montagem íntegra
+        const attachedKeys = itemToMove.id === 'breaker_enclosure'
+          ? new Set(srcList.filter((e) => e.parentEnclosureKey === key).map((e) => getItemKey(e)))
+          : new Set<string>();
+        const movingKeys = new Set<string>([key, ...attachedKeys]);
+
+        const remainingSrc = srcList
+          .filter((it) => !movingKeys.has(getItemKey(it)))
+          .map((it) => (it.parentEnclosureKey === key ? { ...it, parentEnclosureKey: undefined } : it));
+
+        const movedItems = srcList
+          .filter((it) => movingKeys.has(getItemKey(it)))
+          .map((it) => {
+            const { fw, fh } = getFaceSizeForDims(targetDims, it.mountFace || 'rear_wall');
+            const isMovingChildBreaker = attachedKeys.has(getItemKey(it));
+            return {
+              ...it,
+              parentEnclosureKey: isMovingChildBreaker ? it.parentEnclosureKey : (it.id === 'breaker' ? undefined : it.parentEnclosureKey),
+              wallUMm: it.wallUMm !== undefined ? Math.round(Math.max(24, Math.min(fw - 24, it.wallUMm))) : undefined,
+              wallVMm: it.wallVMm !== undefined ? Math.round(Math.max(24, Math.min(fh - 24, it.wallVMm))) : undefined,
+            };
+          });
+
+        const nextLower = targetPart === 'lower' ? [...dstList, ...movedItems] : remainingSrc;
+        const nextUpper = targetPart === 'upper' ? [...dstList, ...movedItems] : remainingSrc;
+
+        return {
+          ...b,
+          electronics: syncEnclosureChildren(nextLower, lowerDims),
+          upperCabinetElectronics: syncEnclosureChildren(nextUpper, upperDims),
+          wireRoutes: (b.wireRoutes || []).filter((r) => !movingKeys.has(r.fromKey) && !movingKeys.has(r.toKey)),
+          upperCabinetWireRoutes: (b.upperCabinetWireRoutes || []).filter((r) => !movingKeys.has(r.fromKey) && !movingKeys.has(r.toKey)),
+        };
+      })
+    );
+
+    if (moved) {
+      setActivePart(targetPart);
+      setSelectedKey(key);
+      flashToast(
+        targetPart === 'lower'
+          ? '⬇️ Componente transferido para a Parte Inferior!'
+          : '⬆️ Componente transferido para o Armário Aéreo!'
+      );
+    }
   };
 
   // Atalho de teclado Delete / Backspace para remover o componente selecionado na montagem
@@ -885,12 +1355,70 @@ export const ModuleWiringView: React.FC = () => {
     };
   };
 
+  useEffect(() => {
+    setZoom2d(1);
+    setPan2d({ x: 0, y: 0 });
+  }, [baseBox?.id, focusedFace]);
+
+  const reset2dView = () => {
+    setZoom2d(1);
+    setPan2d({ x: 0, y: 0 });
+  };
+
+  const apply2dZoom = (factor: number, anchorClientX?: number, anchorClientY?: number) => {
+    const nextZoom = Math.min(8, Math.max(0.5, +(zoom2d * factor).toFixed(3)));
+    if (nextZoom === zoom2d) return;
+
+    if (anchorClientX !== undefined && anchorClientY !== undefined) {
+      const pt = clientToSvgMm(anchorClientX, anchorClientY);
+      if (pt) {
+        const oldW = unfoldedBoxes.totalW / zoom2d;
+        const oldH = unfoldedBoxes.totalH / zoom2d;
+        const newW = unfoldedBoxes.totalW / nextZoom;
+        const newH = unfoldedBoxes.totalH / nextZoom;
+        const curX = (unfoldedBoxes.totalW - oldW) / 2 + pan2d.x;
+        const curY = (unfoldedBoxes.totalH - oldH) / 2 + pan2d.y;
+        const fx = (pt.x - curX) / oldW;
+        const fy = (pt.y - curY) / oldH;
+        const nextVbX = pt.x - fx * newW;
+        const nextVbY = pt.y - fy * newH;
+        setPan2d({
+          x: nextVbX - (unfoldedBoxes.totalW - newW) / 2,
+          y: nextVbY - (unfoldedBoxes.totalH - newH) / 2,
+        });
+      }
+    }
+    setZoom2d(nextZoom);
+  };
+
   const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (panning2d) {
+      const svg = svgRef.current;
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const vbW = unfoldedBoxes.totalW / zoom2d;
+      const vbH = unfoldedBoxes.totalH / zoom2d;
+      const scale = Math.min(rect.width / vbW, rect.height / vbH);
+      const dx = (e.clientX - panning2d.startClientX) / scale;
+      const dy = (e.clientY - panning2d.startClientY) / scale;
+      setPan2d({
+        x: panning2d.startPanX - dx,
+        y: panning2d.startPanY - dy,
+      });
+      return;
+    }
     if (!dragging) return;
     const pt = clientToSvgMm(e.clientX, e.clientY);
     if (!pt) return;
 
-    const item = (selectedBox?.electronics || []).find((it) => getItemKey(it) === dragging.key);
+    const targetBox = dragging.part === 'upper' ? upperVirtualBox : lowerBox;
+    const targetDims = dragging.part === 'upper' && upperDims ? upperDims : lowerDims;
+    const targetRects = dragging.part === 'upper' && unfoldedLayout.upperRects
+      ? unfoldedLayout.upperRects
+      : unfoldedLayout.lowerRects;
+
+    const item = (targetBox?.electronics || []).find((it) => getItemKey(it) === dragging.key);
     if (!item) return;
 
     const centerX = pt.x - dragging.grabOffsetX;
@@ -898,37 +1426,50 @@ export const ModuleWiringView: React.FC = () => {
 
     const { targetFace, nextU, nextV } = resolveWiringDragPosition({
       currentFace: dragging.face,
-      rects: unfoldedBoxes.rects,
+      rects: targetRects,
       pointerPt: pt,
       centerPt: { x: centerX, y: centerY },
       itemId: item.id,
-      getFaceDims: getFaceSizeMm,
+      getFaceDims: (f) => getFaceSizeForDims(targetDims, f),
       getItemDims: (face) => getItemDimsMm({ ...item, mountFace: face }),
     });
 
     if (targetFace !== dragging.face) {
       setDragging((prev) => (prev ? { ...prev, face: targetFace } : null));
     }
-    handleUpdateItem(dragging.key, {
-      mountFace: targetFace,
-      wallUMm: nextU,
-      wallVMm: nextV,
-    });
+    setInternalBoxes((prev) =>
+      prev.map((b) => {
+        if (!baseBox || b.id !== baseBox.id) return b;
+        const patch = { mountFace: targetFace, wallUMm: nextU, wallVMm: nextV };
+        if (dragging.part === 'upper') {
+          const updated = (b.upperCabinetElectronics || []).map((it) =>
+            getItemKey(it) === dragging.key ? { ...it, ...patch } : it
+          );
+          return {
+            ...b,
+            upperCabinetElectronics: syncEnclosureChildren(updated, targetDims),
+          };
+        }
+        const updated = (b.electronics || []).map((it) =>
+          getItemKey(it) === dragging.key ? { ...it, ...patch } : it
+        );
+        return {
+          ...b,
+          electronics: syncEnclosureChildren(updated, targetDims),
+        };
+      })
+    );
   };
 
   const handleSvgPointerUp = () => {
     setDragging(null);
+    setPanning2d(null);
   };
 
-  // Fiação automática baseada em 6. Elétrica (menor caminho pelas paredes, evitando cruzamentos/sobreposições;
-  // apenas bateria usa rota relaxada)
-  const autoWireRoutes = useMemo<InstalledWireRoute[]>(() => {
-    if (viewMode !== 'module_wiring' || !selectedBox) return [];
-    const elecs = selectedBox.electronics || [];
-    if (elecs.length < 2 || schematicEdges.length === 0) return [];
-    const placedItems = elecs.map((item) => {
+  const buildPlacedList = (elecs: InstalledElectronicItem[], dimsObj: typeof lowerDims) =>
+    elecs.map((item) => {
       const face = item.mountFace || 'bottom';
-      const uv = resolveItemUV(item);
+      const uv = resolveItemUV(item, dimsObj);
       const { cw, ch } = getItemDimsMm(item);
       return {
         key: getItemKey(item),
@@ -940,56 +1481,228 @@ export const ModuleWiringView: React.FC = () => {
         chMm: ch,
       };
     });
+
+  // Fiação automática da parte inferior
+  const lowerAutoWireRoutes = useMemo<InstalledWireRoute[]>(() => {
+    if (viewMode !== 'module_wiring' || !lowerBox) return [];
+    const elecs = lowerBox.electronics || [];
+    if (elecs.length < 2 || schematicEdges.length === 0) return [];
     return computeAutoWireRoutes({
       schematicNodes,
       schematicEdges,
-      placedItems,
-      dims: boxDims,
+      placedItems: buildPlacedList(elecs, lowerDims),
+      dims: lowerDims,
       cellSizeMm: 16,
+      routingOverrides: baseBox?.wireRoutingOverrides,
     });
   }, [
     viewMode,
-    selectedBox?.id,
-    selectedBox?.electronics,
+    lowerBox?.id,
+    lowerBox?.electronics,
+    baseBox?.wireRoutingOverrides,
     schematicNodes,
     schematicEdges,
-    boxDims,
+    lowerDims,
     activeMpptPresetId,
     activeB2bPresetId,
     activeInverterPresetId,
   ]);
 
-  const autoWireSig = useMemo(
-    () =>
-      JSON.stringify(
-        autoWireRoutes.map((r) => ({
-          id: r.id,
-          g: r.gaugeMm2,
-          p: r.polarity,
-          x: r.relaxed ? 1 : 0,
-          w: r.waypoints2d?.map((pt) => `${pt.face[0]}:${pt.uMm},${pt.vMm}`),
-        }))
-      ),
-    [autoWireRoutes]
+  // Fiação automática do armário aéreo
+  const upperAutoWireRoutes = useMemo<InstalledWireRoute[]>(() => {
+    if (viewMode !== 'module_wiring' || !upperVirtualBox || !upperDims) return [];
+    const elecs = upperVirtualBox.electronics || [];
+    if (elecs.length < 2 || schematicEdges.length === 0) return [];
+    return computeAutoWireRoutes({
+      schematicNodes,
+      schematicEdges,
+      placedItems: buildPlacedList(elecs, upperDims),
+      dims: upperDims,
+      cellSizeMm: 16,
+      routingOverrides: baseBox?.wireRoutingOverrides,
+    });
+  }, [
+    viewMode,
+    upperVirtualBox?.id,
+    upperVirtualBox?.electronics,
+    baseBox?.wireRoutingOverrides,
+    schematicNodes,
+    schematicEdges,
+    upperDims,
+    activeMpptPresetId,
+    activeB2bPresetId,
+    activeInverterPresetId,
+  ]);
+
+  // Fiação cruzada entre Parte Inferior e Armário Aéreo
+  const crossLevelRoutes = useMemo<InstalledWireRoute[]>(() => {
+    if (viewMode !== 'module_wiring' || !lowerBox || !upperVirtualBox || !upperDims) return [];
+    const lowElecs = lowerBox.electronics || [];
+    const uppElecs = upperVirtualBox.electronics || [];
+    if (lowElecs.length === 0 || uppElecs.length === 0 || schematicEdges.length === 0) return [];
+    return computeCrossLevelWireRoutes({
+      schematicNodes,
+      schematicEdges,
+      lowerItems: buildPlacedList(lowElecs, lowerDims),
+      upperItems: buildPlacedList(uppElecs, upperDims),
+      lowerDims,
+      upperDims,
+      upperOffsetMm,
+    });
+  }, [
+    viewMode,
+    lowerBox?.id,
+    lowerBox?.electronics,
+    upperVirtualBox?.electronics,
+    schematicNodes,
+    schematicEdges,
+    lowerDims,
+    upperDims,
+    upperOffsetMm,
+    activeMpptPresetId,
+    activeB2bPresetId,
+    activeInverterPresetId,
+  ]);
+
+  const autoWireRoutes = useMemo(
+    () => (isUpperSelected ? upperAutoWireRoutes : [...lowerAutoWireRoutes, ...crossLevelRoutes]),
+    [isUpperSelected, upperAutoWireRoutes, lowerAutoWireRoutes, crossLevelRoutes]
   );
 
-  // Sincroniza rotas automáticas no módulo para refletir também no 3D (3. Doblò e preview)
-  useEffect(() => {
-    if (viewMode !== 'module_wiring' || !selectedBox || !baseBox) return;
-    if (schematicNodes.length === 0 && schematicEdges.length === 0) return;
-    const cur = selectedBox.wireRoutes || [];
-    const curSig = JSON.stringify(
-      cur.map((r) => ({
+  // Mapa direto dos nós e conexões da aba 6. Elétrica para exibir origem → destino real de cada disjuntor/componente
+  const schematicGraphIndex = useMemo(() => {
+    const byId = new Map<string, SchematicNodeLite>();
+    const byCompId = new Map<ElectronicComponentId, SchematicNodeLite[]>();
+    for (const n of schematicNodes) {
+      byId.set(n.id, n);
+      const cid = mapSchematicNodeToComponentId(n.data);
+      if (cid) {
+        const list = byCompId.get(cid) || [];
+        list.push(n);
+        byCompId.set(cid, list);
+      }
+    }
+    return { byId, byCompId };
+  }, [schematicNodes]);
+
+  const cleanPeerDisplayName = (raw: string): string =>
+    raw
+      .replace(/\s*\(\d+\s*lig\.:[^)]*\)/gi, '')
+      .replace(/\s*·\s*\d+\s*lig\.:.*$/gi, '')
+      .trim();
+
+  const getItemWiringSummary = (
+    it: InstalledElectronicItem,
+    sameIdIndex = 0
+  ): { text: string | null; amps?: number } => {
+    // 1. Tenta localizar o nó exato em 6. Elétrica
+    let matchedNode: SchematicNodeLite | undefined;
+    if (it.configKey && it.configKey.includes('::')) {
+      const lastSeg = it.configKey.split('::').pop();
+      if (lastSeg) matchedNode = schematicGraphIndex.byId.get(lastSeg);
+    }
+    if (!matchedNode) {
+      const candidates = schematicGraphIndex.byCompId.get(it.id) || [];
+      if (candidates.length === 1) {
+        matchedNode = candidates[0];
+      } else if (candidates.length > 1) {
+        const numMatch = (it.label || '').match(/#(\d+)/);
+        const idx = numMatch ? Math.max(0, Number(numMatch[1]) - 1) : sameIdIndex;
+        matchedNode = candidates[idx] || candidates[sameIdIndex];
+      }
+    }
+
+    if (matchedNode) {
+      const ampsRaw = matchedNode.data?.breakerAmps || matchedNode.data?.amps;
+      const amps = ampsRaw && ampsRaw > 0 ? Math.round(ampsRaw) : undefined;
+      const inPeers: string[] = [];
+      const outPeers: string[] = [];
+      for (const e of schematicEdges) {
+        if (e.source !== matchedNode.id && e.target !== matchedNode.id) continue;
+        const isFrom = e.source === matchedNode.id;
+        const peerId = isFrom ? e.target : e.source;
+        const peerNode = schematicGraphIndex.byId.get(peerId);
+        const rawLbl = (peerNode?.data?.label || peerId).trim();
+        const peerName = cleanPeerDisplayName(rawLbl) || rawLbl;
+        const target = isFrom ? outPeers : inPeers;
+        if (!target.includes(peerName)) target.push(peerName);
+      }
+      if (inPeers.length > 0 && outPeers.length > 0) {
+        return { text: `${inPeers.join(', ')} → ${outPeers.join(', ')}`, amps };
+      }
+      if (inPeers.length > 0) return { text: `← ${inPeers.join(', ')}`, amps };
+      if (outPeers.length > 0) return { text: `→ ${outPeers.join(', ')}`, amps };
+      if (amps) return { text: null, amps };
+    }
+
+    // 2. Fallback: rotas calculadas no módulo (2D/3D)
+    const k = getItemKey(it);
+    const allElecs = [...(lowerBox?.electronics || []), ...(upperVirtualBox?.electronics || [])];
+    const allRoutes = [...lowerAutoWireRoutes, ...upperAutoWireRoutes, ...crossLevelRoutes];
+    const inPeers: string[] = [];
+    const outPeers: string[] = [];
+    allRoutes
+      .filter((rt) => rt.fromKey === k || rt.toKey === k)
+      .forEach((rt) => {
+        const isFrom = rt.fromKey === k;
+        const peerKey = isFrom ? rt.toKey : rt.fromKey;
+        const peerIt = allElecs.find((e) => getItemKey(e) === peerKey);
+        const rawName = peerIt?.label || (peerIt && ELECTRONIC_COMPONENTS_CATALOG[peerIt.id]?.shortName) || peerKey;
+        const peerName = cleanPeerDisplayName(rawName) || rawName;
+        const target = isFrom ? outPeers : inPeers;
+        if (!target.includes(peerName)) target.push(peerName);
+      });
+    if (inPeers.length > 0 && outPeers.length > 0) return { text: `${inPeers.join(', ')} → ${outPeers.join(', ')}` };
+    if (inPeers.length > 0) return { text: `← ${inPeers.join(', ')}` };
+    if (outPeers.length > 0) return { text: `→ ${outPeers.join(', ')}` };
+    return { text: null };
+  };
+
+  const wireSig = (routes: InstalledWireRoute[]) =>
+    JSON.stringify(
+      routes.map((r) => ({
         id: r.id,
         g: r.gaugeMm2,
         p: r.polarity,
         x: r.relaxed ? 1 : 0,
+        c: r.crossLevel ? 1 : 0,
         w: r.waypoints2d?.map((pt) => `${pt.face[0]}:${pt.uMm},${pt.vMm}`),
       }))
     );
-    if (curSig === autoWireSig) return;
-    updateSelectedBox((b) => (b ? { ...b, wireRoutes: autoWireRoutes } : b));
-  }, [viewMode, selectedBox?.id, autoWireSig, schematicNodes.length, schematicEdges.length]);
+
+  // Sincroniza rotas automáticas (inferior, superior e cruzadas) no módulo para refletir no 3D
+  useEffect(() => {
+    if (viewMode !== 'module_wiring' || !baseBox) return;
+    if (schematicNodes.length === 0 && schematicEdges.length === 0) return;
+
+    const nextLower = [...lowerAutoWireRoutes, ...crossLevelRoutes];
+    const nextUpper = upperAutoWireRoutes;
+
+    const lowerChanged = wireSig(baseBox.wireRoutes || []) !== wireSig(nextLower);
+    const upperChanged = Boolean(baseBox.upperCabinet) && wireSig(baseBox.upperCabinetWireRoutes || []) !== wireSig(nextUpper);
+    if (!lowerChanged && !upperChanged) return;
+
+    setInternalBoxes((prev) =>
+      prev.map((b) =>
+        b.id === baseBox.id
+          ? {
+              ...b,
+              ...(lowerChanged ? { wireRoutes: nextLower } : {}),
+              ...(upperChanged ? { upperCabinetWireRoutes: nextUpper } : {}),
+            }
+          : b
+      )
+    );
+  }, [
+    viewMode,
+    baseBox?.id,
+    baseBox?.upperCabinet,
+    lowerAutoWireRoutes,
+    upperAutoWireRoutes,
+    crossLevelRoutes,
+    schematicNodes.length,
+    schematicEdges.length,
+  ]);
 
   if (viewMode !== 'module_wiring') return null;
 
@@ -1005,7 +1718,7 @@ export const ModuleWiringView: React.FC = () => {
     },
     {
       title: 'Proteção & Distribuição',
-      ids: ['fuse_box', 'breaker', 'inline_fuse', 'battery_switch', 'shunt_monitor'],
+      ids: ['fuse_box', 'breaker_enclosure', 'breaker', 'inline_fuse', 'battery_switch', 'shunt_monitor'],
     },
     {
       title: 'Equipamentos',
@@ -1024,8 +1737,8 @@ export const ModuleWiringView: React.FC = () => {
         flexDirection: 'column',
         width: '100%',
         height: '100%',
-        background: '#060b16',
-        color: '#f8fafc',
+        background: t.rootBg,
+        color: t.rootText,
         overflow: 'hidden',
       }}
     >
@@ -1038,12 +1751,12 @@ export const ModuleWiringView: React.FC = () => {
           flexWrap: 'wrap',
           gap: '8px',
           padding: '8px 14px',
-          background: 'rgba(15, 23, 42, 0.95)',
-          borderBottom: '1px solid rgba(56, 189, 248, 0.25)',
+          background: t.panelHeaderBg,
+          borderBottom: `1px solid ${t.border}`,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <strong style={{ fontSize: '13px', color: '#38bdf8' }}>
+          <strong style={{ fontSize: '13px', color: t.accent }}>
             🔩 Montagem Elétrica nas Paredes
           </strong>
 
@@ -1052,9 +1765,9 @@ export const ModuleWiringView: React.FC = () => {
               style={{
                 fontSize: '11.5px',
                 fontWeight: 700,
-                color: '#f8fafc',
-                background: 'rgba(2, 6, 23, 0.75)',
-                border: '1px solid rgba(56, 189, 248, 0.3)',
+                color: t.text,
+                background: t.cardAltBg,
+                border: `1px solid ${t.border}`,
                 borderRadius: '6px',
                 padding: '3px 9px',
               }}
@@ -1065,8 +1778,8 @@ export const ModuleWiringView: React.FC = () => {
           )}
 
           {selectedBox && (
-            <span style={{ fontSize: '11px', color: '#94a3b8' }}>
-              Interno: <strong style={{ color: '#cbd5e1' }}>{boxDims.wInMm} × {boxDims.lInMm} × {boxDims.hInMm} mm</strong>
+            <span style={{ fontSize: '11px', color: t.textMuted }}>
+              Interno: <strong style={{ color: t.textSecondary }}>{boxDims.wInMm} × {boxDims.lInMm} × {boxDims.hInMm} mm</strong>
             </span>
           )}
         </div>
@@ -1077,23 +1790,23 @@ export const ModuleWiringView: React.FC = () => {
             style={{
               padding: '5px 10px',
               borderRadius: '6px',
-              border: '1px solid rgba(56, 189, 248, 0.4)',
-              background: 'rgba(14, 165, 233, 0.14)',
-              color: '#bae6fd',
+              border: `1px solid ${t.activeBorder}`,
+              background: t.activeBg,
+              color: t.activeText,
               fontSize: '11px',
               fontWeight: 700,
             }}
             title="Os fios são roteados automaticamente conforme as ligações de 6. Elétrica pelo menor caminho na parede, partindo dos bornes reais e evitando cruzamentos (apenas bateria usa rota direta)"
           >
-            ⚡ Fiação Automática · {autoWireRoutes.length}{' '}
-            {autoWireRoutes.length === 1 ? 'cabo' : 'cabos'}
+            ⚡ Fiação Automática · {lowerAutoWireRoutes.length + upperAutoWireRoutes.length + crossLevelRoutes.length}{' '}
+            {lowerAutoWireRoutes.length + upperAutoWireRoutes.length + crossLevelRoutes.length === 1 ? 'cabo' : 'cabos'}
           </span>
         </div>
       </div>
 
       {/* ─── CORPO PRINCIPAL: PALETA ESQ | 2D PLANIFICADO | 3D AO VIVO | INSPETOR DIR ─── */}
       {!selectedBox ? (
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8' }}>
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: t.textMuted }}>
           Nenhum módulo cadastrado na aba 2. Módulos.
         </div>
       ) : (
@@ -1114,8 +1827,8 @@ export const ModuleWiringView: React.FC = () => {
               minHeight: 0,
               display: 'flex',
               flexDirection: 'column',
-              background: 'rgba(15, 23, 42, 0.85)',
-              borderRight: '1px solid rgba(148, 163, 184, 0.18)',
+              background: t.panelBg,
+              borderRight: `1px solid ${t.border}`,
             }}
           >
             <SidebarResizer
@@ -1137,81 +1850,132 @@ export const ModuleWiringView: React.FC = () => {
               }}
             >
             <div>
-              <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, marginBottom: '4px' }}>
+              <div style={{ fontSize: '10px', color: t.textMuted, fontWeight: 700, marginBottom: '4px' }}>
                 MÓDULOS / ARMÁRIOS:
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                {(internalBoxes || []).flatMap((b) => {
-                  const entries = [
-                    {
-                      id: b.id,
-                      icon: '📦',
-                      label: b.name,
-                      itemsCount: b.electronics?.length || 0,
-                      wiresCount: b.wireRoutes?.length || 0,
-                    },
-                  ];
-                  if (b.upperCabinet) {
-                    entries.push({
-                      id: `upper::${b.id}`,
-                      icon: '🗄️',
-                      label: `Armário Aéreo — ${b.name}`,
-                      itemsCount: b.upperCabinetElectronics?.length || 0,
-                      wiresCount: b.upperCabinetWireRoutes?.length || 0,
-                    });
-                  }
-                  return entries.map((entry) => {
-                    const isActive = selectedBox?.id === entry.id;
-                    return (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedBoxId(entry.id);
-                          setSelectedKey(null);
-                        }}
+                {(internalBoxes || []).map((b) => {
+                  const isActive = baseBox?.id === b.id;
+                  const totalItems = (b.electronics?.length || 0) + (b.upperCabinet ? (b.upperCabinetElectronics?.length || 0) : 0);
+                  const totalWires = (b.wireRoutes?.length || 0) + (b.upperCabinet ? (b.upperCabinetWireRoutes?.length || 0) : 0);
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedBoxId(b.id);
+                        setActivePart('lower');
+                        setSelectedKey(null);
+                      }}
+                      style={{
+                        width: '100%',
+                        textAlign: 'left',
+                        padding: '5px 7px',
+                        borderRadius: '6px',
+                        border: isActive
+                          ? `1px solid ${t.activeBorder}`
+                          : `1px solid ${t.border}`,
+                        background: isActive
+                          ? t.activeBg
+                          : t.cardAltBg,
+                        color: isActive ? t.activeText : t.text,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '2px',
+                      }}
+                    >
+                      <div
                         style={{
-                          width: '100%',
-                          textAlign: 'left',
-                          padding: '5px 7px',
-                          borderRadius: '6px',
-                          border: isActive
-                            ? '1px solid #38bdf8'
-                            : '1px solid rgba(148, 163, 184, 0.2)',
-                          background: isActive
-                            ? 'rgba(56, 189, 248, 0.18)'
-                            : 'rgba(2, 6, 23, 0.65)',
-                          color: isActive ? '#f8fafc' : '#cbd5e1',
-                          cursor: 'pointer',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
                           display: 'flex',
-                          flexDirection: 'column',
-                          gap: '2px',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '4px',
                         }}
+                        title={b.upperCabinet ? `${b.name} + Armário Aéreo` : b.name}
                       >
-                        <div
-                          style={{
-                            fontSize: '11px',
-                            fontWeight: 700,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                          title={entry.label}
-                        >
-                          {entry.icon} {entry.label}
-                        </div>
-                        <div style={{ fontSize: '9.5px', color: isActive ? '#7dd3fc' : '#64748b' }}>
-                          {entry.itemsCount} itens · {entry.wiresCount} fios
-                        </div>
-                      </button>
-                    );
-                  });
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>📦 {b.name}</span>
+                        {b.upperCabinet && (
+                          <span
+                            style={{
+                              fontSize: '9px',
+                              fontWeight: 700,
+                              padding: '1px 4px',
+                              borderRadius: '4px',
+                              background: t.upperActiveBg,
+                              border: `1px solid ${t.upperActiveBorder}`,
+                              color: t.upperActiveText,
+                              flexShrink: 0,
+                            }}
+                          >
+                            +🗄️ Aéreo
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '9.5px', color: isActive ? t.activeText : t.textMuted }}>
+                        {totalItems} itens · {totalWires} fios
+                      </div>
+                    </button>
+                  );
                 })}
               </div>
             </div>
 
-            <div style={{ borderTop: '1px solid rgba(148, 163, 184, 0.15)', paddingTop: '8px' }}>
-              <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, marginBottom: '4px' }}>
+            {baseBox?.upperCabinet && (
+              <div style={{ borderTop: `1px solid ${t.borderSubtle}`, paddingTop: '8px' }}>
+                <div style={{ fontSize: '10px', color: t.textMuted, fontWeight: 700, marginBottom: '4px' }}>
+                  PARTE ATIVA (ADICIONAR / EDITAR):
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePart('lower');
+                      setSelectedKey(null);
+                    }}
+                    style={{
+                      padding: '5px 6px',
+                      borderRadius: '6px',
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: !isUpperSelected ? `1px solid ${t.activeBorder}` : `1px solid ${t.border}`,
+                      background: !isUpperSelected ? t.activeBg : t.cardAltBg,
+                      color: !isUpperSelected ? t.activeText : t.textSecondary,
+                    }}
+                  >
+                    📦 Inferior
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePart('upper');
+                      setSelectedKey(null);
+                    }}
+                    style={{
+                      padding: '5px 6px',
+                      borderRadius: '6px',
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: isUpperSelected ? `1px solid ${t.upperActiveBorder}` : `1px solid ${t.border}`,
+                      background: isUpperSelected ? t.upperActiveBg : t.cardAltBg,
+                      color: isUpperSelected ? t.upperActiveText : t.textSecondary,
+                    }}
+                  >
+                    🗄️ Aéreo
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div style={{ borderTop: `1px solid ${t.borderSubtle}`, paddingTop: '8px' }}>
+              <div style={{ fontSize: '10px', color: t.textMuted, fontWeight: 700, marginBottom: '4px' }}>
                 PAREDE ALVO PARA ADICIONAR:
               </div>
               <select
@@ -1220,9 +1984,9 @@ export const ModuleWiringView: React.FC = () => {
                 disabled={focusedFace !== 'all'}
                 style={{
                   width: '100%',
-                  background: 'rgba(2, 6, 23, 0.9)',
-                  color: '#38bdf8',
-                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  background: t.inputBg,
+                  color: t.accent,
+                  border: `1px solid ${t.border}`,
                   borderRadius: '6px',
                   padding: '4px 6px',
                   fontSize: '11px',
@@ -1244,7 +2008,7 @@ export const ModuleWiringView: React.FC = () => {
               if (sectionEntries.length === 0) return null;
               return (
                 <div key={sec.title} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ fontSize: '10px', fontWeight: 800, color: '#fbbf24', textTransform: 'uppercase' }}>
+                  <div style={{ fontSize: '10px', fontWeight: 800, color: t.accentWarn, textTransform: 'uppercase' }}>
                     {sec.title}
                   </div>
                   {sectionEntries.map((ent) => {
@@ -1270,15 +2034,15 @@ export const ModuleWiringView: React.FC = () => {
                           padding: '6px 8px',
                           borderRadius: '6px',
                           border: isFull
-                            ? '1px solid rgba(52, 211, 153, 0.45)'
-                            : '1px solid rgba(148, 163, 184, 0.2)',
+                            ? `1px solid ${t.doneBorder}`
+                            : `1px solid ${t.border}`,
                           background: isFull
-                            ? 'rgba(16, 185, 129, 0.12)'
-                            : 'rgba(30, 41, 59, 0.65)',
-                          color: '#f8fafc',
+                            ? t.doneBg
+                            : t.cardBg,
+                          color: isFull ? t.doneText : t.text,
                           fontSize: '10.5px',
                           fontWeight: 600,
-                          opacity: isFull ? 0.72 : 1,
+                          opacity: isFull && !isLight ? 0.72 : 1,
                           cursor: isFull ? 'not-allowed' : 'pointer',
                           textAlign: 'left',
                         }}
@@ -1290,7 +2054,7 @@ export const ModuleWiringView: React.FC = () => {
                               {ent.displayLabel}
                             </span>
                             {ent.subLabel && (
-                              <span style={{ fontSize: '9px', color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              <span style={{ fontSize: '9px', color: isFull && isLight ? t.doneBadge : t.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 {ent.subLabel}
                               </span>
                             )}
@@ -1299,7 +2063,7 @@ export const ModuleWiringView: React.FC = () => {
                         <span
                           style={{
                             fontSize: '9.5px',
-                            color: isFull ? '#34d399' : '#38bdf8',
+                            color: isFull ? t.doneBadge : t.accent,
                             fontWeight: 800,
                             whiteSpace: 'nowrap',
                           }}
@@ -1323,8 +2087,8 @@ export const ModuleWiringView: React.FC = () => {
               display: 'flex',
               flexDirection: 'column',
               minHeight: 0,
-              borderRight: '1px solid rgba(148, 163, 184, 0.18)',
-              background: '#080e1c',
+              borderRight: `1px solid ${t.border}`,
+              background: t.canvasBg,
             }}
           >
             <div
@@ -1333,9 +2097,11 @@ export const ModuleWiringView: React.FC = () => {
                 alignItems: 'center',
                 gap: '4px',
                 flexWrap: 'wrap',
-                padding: '6px 10px',
-                background: 'rgba(15, 23, 42, 0.9)',
-                borderBottom: '1px solid rgba(148, 163, 184, 0.2)',
+                minHeight: '38px',
+                boxSizing: 'border-box',
+                padding: '4px 10px',
+                background: t.panelHeaderBg,
+                borderBottom: `1px solid ${t.border}`,
               }}
             >
               {(
@@ -1360,11 +2126,11 @@ export const ModuleWiringView: React.FC = () => {
                     borderRadius: '4px',
                     border:
                       focusedFace === tab.id
-                        ? '1px solid #38bdf8'
-                        : '1px solid rgba(148, 163, 184, 0.25)',
+                        ? `1px solid ${t.activeBorder}`
+                        : `1px solid ${t.border}`,
                     background:
-                      focusedFace === tab.id ? 'rgba(56, 189, 248, 0.22)' : 'rgba(30, 41, 59, 0.65)',
-                    color: focusedFace === tab.id ? '#7dd3fc' : '#cbd5e1',
+                      focusedFace === tab.id ? t.activeBg : t.cardAltBg,
+                    color: focusedFace === tab.id ? t.activeText : t.textSecondary,
                     fontSize: '10px',
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -1373,169 +2139,368 @@ export const ModuleWiringView: React.FC = () => {
                   {tab.label}
                 </button>
               ))}
+
+              <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <button
+                  type="button"
+                  onClick={() => apply2dZoom(1 / 1.25)}
+                  title="Diminuir zoom 2D"
+                  style={{
+                    padding: '2px 7px',
+                    borderRadius: '4px',
+                    border: `1px solid ${t.border}`,
+                    background: t.cardAltBg,
+                    color: t.textSecondary,
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  onClick={reset2dView}
+                  title="Resetar zoom e enquadramento 2D"
+                  style={{
+                    padding: '3px 7px',
+                    borderRadius: '4px',
+                    border: zoom2d !== 1 || pan2d.x !== 0 || pan2d.y !== 0
+                      ? `1px solid ${t.activeBorder}`
+                      : `1px solid ${t.border}`,
+                    background: t.cardAltBg,
+                    color: zoom2d !== 1 ? t.activeText : t.textSecondary,
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    minWidth: '44px',
+                  }}
+                >
+                  {Math.round(zoom2d * 100)}%
+                </button>
+                <button
+                  type="button"
+                  onClick={() => apply2dZoom(1.25)}
+                  title="Aumentar zoom 2D"
+                  style={{
+                    padding: '2px 7px',
+                    borderRadius: '4px',
+                    border: `1px solid ${t.border}`,
+                    background: t.cardAltBg,
+                    color: t.textSecondary,
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  +
+                </button>
+              </div>
             </div>
 
             <div style={{ flex: 1, minHeight: 0, padding: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <svg
-                key={selectedBox.id}
+                key={baseBox?.id || selectedBox.id}
                 ref={svgRef}
-                viewBox={`0 0 ${unfoldedBoxes.totalW} ${unfoldedBoxes.totalH}`}
+                viewBox={(() => {
+                  const vbW = unfoldedBoxes.totalW / zoom2d;
+                  const vbH = unfoldedBoxes.totalH / zoom2d;
+                  const vbX = (unfoldedBoxes.totalW - vbW) / 2 + pan2d.x;
+                  const vbY = (unfoldedBoxes.totalH - vbH) / 2 + pan2d.y;
+                  return `${vbX} ${vbY} ${vbW} ${vbH}`;
+                })()}
+                onWheel={(e) => {
+                  e.preventDefault();
+                  const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+                  apply2dZoom(factor, e.clientX, e.clientY);
+                }}
+                onPointerDown={(e) => {
+                  if (e.button === 0 || e.button === 1) {
+                    setPanning2d({
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      startPanX: pan2d.x,
+                      startPanY: pan2d.y,
+                    });
+                  }
+                }}
                 onPointerMove={handleSvgPointerMove}
                 onPointerUp={handleSvgPointerUp}
-                onPointerLeave={handleSvgPointerUp}
+                onPointerLeave={() => {
+                  handleSvgPointerUp();
+                  setHoveredKey(null);
+                  setHoveredWireId(null);
+                  setHoverInfo(null);
+                }}
                 style={{
                   width: '100%',
                   height: '100%',
-                  background: '#050912',
+                  background: t.canvasBg,
                   borderRadius: '8px',
-                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                  border: `1px solid ${t.border}`,
                   userSelect: 'none',
                   touchAction: 'none',
+                  cursor: panning2d ? 'grabbing' : zoom2d > 1 ? 'grab' : 'default',
                 }}
               >
-                {/* Paredes 2D */}
-                {(Object.entries(unfoldedBoxes.rects) as [ElectronicMountFace, { x: number; y: number; w: number; h: number }][]).map(
-                  ([face, r]) => (
-                    <g key={face}>
-                      <rect
-                        x={r.x}
-                        y={r.y}
-                        width={r.w}
-                        height={r.h}
-                        fill="#18130c"
-                        stroke={FACE_COLORS[face]}
-                        strokeWidth={2}
-                        rx={3}
-                      />
-                      <text
-                        x={r.x + 6}
-                        y={r.y + 14}
-                        fill={FACE_COLORS[face]}
-                        fontSize={12}
-                        fontWeight={800}
-                      >
-                        {FACE_LABELS[face]} ({r.w}×{r.h}mm)
-                        {face === 'left_wall' || face === 'right_wall'
-                          ? ' · ← Traseira | Dianteira →'
-                          : face === 'rear_wall' || face === 'front_wall'
-                            ? ' · ← Esq. | Dir. →'
-                            : ''}
-                      </text>
-                    </g>
-                  )
+                {/* Cabeçalhos e divisor quando há Armário Aéreo + Parte Inferior */}
+                {unfoldedLayout.upperHeaderY !== null && unfoldedLayout.lowerHeaderY !== null && unfoldedLayout.dividerY !== null && (
+                  <g style={{ pointerEvents: 'none' }}>
+                    <text
+                      x={28}
+                      y={unfoldedLayout.upperHeaderY}
+                      fill={isUpperSelected ? t.upperActiveText : t.textMuted}
+                      fontSize={14}
+                      fontWeight={800}
+                    >
+                      🗄️ ARMÁRIO AÉREO — {baseBox?.name} ({upperDims?.wInMm}×{upperDims?.lInMm}×{upperDims?.hInMm}mm)
+                    </text>
+                    <line
+                      x1={20}
+                      y1={unfoldedLayout.dividerY}
+                      x2={unfoldedBoxes.totalW - 20}
+                      y2={unfoldedLayout.dividerY}
+                      stroke={t.border}
+                      strokeWidth={1.5}
+                      strokeDasharray="8 6"
+                    />
+                    <text
+                      x={28}
+                      y={unfoldedLayout.lowerHeaderY}
+                      fill={!isUpperSelected ? t.activeText : t.textMuted}
+                      fontSize={14}
+                      fontWeight={800}
+                    >
+                      📦 PARTE INFERIOR — {baseBox?.name} ({lowerDims.wInMm}×{lowerDims.lInMm}×{lowerDims.hInMm}mm)
+                    </text>
+                  </g>
                 )}
 
-                {/* Fixação do móvel no chão (Grampos Toggle Clamp ou Cantoneira L 90°, translúcidos) */}
-                {!isUpperSelected && (() => {
-                  const mountType = selectedBox.floorMountType || 'clamps';
-                  const isCorner = mountType === 'corner_bracket';
-                  const rects = unfoldedBoxes.rects;
-                  const clampW = isCorner ? 22 : 26;
-                  const clampH = isCorner ? 26 : 55;
-                  const clampFloorD = isCorner ? 26 : 35;
-                  const accentColor = isCorner ? '#38bdf8' : '#ef4444';
-                  const mZ = Math.min(80, Math.max(30, boxDims.lInMm * 0.14));
-                  const mX = Math.min(65, Math.max(25, boxDims.wInMm * 0.18));
-                  const hasLeft = selectedBox.panels?.left ?? true;
-                  const hasRight = selectedBox.panels?.right ?? true;
-                  const hasFront = selectedBox.panels?.front ?? true;
-                  const hasRear = selectedBox.panels?.rear ?? true;
-                  const markers: Array<{ key: string; x: number; y: number; w: number; h: number }> = [];
-
-                  const pushWall = (face: ElectronicMountFace, uPositions: number[]) => {
-                    const r = rects[face];
-                    if (!r) return;
-                    uPositions.forEach((u, idx) => {
-                      markers.push({
-                        key: `fc_${face}_${idx}`,
-                        x: r.x + u - clampW / 2,
-                        y: r.y + r.h - clampH,
-                        w: clampW,
-                        h: clampH,
-                      });
-                    });
-                  };
-                  if (hasRear) pushWall('rear_wall', [mX, boxDims.wInMm - mX]);
-                  if (hasFront) pushWall('front_wall', [mX, boxDims.wInMm - mX]);
-                  if (hasLeft) pushWall('left_wall', [mZ, boxDims.lInMm - mZ]);
-                  if (hasRight) pushWall('right_wall', [mZ, boxDims.lInMm - mZ]);
-
-                  const bot = rects.bottom;
-                  if (bot) {
-                    if (hasRear) {
-                      [mX, boxDims.wInMm - mX].forEach((u, i) =>
-                        markers.push({ key: `fc_bot_r_${i}`, x: bot.x + u - clampW / 2, y: bot.y, w: clampW, h: clampFloorD })
-                      );
-                    }
-                    if (hasFront) {
-                      [mX, boxDims.wInMm - mX].forEach((u, i) =>
-                        markers.push({ key: `fc_bot_f_${i}`, x: bot.x + u - clampW / 2, y: bot.y + bot.h - clampFloorD, w: clampW, h: clampFloorD })
-                      );
-                    }
-                    if (hasLeft) {
-                      [mZ, boxDims.lInMm - mZ].forEach((v, i) =>
-                        markers.push({ key: `fc_bot_l_${i}`, x: bot.x, y: bot.y + v - clampW / 2, w: clampFloorD, h: clampW })
-                      );
-                    }
-                    if (hasRight) {
-                      [mZ, boxDims.lInMm - mZ].forEach((v, i) =>
-                        markers.push({ key: `fc_bot_ri_${i}`, x: bot.x + bot.w - clampFloorD, y: bot.y + v - clampW / 2, w: clampFloorD, h: clampW })
-                      );
-                    }
-                  }
-
+                {([
+                  ...(lowerBox ? [{
+                    part: 'lower' as const,
+                    boxObj: lowerBox,
+                    rects: unfoldedLayout.lowerRects,
+                    dimsObj: lowerDims,
+                    routes: lowerAutoWireRoutes,
+                  }] : []),
+                  ...(upperVirtualBox && unfoldedLayout.upperRects && upperDims ? [{
+                    part: 'upper' as const,
+                    boxObj: upperVirtualBox,
+                    rects: unfoldedLayout.upperRects,
+                    dimsObj: upperDims,
+                    routes: upperAutoWireRoutes,
+                  }] : []),
+                ]).map(({ part, boxObj, rects, dimsObj, routes }) => {
+                  const partIsActive = (part === 'upper') === isUpperSelected;
                   return (
-                    <g style={{ pointerEvents: 'none' }} opacity={0.35}>
-                      {markers.map((m) => (
-                        <g key={m.key}>
-                          <rect
-                            x={m.x}
-                            y={m.y}
-                            width={m.w}
-                            height={m.h}
-                            rx={isCorner ? 1.5 : 3}
-                            fill="#94a3b8"
-                            fillOpacity={0.35}
-                            stroke={accentColor}
-                            strokeWidth={1.2}
-                            strokeDasharray="3 2"
-                          />
-                          <circle cx={m.x + m.w / 2} cy={m.y + m.h / 2} r={2.2} fill={accentColor} />
-                        </g>
-                      ))}
-                    </g>
-                  );
-                })()}
+                    <g key={part}>
+                      {/* Paredes 2D */}
+                      {(Object.entries(rects) as [ElectronicMountFace, { x: number; y: number; w: number; h: number }][]).map(
+                        ([face, r]) => (
+                          <g
+                            key={`${part}_${face}`}
+                            style={{ cursor: 'pointer' }}
+                            onClick={() => {
+                              setActivePart(part);
+                              setActiveFaceForAdd(face);
+                            }}
+                          >
+                            <rect
+                              x={r.x}
+                              y={r.y}
+                              width={r.w}
+                              height={r.h}
+                              fill={partIsActive ? t.wallFillActive : t.wallFillInactive}
+                              stroke={FACE_COLORS[face]}
+                              strokeWidth={partIsActive ? 2 : 1.2}
+                              strokeOpacity={partIsActive ? 1 : 0.65}
+                              rx={3}
+                            />
+                            <text
+                              x={r.x + 6}
+                              y={r.y + 14}
+                              fill={FACE_COLORS[face]}
+                              fontSize={12}
+                              fontWeight={800}
+                            >
+                              {FACE_LABELS[face]} ({r.w}×{r.h}mm)
+                              {face === 'left_wall' || face === 'right_wall'
+                                ? ' · ← Traseira | Dianteira →'
+                                : face === 'rear_wall' || face === 'front_wall'
+                                  ? ' · ← Esq. | Dir. →'
+                                  : ''}
+                            </text>
+                          </g>
+                        )
+                      )}
 
-                {/* Componentes instalados */}
-                {(selectedBox.electronics || []).map((item) => {
-                  const face = item.mountFace || 'bottom';
-                  const r = unfoldedBoxes.rects[face];
-                  if (!r) return null;
-                  const uv = resolveItemUV(item);
-                  const { cw, ch } = getItemDimsMm(item);
-                  const k = getItemKey(item);
-                  const isSel = selectedKey === k;
-                  const meta = ELECTRONIC_COMPONENTS_CATALOG[item.id];
-                  const cx = r.x + uv.u;
-                  const cy = r.y + uv.v;
+                      {/* Fixação do móvel no chão (Grampos Toggle Clamp ou Cantoneira L 90°, translúcidos) */}
+                      {part === 'lower' && (() => {
+                        const mountType = boxObj.floorMountType || 'clamps';
+                        const isCorner = mountType === 'corner_bracket';
+                        const clampW = isCorner ? 22 : 26;
+                        const clampH = isCorner ? 26 : 55;
+                        const clampFloorD = isCorner ? 26 : 35;
+                        const accentColor = isCorner ? '#38bdf8' : '#ef4444';
+                        const mZ = Math.min(80, Math.max(30, dimsObj.lInMm * 0.14));
+                        const mX = Math.min(65, Math.max(25, dimsObj.wInMm * 0.18));
+                        const hasLeft = boxObj.panels?.left ?? true;
+                        const hasRight = boxObj.panels?.right ?? true;
+                        const hasFront = boxObj.panels?.front ?? true;
+                        const hasRear = boxObj.panels?.rear ?? true;
+                        const markers: Array<{ key: string; x: number; y: number; w: number; h: number }> = [];
 
-                  return (
-                    <g
-                      key={k}
-                      style={{ cursor: 'grab' }}
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        setSelectedKey(k);
-                        const pt = clientToSvgMm(e.clientX, e.clientY);
-                        setDragging({
-                          key: k,
-                          face,
-                          grabOffsetX: pt ? pt.x - cx : 0,
-                          grabOffsetY: pt ? pt.y - cy : 0,
-                        });
-                      }}
-                    >
+                        const pushWall = (face: ElectronicMountFace, uPositions: number[]) => {
+                          const r = rects[face];
+                          if (!r) return;
+                          uPositions.forEach((u, idx) => {
+                            markers.push({
+                              key: `fc_${face}_${idx}`,
+                              x: r.x + u - clampW / 2,
+                              y: r.y + r.h - clampH,
+                              w: clampW,
+                              h: clampH,
+                            });
+                          });
+                        };
+                        if (hasRear) pushWall('rear_wall', [mX, dimsObj.wInMm - mX]);
+                        if (hasFront) pushWall('front_wall', [mX, dimsObj.wInMm - mX]);
+                        if (hasLeft) pushWall('left_wall', [mZ, dimsObj.lInMm - mZ]);
+                        if (hasRight) pushWall('right_wall', [mZ, dimsObj.lInMm - mZ]);
+
+                        const bot = rects.bottom;
+                        if (bot) {
+                          if (hasRear) {
+                            [mX, dimsObj.wInMm - mX].forEach((u, i) =>
+                              markers.push({ key: `fc_bot_r_${i}`, x: bot.x + u - clampW / 2, y: bot.y, w: clampW, h: clampFloorD })
+                            );
+                          }
+                          if (hasFront) {
+                            [mX, dimsObj.wInMm - mX].forEach((u, i) =>
+                              markers.push({ key: `fc_bot_f_${i}`, x: bot.x + u - clampW / 2, y: bot.y + bot.h - clampFloorD, w: clampW, h: clampFloorD })
+                            );
+                          }
+                          if (hasLeft) {
+                            [mZ, dimsObj.lInMm - mZ].forEach((v, i) =>
+                              markers.push({ key: `fc_bot_l_${i}`, x: bot.x, y: bot.y + v - clampW / 2, w: clampFloorD, h: clampW })
+                            );
+                          }
+                          if (hasRight) {
+                            [mZ, dimsObj.lInMm - mZ].forEach((v, i) =>
+                              markers.push({ key: `fc_bot_ri_${i}`, x: bot.x + bot.w - clampFloorD, y: bot.y + v - clampW / 2, w: clampFloorD, h: clampW })
+                            );
+                          }
+                        }
+
+                        return (
+                          <g style={{ pointerEvents: 'none' }} opacity={0.35}>
+                            {markers.map((m) => (
+                              <g key={m.key}>
+                                <rect
+                                  x={m.x}
+                                  y={m.y}
+                                  width={m.w}
+                                  height={m.h}
+                                  rx={isCorner ? 1.5 : 3}
+                                  fill="#94a3b8"
+                                  fillOpacity={0.35}
+                                  stroke={accentColor}
+                                  strokeWidth={1.2}
+                                  strokeDasharray="3 2"
+                                />
+                                <circle cx={m.x + m.w / 2} cy={m.y + m.h / 2} r={2.2} fill={accentColor} />
+                              </g>
+                            ))}
+                          </g>
+                        );
+                      })()}
+
+                      {/* Componentes instalados (Caixa de Disjuntor renderizada atrás dos disjuntores) */}
+                      {[...(boxObj.electronics || [])]
+                        .sort((a, b) => (a.id === 'breaker_enclosure' ? -1 : b.id === 'breaker_enclosure' ? 1 : 0))
+                        .map((item) => {
+                        const face = item.mountFace || 'bottom';
+                        const r = rects[face];
+                        if (!r) return null;
+                        const uv = resolveItemUV(item, dimsObj);
+                        const { cw, ch } = getItemDimsMm(item);
+                        const k = getItemKey(item);
+                        const isSel = selectedKey === k;
+                        const meta = ELECTRONIC_COMPONENTS_CATALOG[item.id];
+                        const cx = r.x + uv.u;
+                        const cy = r.y + uv.v;
+                        const isHovered = hoveredKey === k;
+
+                        const buildCompHover = () => {
+                          const allElecs = [...(lowerBox?.electronics || []), ...(upperVirtualBox?.electronics || [])];
+                          const allRoutes = [...lowerAutoWireRoutes, ...upperAutoWireRoutes, ...crossLevelRoutes];
+                          const polLabel: Record<InstalledWireRoute['polarity'], string> = {
+                            pos: '+ Pos',
+                            neg: '− Neg',
+                            signal: 'Sinal',
+                            ac: 'AC',
+                          };
+                          const connections = allRoutes
+                            .filter((rt) => rt.fromKey === k || rt.toKey === k)
+                            .map((rt) => {
+                              const isFrom = rt.fromKey === k;
+                              const peerKey = isFrom ? rt.toKey : rt.fromKey;
+                              const peerIt = allElecs.find((e) => getItemKey(e) === peerKey);
+                              const peerName = peerIt?.label || (peerIt && ELECTRONIC_COMPONENTS_CATALOG[peerIt.id]?.shortName) || peerKey;
+                              return `${polLabel[rt.polarity]} (${rt.gaugeMm2 || 10}mm²) ${isFrom ? '→' : '←'} ${peerName}`;
+                            });
+
+                          return {
+                            name: item.label || meta?.name || item.id,
+                            category: `${meta?.icon || '⚡'} ${meta?.category || 'Componente Elétrico'}`,
+                            isElectrical: true,
+                            electricalType: (item.id === 'battery' || item.id === 'mppt' || item.id === 'b2b' || item.id === 'usina'
+                              ? item.id
+                              : undefined),
+                            voltage: meta?.voltage,
+                            current: meta?.current,
+                            power: meta?.power,
+                            capacity: meta?.capacity,
+                            barProfile: `${Math.round(cw)} × ${Math.round(ch)} mm · ${FACE_LABELS[face]}${item.mountSide === 'outer' && face !== 'bottom' ? ' (Por fora)' : ' (Por dentro)'}`,
+                            purpose: `${meta?.description || ''} (${boxObj.name})`.trim(),
+                            features: meta?.features,
+                            connections,
+                          };
+                        };
+
+                        return (
+                          <g
+                            key={`${part}_${k}`}
+                            style={{ cursor: dragging?.key === k ? 'grabbing' : 'grab' }}
+                            onMouseEnter={(e) => {
+                              if (dragging) return;
+                              setHoveredKey(k);
+                              setHoverInfo(buildCompHover(), e.clientX, e.clientY);
+                            }}
+                            onMouseMove={(e) => {
+                              if (dragging) return;
+                              setHoverInfo(buildCompHover(), e.clientX, e.clientY);
+                            }}
+                            onMouseLeave={() => {
+                              setHoveredKey((prev) => (prev === k ? null : prev));
+                              setHoverInfo(null);
+                            }}
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              setActivePart(part);
+                              setSelectedKey(k);
+                              setHoverInfo(null);
+                              const pt = clientToSvgMm(e.clientX, e.clientY);
+                              setDragging({
+                                part,
+                                key: k,
+                                face,
+                                grabOffsetX: pt ? pt.x - cx : 0,
+                                grabOffsetY: pt ? pt.y - cy : 0,
+                              });
+                            }}
+                          >
                       <rect
                         x={cx - cw / 2}
                         y={cy - ch / 2}
@@ -1572,10 +2537,16 @@ export const ModuleWiringView: React.FC = () => {
                                           ? '#9ca3af'
                                           : item.id === 'inverter'
                                             ? '#16181c'
-                                            : '#0f2942'
+                                            : item.id === 'breaker'
+                                              ? '#f1f5f9'
+                                              : item.id === 'switch_12v'
+                                                ? '#111317'
+                                                : item.id === 'breaker_enclosure'
+                                                  ? '#1e293b'
+                                                  : '#0f2942'
                         }
-                        stroke={isSel ? '#38bdf8' : item.mountSide === 'outer' && face !== 'bottom' ? '#f97316' : '#94a3b8'}
-                        strokeWidth={isSel ? 3 : 1.5}
+                        stroke={isSel ? '#38bdf8' : isHovered ? '#7dd3fc' : item.mountSide === 'outer' && face !== 'bottom' ? '#f97316' : '#94a3b8'}
+                        strokeWidth={isSel ? 3 : isHovered ? 2.5 : 1.5}
                         strokeDasharray={item.mountSide === 'outer' && face !== 'bottom' ? '6 3' : undefined}
                         opacity={
                           (item.id === 'busbar_pos' || item.id === 'busbar_neg') &&
@@ -2296,6 +3267,121 @@ export const ModuleWiringView: React.FC = () => {
                           </g>
                         );
                       })()}
+                      {item.id === 'breaker' && (() => {
+                        const rotDeg = Number(item.rotationDeg || 0);
+                        const isRot90 = rotDeg === 90 || rotDeg === 270;
+                        const bw = isRot90 ? ch : cw;
+                        const bh = isRot90 ? cw : ch;
+                        const poleX = bw * 0.25;
+                        const termY = bh * 0.40;
+                        return (
+                          <g transform={`rotate(${rotDeg}, ${cx}, ${cy})`} style={{ pointerEvents: 'none' }}>
+                            {/* Divisória central dos 2 polos */}
+                            <line x1={cx} y1={cy - bh / 2} x2={cx} y2={cy + bh / 2} stroke="#cbd5e1" strokeWidth={1.2} />
+                            {/* Símbolos (-) esquerda e (+) direita */}
+                            <text x={cx - poleX + 8} y={cy - bh / 2 + 10} textAnchor="middle" fill="#0f172a" fontSize={8} fontWeight={900}>−</text>
+                            <text x={cx + poleX + 8} y={cy - bh / 2 + 10} textAnchor="middle" fill="#dc2626" fontSize={8} fontWeight={900}>+</text>
+                            {/* 4 bornes com parafusos (±X, ±Y) */}
+                            {[-poleX, poleX].map((px, pi) =>
+                              [-termY, termY].map((py, ti) => (
+                                <g key={`bk_t_${pi}_${ti}`}>
+                                  <rect x={cx + px - 6} y={cy + py - 5} width={12} height={10} rx={1.5} fill="#cbd5e1" stroke="#64748b" strokeWidth={0.7} />
+                                  <circle cx={cx + px} cy={cy + py} r={3.6} fill="#94a3b8" stroke="#334155" strokeWidth={0.8} />
+                                  <line x1={cx + px - 2} y1={cy + py} x2={cx + px + 2} y2={cy + py} stroke="#334155" strokeWidth={0.9} />
+                                  <line x1={cx + px} y1={cy + py - 2} x2={cx + px} y2={cy + py + 2} stroke="#334155" strokeWidth={0.9} />
+                                </g>
+                              ))
+                            )}
+                            {/* Faixa DIHOOL preta */}
+                            <rect x={cx - bw / 2 + 3} y={cy - bh * 0.24} width={bw / 2 - 5} height={7} rx={1} fill="#0f172a" />
+                            <rect x={cx + 2} y={cy - bh * 0.24} width={bw / 2 - 5} height={7} rx={1} fill="#0f172a" />
+                            <text x={cx - poleX} y={cy - bh * 0.24 + 5.5} textAnchor="middle" fill="#ffffff" fontSize={5.2} fontWeight={900}>DIHOOL</text>
+                            {/* Janelas verdes de status */}
+                            <rect x={cx - 8} y={cy - 2} width={5} height={3} fill="#16a34a" />
+                            <rect x={cx + 3} y={cy - 2} width={5} height={3} fill="#16a34a" />
+                            {/* Alavanca azul acoplada */}
+                            <rect x={cx - bw / 2 + 3} y={cy + bh * 0.08} width={bw - 6} height={10} rx={2} fill="#2563eb" stroke="#1d4ed8" strokeWidth={0.8} />
+                            <rect x={cx - bw * 0.22} y={cy + bh * 0.09} width={bw * 0.44} height={8} rx={1.5} fill="#93c5fd" fillOpacity={0.55} />
+                          </g>
+                        );
+                      })()}
+                      {item.id === 'breaker_enclosure' && (() => {
+                        const preset = getBreakerEnclosurePreset(item.enclosureWays);
+                        const rotDeg = Number(item.rotationDeg || 0);
+                        const isRot90 = rotDeg === 90 || rotDeg === 270;
+                        const bw = isRot90 ? ch : cw;
+                        const bh = isRot90 ? cw : ch;
+                        const rowYs = preset.rows === 2 ? [cy - bh * 0.23, cy + bh * 0.23] : [cy];
+                        return (
+                          <g transform={`rotate(${rotDeg}, ${cx}, ${cy})`} style={{ pointerEvents: 'none' }}>
+                            <rect
+                              x={cx - bw / 2 + 5}
+                              y={cy - bh / 2 + 5}
+                              width={bw - 10}
+                              height={bh - 10}
+                              rx={3}
+                              fill="#0f172a"
+                              fillOpacity={0.55}
+                              stroke="#38bdf8"
+                              strokeOpacity={0.45}
+                              strokeWidth={1}
+                            />
+                            {rowYs.map((ry, ri) => (
+                              <g key={`enc_rail_${ri}`}>
+                                <rect
+                                  x={cx - bw / 2 + 10}
+                                  y={ry - 14}
+                                  width={bw - 20}
+                                  height={28}
+                                  rx={1.5}
+                                  fill="#475569"
+                                  fillOpacity={0.45}
+                                  stroke="#94a3b8"
+                                  strokeWidth={0.7}
+                                />
+                              </g>
+                            ))}
+                          </g>
+                        );
+                      })()}
+                      {item.id === 'switch_12v' && (() => {
+                        const rotDeg = Number(item.rotationDeg || 0);
+                        const rCollar = Math.min(cw, ch) * 0.33;
+                        const sOff = Math.min(cw, ch) * 0.35;
+                        return (
+                          <g transform={`rotate(${rotDeg}, ${cx}, ${cy})`} style={{ pointerEvents: 'none' }}>
+                            {/* 4 furos de parafuso nos cantos */}
+                            {[-sOff, sOff].map((sx, xi) =>
+                              [-sOff, sOff].map((sy, yi) => (
+                                <circle
+                                  key={`sw_sc_${xi}_${yi}`}
+                                  cx={cx + sx}
+                                  cy={cy + sy}
+                                  r={2.2}
+                                  fill="#334155"
+                                  stroke="#64748b"
+                                  strokeWidth={0.6}
+                                />
+                              ))
+                            )}
+                            {/* Anel circular central */}
+                            <circle cx={cx} cy={cy} r={rCollar} fill="#181b20" stroke="#475569" strokeWidth={0.9} />
+                            {/* Tecla gangorra */}
+                            <rect
+                              x={cx - rCollar * 0.48}
+                              y={cy - rCollar * 0.72}
+                              width={rCollar * 0.96}
+                              height={rCollar * 1.44}
+                              rx={2.5}
+                              fill="#262b34"
+                              stroke="#475569"
+                              strokeWidth={0.6}
+                            />
+                            {/* Ponto LED azul */}
+                            <circle cx={cx} cy={cy + rCollar * 0.35} r={2.2} fill="#3b82f6" stroke="#93c5fd" strokeWidth={0.6} />
+                          </g>
+                        );
+                      })()}
                       <text
                         x={cx}
                         y={
@@ -2307,12 +3393,30 @@ export const ModuleWiringView: React.FC = () => {
                           item.id === 'b2b' ||
                           item.id === 'dcdc_converter' ||
                           item.id === 'inverter' ||
+                          item.id === 'breaker_enclosure' ||
+                          item.id === 'breaker' ||
+                          item.id === 'switch_12v' ||
                           (item.id === 'battery' && face === 'bottom')
                             ? cy - ch / 2 - 6
                             : cy + 3
                         }
                         textAnchor="middle"
-                        fill="#f8fafc"
+                        fill={
+                          item.id === 'busbar_pos' ||
+                          item.id === 'busbar_neg' ||
+                          item.id === 'fuse_box' ||
+                          item.id === 'usina' ||
+                          item.id === 'mppt' ||
+                          item.id === 'b2b' ||
+                          item.id === 'dcdc_converter' ||
+                          item.id === 'inverter' ||
+                          item.id === 'breaker_enclosure' ||
+                          item.id === 'breaker' ||
+                          item.id === 'switch_12v' ||
+                          (item.id === 'battery' && face === 'bottom')
+                            ? t.labelOut
+                            : '#f8fafc'
+                        }
                         fontSize={Math.max(9, Math.min(13, cw * 0.16))}
                         fontWeight={800}
                       >
@@ -2330,7 +3434,9 @@ export const ModuleWiringView: React.FC = () => {
                                 const fb = getFuseBoxPreset(item.presetId || item.fuseWayCount);
                                 return `${item.label || meta?.shortName} (${fb.wayCount}V · ${fb.dimensionsMm.width}×${fb.dimensionsMm.height}mm)`;
                               })()
-                            : item.label || meta?.shortName || item.id}
+                            : item.id === 'breaker_enclosure'
+                              ? `${item.label || meta?.shortName} (${item.enclosureWays || 12} Mód. DIN)`
+                              : item.label || meta?.shortName || item.id}
                         {item.mountSide === 'outer' && face !== 'bottom' ? ' [EXT]' : ''}
                       </text>
                     </g>
@@ -2338,16 +3444,30 @@ export const ModuleWiringView: React.FC = () => {
                 })}
 
                 {/* Fios automáticos 2D renderizados acima dos componentes para evidenciar saída/chegada nos bornes */}
-                {autoWireRoutes.map((route) => {
+                {routes.map((route) => {
                   const color = WIRE_POLARITY_META[route.polarity].color;
-                  const strokeW = Math.max(1.8, Math.min(10.0, getRealWireRadiusMm(route.gaugeMm2) * 1.15));
+                  const gauge = route.gaugeMm2 || 10;
+                  const outerDiaMm = +(getRealWireRadiusMm(gauge) * 2).toFixed(1);
+                  const strokeW = Math.max(1.8, Math.min(10.0, getRealWireRadiusMm(gauge) * 1.15));
+                  const isWireHovered = hoveredWireId === route.id;
                   const wps = route.waypoints2d;
                   if (!wps || wps.length < 2) return null;
 
+                  const buildWireHover = () => ({
+                    name: route.label || `Cabo ${gauge} mm² (${WIRE_POLARITY_META[route.polarity].label})`,
+                    category: route.relaxed ? '🔌 Fiação Direta (Bateria)' : '🔌 Fiação Automática na Parede',
+                    isElectrical: true,
+                    barProfile: `Bitola ${gauge} mm² · Ø Externo ${outerDiaMm} mm`,
+                    barLength: route.lengthMm ? route.lengthMm / 1000 : undefined,
+                    purpose: route.lengthMm
+                      ? `Ligação interna em "${boxObj.name}" (${(route.lengthMm / 1000).toFixed(2)} m).`
+                      : `Ligação interna em "${boxObj.name}".`,
+                  });
+
                   const pStart = wps[0];
                   const pEnd = wps[wps.length - 1];
-                  const rStart = unfoldedBoxes.rects[pStart.face];
-                  const rEnd = unfoldedBoxes.rects[pEnd.face];
+                  const rStart = rects[pStart.face];
+                  const rEnd = rects[pEnd.face];
 
                   if (route.relaxed) {
                     if (!rStart || !rEnd) return null;
@@ -2356,20 +3476,40 @@ export const ModuleWiringView: React.FC = () => {
                     const x2 = rEnd.x + pEnd.uMm;
                     const y2 = rEnd.y + pEnd.vMm;
                     return (
-                      <g key={route.id} style={{ pointerEvents: 'none' }}>
+                      <g
+                        key={route.id}
+                        style={{ pointerEvents: dragging ? 'none' : 'stroke', cursor: 'help' }}
+                        onMouseEnter={(e) => {
+                          setHoveredWireId(route.id);
+                          setHoverInfo(buildWireHover(), e.clientX, e.clientY);
+                        }}
+                        onMouseMove={(e) => setHoverInfo(buildWireHover(), e.clientX, e.clientY)}
+                        onMouseLeave={() => {
+                          setHoveredWireId((prev) => (prev === route.id ? null : prev));
+                          setHoverInfo(null);
+                        }}
+                      >
                         <line
                           x1={x1}
                           y1={y1}
                           x2={x2}
                           y2={y2}
-                          stroke={color}
-                          strokeWidth={strokeW}
+                          stroke="transparent"
+                          strokeWidth={Math.max(12, strokeW + 8)}
+                        />
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke={isWireHovered ? '#ffffff' : color}
+                          strokeWidth={isWireHovered ? strokeW + 1.5 : strokeW}
                           strokeDasharray="10 6"
                           strokeLinecap="round"
-                          strokeOpacity={0.85}
+                          strokeOpacity={isWireHovered ? 1 : 0.85}
                         />
-                        <circle cx={x1} cy={y1} r={4} fill={color} stroke="#f8fafc" strokeWidth={1.1} />
-                        <circle cx={x2} cy={y2} r={4} fill={color} stroke="#f8fafc" strokeWidth={1.1} />
+                        <circle cx={x1} cy={y1} r={4} fill={color} stroke="#f8fafc" strokeWidth={1.1} style={{ pointerEvents: 'none' }} />
+                        <circle cx={x2} cy={y2} r={4} fill={color} stroke="#f8fafc" strokeWidth={1.1} style={{ pointerEvents: 'none' }} />
                       </g>
                     );
                   }
@@ -2379,7 +3519,7 @@ export const ModuleWiringView: React.FC = () => {
                   const hingeJumpers: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
                   for (let i = 0; i < wps.length; i++) {
                     const wp = wps[i];
-                    const rect = unfoldedBoxes.rects[wp.face];
+                    const rect = rects[wp.face];
                     if (!rect) continue;
                     const sx = rect.x + wp.uMm;
                     const sy = rect.y + wp.vMm;
@@ -2387,7 +3527,7 @@ export const ModuleWiringView: React.FC = () => {
                     const lastSeg = faceSegments[faceSegments.length - 1];
                     if (!prev || prev.face !== wp.face || !lastSeg) {
                       if (prev && prev.face !== wp.face) {
-                        const prevRect = unfoldedBoxes.rects[prev.face];
+                        const prevRect = rects[prev.face];
                         if (prevRect) {
                           hingeJumpers.push({
                             x1: prevRect.x + prev.uMm,
@@ -2404,19 +3544,40 @@ export const ModuleWiringView: React.FC = () => {
                   }
 
                   return (
-                    <g key={route.id} style={{ pointerEvents: 'none' }}>
+                    <g
+                      key={route.id}
+                      style={{ pointerEvents: dragging ? 'none' : 'stroke', cursor: 'help' }}
+                      onMouseEnter={(e) => {
+                        setHoveredWireId(route.id);
+                        setHoverInfo(buildWireHover(), e.clientX, e.clientY);
+                      }}
+                      onMouseMove={(e) => setHoverInfo(buildWireHover(), e.clientX, e.clientY)}
+                      onMouseLeave={() => {
+                        setHoveredWireId((prev) => (prev === route.id ? null : prev));
+                        setHoverInfo(null);
+                      }}
+                    >
                       {faceSegments.map((seg, si) =>
                         seg.pts.length >= 2 ? (
-                          <polyline
-                            key={`${route.id}_s${si}`}
-                            points={seg.pts.join(' ')}
-                            fill="none"
-                            stroke={color}
-                            strokeWidth={strokeW}
-                            strokeLinejoin="round"
-                            strokeLinecap="round"
-                            strokeOpacity={0.92}
-                          />
+                          <React.Fragment key={`${route.id}_s${si}`}>
+                            <polyline
+                              points={seg.pts.join(' ')}
+                              fill="none"
+                              stroke="transparent"
+                              strokeWidth={Math.max(12, strokeW + 8)}
+                              strokeLinejoin="round"
+                              strokeLinecap="round"
+                            />
+                            <polyline
+                              points={seg.pts.join(' ')}
+                              fill="none"
+                              stroke={isWireHovered ? '#ffffff' : color}
+                              strokeWidth={isWireHovered ? strokeW + 1.5 : strokeW}
+                              strokeLinejoin="round"
+                              strokeLinecap="round"
+                              strokeOpacity={isWireHovered ? 1 : 0.92}
+                            />
+                          </React.Fragment>
                         ) : null
                       )}
                       {hingeJumpers.map((h, hi) => (
@@ -2455,6 +3616,85 @@ export const ModuleWiringView: React.FC = () => {
                     </g>
                   );
                 })}
+                    </g>
+                  );
+                })}
+
+                {/* Ligações cruzadas 2D entre Parte Inferior e Armário Aéreo */}
+                {unfoldedLayout.upperRects && crossLevelRoutes.map((route) => {
+                  const color = WIRE_POLARITY_META[route.polarity].color;
+                  const gauge = route.gaugeMm2 || 10;
+                  const outerDiaMm = +(getRealWireRadiusMm(gauge) * 2).toFixed(1);
+                  const strokeW = Math.max(1.8, Math.min(10.0, getRealWireRadiusMm(gauge) * 1.15));
+                  const isWireHovered = hoveredWireId === route.id;
+                  const wps = route.waypoints2d;
+                  if (!wps || wps.length < 2) return null;
+
+                  const upperKeySet = new Set((upperVirtualBox?.electronics || []).map(getItemKey));
+                  const fromIsUpper = upperKeySet.has(route.fromKey);
+                  const fromRects = fromIsUpper ? unfoldedLayout.upperRects! : unfoldedLayout.lowerRects;
+                  const toRects = fromIsUpper ? unfoldedLayout.lowerRects : unfoldedLayout.upperRects!;
+
+                  const pStart = wps[0];
+                  const pEnd = wps[wps.length - 1];
+                  const rStart = fromRects[pStart.face];
+                  const rEnd = toRects[pEnd.face];
+                  if (!rStart || !rEnd) return null;
+
+                  const x1 = rStart.x + pStart.uMm;
+                  const y1 = rStart.y + pStart.vMm;
+                  const x2 = rEnd.x + pEnd.uMm;
+                  const y2 = rEnd.y + pEnd.vMm;
+
+                  const buildCrossHover = () => ({
+                    name: route.label || `Cabo ${gauge} mm² (${WIRE_POLARITY_META[route.polarity].label})`,
+                    category: '🔌 Ligação Parte Inferior ↔ Armário Aéreo',
+                    isElectrical: true,
+                    barProfile: `Bitola ${gauge} mm² · Ø Externo ${outerDiaMm} mm`,
+                    barLength: route.lengthMm ? route.lengthMm / 1000 : undefined,
+                    purpose: route.lengthMm
+                      ? `Ligação entre parte inferior e armário aéreo de "${baseBox?.name}" (${(route.lengthMm / 1000).toFixed(2)} m).`
+                      : `Ligação entre parte inferior e armário aéreo de "${baseBox?.name}".`,
+                  });
+
+                  return (
+                    <g
+                      key={route.id}
+                      style={{ pointerEvents: dragging ? 'none' : 'stroke', cursor: 'help' }}
+                      onMouseEnter={(e) => {
+                        setHoveredWireId(route.id);
+                        setHoverInfo(buildCrossHover(), e.clientX, e.clientY);
+                      }}
+                      onMouseMove={(e) => setHoverInfo(buildCrossHover(), e.clientX, e.clientY)}
+                      onMouseLeave={() => {
+                        setHoveredWireId((prev) => (prev === route.id ? null : prev));
+                        setHoverInfo(null);
+                      }}
+                    >
+                      <line
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke="transparent"
+                        strokeWidth={Math.max(12, strokeW + 8)}
+                      />
+                      <line
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke={isWireHovered ? '#ffffff' : color}
+                        strokeWidth={isWireHovered ? strokeW + 1.5 : strokeW}
+                        strokeDasharray="8 5"
+                        strokeLinecap="round"
+                        strokeOpacity={isWireHovered ? 1 : 0.9}
+                      />
+                      <circle cx={x1} cy={y1} r={4.2} fill={color} stroke="#f8fafc" strokeWidth={1.2} style={{ pointerEvents: 'none' }} />
+                      <circle cx={x2} cy={y2} r={4.2} fill={color} stroke="#f8fafc" strokeWidth={1.2} style={{ pointerEvents: 'none' }} />
+                    </g>
+                  );
+                })}
               </svg>
             </div>
           </div>
@@ -2467,7 +3707,7 @@ export const ModuleWiringView: React.FC = () => {
               flexShrink: 0,
               minWidth: '220px',
               minHeight: 0,
-              borderRight: '1px solid rgba(148, 163, 184, 0.18)',
+              borderRight: `1px solid ${t.border}`,
             }}
           >
             <SidebarResizer
@@ -2478,11 +3718,12 @@ export const ModuleWiringView: React.FC = () => {
               maxWidth={900}
             />
             <Module3DPreview
-              key={selectedBox.id}
-              box={selectedBox}
-              boxWMm={boxDims.wMm}
-              boxLMm={boxDims.lMm}
-              boxHMm={boxDims.hMm}
+              key={baseBox.id}
+              box={baseBox}
+              boxWMm={boxDims.baseWMm}
+              boxLMm={boxDims.baseLMm}
+              boxHMm={boxDims.baseHMm}
+              internalGrid={internalGrid}
               selectedKey={selectedKey}
             />
           </div>
@@ -2496,7 +3737,7 @@ export const ModuleWiringView: React.FC = () => {
               minHeight: 0,
               display: 'flex',
               flexDirection: 'column',
-              background: 'rgba(15, 23, 42, 0.88)',
+              background: t.panelBg,
             }}
           >
             <SidebarResizer
@@ -2523,27 +3764,28 @@ export const ModuleWiringView: React.FC = () => {
                 style={{
                   padding: '9px',
                   borderRadius: '8px',
-                  background: 'rgba(2, 6, 23, 0.6)',
-                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  background: t.cardAltBg,
+                  border: `1px solid ${t.activeBorder}`,
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '8px',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ color: '#38bdf8' }}>
+                  <strong style={{ color: t.accent }}>
                     {selectedMeta.icon} {selectedItem.label || selectedMeta.shortName}
                   </strong>
                   <button
                     type="button"
                     onClick={() => handleRemoveItem(getItemKey(selectedItem))}
                     style={{
-                      background: 'rgba(239, 68, 68, 0.18)',
+                      background: isLight ? 'rgba(239, 68, 68, 0.1)' : 'rgba(239, 68, 68, 0.18)',
                       border: '1px solid rgba(239, 68, 68, 0.45)',
-                      color: '#fca5a5',
+                      color: isLight ? '#b91c1c' : '#fca5a5',
                       borderRadius: '4px',
                       padding: '2px 6px',
                       fontSize: '10px',
+                      fontWeight: 700,
                       cursor: 'pointer',
                     }}
                   >
@@ -2552,16 +3794,16 @@ export const ModuleWiringView: React.FC = () => {
                 </div>
 
                 {MULTI_INSTANCE_IDS.has(selectedItem.id) && (
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: '2px', color: '#94a3b8' }}>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '2px', color: t.textMuted }}>
                     <span>Identificação / Rótulo:</span>
                     <input
                       type="text"
                       value={selectedItem.label || ''}
                       onChange={(e) => handleUpdateItem(getItemKey(selectedItem), { label: e.target.value })}
                       style={{
-                        background: 'rgba(15, 23, 42, 0.9)',
-                        color: '#f8fafc',
-                        border: '1px solid rgba(148, 163, 184, 0.3)',
+                        background: t.inputBg,
+                        color: t.inputText,
+                        border: `1px solid ${t.border}`,
                         borderRadius: '4px',
                         padding: '4px 6px',
                         fontSize: '11px',
@@ -2576,7 +3818,7 @@ export const ModuleWiringView: React.FC = () => {
                     inverterPresets[0];
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <span style={{ color: '#94a3b8' }}>Modelo do Inversor:</span>
+                      <span style={{ color: t.textMuted }}>Modelo do Inversor:</span>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                         {inverterPresets.map((preset) => {
                           const isAct = activePreset?.id === preset.id;
@@ -2595,9 +3837,9 @@ export const ModuleWiringView: React.FC = () => {
                                 fontSize: '9.5px',
                                 fontWeight: 700,
                                 textAlign: 'left',
-                                border: isAct ? '1.5px solid #22c55e' : '1px solid rgba(148, 163, 184, 0.3)',
-                                background: isAct ? 'rgba(34, 197, 94, 0.2)' : 'rgba(15, 23, 42, 0.9)',
-                                color: isAct ? '#86efac' : '#cbd5e1',
+                                border: isAct ? `1.5px solid ${t.doneBadge}` : `1px solid ${t.border}`,
+                                background: isAct ? t.doneBg : t.cardBg,
+                                color: isAct ? t.doneText : t.textSecondary,
                                 lineHeight: 1.25,
                               }}
                             >
@@ -2644,12 +3886,12 @@ export const ModuleWiringView: React.FC = () => {
                                 fontWeight: 700,
                                 textAlign: 'center',
                                 border: isAct
-                                  ? '1.5px solid #34d399'
-                                  : '1px solid rgba(148, 163, 184, 0.3)',
+                                  ? `1.5px solid ${t.doneBadge}`
+                                  : `1px solid ${t.border}`,
                                 background: isAct
-                                  ? 'rgba(52, 211, 153, 0.22)'
-                                  : 'rgba(15, 23, 42, 0.9)',
-                                color: isAct ? '#a7f3d0' : '#cbd5e1',
+                                  ? t.doneBg
+                                  : t.cardBg,
+                                color: isAct ? t.doneText : t.textSecondary,
                                 lineHeight: 1.25,
                               }}
                             >
@@ -2665,8 +3907,9 @@ export const ModuleWiringView: React.FC = () => {
                         style={{
                           padding: '4px 6px',
                           borderRadius: '4px',
-                          background: 'rgba(15, 23, 42, 0.7)',
-                          color: '#94a3b8',
+                          background: t.cardAltBg,
+                          border: `1px solid ${t.borderSubtle}`,
+                          color: t.textMuted,
                           fontSize: '9px',
                           lineHeight: 1.35,
                         }}
@@ -2683,7 +3926,7 @@ export const ModuleWiringView: React.FC = () => {
                   const activePreset = getMpptPresetById(selectedItem.presetId || activeMpptPresetId);
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <span style={{ color: '#94a3b8' }}>Modelo do MPPT:</span>
+                      <span style={{ color: t.textMuted }}>Modelo do MPPT:</span>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                         {mpptPresets.map((preset) => {
                           const isAct = activePreset.id === preset.id;
@@ -2705,12 +3948,12 @@ export const ModuleWiringView: React.FC = () => {
                                 fontWeight: 700,
                                 textAlign: 'left',
                                 border: isAct
-                                  ? '1.5px solid #10b981'
-                                  : '1px solid rgba(148, 163, 184, 0.3)',
+                                  ? `1.5px solid ${t.doneBadge}`
+                                  : `1px solid ${t.border}`,
                                 background: isAct
-                                  ? 'rgba(16, 185, 129, 0.2)'
-                                  : 'rgba(15, 23, 42, 0.9)',
-                                color: isAct ? '#a7f3d0' : '#cbd5e1',
+                                  ? t.doneBg
+                                  : t.cardBg,
+                                color: isAct ? t.doneText : t.textSecondary,
                                 lineHeight: 1.25,
                               }}
                             >
@@ -2749,9 +3992,9 @@ export const ModuleWiringView: React.FC = () => {
                                 fontSize: '9.5px',
                                 fontWeight: 700,
                                 textAlign: 'left',
-                                border: isAct ? '1.5px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.3)',
-                                background: isAct ? 'rgba(56, 189, 248, 0.2)' : 'rgba(15, 23, 42, 0.9)',
-                                color: isAct ? '#bae6fd' : '#cbd5e1',
+                                border: isAct ? `1.5px solid ${t.activeBorder}` : `1px solid ${t.border}`,
+                                background: isAct ? t.activeBg : t.cardBg,
+                                color: isAct ? t.activeText : t.textSecondary,
                                 lineHeight: 1.25,
                               }}
                             >
@@ -2767,11 +4010,231 @@ export const ModuleWiringView: React.FC = () => {
                   );
                 })()}
 
+                {selectedItem.id === 'breaker_enclosure' && (() => {
+                  const activePreset = getBreakerEnclosurePreset(selectedItem.enclosureWays);
+                  const encKey = getItemKey(selectedItem);
+                  const isLidOpen = selectedItem.enclosureLidOpen !== false;
+                  const attachedBreakers = (selectedBox.electronics || []).filter(
+                    (e) => e.id === 'breaker' && e.parentEnclosureKey === encKey
+                  );
+                  const existingEncKeys = new Set(
+                    (selectedBox.electronics || [])
+                      .filter((e) => e.id === 'breaker_enclosure')
+                      .map((e) => getItemKey(e))
+                  );
+                  const freeBreakers = (selectedBox.electronics || []).filter(
+                    (e) => e.id === 'breaker' && (!e.parentEnclosureKey || !existingEncKeys.has(e.parentEnclosureKey))
+                  );
+                  const allBreakersInModule = (selectedBox.electronics || []).filter((e) => e.id === 'breaker');
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <span style={{ color: t.textMuted }}>Tampa / Visor da Caixa:</span>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                        {[
+                          { label: '🔓 Aberta', open: true },
+                          { label: '🔒 Fechada', open: false },
+                        ].map((opt) => {
+                          const isAct = isLidOpen === opt.open;
+                          return (
+                            <button
+                              key={String(opt.open)}
+                              type="button"
+                              onClick={() => handleUpdateItem(encKey, { enclosureLidOpen: opt.open })}
+                              style={{
+                                padding: '5px 4px',
+                                borderRadius: '4px',
+                                cursor: 'pointer',
+                                fontSize: '9.5px',
+                                fontWeight: 700,
+                                textAlign: 'center',
+                                border: isAct ? `1.5px solid ${t.activeBorder}` : `1px solid ${t.border}`,
+                                background: isAct ? t.activeBg : t.cardBg,
+                                color: isAct ? t.activeText : t.textSecondary,
+                              }}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <span style={{ color: t.textMuted }}>Tamanho do Quadro DIN:</span>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                        {BREAKER_ENCLOSURE_PRESETS.map((preset) => {
+                          const isAct = activePreset.ways === preset.ways;
+                          return (
+                            <button
+                              key={preset.ways}
+                              type="button"
+                              onClick={() => handleUpdateItem(encKey, { enclosureWays: preset.ways })}
+                              style={{
+                                padding: '5px 4px',
+                                borderRadius: '4px',
+                                cursor: 'pointer',
+                                fontSize: '9.5px',
+                                fontWeight: 700,
+                                textAlign: 'center',
+                                border: isAct ? `1.5px solid ${t.activeBorder}` : `1px solid ${t.border}`,
+                                background: isAct ? t.activeBg : t.cardBg,
+                                color: isAct ? t.activeText : t.textSecondary,
+                                lineHeight: 1.25,
+                              }}
+                            >
+                              <div>{preset.label}</div>
+                              <div style={{ fontSize: '8px', opacity: 0.85 }}>
+                                {preset.dimensionsMm.width}×{preset.dimensionsMm.height}mm
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div style={{ fontSize: '10px', fontWeight: 700, color: t.accent, marginTop: '2px' }}>
+                        Disjuntores dentro desta caixa ({attachedBreakers.length}):
+                      </div>
+                      {attachedBreakers.length === 0 ? (
+                        <div style={{ fontSize: '9.5px', color: t.textMuted }}>
+                          Nenhum disjuntor associado ainda.
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          {attachedBreakers.map((bk) => {
+                            const bkKey = getItemKey(bk);
+                            const bkIdx = allBreakersInModule.findIndex((x) => getItemKey(x) === bkKey);
+                            const wiring = getItemWiringSummary(bk, Math.max(0, bkIdx));
+                            const connSummary = wiring.text || 'Sem conexões no diagrama 6. Elétrica';
+                            return (
+                              <div
+                                key={bkKey}
+                                title={connSummary}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: '6px',
+                                  padding: '4px 6px',
+                                  borderRadius: '4px',
+                                  background: t.cardBg,
+                                  border: `1px solid ${t.borderSubtle}`,
+                                  fontSize: '9.5px',
+                                }}
+                              >
+                                <div style={{ minWidth: 0, flex: 1 }}>
+                                  <div style={{ color: t.text, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    🛡️ {bk.label || 'Disjuntor DC'}{wiring.amps ? ` (${wiring.amps}A)` : ''}
+                                  </div>
+                                  <div style={{ color: t.textMuted, fontSize: '8.5px', whiteSpace: 'normal', lineHeight: 1.25, marginTop: '1px' }}>
+                                    🔌 {connSummary}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateItem(bkKey, { parentEnclosureKey: undefined })}
+                                  style={{
+                                    padding: '2px 6px',
+                                    borderRadius: '3px',
+                                    border: `1px solid ${t.border}`,
+                                    background: t.cardAltBg,
+                                    color: t.textMuted,
+                                    fontSize: '9px',
+                                    cursor: 'pointer',
+                                    flexShrink: 0,
+                                  }}
+                                >
+                                  Soltar
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {freeBreakers.length > 0 && (
+                        <>
+                          <div style={{ fontSize: '9.5px', fontWeight: 700, color: t.textMuted, marginTop: '2px' }}>
+                            Associar disjuntor solto:
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            {freeBreakers.map((bk) => {
+                              const bkKey = getItemKey(bk);
+                              const bkIdx = allBreakersInModule.findIndex((x) => getItemKey(x) === bkKey);
+                              const wiring = getItemWiringSummary(bk, Math.max(0, bkIdx));
+                              const connSummary = wiring.text || 'Sem conexões no diagrama 6. Elétrica';
+                              return (
+                                <button
+                                  key={bkKey}
+                                  type="button"
+                                  title={connSummary}
+                                  onClick={() => handleUpdateItem(bkKey, { parentEnclosureKey: encKey })}
+                                  style={{
+                                    textAlign: 'left',
+                                    padding: '4px 7px',
+                                    borderRadius: '4px',
+                                    border: `1px dashed ${t.activeBorder}`,
+                                    background: t.activeBg,
+                                    color: t.activeText,
+                                    fontSize: '9.5px',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '2px',
+                                  }}
+                                >
+                                  <span>+ {bk.label || 'Disjuntor DC'}{wiring.amps ? ` (${wiring.amps}A)` : ''}</span>
+                                  <span style={{ fontSize: '8.5px', fontWeight: 500, opacity: 0.85, whiteSpace: 'normal', lineHeight: 1.25 }}>
+                                    🔌 {connSummary} · {FACE_LABELS[bk.mountFace || 'rear_wall']}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {selectedItem.id === 'breaker' && (() => {
+                  const enclosures = (selectedBox.electronics || []).filter((e) => e.id === 'breaker_enclosure');
+                  return (
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: '2px', color: t.textMuted }}>
+                      <span>Caixa de Disjuntor Associada:</span>
+                      <select
+                        value={selectedItem.parentEnclosureKey || ''}
+                        onChange={(e) =>
+                          handleUpdateItem(getItemKey(selectedItem), {
+                            parentEnclosureKey: e.target.value || undefined,
+                          })
+                        }
+                        style={{
+                          background: t.inputBg,
+                          color: t.inputText,
+                          border: `1px solid ${t.border}`,
+                          borderRadius: '4px',
+                          padding: '4px 6px',
+                          fontSize: '11px',
+                        }}
+                      >
+                        <option value="">— Solto na parede (sem caixa) —</option>
+                        {enclosures.map((enc) => {
+                          const ek = getItemKey(enc);
+                          return (
+                            <option key={ek} value={ek}>
+                              🧰 {enc.label || 'Caixa Disjuntor'} ({enc.enclosureWays || 12} Mód.)
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </label>
+                  );
+                })()}
+
                 {selectedItem.id === 'fuse_box' && (() => {
                   const activePreset = getFuseBoxPreset(selectedItem.presetId || selectedItem.fuseWayCount);
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <span style={{ color: '#94a3b8' }}>Modelo Predefinido:</span>
+                      <span style={{ color: t.textMuted }}>Modelo Predefinido:</span>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
                         {FUSE_BOX_PRESETS.map((preset) => {
                           const isAct = activePreset.id === preset.id;
@@ -2793,12 +4256,12 @@ export const ModuleWiringView: React.FC = () => {
                                 fontWeight: 700,
                                 textAlign: 'center',
                                 border: isAct
-                                  ? '1.5px solid #fbbf24'
-                                  : '1px solid rgba(148, 163, 184, 0.3)',
+                                  ? `1.5px solid ${t.accentWarn}`
+                                  : `1px solid ${t.border}`,
                                 background: isAct
-                                  ? 'rgba(251, 191, 36, 0.22)'
-                                  : 'rgba(15, 23, 42, 0.9)',
-                                color: isAct ? '#fef08a' : '#cbd5e1',
+                                  ? (isLight ? 'rgba(245, 158, 11, 0.14)' : 'rgba(251, 191, 36, 0.22)')
+                                  : t.cardBg,
+                                color: isAct ? t.accentWarn : t.textSecondary,
                                 lineHeight: 1.25,
                               }}
                             >
@@ -2814,8 +4277,9 @@ export const ModuleWiringView: React.FC = () => {
                         style={{
                           padding: '4px 6px',
                           borderRadius: '4px',
-                          background: 'rgba(15, 23, 42, 0.7)',
-                          color: '#94a3b8',
+                          background: t.cardAltBg,
+                          border: `1px solid ${t.borderSubtle}`,
+                          color: t.textMuted,
                           fontSize: '9px',
                           lineHeight: 1.35,
                         }}
@@ -2828,7 +4292,42 @@ export const ModuleWiringView: React.FC = () => {
                   );
                 })()}
 
-                <label style={{ display: 'flex', flexDirection: 'column', gap: '2px', color: '#94a3b8' }}>
+                {upperVirtualBox && selectedItem.id !== 'battery' && selectedItem.id !== 'fridge' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <span style={{ color: t.textMuted }}>Local / Parte do Módulo:</span>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                      {[
+                        { part: 'lower' as const, label: '📦 Parte Inferior' },
+                        { part: 'upper' as const, label: '🗄️ Armário Aéreo' },
+                      ].map((opt) => {
+                        const curPart = isUpperSelected ? 'upper' : 'lower';
+                        const isAct = curPart === opt.part;
+                        return (
+                          <button
+                            key={opt.part}
+                            type="button"
+                            onClick={() => handleTransferItemPart(getItemKey(selectedItem), opt.part)}
+                            style={{
+                              padding: '5px 4px',
+                              borderRadius: '4px',
+                              cursor: isAct ? 'default' : 'pointer',
+                              fontSize: '9.5px',
+                              fontWeight: 700,
+                              textAlign: 'center',
+                              border: isAct ? `1.5px solid ${t.activeBorder}` : `1px solid ${t.border}`,
+                              background: isAct ? t.activeBg : t.cardBg,
+                              color: isAct ? t.activeText : t.textSecondary,
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: '2px', color: t.textMuted }}>
                   <span>Parede de Fixação (Parafusamento):</span>
                   <select
                     value={selectedItem.mountFace}
@@ -2840,9 +4339,9 @@ export const ModuleWiringView: React.FC = () => {
                       })
                     }
                     style={{
-                      background: 'rgba(15, 23, 42, 0.9)',
-                      color: '#f8fafc',
-                      border: '1px solid rgba(148, 163, 184, 0.3)',
+                      background: t.inputBg,
+                      color: t.inputText,
+                      border: `1px solid ${t.border}`,
                       borderRadius: '4px',
                       padding: '4px 6px',
                       fontSize: '11px',
@@ -2860,7 +4359,7 @@ export const ModuleWiringView: React.FC = () => {
                   selectedItem.id !== 'battery' &&
                   selectedItem.id !== 'fridge' && (
                     <div>
-                      <div style={{ color: '#94a3b8', marginBottom: '4px' }}>
+                      <div style={{ color: t.textMuted, marginBottom: '4px' }}>
                         Lado da Chapa (Instalação):
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
@@ -2886,18 +4385,18 @@ export const ModuleWiringView: React.FC = () => {
                                 border: isAct
                                   ? opt.id === 'outer'
                                     ? '1px solid #f97316'
-                                    : '1px solid #38bdf8'
-                                  : '1px solid rgba(148, 163, 184, 0.25)',
+                                    : `1px solid ${t.activeBorder}`
+                                  : `1px solid ${t.border}`,
                                 background: isAct
                                   ? opt.id === 'outer'
-                                    ? 'rgba(249, 115, 22, 0.22)'
-                                    : 'rgba(56, 189, 248, 0.22)'
-                                  : 'rgba(30, 41, 59, 0.6)',
+                                    ? 'rgba(249, 115, 22, 0.18)'
+                                    : t.activeBg
+                                  : t.cardBg,
                                 color: isAct
                                   ? opt.id === 'outer'
-                                    ? '#fdba74'
-                                    : '#7dd3fc'
-                                  : '#cbd5e1',
+                                    ? (isLight ? '#c2410c' : '#fdba74')
+                                    : t.activeText
+                                  : t.textSecondary,
                                 fontWeight: 700,
                                 fontSize: '10.5px',
                                 cursor: 'pointer',
@@ -2912,7 +4411,7 @@ export const ModuleWiringView: React.FC = () => {
                   )}
 
                 <div>
-                  <div style={{ color: '#94a3b8', marginBottom: '4px' }}>
+                  <div style={{ color: t.textMuted, marginBottom: '4px' }}>
                     Rotação / Lado dos Bornes & Parafusos:
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px' }}>
@@ -2926,9 +4425,9 @@ export const ModuleWiringView: React.FC = () => {
                           style={{
                             padding: '4px',
                             borderRadius: '4px',
-                            border: act ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
-                            background: act ? 'rgba(56, 189, 248, 0.22)' : 'rgba(30, 41, 59, 0.6)',
-                            color: act ? '#7dd3fc' : '#cbd5e1',
+                            border: act ? `1px solid ${t.activeBorder}` : `1px solid ${t.border}`,
+                            background: act ? t.activeBg : t.cardBg,
+                            color: act ? t.activeText : t.textSecondary,
                             fontWeight: 700,
                             cursor: 'pointer',
                           }}
@@ -2941,7 +4440,7 @@ export const ModuleWiringView: React.FC = () => {
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-                  <label style={{ color: '#94a3b8' }}>
+                  <label style={{ color: t.textMuted }}>
                     Pos. Horizontal (mm)
                     <input
                       type="number"
@@ -2955,15 +4454,15 @@ export const ModuleWiringView: React.FC = () => {
                       style={{
                         width: '100%',
                         marginTop: '2px',
-                        background: 'rgba(15, 23, 42, 0.9)',
-                        color: '#fbbf24',
-                        border: '1px solid rgba(148, 163, 184, 0.3)',
+                        background: t.inputBg,
+                        color: t.accentWarn,
+                        border: `1px solid ${t.border}`,
                         borderRadius: '4px',
                         padding: '3px 6px',
                       }}
                     />
                   </label>
-                  <label style={{ color: '#94a3b8' }}>
+                  <label style={{ color: t.textMuted }}>
                     Pos. Vertical (mm)
                     <input
                       type="number"
@@ -2977,9 +4476,9 @@ export const ModuleWiringView: React.FC = () => {
                       style={{
                         width: '100%',
                         marginTop: '2px',
-                        background: 'rgba(15, 23, 42, 0.9)',
-                        color: '#fbbf24',
-                        border: '1px solid rgba(148, 163, 184, 0.3)',
+                        background: t.inputBg,
+                        color: t.accentWarn,
+                        border: `1px solid ${t.border}`,
                         borderRadius: '4px',
                         padding: '3px 6px',
                       }}
@@ -2992,9 +4491,9 @@ export const ModuleWiringView: React.FC = () => {
                 style={{
                   padding: '10px',
                   borderRadius: '8px',
-                  background: 'rgba(2, 6, 23, 0.45)',
-                  border: '1px dashed rgba(148, 163, 184, 0.25)',
-                  color: '#94a3b8',
+                  background: t.cardAltBg,
+                  border: `1px dashed ${t.border}`,
+                  color: t.textMuted,
                   fontSize: '10.5px',
                   lineHeight: 1.45,
                 }}
@@ -3005,64 +4504,84 @@ export const ModuleWiringView: React.FC = () => {
 
             {/* Lista de Todos os Componentes Instalados no Módulo */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#38bdf8' }}>
+              <div style={{ fontSize: '10.5px', fontWeight: 800, color: t.accent }}>
                 📦 Instalados neste Módulo ({selectedBox.electronics?.length || 0})
               </div>
               {(selectedBox.electronics || []).length === 0 ? (
-                <div style={{ fontSize: '10px', color: '#64748b' }}>
+                <div style={{ fontSize: '10px', color: t.textMuted }}>
                   Nenhum componente instalado ainda neste módulo.
                 </div>
-              ) : (
-                (selectedBox.electronics || []).map((it) => {
+              ) : (() => {
+                const allElecs = [...(lowerBox?.electronics || []), ...(upperVirtualBox?.electronics || [])];
+                const seenById = new Map<ElectronicComponentId, number>();
+                return (selectedBox.electronics || []).map((it) => {
                   const k = getItemKey(it);
                   const meta = ELECTRONIC_COMPONENTS_CATALOG[it.id];
                   const isSel = selectedKey === k;
+                  const idxForId = seenById.get(it.id) || 0;
+                  seenById.set(it.id, idxForId + 1);
+                  const wiring = getItemWiringSummary(it, idxForId);
+                  const connSummary = wiring.text;
+                  const parentEnc = it.parentEnclosureKey
+                    ? allElecs.find((e) => getItemKey(e) === it.parentEnclosureKey)
+                    : undefined;
                   return (
                     <button
                       key={k}
                       type="button"
                       onClick={() => setSelectedKey(k)}
+                      title={connSummary || undefined}
                       style={{
                         display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '6px',
+                        flexDirection: 'column',
+                        gap: '2px',
                         padding: '5px 7px',
                         borderRadius: '5px',
-                        border: isSel ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.2)',
-                        background: isSel ? 'rgba(56, 189, 248, 0.18)' : 'rgba(30, 41, 59, 0.5)',
-                        color: '#f8fafc',
+                        border: isSel ? `1px solid ${t.activeBorder}` : `1px solid ${t.border}`,
+                        background: isSel ? t.activeBg : t.cardBg,
+                        color: isSel ? t.activeText : t.text,
                         fontSize: '10px',
                         cursor: 'pointer',
                         textAlign: 'left',
                       }}
                     >
-                      <span>
-                        {meta?.icon} {it.label || meta?.shortName || it.id}
-                        {it.mountSide === 'outer' && it.mountFace !== 'bottom' ? ' [EXT]' : ''}
-                      </span>
-                      <span style={{ color: FACE_COLORS[it.mountFace || 'bottom'], fontWeight: 700 }}>
-                        {FACE_LABELS[it.mountFace || 'bottom']}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', width: '100%' }}>
+                        <span style={{ fontWeight: isSel ? 700 : 600 }}>
+                          {meta?.icon} {it.label || meta?.shortName || it.id}
+                          {wiring.amps ? ` (${wiring.amps}A)` : ''}
+                          {it.mountSide === 'outer' && it.mountFace !== 'bottom' ? ' [EXT]' : ''}
+                        </span>
+                        <span style={{ color: FACE_COLORS[it.mountFace || 'bottom'], fontWeight: 700, flexShrink: 0 }}>
+                          {FACE_LABELS[it.mountFace || 'bottom']}
+                        </span>
+                      </div>
+                      {(connSummary || parentEnc) && (
+                        <div style={{ fontSize: '8.5px', color: t.textMuted, lineHeight: 1.25, whiteSpace: 'normal' }}>
+                          {connSummary ? `🔌 ${connSummary}` : ''}
+                          {connSummary && parentEnc ? ' · ' : ''}
+                          {parentEnc ? `📦 ${parentEnc.label || 'Caixa de Disjuntor'}` : ''}
+                        </div>
+                      )}
                     </button>
                   );
-                })
-              )}
+                });
+              })()}
             </div>
 
             {/* Lista de Fios Automáticos (sincronizados com 6. Elétrica) */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#38bdf8' }}>
+              <div style={{ fontSize: '10.5px', fontWeight: 800, color: t.accent }}>
                 ⚡ Fios Automáticos do Módulo ({autoWireRoutes.length})
               </div>
               {autoWireRoutes.length === 0 ? (
-                <div style={{ fontSize: '10px', color: '#64748b', lineHeight: 1.4 }}>
+                <div style={{ fontSize: '10px', color: t.textMuted, lineHeight: 1.4 }}>
                   Nenhuma ligação de 6. Elétrica possui as duas pontas neste módulo ainda. Adicione os componentes conectados aqui para gerar os cabos automaticamente.
                 </div>
               ) : (
                 autoWireRoutes.map((r) => {
-                  const fromIt = (selectedBox.electronics || []).find((e) => getItemKey(e) === r.fromKey);
-                  const toIt = (selectedBox.electronics || []).find((e) => getItemKey(e) === r.toKey);
+                  const allElecs = [...(lowerBox?.electronics || []), ...(upperVirtualBox?.electronics || [])];
+                  const fromIt = allElecs.find((e) => getItemKey(e) === r.fromKey);
+                  const toIt = allElecs.find((e) => getItemKey(e) === r.toKey);
                   const fromName = fromIt?.label || (fromIt && ELECTRONIC_COMPONENTS_CATALOG[fromIt.id]?.shortName) || r.fromKey;
                   const toName = toIt?.label || (toIt && ELECTRONIC_COMPONENTS_CATALOG[toIt.id]?.shortName) || r.toKey;
                   const lenText = r.lengthMm
@@ -3070,6 +4589,24 @@ export const ModuleWiringView: React.FC = () => {
                       ? `${(r.lengthMm / 1000).toFixed(2).replace('.', ',')} m`
                       : `${r.lengthMm} mm`
                     : '';
+                  const isOverridden = Boolean(baseBox?.wireRoutingOverrides?.[r.id]);
+                  const toggleRouteMode = () => {
+                    if (!baseBox || r.crossLevel) return;
+                    const nextMode: 'wall' | 'direct' = r.relaxed ? 'wall' : 'direct';
+                    setInternalBoxes((prev) =>
+                      prev.map((b) =>
+                        b.id === baseBox.id
+                          ? {
+                              ...b,
+                              wireRoutingOverrides: {
+                                ...(b.wireRoutingOverrides || {}),
+                                [r.id]: nextMode,
+                              },
+                            }
+                          : b
+                      )
+                    );
+                  };
                   return (
                     <div
                       key={r.id}
@@ -3079,26 +4616,46 @@ export const ModuleWiringView: React.FC = () => {
                         gap: '2px',
                         padding: '5px 7px',
                         borderRadius: '5px',
-                        background: 'rgba(30, 41, 59, 0.6)',
+                        background: t.cardBg,
+                        border: `1px solid ${t.borderSubtle}`,
                         borderLeft: `3px solid ${WIRE_POLARITY_META[r.polarity].color}`,
                         fontSize: '10px',
                       }}
                     >
-                      <span style={{ color: '#e2e8f0', fontWeight: 600 }}>
+                      <span style={{ color: t.text, fontWeight: 600 }}>
                         {fromName} → {toName}
                       </span>
-                      <span style={{ color: '#94a3b8', fontSize: '9.5px', display: 'flex', justifyContent: 'space-between', gap: '6px' }}>
+                      <span style={{ color: t.textMuted, fontSize: '9.5px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                         <span>
                           {r.gaugeMm2 || 10}mm²{lenText ? ` · ${lenText}` : ''}
                         </span>
-                        <span
-                          style={{
-                            color: r.relaxed ? '#fde047' : '#7dd3fc',
-                            fontWeight: 700,
-                          }}
-                        >
-                          {r.relaxed ? 'Direto' : 'Parede'}
-                        </span>
+                        {r.crossLevel ? (
+                          <span style={{ color: t.upperActiveText, fontWeight: 700 }}>
+                            Inferior ↔ Aéreo
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={toggleRouteMode}
+                            title="Clique para alternar entre ligação pela Parede e Direto"
+                            style={{
+                              padding: '1px 6px',
+                              borderRadius: '4px',
+                              border: r.relaxed
+                                ? (isLight ? '1px solid rgba(217, 119, 6, 0.45)' : '1px solid rgba(250, 204, 21, 0.45)')
+                                : `1px solid ${t.activeBorder}`,
+                              background: r.relaxed
+                                ? (isLight ? 'rgba(245, 158, 11, 0.14)' : 'rgba(250, 204, 21, 0.14)')
+                                : t.activeBg,
+                              color: r.relaxed ? t.accentWarn : t.activeText,
+                              fontWeight: 700,
+                              fontSize: '9.5px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {r.relaxed ? 'Direto' : 'Parede'}{isOverridden ? ' *' : ''}
+                          </button>
+                        )}
                       </span>
                     </div>
                   );

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { InternalBoxItem, calculateMaxVerticalLift } from '../../types';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 interface PlannerFloorGridProps {
   dragStart: { col: number; row: number } | null;
@@ -40,6 +41,48 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
   } = useSolar();
 
   const [isDimensionControlsOpen, setIsDimensionControlsOpen] = React.useState<boolean>(true);
+  const isLight = useIsLightTheme();
+  const fg = isLight
+    ? {
+        outerBg: '#ffffff',
+        outerBorder: '#cbd5e1',
+        outerShadow: '0 4px 14px rgba(15, 23, 42, 0.08)',
+        barBg: '#f8fafc',
+        sectionBg: '#f8fafc',
+        subCardBg: '#ffffff',
+        text: '#0f172a',
+        textSecondary: '#334155',
+        textMuted: '#475569',
+        accent: '#0284c7',
+        green: '#059669',
+        amber: '#b45309',
+        border: '#cbd5e1',
+        borderSubtle: '#e2e8f0',
+        inputBg: '#ffffff',
+        btnBg: '#f1f5f9',
+        btnBorder: '#cbd5e1',
+        btnText: '#0f172a',
+      }
+    : {
+        outerBg: 'rgba(15, 23, 42, 0.90)',
+        outerBorder: 'rgba(56, 189, 248, 0.3)',
+        outerShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+        barBg: 'rgba(30, 41, 59, 0.7)',
+        sectionBg: 'linear-gradient(135deg, rgba(30, 41, 59, 0.7), rgba(15, 23, 42, 0.85))',
+        subCardBg: 'rgba(15, 23, 42, 0.65)',
+        text: '#f8fafc',
+        textSecondary: '#cbd5e1',
+        textMuted: '#94a3b8',
+        accent: '#38bdf8',
+        green: '#34d399',
+        amber: '#fbbf24',
+        border: 'rgba(56, 189, 248, 0.3)',
+        borderSubtle: 'rgba(148, 163, 184, 0.15)',
+        inputBg: '#090d16',
+        btnBg: 'rgba(255, 255, 255, 0.1)',
+        btnBorder: 'rgba(255, 255, 255, 0.2)',
+        btnText: '#ffffff',
+      };
 
   const isDefaultDoblo = internalGrid.widthMm === 1200 && internalGrid.lengthMm === 1700;
 
@@ -236,28 +279,28 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
       {/* 2. Grid Interativo do Assoalho */}
       <div
         style={{
-          background: 'rgba(15, 23, 42, 0.90)',
+          background: fg.outerBg,
           borderRadius: '12px',
-          border: '1px solid rgba(56, 189, 248, 0.3)',
+          border: `1px solid ${fg.outerBorder}`,
           padding: '16px',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)'
+          boxShadow: fg.outerShadow
         }}
         onMouseUp={handleMouseUp}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
           <div>
-            <div style={{ fontSize: '13px', fontWeight: 800, color: '#38bdf8', letterSpacing: '0.5px' }}>
+            <div style={{ fontSize: '13px', fontWeight: 800, color: fg.accent, letterSpacing: '0.5px' }}>
               📐 PLANTA DO GRID DO ASSOALHO DA DOBLÒ
             </div>
-            <div style={{ fontSize: '10.5px', color: '#94a3b8' }}>
+            <div style={{ fontSize: '10.5px', color: fg.textMuted }}>
               💡 Alargue o grid ou posicione módulos arrastando e usando os controles diretos.
             </div>
           </div>
 
           {/* Controles Diretos para Alargar / Configurar o Grid */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(30, 41, 59, 0.7)', padding: '4px 10px', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: fg.barBg, padding: '4px 10px', borderRadius: '8px', border: `1px solid ${fg.border}` }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-              <span style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8' }}>Colunas (L):</span>
+              <span style={{ fontSize: '10px', fontWeight: 700, color: fg.textMuted }}>Colunas (L):</span>
               <button
                 type="button"
                 disabled={cols <= 1}
@@ -268,7 +311,7 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
               >
                 -
               </button>
-              <strong style={{ color: '#38bdf8', fontSize: '11.5px', minWidth: '16px', textAlign: 'center' }}>{cols}</strong>
+              <strong style={{ color: fg.accent, fontSize: '11.5px', minWidth: '16px', textAlign: 'center' }}>{cols}</strong>
               <button
                 type="button"
                 disabled={cols >= 6}
@@ -279,13 +322,13 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
               >
                 +
               </button>
-              <span style={{ fontSize: '9.5px', color: '#cbd5e1', marginLeft: '2px' }}>({cellWidthCm} cm)</span>
+              <span style={{ fontSize: '9.5px', color: fg.textSecondary, marginLeft: '2px' }}>({cellWidthCm} cm)</span>
             </div>
 
-            <div style={{ width: '1px', height: '16px', background: 'rgba(148, 163, 184, 0.3)' }} />
+            <div style={{ width: '1px', height: '16px', background: fg.borderSubtle }} />
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-              <span style={{ fontSize: '10px', fontWeight: 700, color: '#94a3b8' }}>Linhas (C):</span>
+              <span style={{ fontSize: '10px', fontWeight: 700, color: fg.textMuted }}>Linhas (C):</span>
               <button
                 type="button"
                 disabled={rows <= 1}
@@ -296,7 +339,7 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
               >
                 -
               </button>
-              <strong style={{ color: '#38bdf8', fontSize: '11.5px', minWidth: '16px', textAlign: 'center' }}>{rows}</strong>
+              <strong style={{ color: fg.accent, fontSize: '11.5px', minWidth: '16px', textAlign: 'center' }}>{rows}</strong>
               <button
                 type="button"
                 disabled={rows >= 8}
@@ -307,13 +350,7 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
               >
                 +
               </button>
-              <span style={{ fontSize: '9.5px', color: '#cbd5e1', marginLeft: '2px' }}>({cellLengthCm} cm)</span>
-            </div>
-          </div>
-
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: '#e2e8f0' }}>
-              {occupationPct}% Ocupado ({occupiedVolumeL} L)
+              <span style={{ fontSize: '9.5px', color: fg.textSecondary, marginLeft: '2px' }}>({cellLengthCm} cm)</span>
             </div>
           </div>
         </div>
@@ -321,12 +358,11 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
         {/* Banner de Informações Globais & Ajuste de Dimensões do Espaço da Doblò */}
         <div
           style={{
-            background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.95))',
-            border: isDefaultDoblo ? '1px solid rgba(56, 189, 248, 0.4)' : '1px solid rgba(245, 158, 11, 0.5)',
+            background: fg.sectionBg,
+            border: isDefaultDoblo ? `1px solid ${fg.border}` : '1px solid rgba(245, 158, 11, 0.5)',
             borderRadius: '10px',
             padding: '10px 14px',
             marginBottom: '12px',
-            boxShadow: '0 3px 12px rgba(0, 0, 0, 0.35)'
           }}
         >
           {/* Linha 1: Título, Status e Botões de Controle */}
@@ -338,20 +374,20 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
               flexWrap: 'wrap',
               gap: '8px',
               paddingBottom: isDimensionControlsOpen ? '10px' : '0',
-              borderBottom: isDimensionControlsOpen ? '1px solid rgba(148, 163, 184, 0.15)' : 'none'
+              borderBottom: isDimensionControlsOpen ? `1px solid ${fg.borderSubtle}` : 'none'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '18px' }}>🚐</span>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 800, color: '#f8fafc', letterSpacing: '0.5px' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 800, color: fg.text, letterSpacing: '0.5px' }}>
                     ESPAÇO TOTAL DA VAN:
                   </span>
-                  <span style={{ fontSize: '13px', fontWeight: 900, color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 900, color: fg.accent, fontFamily: 'var(--font-mono)' }}>
                     {internalGrid.widthMm} × {internalGrid.lengthMm} mm
                   </span>
-                  <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>
+                  <span style={{ fontSize: '11px', color: fg.textMuted, fontWeight: 600 }}>
                     ({(internalGrid.widthMm / 1000).toFixed(2)} × {(internalGrid.lengthMm / 1000).toFixed(2)} m)
                   </span>
                   {isDefaultDoblo ? (
@@ -359,8 +395,8 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                       style={{
                         fontSize: '9.5px',
                         fontWeight: 700,
-                        color: '#34d399',
-                        background: 'rgba(16, 185, 129, 0.15)',
+                        color: fg.green,
+                        background: 'rgba(16, 185, 129, 0.14)',
                         border: '1px solid rgba(16, 185, 129, 0.35)',
                         padding: '1px 6px',
                         borderRadius: '4px'
@@ -374,7 +410,7 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                       style={{
                         fontSize: '9.5px',
                         fontWeight: 700,
-                        color: '#fbbf24',
+                        color: fg.amber,
                         background: 'rgba(245, 158, 11, 0.15)',
                         border: '1px solid rgba(245, 158, 11, 0.4)',
                         padding: '1px 6px',
@@ -386,8 +422,8 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                     </span>
                   )}
                 </div>
-                <div style={{ fontSize: '10px', color: '#94a3b8', marginTop: '3px' }}>
-                  Área útil: <strong style={{ color: '#f1f5f9' }}>{totalAreaM2} m²</strong> • Altura base: <strong style={{ color: '#f1f5f9' }}>{internalGrid.heightMm} mm ({internalGrid.heightMm / 10} cm)</strong> • Volume: <strong style={{ color: '#f1f5f9' }}>{totalFloorVolumeL} L</strong> • Célula: <strong style={{ color: '#cbd5e1' }}>{cellWidthMm} × {cellLengthMm} mm</strong>
+                <div style={{ fontSize: '10px', color: fg.textMuted, marginTop: '3px' }}>
+                  Área útil: <strong style={{ color: fg.text }}>{totalAreaM2} m²</strong> • Altura base: <strong style={{ color: fg.text }}>{internalGrid.heightMm} mm ({internalGrid.heightMm / 10} cm)</strong> • Volume: <strong style={{ color: fg.text }}>{totalFloorVolumeL} L</strong> • Célula: <strong style={{ color: fg.textSecondary }}>{cellWidthMm} × {cellLengthMm} mm</strong>
                 </div>
               </div>
             </div>
@@ -399,9 +435,9 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                   fontWeight: 700,
                   padding: '3px 8px',
                   borderRadius: '6px',
-                  background: occupationPct > 90 ? 'rgba(239, 68, 68, 0.2)' : 'rgba(56, 189, 248, 0.15)',
-                  color: occupationPct > 90 ? '#fca5a5' : '#38bdf8',
-                  border: occupationPct > 90 ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(56, 189, 248, 0.3)'
+                  background: occupationPct > 90 ? 'rgba(239, 68, 68, 0.16)' : 'rgba(56, 189, 248, 0.14)',
+                  color: occupationPct > 90 ? (isLight ? '#dc2626' : '#fca5a5') : fg.accent,
+                  border: occupationPct > 90 ? '1px solid rgba(239, 68, 68, 0.4)' : `1px solid ${fg.border}`
                 }}
               >
                 {occupationPct}% Ocupado ({occupiedVolumeL} L)
@@ -415,9 +451,9 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                     padding: '3px 9px',
                     fontSize: '10px',
                     fontWeight: 700,
-                    background: 'rgba(16, 185, 129, 0.18)',
+                    background: 'rgba(16, 185, 129, 0.15)',
                     border: '1px solid rgba(16, 185, 129, 0.4)',
-                    color: '#34d399',
+                    color: fg.green,
                     borderRadius: '5px',
                     cursor: 'pointer',
                     display: 'flex',
@@ -437,9 +473,9 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                   padding: '3px 8px',
                   fontSize: '10px',
                   fontWeight: 700,
-                  background: isDimensionControlsOpen ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.08)',
-                  border: isDimensionControlsOpen ? '1px solid rgba(56, 189, 248, 0.4)' : '1px solid rgba(255, 255, 255, 0.15)',
-                  color: isDimensionControlsOpen ? '#38bdf8' : '#94a3b8',
+                  background: isDimensionControlsOpen ? 'rgba(56, 189, 248, 0.16)' : fg.btnBg,
+                  border: isDimensionControlsOpen ? `1px solid ${fg.accent}` : `1px solid ${fg.btnBorder}`,
+                  color: isDimensionControlsOpen ? fg.accent : fg.textMuted,
                   borderRadius: '5px',
                   cursor: 'pointer'
                 }}
@@ -463,17 +499,17 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                 {/* 1. Ajuste de Largura Total (X) */}
                 <div
                   style={{
-                    background: 'rgba(15, 23, 42, 0.65)',
+                    background: fg.subCardBg,
                     padding: '8px 10px',
                     borderRadius: '8px',
-                    border: '1px solid rgba(56, 189, 248, 0.25)'
+                    border: `1px solid ${fg.border}`
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                    <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#38bdf8' }}>
+                    <span style={{ fontSize: '10.5px', fontWeight: 800, color: fg.accent }}>
                       ↔ Largura Total (X):
                     </span>
-                    <span style={{ fontSize: '10px', color: '#94a3b8' }}>
+                    <span style={{ fontSize: '10px', color: fg.textMuted }}>
                       {(internalGrid.widthMm / 10).toFixed(0)} cm
                     </span>
                   </div>
@@ -485,9 +521,9 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                         padding: '4px 6px',
                         fontSize: '10px',
                         fontWeight: 800,
-                        background: 'rgba(255, 255, 255, 0.1)',
-                        border: '1px solid rgba(255, 255, 255, 0.2)',
-                        color: '#ffffff',
+                        background: fg.btnBg,
+                        border: `1px solid ${fg.btnBorder}`,
+                        color: fg.btnText,
                         borderRadius: '4px',
                         cursor: 'pointer'
                       }}
@@ -504,9 +540,9 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                       onChange={(e) => handleUpdateGridDimensions(Number(e.target.value), internalGrid.lengthMm)}
                       style={{
                         flex: 1,
-                        background: '#090d16',
-                        border: '1px solid rgba(56, 189, 248, 0.4)',
-                        color: '#38bdf8',
+                        background: fg.inputBg,
+                        border: `1px solid ${fg.border}`,
+                        color: fg.accent,
                         fontWeight: 800,
                         fontSize: '12px',
                         textAlign: 'center',
@@ -515,7 +551,7 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                         fontFamily: 'var(--font-mono)'
                       }}
                     />
-                    <span style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700 }}>mm</span>
+                    <span style={{ fontSize: '10px', color: fg.textMuted, fontWeight: 700 }}>mm</span>
                     <button
                       type="button"
                       onClick={() => handleUpdateGridDimensions(internalGrid.widthMm + 50, internalGrid.lengthMm)}
@@ -523,9 +559,9 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                         padding: '4px 6px',
                         fontSize: '10px',
                         fontWeight: 800,
-                        background: 'rgba(255, 255, 255, 0.1)',
-                        border: '1px solid rgba(255, 255, 255, 0.2)',
-                        color: '#ffffff',
+                        background: fg.btnBg,
+                        border: `1px solid ${fg.btnBorder}`,
+                        color: fg.btnText,
                         borderRadius: '4px',
                         cursor: 'pointer'
                       }}
@@ -546,9 +582,9 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                           padding: '2px 0',
                           fontSize: '9px',
                           fontWeight: internalGrid.widthMm === w ? 800 : 600,
-                          background: internalGrid.widthMm === w ? 'rgba(56, 189, 248, 0.3)' : 'rgba(255, 255, 255, 0.05)',
-                          border: internalGrid.widthMm === w ? '1px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.1)',
-                          color: internalGrid.widthMm === w ? '#38bdf8' : '#94a3b8',
+                          background: internalGrid.widthMm === w ? 'rgba(56, 189, 248, 0.22)' : fg.btnBg,
+                          border: internalGrid.widthMm === w ? `1px solid ${fg.accent}` : `1px solid ${fg.btnBorder}`,
+                          color: internalGrid.widthMm === w ? fg.accent : fg.textMuted,
                           borderRadius: '3px',
                           cursor: 'pointer'
                         }}
@@ -562,17 +598,17 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                 {/* 2. Ajuste de Comprimento / Altura do Grid (Z) */}
                 <div
                   style={{
-                    background: 'rgba(15, 23, 42, 0.65)',
+                    background: fg.subCardBg,
                     padding: '8px 10px',
                     borderRadius: '8px',
-                    border: '1px solid rgba(56, 189, 248, 0.25)'
+                    border: `1px solid ${fg.border}`
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                    <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#38bdf8' }}>
+                    <span style={{ fontSize: '10.5px', fontWeight: 800, color: fg.accent }}>
                       ↕ Comprimento / Altura Útil (Z):
                     </span>
-                    <span style={{ fontSize: '10px', color: '#94a3b8' }}>
+                    <span style={{ fontSize: '10px', color: fg.textMuted }}>
                       {(internalGrid.lengthMm / 10).toFixed(0)} cm
                     </span>
                   </div>
@@ -584,9 +620,9 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                         padding: '4px 6px',
                         fontSize: '10px',
                         fontWeight: 800,
-                        background: 'rgba(255, 255, 255, 0.1)',
-                        border: '1px solid rgba(255, 255, 255, 0.2)',
-                        color: '#ffffff',
+                        background: fg.btnBg,
+                        border: `1px solid ${fg.btnBorder}`,
+                        color: fg.btnText,
                         borderRadius: '4px',
                         cursor: 'pointer'
                       }}
@@ -603,9 +639,9 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                       onChange={(e) => handleUpdateGridDimensions(internalGrid.widthMm, Number(e.target.value))}
                       style={{
                         flex: 1,
-                        background: '#090d16',
-                        border: '1px solid rgba(56, 189, 248, 0.4)',
-                        color: '#38bdf8',
+                        background: fg.inputBg,
+                        border: `1px solid ${fg.border}`,
+                        color: fg.accent,
                         fontWeight: 800,
                         fontSize: '12px',
                         textAlign: 'center',
@@ -614,7 +650,7 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                         fontFamily: 'var(--font-mono)'
                       }}
                     />
-                    <span style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700 }}>mm</span>
+                    <span style={{ fontSize: '10px', color: fg.textMuted, fontWeight: 700 }}>mm</span>
                     <button
                       type="button"
                       onClick={() => handleUpdateGridDimensions(internalGrid.widthMm, internalGrid.lengthMm + 50)}
@@ -622,9 +658,9 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                         padding: '4px 6px',
                         fontSize: '10px',
                         fontWeight: 800,
-                        background: 'rgba(255, 255, 255, 0.1)',
-                        border: '1px solid rgba(255, 255, 255, 0.2)',
-                        color: '#ffffff',
+                        background: fg.btnBg,
+                        border: `1px solid ${fg.btnBorder}`,
+                        color: fg.btnText,
                         borderRadius: '4px',
                         cursor: 'pointer'
                       }}
@@ -645,9 +681,9 @@ export const PlannerFloorGrid: React.FC<PlannerFloorGridProps> = ({
                           padding: '2px 0',
                           fontSize: '9px',
                           fontWeight: internalGrid.lengthMm === l ? 800 : 600,
-                          background: internalGrid.lengthMm === l ? 'rgba(56, 189, 248, 0.3)' : 'rgba(255, 255, 255, 0.05)',
-                          border: internalGrid.lengthMm === l ? '1px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.1)',
-                          color: internalGrid.lengthMm === l ? '#38bdf8' : '#94a3b8',
+                          background: internalGrid.lengthMm === l ? 'rgba(56, 189, 248, 0.22)' : fg.btnBg,
+                          border: internalGrid.lengthMm === l ? `1px solid ${fg.accent}` : `1px solid ${fg.btnBorder}`,
+                          color: internalGrid.lengthMm === l ? fg.accent : fg.textMuted,
                           borderRadius: '3px',
                           cursor: 'pointer'
                         }}

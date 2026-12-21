@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { CeilingConfig, CeilingType, CeilingSheetMaterial, CeilingSlattedWood } from '../../types';
 import { DEFAULT_CEILING_CONFIG } from '../../data/internalBoxesPresets';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 interface PlannerCeilingMaterialProps {
   ceilingCfg: CeilingConfig;
@@ -14,6 +15,7 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
   calculatedSlatCount,
   totalSlatAreaM2
 }) => {
+  const isLight = useIsLightTheme();
   const { internalGrid, setCeiling } = useSolar();
   const [lastMdfType, setLastMdfType] = useState<CeilingSheetMaterial>('white_mdf');
 
@@ -29,8 +31,8 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
   return (
     <>
                 {/* 1. SELETOR DE TIPO: RIPADO vs CHAPA */}
-                <div style={{ background: 'rgba(2, 6, 23, 0.5)', padding: '12px', borderRadius: '8px', border: '1px solid rgba(148, 163, 184, 0.2)' }}>
-                  <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#f8fafc', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <div style={{ background: isLight ? '#f8fafc' : 'rgba(2, 6, 23, 0.5)', padding: '12px', borderRadius: '8px', border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.2)' }}>
+                  <div style={{ fontSize: '10.5px', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                     Tipo de Forro do Teto
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
@@ -44,15 +46,15 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                         padding: '10px 12px',
                         borderRadius: '8px',
                         cursor: 'pointer',
-                        border: isSlatted ? '2px solid #f59e0b' : '1px solid rgba(148, 163, 184, 0.3)',
-                        background: isSlatted ? 'rgba(245, 158, 11, 0.18)' : 'rgba(30, 41, 59, 0.6)',
-                        color: isSlatted ? '#fbbf24' : '#cbd5e1',
+                        border: isSlatted ? (isLight ? '2px solid #d97706' : '2px solid #f59e0b') : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.3)'),
+                        background: isSlatted ? (isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.18)') : (isLight ? '#ffffff' : 'rgba(30, 41, 59, 0.6)'),
+                        color: isSlatted ? (isLight ? '#92400e' : '#fbbf24') : (isLight ? '#334155' : '#cbd5e1'),
                         transition: 'all 0.15s ease'
                       }}
                     >
                       <span style={{ fontSize: '18px' }}>🪵</span>
                       <strong style={{ fontSize: '12px' }}>Teto Ripado</strong>
-                      <span style={{ fontSize: '9.5px', color: '#94a3b8', textAlign: 'center' }}>
+                      <span style={{ fontSize: '9.5px', color: isLight ? '#475569' : '#94a3b8', textAlign: 'center' }}>
                         Ripas de madeira com fundo acústico
                       </span>
                     </button>
@@ -67,15 +69,15 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                         padding: '10px 12px',
                         borderRadius: '8px',
                         cursor: 'pointer',
-                        border: !isSlatted ? '2px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.3)',
-                        background: !isSlatted ? 'rgba(56, 189, 248, 0.18)' : 'rgba(30, 41, 59, 0.6)',
-                        color: !isSlatted ? '#38bdf8' : '#cbd5e1',
+                        border: !isSlatted ? (isLight ? '2px solid #0284c7' : '2px solid #38bdf8') : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.3)'),
+                        background: !isSlatted ? (isLight ? '#e0f2fe' : 'rgba(56, 189, 248, 0.18)') : (isLight ? '#ffffff' : 'rgba(30, 41, 59, 0.6)'),
+                        color: !isSlatted ? (isLight ? '#0369a1' : '#38bdf8') : (isLight ? '#334155' : '#cbd5e1'),
                         transition: 'all 0.15s ease'
                       }}
                     >
                       <span style={{ fontSize: '18px' }}>📄</span>
                       <strong style={{ fontSize: '12px' }}>Chapa Contínua</strong>
-                      <span style={{ fontSize: '9.5px', color: '#94a3b8', textAlign: 'center' }}>
+                      <span style={{ fontSize: '9.5px', color: isLight ? '#475569' : '#94a3b8', textAlign: 'center' }}>
                         MDF Branco Ultra ou Compensado Naval
                       </span>
                     </button>
@@ -84,14 +86,14 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
 
                 {/* 2. CONFIGURAÇÕES ESPECÍFICAS DO TETO RIPADO */}
                 {isSlatted && (
-                  <div style={{ background: 'rgba(2, 6, 23, 0.5)', padding: '12px', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.25)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#fbbf24', textTransform: 'uppercase' }}>
+                  <div style={{ background: isLight ? '#f8fafc' : 'rgba(2, 6, 23, 0.5)', padding: '12px', borderRadius: '8px', border: isLight ? '1px solid #f59e0b' : '1px solid rgba(245, 158, 11, 0.25)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div style={{ fontSize: '10.5px', fontWeight: 800, color: isLight ? '#b45309' : '#fbbf24', textTransform: 'uppercase' }}>
                       📐 Configurações das Ripas de Madeira
                     </div>
 
                     {/* Madeira / Acabamento das Ripas */}
                     <div>
-                      <label style={{ display: 'block', fontSize: '10.5px', color: '#e2e8f0', marginBottom: '4px', fontWeight: 700 }}>
+                      <label style={{ display: 'block', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0', marginBottom: '4px', fontWeight: 700 }}>
                         🌲 Espécie / Tonalidade da Madeira:
                       </label>
                       <select
@@ -101,9 +103,9 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                           width: '100%',
                           padding: '6px 8px',
                           borderRadius: '6px',
-                          background: '#0f172a',
-                          color: '#ffffff',
-                          border: '1px solid rgba(148, 163, 184, 0.3)',
+                          background: isLight ? '#ffffff' : '#0f172a',
+                          color: isLight ? '#0f172a' : '#ffffff',
+                          border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.3)',
                           fontSize: '11px'
                         }}
                       >
@@ -120,9 +122,9 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                     {/* Largura da Ripa & Espaçamento / Fenda */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                       <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: '#e2e8f0' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0' }}>
                           <span>Largura da Ripa:</span>
-                          <strong style={{ color: '#fbbf24' }}>{slatW} mm</strong>
+                          <strong style={{ color: isLight ? '#b45309' : '#fbbf24' }}>{slatW} mm</strong>
                         </div>
                         <input
                           type="range"
@@ -136,9 +138,9 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                       </div>
 
                       <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: '#e2e8f0' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0' }}>
                           <span>Espaçamento (Fenda):</span>
-                          <strong style={{ color: '#fbbf24' }}>{slatGap} mm</strong>
+                          <strong style={{ color: isLight ? '#b45309' : '#fbbf24' }}>{slatGap} mm</strong>
                         </div>
                         <input
                           type="range"
@@ -155,7 +157,7 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                     {/* Espessura / Profundidade da Ripa & Orientação */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                       <div>
-                        <label style={{ display: 'block', fontSize: '10.5px', color: '#e2e8f0', marginBottom: '4px', fontWeight: 700 }}>
+                        <label style={{ display: 'block', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0', marginBottom: '4px', fontWeight: 700 }}>
                           Espessura / Profundidade:
                         </label>
                         <div style={{ display: 'flex', gap: '5px' }}>
@@ -170,9 +172,15 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                                 fontWeight: 700,
                                 borderRadius: '4px',
                                 cursor: 'pointer',
-                                border: slatThick === t ? '1.5px solid #fbbf24' : '1px solid rgba(148, 163, 184, 0.3)',
-                                background: slatThick === t ? 'rgba(245, 158, 11, 0.25)' : 'rgba(30, 41, 59, 0.5)',
-                                color: slatThick === t ? '#ffffff' : '#94a3b8'
+                                border: slatThick === t
+                                  ? (isLight ? '1.5px solid #d97706' : '1.5px solid #fbbf24')
+                                  : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.3)'),
+                                background: slatThick === t
+                                  ? (isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.25)')
+                                  : (isLight ? '#ffffff' : 'rgba(30, 41, 59, 0.5)'),
+                                color: slatThick === t
+                                  ? (isLight ? '#92400e' : '#ffffff')
+                                  : (isLight ? '#334155' : '#94a3b8')
                               }}
                             >
                               {t}mm
@@ -182,7 +190,7 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                       </div>
 
                       <div>
-                        <label style={{ display: 'block', fontSize: '10.5px', color: '#e2e8f0', marginBottom: '4px', fontWeight: 700 }}>
+                        <label style={{ display: 'block', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0', marginBottom: '4px', fontWeight: 700 }}>
                           Direção das Ripas:
                         </label>
                         <select
@@ -192,9 +200,9 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                             width: '100%',
                             padding: '5px 8px',
                             borderRadius: '6px',
-                            background: '#0f172a',
-                            color: '#ffffff',
-                            border: '1px solid rgba(148, 163, 184, 0.3)',
+                            background: isLight ? '#ffffff' : '#0f172a',
+                            color: isLight ? '#0f172a' : '#ffffff',
+                            border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.3)',
                             fontSize: '11px'
                           }}
                         >
@@ -205,7 +213,7 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                     </div>
 
                     {/* Fundo Acústico Preto */}
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '11px', color: '#cbd5e1' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '11px', color: isLight ? '#334155' : '#cbd5e1' }}>
                       <input
                         type="checkbox"
                         checked={ceilingCfg.acousticFeltBacking !== false}
@@ -215,7 +223,7 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                     </label>
 
                     {/* Resumo do Ripado */}
-                    <div style={{ background: 'rgba(15, 23, 42, 0.6)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(245, 158, 11, 0.3)', fontSize: '10px', color: '#fbbf24', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
+                    <div style={{ background: isLight ? '#fef3c7' : 'rgba(15, 23, 42, 0.6)', padding: '8px 10px', borderRadius: '6px', border: isLight ? '1px solid #f59e0b' : '1px solid rgba(245, 158, 11, 0.3)', fontSize: '10px', color: isLight ? '#92400e' : '#fbbf24', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
                       <span>📊 Total: <strong>{calculatedSlatCount} ripas</strong> de {slatW} × {slatLength} × {slatThick} mm</span>
                       <span>Área: <strong>{totalSlatAreaM2} m²</strong></span>
                     </div>
@@ -224,14 +232,14 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
 
                 {/* 3. CONFIGURAÇÕES ESPECÍFICAS DO TETO EM CHAPA */}
                 {!isSlatted && (
-                  <div style={{ background: 'rgba(2, 6, 23, 0.5)', padding: '12px', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.25)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+                  <div style={{ background: isLight ? '#f8fafc' : 'rgba(2, 6, 23, 0.5)', padding: '12px', borderRadius: '8px', border: isLight ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.25)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div style={{ fontSize: '10.5px', fontWeight: 800, color: isLight ? '#0284c7' : '#38bdf8', textTransform: 'uppercase' }}>
                       📐 Configurações da Chapa de Teto (MDF / Compensado)
                     </div>
 
                     {/* 1. Seleção do Material Base da Chapa (MDF vs Compensado) */}
                     <div>
-                      <label style={{ display: 'block', fontSize: '10.5px', color: '#e2e8f0', marginBottom: '6px', fontWeight: 700 }}>
+                      <label style={{ display: 'block', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0', marginBottom: '6px', fontWeight: 700 }}>
                         Material da Chapa de Forro:
                       </label>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
@@ -253,12 +261,12 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                             fontSize: '11px',
                             fontWeight: 700,
                             background: (ceilingCfg.sheetMaterial !== 'plywood')
-                              ? 'linear-gradient(135deg, rgba(56, 189, 248, 0.35), rgba(37, 99, 235, 0.45))'
-                              : 'rgba(15, 23, 42, 0.7)',
+                              ? (isLight ? '#e0f2fe' : 'linear-gradient(135deg, rgba(56, 189, 248, 0.35), rgba(37, 99, 235, 0.45))')
+                              : (isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.7)'),
                             border: (ceilingCfg.sheetMaterial !== 'plywood')
-                              ? '1.5px solid #38bdf8'
-                              : '1px solid rgba(148, 163, 184, 0.3)',
-                            color: (ceilingCfg.sheetMaterial !== 'plywood') ? '#ffffff' : '#94a3b8',
+                              ? (isLight ? '1.5px solid #0284c7' : '1.5px solid #38bdf8')
+                              : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.3)'),
+                            color: (ceilingCfg.sheetMaterial !== 'plywood') ? (isLight ? '#0369a1' : '#ffffff') : (isLight ? '#334155' : '#94a3b8'),
                             boxShadow: (ceilingCfg.sheetMaterial !== 'plywood') ? '0 0 10px rgba(56, 189, 248, 0.25)' : 'none',
                             transition: 'all 0.15s ease'
                           }}
@@ -283,12 +291,12 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                             fontSize: '11px',
                             fontWeight: 700,
                             background: (ceilingCfg.sheetMaterial === 'plywood')
-                              ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(217, 119, 6, 0.45))'
-                              : 'rgba(15, 23, 42, 0.7)',
+                              ? (isLight ? '#fef3c7' : 'linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(217, 119, 6, 0.45))')
+                              : (isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.7)'),
                             border: (ceilingCfg.sheetMaterial === 'plywood')
-                              ? '1.5px solid #fbbf24'
-                              : '1px solid rgba(148, 163, 184, 0.3)',
-                            color: (ceilingCfg.sheetMaterial === 'plywood') ? '#ffffff' : '#94a3b8',
+                              ? (isLight ? '1.5px solid #d97706' : '1.5px solid #fbbf24')
+                              : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.3)'),
+                            color: (ceilingCfg.sheetMaterial === 'plywood') ? (isLight ? '#92400e' : '#ffffff') : (isLight ? '#334155' : '#94a3b8'),
                             boxShadow: (ceilingCfg.sheetMaterial === 'plywood') ? '0 0 10px rgba(245, 158, 11, 0.25)' : 'none',
                             transition: 'all 0.15s ease'
                           }}
@@ -301,13 +309,13 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
 
                     {/* 2. Quando MDF é selecionado: abre opções específicas para os tipos de MDF */}
                     {(ceilingCfg.sheetMaterial !== 'plywood') ? (
-                      <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '10px 12px', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.35)', animation: 'fadeIn 0.2s ease-out' }}>
+                      <div style={{ background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.7)', padding: '10px 12px', borderRadius: '8px', border: isLight ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.35)', animation: 'fadeIn 0.2s ease-out' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                          <label style={{ fontSize: '10.5px', color: '#38bdf8', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <label style={{ fontSize: '10.5px', color: isLight ? '#0284c7' : '#38bdf8', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span>🎨</span>
                             <span>Opções de Tipos / Padrões de MDF:</span>
                           </label>
-                          <span style={{ fontSize: '9px', color: '#94a3b8' }}>
+                          <span style={{ fontSize: '9px', color: isLight ? '#475569' : '#94a3b8' }}>
                             Acabamento melamínico UV
                           </span>
                         </div>
@@ -323,9 +331,9 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                             width: '100%',
                             padding: '7px 10px',
                             borderRadius: '6px',
-                            background: '#0f172a',
-                            color: '#ffffff',
-                            border: '1px solid rgba(56, 189, 248, 0.4)',
+                            background: isLight ? '#f8fafc' : '#0f172a',
+                            color: isLight ? '#0f172a' : '#ffffff',
+                            border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(56, 189, 248, 0.4)',
                             fontSize: '11px',
                             fontWeight: 600
                           }}
@@ -365,9 +373,9 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                                   fontSize: '9.5px',
                                   fontWeight: 600,
                                   cursor: 'pointer',
-                                  background: isCurrent ? 'rgba(56, 189, 248, 0.25)' : 'rgba(30, 41, 59, 0.6)',
-                                  border: isCurrent ? '1.5px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
-                                  color: isCurrent ? '#ffffff' : '#cbd5e1'
+                                  background: isCurrent ? (isLight ? '#e0f2fe' : 'rgba(56, 189, 248, 0.25)') : (isLight ? '#f1f5f9' : 'rgba(30, 41, 59, 0.6)'),
+                                  border: isCurrent ? (isLight ? '1.5px solid #0284c7' : '1.5px solid #38bdf8') : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.25)'),
+                                  color: isCurrent ? (isLight ? '#0369a1' : '#ffffff') : (isLight ? '#334155' : '#cbd5e1')
                                 }}
                               >
                                 <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: swatch.bg, border: '1px solid rgba(0,0,0,0.3)', display: 'inline-block' }} />
@@ -378,13 +386,13 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                         </div>
                       </div>
                     ) : (
-                      <div style={{ background: 'rgba(15, 23, 42, 0.65)', padding: '10px 12px', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.35)', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div style={{ background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.65)', padding: '10px 12px', borderRadius: '8px', border: isLight ? '1px solid #f59e0b' : '1px solid rgba(245, 158, 11, 0.35)', display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <span style={{ fontSize: '20px' }}>🪵</span>
                         <div>
-                          <div style={{ fontSize: '11px', fontWeight: 700, color: '#fbbf24' }}>
+                          <div style={{ fontSize: '11px', fontWeight: 700, color: isLight ? '#b45309' : '#fbbf24' }}>
                             Compensado Naval Impermeabilizado (100% Náutico)
                           </div>
-                          <div style={{ fontSize: '9.5px', color: '#94a3b8' }}>
+                          <div style={{ fontSize: '9.5px', color: isLight ? '#475569' : '#94a3b8' }}>
                             Lâminas de madeira nobre prensadas com cola fenólica naval WBP, resistente a vapor, condensação e umidade automotiva.
                           </div>
                         </div>
@@ -394,7 +402,7 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                     {/* Espessura da Chapa & Divisão das Placas */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                       <div>
-                        <label style={{ display: 'block', fontSize: '10.5px', color: '#e2e8f0', marginBottom: '4px', fontWeight: 700 }}>
+                        <label style={{ display: 'block', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0', marginBottom: '4px', fontWeight: 700 }}>
                           Espessura da Chapa:
                         </label>
                         <select
@@ -404,9 +412,9 @@ export const PlannerCeilingMaterial: React.FC<PlannerCeilingMaterialProps> = ({
                             width: '100%',
                             padding: '5px 8px',
                             borderRadius: '6px',
-                            background: '#0f172a',
-                            color: '#34d399',
-                            border: '1px solid rgba(52, 211, 153, 0.4)',
+                            background: isLight ? '#ffffff' : '#0f172a',
+                            color: isLight ? '#047857' : '#34d399',
+                            border: isLight ? '1px solid #10b981' : '1px solid rgba(52, 211, 153, 0.4)',
                             fontSize: '11px',
                             fontWeight: 700
                           }}

@@ -645,7 +645,7 @@ export function calculateFurnitureWeightItems(
         box.upperCabinetHasBasePanel !== undefined ? box.upperCabinetHasBasePanel : hasBasePanelAuto;
 
       const closure = getUpperCabinetClosure(box);
-      const numShelves = Math.max(1, Math.min(3, box.upperCabinetShelves ?? 1));
+      const numShelves = Math.max(0, Math.min(3, box.upperCabinetShelves ?? 1));
       const shelfDiscountM = getUpperCabinetShelfDoorDiscountMm(box) / 1000;
 
       const activeSides: UpperCabinetSide[] = (() => {

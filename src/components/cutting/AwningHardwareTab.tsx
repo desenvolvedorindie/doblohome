@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { AwningConfig } from '../../types/awning';
 import { extractAwningHardwareStats, AwningHardwareStats } from '../../utils/awningHardwareUtils';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 export interface AwningHardwareTabProps {
   awning: AwningConfig;
@@ -15,7 +16,22 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
   setPartsFilter,
   setViewMode
 }) => {
+  const isLight = useIsLightTheme();
   const [barStandard, setBarStandard] = useState<'6m' | '3m'>('6m');
+  const cardBg = isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.75)';
+  const cardAltBg = isLight ? '#f8fafc' : 'rgba(15, 23, 42, 0.65)';
+  const cardSubBg = isLight ? '#f8fafc' : 'rgba(2, 6, 23, 0.6)';
+  const cardBorder = isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.25)';
+  const textPrimary = isLight ? '#0f172a' : '#f8fafc';
+  const textSecondary = isLight ? '#334155' : '#cbd5e1';
+  const textMuted = isLight ? '#475569' : '#94a3b8';
+  const cyanAccent = isLight ? '#0284c7' : '#38bdf8';
+  const amberAccent = isLight ? '#b45309' : '#fbbf24';
+  const amberBorder = isLight ? '1px solid #f59e0b' : '1px solid rgba(245, 158, 11, 0.35)';
+  const greenAccent = isLight ? '#059669' : '#4ade80';
+  const emeraldAccent = isLight ? '#047857' : '#34d399';
+  const purpleAccent = isLight ? '#7c3aed' : '#a78bfa';
+  const rowBorder = isLight ? '1px solid #e2e8f0' : '1px solid rgba(255, 255, 255, 0.05)';
 
   const stats: AwningHardwareStats = useMemo(() => {
     // Para o toldo asa de morcego, o estojo é 1750mm e as barras são 1700mm para folga adequada dentro da bag e na estrutura
@@ -167,25 +183,25 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
             marginTop: '2px'
           }}
         >
-          <div style={{ background: 'rgba(15, 23, 42, 0.65)', padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
-            <span style={{ color: '#94a3b8' }}>Perfis Cortados:</span>{' '}
-            <strong style={{ color: '#f8fafc' }}>{stats.totalProfilePieces} peças</strong>
+          <div style={{ background: cardAltBg, border: cardBorder, padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
+            <span style={{ color: textMuted }}>Perfis Cortados:</span>{' '}
+            <strong style={{ color: textPrimary }}>{stats.totalProfilePieces} peças</strong>
           </div>
-          <div style={{ background: 'rgba(15, 23, 42, 0.65)', padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
-            <span style={{ color: '#94a3b8' }}>Metragem Linear:</span>{' '}
-            <strong style={{ color: '#38bdf8' }}>{stats.totalLinearMeters} m</strong>
+          <div style={{ background: cardAltBg, border: cardBorder, padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
+            <span style={{ color: textMuted }}>Metragem Linear:</span>{' '}
+            <strong style={{ color: cyanAccent }}>{stats.totalLinearMeters} m</strong>
           </div>
-          <div style={{ background: 'rgba(15, 23, 42, 0.65)', padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
-            <span style={{ color: '#94a3b8' }}>Peso Perfis Alum.:</span>{' '}
-            <strong style={{ color: '#fbbf24' }}>{stats.profilesWeightKg} kg</strong>
+          <div style={{ background: cardAltBg, border: cardBorder, padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
+            <span style={{ color: textMuted }}>Peso Perfis Alum.:</span>{' '}
+            <strong style={{ color: amberAccent }}>{stats.profilesWeightKg} kg</strong>
           </div>
-          <div style={{ background: 'rgba(15, 23, 42, 0.65)', padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
-            <span style={{ color: '#94a3b8' }}>Ferragens & Mancais:</span>{' '}
-            <strong style={{ color: '#a78bfa' }}>{stats.fittingsWeightKg} kg</strong>
+          <div style={{ background: cardAltBg, border: cardBorder, padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
+            <span style={{ color: textMuted }}>Ferragens & Mancais:</span>{' '}
+            <strong style={{ color: purpleAccent }}>{stats.fittingsWeightKg} kg</strong>
           </div>
-          <div style={{ background: 'rgba(15, 23, 42, 0.65)', padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
-            <span style={{ color: '#94a3b8' }}>Peso Total Toldo:</span>{' '}
-            <strong style={{ color: '#4ade80' }}>{stats.totalAwningWeightKg} kg</strong>
+          <div style={{ background: cardAltBg, border: cardBorder, padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
+            <span style={{ color: textMuted }}>Peso Total Toldo:</span>{' '}
+            <strong style={{ color: greenAccent }}>{stats.totalAwningWeightKg} kg</strong>
           </div>
         </div>
       </div>
@@ -193,8 +209,8 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
       {/* 2. Seletor de Padrão de Barra & Diagrama Visual das Barras Fatiadas */}
       <div
         style={{
-          background: 'rgba(15, 23, 42, 0.75)',
-          border: '1px solid rgba(148, 163, 184, 0.25)',
+          background: cardBg,
+          border: cardBorder,
           borderRadius: '8px',
           padding: '10px',
           display: 'flex',
@@ -203,7 +219,7 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-          <strong style={{ fontSize: '11.5px', color: '#f8fafc' }}>
+          <strong style={{ fontSize: '11.5px', color: textPrimary }}>
             📐 Diagrama de Corte Linear das Barras de Alumínio:
           </strong>
           <div style={{ display: 'flex', gap: '4px' }}>
@@ -336,8 +352,8 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
       {/* 3. Tabela Detalhada de Cortes dos Perfis de Alumínio */}
       <div
         style={{
-          background: 'rgba(15, 23, 42, 0.75)',
-          border: '1px solid rgba(148, 163, 184, 0.25)',
+          background: cardBg,
+          border: cardBorder,
           borderRadius: '8px',
           padding: '10px',
           display: 'flex',
@@ -346,10 +362,10 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <strong style={{ fontSize: '11.5px', color: '#f8fafc' }}>
+          <strong style={{ fontSize: '11.5px', color: textPrimary }}>
             📋 Lista Executiva de Cortes dos Perfis de Alumínio:
           </strong>
-          <span style={{ fontSize: '10px', color: '#94a3b8' }}>
+          <span style={{ fontSize: '10px', color: textMuted }}>
             Total: {stats.profileItems.length} tipos de perfis • {stats.totalProfilePieces} cortes no total
           </span>
         </div>
@@ -357,7 +373,7 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10px', textAlign: 'left' }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.25)', color: '#94a3b8' }}>
+              <tr style={{ borderBottom: cardBorder, color: textMuted }}>
                 <th style={{ padding: '6px 8px' }}>Peça / Função</th>
                 <th style={{ padding: '6px 8px' }}>Perfil / Bitola</th>
                 <th style={{ padding: '6px 8px', textAlign: 'center' }}>Qtd</th>
@@ -368,7 +384,7 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
             </thead>
             <tbody>
               {stats.profileItems.map((p) => (
-                <tr key={p.key} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                <tr key={p.key} style={{ borderBottom: rowBorder }}>
                   <td style={{ padding: '6px 8px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span
@@ -382,16 +398,16 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
                         }}
                       />
                       <div>
-                        <strong style={{ color: '#f8fafc' }}>{p.label}</strong>
-                        <div style={{ fontSize: '9px', color: '#94a3b8' }}>{p.purpose}</div>
+                        <strong style={{ color: textPrimary }}>{p.label}</strong>
+                        <div style={{ fontSize: '9px', color: textMuted }}>{p.purpose}</div>
                       </div>
                     </div>
                   </td>
-                  <td style={{ padding: '6px 8px', color: '#cbd5e1' }}>{p.spec}</td>
-                  <td style={{ padding: '6px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>
+                  <td style={{ padding: '6px 8px', color: textSecondary }}>{p.spec}</td>
+                  <td style={{ padding: '6px 8px', textAlign: 'center', fontWeight: 800, color: amberAccent }}>
                     {p.qty} un
                   </td>
-                  <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700, color: '#38bdf8' }}>
+                  <td style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 700, color: cyanAccent }}>
                     {p.lengthMm} mm
                   </td>
                   <td style={{ padding: '6px 8px', textAlign: 'right', color: '#cbd5e1' }}>{p.totalLengthM} m</td>
@@ -406,8 +422,8 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
       {/* 4. Plano de Corte do Tecido da Lona (Alfaiataria Técnica 2D) */}
       <div
         style={{
-          background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.85), rgba(30, 41, 59, 0.75))',
-          border: '1px solid rgba(245, 158, 11, 0.35)',
+          background: isLight ? '#ffffff' : 'linear-gradient(135deg, rgba(15, 23, 42, 0.85), rgba(30, 41, 59, 0.75))',
+          border: amberBorder,
           borderRadius: '8px',
           padding: '12px',
           display: 'flex',
@@ -419,10 +435,10 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '18px' }}>✂️</span>
             <div>
-              <strong style={{ fontSize: '12px', color: '#fbbf24' }}>
+              <strong style={{ fontSize: '12px', color: amberAccent }}>
                 Plano de Corte do Tecido da Lona (Padrão de Alfaiataria 2D)
               </strong>
-              <div style={{ fontSize: '10px', color: '#94a3b8' }}>
+              <div style={{ fontSize: '10px', color: textMuted }}>
                 {stats.fabricCut.patternType === 'continuous'
                   ? 'Peça Única Contínua (Monobloco 270°) • Sem Emendas Radiais'
                   : stats.fabricCut.patternType === 'batwing_sectors'
@@ -436,9 +452,9 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
               fontSize: '10px',
               padding: '2px 8px',
               borderRadius: '999px',
-              background: 'rgba(245, 158, 11, 0.15)',
+              background: isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.15)',
               border: '1px solid #f59e0b',
-              color: '#fbbf24',
+              color: amberAccent,
               fontWeight: 800
             }}
           >
@@ -455,48 +471,48 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
             fontSize: '10px'
           }}
         >
-          <div style={{ background: 'rgba(2, 6, 23, 0.6)', padding: '8px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <span style={{ color: '#94a3b8', display: 'block', fontSize: '9px' }}>MEDIDA BRUTA DE CORTE</span>
-            <strong style={{ color: '#f8fafc', fontSize: '12px' }}>
+          <div style={{ background: cardSubBg, padding: '8px', borderRadius: '6px', border: cardBorder }}>
+            <span style={{ color: textMuted, display: 'block', fontSize: '9px' }}>MEDIDA BRUTA DE CORTE</span>
+            <strong style={{ color: textPrimary, fontSize: '12px' }}>
               {stats.fabricCut.cutWidthMm} × {stats.fabricCut.cutLengthMm} mm
             </strong>
-            <span style={{ color: '#f59e0b', fontSize: '9px', display: 'block', marginTop: '2px' }}>
+            <span style={{ color: amberAccent, fontSize: '9px', display: 'block', marginTop: '2px' }}>
               Margem de bainha: +{stats.fabricCut.hemmingMarginMm * 2}mm (+{stats.fabricCut.hemmingMarginMm}mm/borda)
             </span>
           </div>
 
-          <div style={{ background: 'rgba(2, 6, 23, 0.6)', padding: '8px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <span style={{ color: '#94a3b8', display: 'block', fontSize: '9px' }}>MEDIDA NOMINAL ACABADA</span>
-            <strong style={{ color: '#38bdf8', fontSize: '12px' }}>
+          <div style={{ background: cardSubBg, padding: '8px', borderRadius: '6px', border: cardBorder }}>
+            <span style={{ color: textMuted, display: 'block', fontSize: '9px' }}>MEDIDA NOMINAL ACABADA</span>
+            <strong style={{ color: cyanAccent, fontSize: '12px' }}>
               {stats.fabricCut.finishedWidthMm} × {stats.fabricCut.finishedLengthMm} mm
             </strong>
-            <span style={{ color: '#94a3b8', fontSize: '9px', display: 'block', marginTop: '2px' }}>
+            <span style={{ color: textMuted, fontSize: '9px', display: 'block', marginTop: '2px' }}>
               Área Sombreada: {stats.fabricCut.netAreaM2} m² (Bruta: {stats.fabricCut.grossAreaM2} m²)
             </span>
           </div>
 
-          <div style={{ background: 'rgba(2, 6, 23, 0.6)', padding: '8px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <span style={{ color: '#94a3b8', display: 'block', fontSize: '9px' }}>
+          <div style={{ background: cardSubBg, padding: '8px', borderRadius: '6px', border: cardBorder }}>
+            <span style={{ color: textMuted, display: 'block', fontSize: '9px' }}>
               {stats.fabricCut.armWrapStrips ? 'TIRAS ENVOLVENTES (2×/TUBO)' : 'ILHOSES E REFORÇOS'}
             </span>
-            <strong style={{ color: '#a78bfa', fontSize: '12px' }}>
+            <strong style={{ color: purpleAccent, fontSize: '12px' }}>
               {stats.fabricCut.armWrapStrips
                 ? `${stats.fabricCut.armWrapStrips.totalStripsQty}× Tiras (${stats.fabricCut.armWrapStrips.roundStripsQty}× ${stats.fabricCut.armWrapStrips.roundStripWidthMm}mm + ${stats.fabricCut.armWrapStrips.fixedStripsQty}× ${stats.fabricCut.armWrapStrips.fixedStripWidthMm}mm)`
                 : `${stats.fabricCut.eyeletsQty}× Latão Ø12mm • ${stats.fabricCut.reinforcementPatchesQty}× Reforços PVC`}
             </strong>
-            <span style={{ color: '#94a3b8', fontSize: '9px', display: 'block', marginTop: '2px' }}>
+            <span style={{ color: textMuted, fontSize: '9px', display: 'block', marginTop: '2px' }}>
               {stats.fabricCut.armWrapStrips
                 ? `Superior + Inferior envolvem os tubos (abas ${stats.fabricCut.armWrapStrips.seamFlangeMm}mm, ${stats.fabricCut.armWrapStrips.totalStripsAreaM2} m²)`
                 : 'Reforços triangulares soldados/costurados nos cantos'}
             </span>
           </div>
 
-          <div style={{ background: 'rgba(2, 6, 23, 0.6)', padding: '8px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.05)' }}>
-            <span style={{ color: '#94a3b8', display: 'block', fontSize: '9px' }}>TECIDO & GRAMATURA</span>
-            <strong style={{ color: '#34d399', fontSize: '11px' }}>
+          <div style={{ background: cardSubBg, padding: '8px', borderRadius: '6px', border: cardBorder }}>
+            <span style={{ color: textMuted, display: 'block', fontSize: '9px' }}>TECIDO & GRAMATURA</span>
+            <strong style={{ color: emeraldAccent, fontSize: '11px' }}>
               {stats.fabricCut.fabricType}
             </strong>
-            <span style={{ color: '#94a3b8', fontSize: '9px', display: 'block', marginTop: '2px' }}>
+            <span style={{ color: textMuted, fontSize: '9px', display: 'block', marginTop: '2px' }}>
               Cor: {stats.fabricCut.color} • Impermeável PU 3000mm
             </span>
           </div>
@@ -505,23 +521,23 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
         {/* Instruções de Costura e Alfaiataria */}
         <div
           style={{
-            background: 'rgba(2, 6, 23, 0.5)',
+            background: cardSubBg,
             borderLeft: '3px solid #f59e0b',
             borderRadius: '4px',
             padding: '8px 10px',
             fontSize: '9.5px',
-            color: '#cbd5e1',
+            color: textSecondary,
             display: 'flex',
             flexDirection: 'column',
             gap: '4px'
           }}
         >
           <div>
-            <strong style={{ color: '#fbbf24' }}>Instruções de Bainha e Costura: </strong>
+            <strong style={{ color: amberAccent }}>Instruções de Bainha e Costura: </strong>
             {stats.fabricCut.hemmingInstructions}
           </div>
           <div>
-            <strong style={{ color: '#38bdf8' }}>Guia de Corte: </strong>
+            <strong style={{ color: cyanAccent }}>Guia de Corte: </strong>
             {stats.fabricCut.cuttingNotes}
           </div>
         </div>
@@ -1170,8 +1186,8 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
       {/* 5. Tabela de Ferragens, Mancais, Buchas e Parafusos (Separada) */}
       <div
         style={{
-          background: 'rgba(15, 23, 42, 0.75)',
-          border: '1px solid rgba(148, 163, 184, 0.25)',
+          background: cardBg,
+          border: cardBorder,
           borderRadius: '8px',
           padding: '10px',
           display: 'flex',
@@ -1180,10 +1196,10 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <strong style={{ fontSize: '11.5px', color: '#a78bfa' }}>
+          <strong style={{ fontSize: '11.5px', color: purpleAccent }}>
             🔩 Ferragens, Mancais, Suportes L e Parafusos (Lista Separada):
           </strong>
-          <span style={{ fontSize: '10px', color: '#94a3b8' }}>
+          <span style={{ fontSize: '10px', color: textMuted }}>
             {stats.fittings.length} itens de fixação e articulação
           </span>
         </div>
@@ -1191,7 +1207,7 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10px', textAlign: 'left' }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.25)', color: '#94a3b8' }}>
+              <tr style={{ borderBottom: cardBorder, color: textMuted }}>
                 <th style={{ padding: '6px 8px' }}>Componente</th>
                 <th style={{ padding: '6px 8px' }}>Especificação Técnica</th>
                 <th style={{ padding: '6px 8px' }}>Material</th>
@@ -1201,14 +1217,14 @@ export const AwningHardwareTab: React.FC<AwningHardwareTabProps> = ({
             </thead>
             <tbody>
               {stats.fittings.map((f) => (
-                <tr key={f.key} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                  <td style={{ padding: '6px 8px', fontWeight: 700, color: '#f8fafc' }}>{f.label}</td>
-                  <td style={{ padding: '6px 8px', color: '#cbd5e1' }}>{f.spec}</td>
-                  <td style={{ padding: '6px 8px', color: '#38bdf8' }}>{f.material}</td>
-                  <td style={{ padding: '6px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>
+                <tr key={f.key} style={{ borderBottom: rowBorder }}>
+                  <td style={{ padding: '6px 8px', fontWeight: 700, color: textPrimary }}>{f.label}</td>
+                  <td style={{ padding: '6px 8px', color: textSecondary }}>{f.spec}</td>
+                  <td style={{ padding: '6px 8px', color: cyanAccent }}>{f.material}</td>
+                  <td style={{ padding: '6px 8px', textAlign: 'center', fontWeight: 800, color: amberAccent }}>
                     {f.qty} {f.unit}
                   </td>
-                  <td style={{ padding: '6px 8px', color: '#94a3b8', fontSize: '9px' }}>{f.notes}</td>
+                  <td style={{ padding: '6px 8px', color: textMuted, fontSize: '9px' }}>{f.notes}</td>
                 </tr>
               ))}
             </tbody>

@@ -25,6 +25,7 @@ import {
   isPortHighlightedForNode,
   usePlanarEdgeHover
 } from '../layout/PlanarEdgeHoverContext';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 type SchematicNodeType = Node<ElectricalNodeData, 'schematic'>;
 
@@ -33,6 +34,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
   data,
   selected
 }) => {
+  const isLight = useIsLightTheme();
   const iconScale = useElectricalIconScale();
   const { activeEdge, hoveredPort, setHoveredPort, clearHoveredPort } = usePlanarEdgeHover();
   const theme = CATEGORY_THEME[data.category] || CATEGORY_THEME.custom;
@@ -101,19 +103,19 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
     <div
       style={{
         minWidth,
-        background: 'rgba(15, 23, 42, 0.95)',
+        background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.95)',
         border: selected
-          ? '2px solid #f8fafc'
+          ? (isLight ? '2px solid #0284c7' : '2px solid #f8fafc')
           : edgeAccent
             ? `1.5px solid ${edgeAccent}`
             : `1.5px solid ${theme.border}`,
         borderRadius: '10px',
         boxShadow: selected
-          ? `0 0 0 3px ${theme.badgeBg}, 0 10px 28px rgba(0,0,0,0.65)`
+          ? `0 0 0 3px ${theme.badgeBg}, 0 10px 28px ${isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(0,0,0,0.65)'}`
           : edgeAccent
-            ? `0 0 0 2px ${edgeAccent}44, 0 0 18px ${edgeAccent}55, 0 8px 20px rgba(0, 0, 0, 0.5)`
-            : '0 8px 20px rgba(0, 0, 0, 0.5)',
-        color: '#f1f5f9',
+            ? `0 0 0 2px ${edgeAccent}44, 0 0 18px ${edgeAccent}55, 0 8px 20px ${isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(0, 0, 0, 0.5)'}`
+            : (isLight ? '0 4px 14px rgba(15, 23, 42, 0.1)' : '0 8px 20px rgba(0, 0, 0, 0.5)'),
+        color: isLight ? '#0f172a' : '#f1f5f9',
         fontFamily: 'var(--font-sans)',
         opacity: isDisabled ? 0.55 : 1,
         position: 'relative',
@@ -156,7 +158,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
               style={{
                 fontSize: '11.5px',
                 fontWeight: 800,
-                color: '#f8fafc',
+                color: isLight ? '#0f172a' : '#f8fafc',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis'
@@ -168,7 +170,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
               <div
                 style={{
                   fontSize: '9.5px',
-                  color: '#94a3b8',
+                  color: isLight ? '#475569' : '#94a3b8',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis'
@@ -196,10 +198,10 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
                   ? '1px solid rgba(52, 211, 153, 0.55)'
                   : '1px solid rgba(148, 163, 184, 0.3)',
               color: measuredAmps > 100
-                ? '#fecaca'
+                ? (isLight ? '#b91c1c' : '#fecaca')
                 : measuredAmps > 0
-                  ? '#6ee7b7'
-                  : '#94a3b8',
+                  ? (isLight ? '#047857' : '#6ee7b7')
+                  : (isLight ? '#475569' : '#94a3b8'),
               padding: '2px 6px',
               borderRadius: '5px',
               whiteSpace: 'nowrap'
@@ -231,10 +233,10 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
                   ? '1px solid rgba(239, 68, 68, 0.5)'
                   : '1px solid rgba(52, 211, 153, 0.55)',
               color: isRatingOverloaded
-                ? '#fecaca'
+                ? (isLight ? '#b91c1c' : '#fecaca')
                 : isManualRating
-                  ? '#fca5a5'
-                  : '#6ee7b7',
+                  ? (isLight ? '#dc2626' : '#fca5a5')
+                  : (isLight ? '#047857' : '#6ee7b7'),
               padding: '2px 6px',
               borderRadius: '5px',
               whiteSpace: 'nowrap'
@@ -270,10 +272,10 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
                   ? '1px solid rgba(245, 158, 11, 0.5)'
                   : '1px solid rgba(52, 211, 153, 0.55)',
               color: isRatingOverloaded
-                ? '#fecaca'
+                ? (isLight ? '#b91c1c' : '#fecaca')
                 : isManualRating
-                  ? '#fde68a'
-                  : '#6ee7b7',
+                  ? (isLight ? '#b45309' : '#fde68a')
+                  : (isLight ? '#047857' : '#6ee7b7'),
               padding: '2px 6px',
               borderRadius: '5px',
               whiteSpace: 'nowrap'
@@ -305,10 +307,10 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
                   ? '1px solid rgba(245, 158, 11, 0.55)'
                   : '1px solid rgba(56, 189, 248, 0.5)',
               color: isRatingOverloaded
-                ? '#fecaca'
+                ? (isLight ? '#b91c1c' : '#fecaca')
                 : isManualRating
-                  ? '#fde68a'
-                  : '#7dd3fc',
+                  ? (isLight ? '#b45309' : '#fde68a')
+                  : (isLight ? '#0369a1' : '#7dd3fc'),
               padding: '2px 6px',
               borderRadius: '5px',
               whiteSpace: 'nowrap'
@@ -335,7 +337,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
               fontFamily: 'var(--font-mono)',
               background: 'rgba(167, 139, 250, 0.2)',
               border: '1px solid rgba(167, 139, 250, 0.45)',
-              color: '#ddd6fe',
+              color: isLight ? '#6d28d9' : '#ddd6fe',
               padding: '2px 6px',
               borderRadius: '5px',
               whiteSpace: 'nowrap'
@@ -356,9 +358,9 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
             padding: '5px 10px',
             borderBottom:
               leftPorts.length > 0 || rightPorts.length > 0
-                ? '1px solid rgba(148, 163, 184, 0.12)'
+                ? (isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.12)')
                 : undefined,
-            background: 'rgba(15, 23, 42, 0.6)'
+            background: isLight ? '#f8fafc' : 'rgba(15, 23, 42, 0.6)'
           }}
         >
           {data.voltage > 0 && (
@@ -367,7 +369,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
                 fontSize: '9.5px',
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 700,
-                color: '#cbd5e1',
+                color: isLight ? '#334155' : '#cbd5e1',
                 background: 'rgba(148, 163, 184, 0.14)',
                 padding: '1px 5px',
                 borderRadius: '4px'
@@ -382,7 +384,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
                 fontSize: '9.5px',
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 700,
-                color: '#fed7aa',
+                color: isLight ? '#c2410c' : '#fed7aa',
                 background: 'rgba(249, 115, 22, 0.2)',
                 border: '1px solid rgba(249, 115, 22, 0.35)',
                 padding: '1px 5px',
@@ -398,7 +400,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
                 fontSize: '9.5px',
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 700,
-                color: '#fbbf24',
+                color: isLight ? '#b45309' : '#fbbf24',
                 background: 'rgba(245, 158, 11, 0.15)',
                 padding: '1px 5px',
                 borderRadius: '4px'
@@ -413,7 +415,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
                 fontSize: '9.5px',
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 700,
-                color: theme.accent,
+                color: isLight ? '#0369a1' : theme.accent,
                 background: theme.badgeBg,
                 padding: '1px 5px',
                 borderRadius: '4px'

@@ -239,6 +239,7 @@ export function calculateInstalledItemsAndOccupants(
     busbar_pos: 0,
     busbar_neg: 0,
     fuse_box: 0,
+    breaker_enclosure: 0,
     breaker: 0,
     inline_fuse: 0,
     battery_switch: 0,

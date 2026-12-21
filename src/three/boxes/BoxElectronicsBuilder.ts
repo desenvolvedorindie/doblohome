@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { InternalBoxItem } from '../../types';
-import { FLOOR_Y, PLYWOOD_THICKNESS, getBoxThickness } from './BoxGeometryHelpers';
-import { ELECTRONIC_COMPONENTS_CATALOG } from '../../types/electronics';
+import { InternalBoxItem, InstalledElectronicItem, InstalledWireRoute } from '../../types';
+import { FLOOR_Y, PLYWOOD_THICKNESS, getBoxThickness, createBoxMaterial, getWoodMaterialName } from './BoxGeometryHelpers';
+import { ELECTRONIC_COMPONENTS_CATALOG, getBreakerEnclosurePreset } from '../../types/electronics';
 import { PowerStorageBuilder } from '../PowerStorage';
 import { DcdcConverterBuilder } from '../power/DcdcConverterBuilder';
 import { getRealWireRadiusMm } from '../../utils/autoWireRouter';
@@ -22,21 +22,391 @@ import { loadFridgePresets, DEFAULT_FRIDGE_PRESETS } from '../../data/fridgePres
 export class BoxElectronicsBuilder {
   private createBreakerMesh(): THREE.Group {
     const g = new THREE.Group();
-    const housingMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.1 });
-    const toggleMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35, metalness: 0.15 });
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.85, roughness: 0.3 });
+    const housingMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.42, metalness: 0.06 });
+    const recessMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.55, metalness: 0.08 });
+    const toggleMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.32, metalness: 0.12 });
+    const clearTieMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.45,
+      roughness: 0.15,
+      metalness: 0.05,
+    });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.85, roughness: 0.28 });
+    const screwMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.22 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.88, roughness: 0.24 });
+    const greenIndMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x15803d, emissiveIntensity: 0.25, roughness: 0.3 });
 
-    const dinRail = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.035, 0.007), railMat);
-    dinRail.position.z = -0.030;
+    // Trilho DIN traseiro (36 mm padrão 2 módulos DIN)
+    const dinRail = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.035, 0.007), railMat);
+    dinRail.position.set(0, 0, -0.030);
+    dinRail.castShadow = true;
     g.add(dinRail);
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.082, 0.056), housingMat);
-    body.castShadow = true;
-    g.add(body);
+    // Corpo traseiro/base (36 × 80 × 30 mm)
+    const rearBody = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.080, 0.030), housingMat);
+    rearBody.position.set(0, 0, -0.012);
+    rearBody.castShadow = true;
+    rearBody.receiveShadow = true;
+    g.add(rearBody);
 
-    const toggle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.014, 0.016), toggleMat);
-    toggle.position.set(0, 0.004, 0.032);
-    g.add(toggle);
+    // Bloco central frontal elevado (36 × 46 × 22 mm)
+    const centerBlock = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.046, 0.022), housingMat);
+    centerBlock.position.set(0, 0.002, 0.014);
+    centerBlock.castShadow = true;
+    centerBlock.receiveShadow = true;
+    g.add(centerBlock);
+
+    // Degraus dos bornes superior (+Y) e inferior (-Y) (36 × 17 × 10 mm)
+    [0.0315, -0.0315].forEach((py) => {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.017, 0.010), housingMat);
+      step.position.set(0, py, 0.008);
+      step.castShadow = true;
+      g.add(step);
+    });
+
+    // Vinco central vertical dividindo os 2 módulos (Polo - e Polo +)
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.0012, 0.0804, 0.024), recessMat);
+    seam.position.set(0, 0, 0.014);
+    g.add(seam);
+
+    // 4× Bornes com parafuso Phillips e cavidade de entrada do cabo (±9mm em X, ±31.5mm em Y)
+    const poleXs = [-0.009, 0.009];
+    const termYs = [0.0315, -0.0315];
+    poleXs.forEach((px) => {
+      termYs.forEach((py) => {
+        const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.011, 0.006), recessMat);
+        pocket.position.set(px, py, 0.011);
+        g.add(pocket);
+
+        const screwHead = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0038, 0.003, 14), screwMat);
+        screwHead.rotation.x = Math.PI / 2;
+        screwHead.position.set(px, py, 0.0135);
+        g.add(screwHead);
+
+        // Cavidade de entrada do fio no topo/base (±Y)
+        const wireSlot = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.003, 0.010), recessMat);
+        wireSlot.position.set(px, py > 0 ? 0.039 : -0.039, 0.005);
+        g.add(wireSlot);
+      });
+    });
+
+    // 3× Rebites/olhais de latão nas laterais externas (±18mm)
+    [-0.0182, 0.0182].forEach((sx) => {
+      [
+        [0.022, 0.008],
+        [-0.022, 0.008],
+        [0.022, -0.018],
+      ].forEach(([ry, rz]) => {
+        const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0024, 0.0012, 10), brassMat);
+        rivet.rotation.z = Math.PI / 2;
+        rivet.position.set(sx, ry, rz);
+        g.add(rivet);
+      });
+    });
+
+    // Painel frontal impresso (DIHOOL Electric DZ47B-125, - / +, esquema 1-2-3-4)
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 420;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, 0, 512, 420);
+
+      // Linha divisória central dos 2 polos
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(256, 0);
+      ctx.lineTo(256, 420);
+      ctx.stroke();
+
+      // Símbolos (-) e (+) no topo
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(196, 36, 20, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(185, 36);
+      ctx.lineTo(207, 36);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(452, 36, 20, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(441, 36);
+      ctx.lineTo(463, 36);
+      ctx.moveTo(452, 25);
+      ctx.lineTo(452, 47);
+      ctx.stroke();
+
+      // Faixas pretas superiores (DIHOOL Electric)
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(18, 92, 220, 44);
+      ctx.fillRect(274, 92, 220, 44);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.fillText('DIHOOL', 28, 123);
+      ctx.font = '14px sans-serif';
+      ctx.fillText('Electric', 142, 123);
+
+      // Textos técnicos polo esquerdo
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText('DZ47B-125', 20, 174);
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText('80A', 20, 212);
+      ctx.font = 'bold 34px sans-serif';
+      ctx.fillText('CE', 180, 212);
+
+      ctx.font = '16px sans-serif';
+      ctx.fillText('DC12~240V', 20, 246);
+      ctx.fillText('Icu=6kA', 20, 268);
+      ctx.fillText('IEC60898-2', 20, 294);
+      ctx.font = 'bold 14px sans-serif';
+      ctx.fillText('ON', 136, 246);
+      ctx.fillText('OFF', 136, 268);
+
+      // Textos técnicos polo direito
+      ctx.font = '18px sans-serif';
+      ctx.fillText('DC12~240V', 320, 172);
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText('−  +   1  2', 324, 210);
+      ctx.fillText('3  4', 346, 286);
+
+      // Pequeno diagrama esquemático
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(356, 222);
+      ctx.lineTo(356, 270);
+      ctx.moveTo(384, 222);
+      ctx.lineTo(384, 270);
+      ctx.stroke();
+    }
+    const labelTex = new THREE.CanvasTexture(canvas);
+    labelTex.colorSpace = THREE.SRGBColorSpace;
+    const labelPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.034, 0.043),
+      new THREE.MeshBasicMaterial({ map: labelTex })
+    );
+    labelPlane.position.set(0, 0.0025, 0.0253);
+    g.add(labelPlane);
+
+    // 2× Janelinhas indicadoras verdes (ON/OFF)
+    [-0.0045, 0.0135].forEach((ix) => {
+      const ind = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.0045, 0.002), greenIndMat);
+      ind.position.set(ix, -0.004, 0.0252);
+      g.add(ind);
+    });
+
+    // 2× Alavancas azuis + barra acopladora + capa translúcida frontal
+    poleXs.forEach((px) => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.011, 0.016), toggleMat);
+      arm.position.set(px, -0.014, 0.027);
+      arm.rotation.x = 0.25;
+      arm.castShadow = true;
+      g.add(arm);
+    });
+
+    const tieBar = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.008, 0.008), toggleMat);
+    tieBar.position.set(0, -0.016, 0.034);
+    tieBar.castShadow = true;
+    g.add(tieBar);
+
+    const clearCap = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.010, 0.009), clearTieMat);
+    clearCap.position.set(0, -0.016, 0.0365);
+    g.add(clearCap);
+
+    return g;
+  }
+
+  private createBreakerEnclosureMesh(ways?: number, lidOpen = true): THREE.Group {
+    const preset = getBreakerEnclosurePreset(ways);
+    const ew = preset.dimensionsMm.width / 1000;
+    const eh = preset.dimensionsMm.height / 1000;
+    const ed = preset.dimensionsMm.depth / 1000;
+    const wallT = 0.004;
+    const frontD = 0.014;
+    const rearD = ed - frontD;
+
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.38, metalness: 0.04 });
+    const innerMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5, metalness: 0.05 });
+    const ribMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.5, metalness: 0.05 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.28 });
+    const badgeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.1 });
+    const screwMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.5 });
+    const visorMat = new THREE.MeshPhysicalMaterial({
+      color: 0x475569,
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.12,
+      metalness: 0.05,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+
+    // ─── 1. CAIXA TRASEIRA BRANCA (FUNDO + 4 PAREDES + REFORÇOS) ───
+    const back = new THREE.Mesh(new THREE.BoxGeometry(ew, eh, wallT), bodyMat);
+    back.position.z = -ed / 2 + wallT / 2;
+    back.castShadow = true;
+    back.receiveShadow = true;
+    g.add(back);
+
+    // Cruz de reforço e buchas de fixação traseiras (estilo QDW)
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(ew - 0.016, 0.004, 0.002), ribMat);
+    crossH.position.set(0, 0, -ed / 2 - 0.001);
+    g.add(crossH);
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.004, eh - 0.016, 0.002), ribMat);
+    crossV.position.set(0, 0, -ed / 2 - 0.001);
+    g.add(crossV);
+
+    // 4 paredes laterais da base traseira
+    const sideGeo = new THREE.BoxGeometry(wallT, eh, rearD - wallT);
+    [-ew / 2 + wallT / 2, ew / 2 - wallT / 2].forEach((sx) => {
+      const side = new THREE.Mesh(sideGeo, bodyMat);
+      side.position.set(sx, 0, -ed / 2 + wallT + (rearD - wallT) / 2);
+      side.castShadow = true;
+      g.add(side);
+    });
+    const topBotGeo = new THREE.BoxGeometry(ew - wallT * 2, wallT, rearD - wallT);
+    [-eh / 2 + wallT / 2, eh / 2 - wallT / 2].forEach((sy) => {
+      const tb = new THREE.Mesh(topBotGeo, bodyMat);
+      tb.position.set(0, sy, -ed / 2 + wallT + (rearD - wallT) / 2);
+      tb.castShadow = true;
+      g.add(tb);
+    });
+
+    // Trilho(s) DIN internos metálicos
+    const rowOffsets = preset.rows === 2 ? [eh * 0.22, -eh * 0.22] : [0];
+    rowOffsets.forEach((ry) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(ew - 0.024, 0.035, 0.007), railMat);
+      rail.position.set(0, ry, -ed / 2 + wallT + 0.004);
+      g.add(rail);
+    });
+
+    // ─── 2. ESPELHO FRONTAL IP65 COM RECORTE ABERTO PARA OS DISJUNTORES ───
+    const faceZ = ed / 2 - 0.012;
+    const faceT = 0.004;
+    const winW = ew < 0.08 ? Math.max(0.036, ew - 0.014) : Math.max(0.056, ew - 0.034);
+    const winH = 0.048;
+    const sideMargin = (ew - winW) / 2;
+
+    // Saia lateral do espelho encaixando na caixa traseira
+    const skirtSideGeo = new THREE.BoxGeometry(wallT, eh, frontD);
+    [-ew / 2 + wallT / 2, ew / 2 - wallT / 2].forEach((sx) => {
+      const s = new THREE.Mesh(skirtSideGeo, bodyMat);
+      s.position.set(sx, 0, ed / 2 - frontD / 2 - 0.004);
+      s.castShadow = true;
+      g.add(s);
+    });
+    const skirtTBGeo = new THREE.BoxGeometry(ew - wallT * 2, wallT, frontD);
+    [-eh / 2 + wallT / 2, eh / 2 - wallT / 2].forEach((sy) => {
+      const s = new THREE.Mesh(skirtTBGeo, bodyMat);
+      s.position.set(0, sy, ed / 2 - frontD / 2 - 0.004);
+      s.castShadow = true;
+      g.add(s);
+    });
+
+    // Colunas laterais do espelho (esquerda e direita da janela)
+    const cheekGeo = new THREE.BoxGeometry(sideMargin, eh - wallT * 2, faceT);
+    [-ew / 2 + sideMargin / 2, ew / 2 - sideMargin / 2].forEach((cx) => {
+      const cheek = new THREE.Mesh(cheekGeo, bodyMat);
+      cheek.position.set(cx, 0, faceZ);
+      cheek.castShadow = true;
+      g.add(cheek);
+    });
+
+    // Barras horizontais do espelho acima, entre e abaixo das janelas
+    const sortedRows = [...rowOffsets].sort((a, b) => b - a);
+    const topEdge = eh / 2 - wallT;
+    const botEdge = -eh / 2 + wallT;
+
+    const addHorizBar = (yTop: number, yBot: number) => {
+      const barH = yTop - yBot;
+      if (barH <= 0.001) return;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(winW, barH, faceT), bodyMat);
+      bar.position.set(0, (yTop + yBot) / 2, faceZ);
+      bar.castShadow = true;
+      g.add(bar);
+    };
+
+    addHorizBar(topEdge, sortedRows[0] + winH / 2);
+    for (let i = 0; i < sortedRows.length - 1; i++) {
+      addHorizBar(sortedRows[i] - winH / 2, sortedRows[i + 1] + winH / 2);
+    }
+    addHorizBar(sortedRows[sortedRows.length - 1] - winH / 2, botEdge);
+
+    // Detalhes frontais HT: badge escuro no canto superior direito e parafusos de canto
+    if (ew >= 0.08) {
+      const badgeW = Math.min(0.022, ew * 0.12);
+      const badge = new THREE.Mesh(new THREE.BoxGeometry(badgeW, 0.007, 0.002), badgeMat);
+      badge.position.set(ew / 2 - 0.024 - badgeW / 2, eh / 2 - 0.011, faceZ + faceT / 2 + 0.001);
+      g.add(badge);
+    }
+
+    // Rebaixo inferior para puxar o visor
+    const pullNotch = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.032, ew * 0.35), 0.006, 0.0025), innerMat);
+    pullNotch.position.set(0, sortedRows[sortedRows.length - 1] - winH / 2 - 0.008, faceZ + faceT / 2 + 0.0005);
+    g.add(pullNotch);
+
+    // Parafusos de fechamento da tampa (2 na caixa 2M, 4 nos cantos nas demais)
+    const screwCoords =
+      ew < 0.08
+        ? [[0, eh / 2 - 0.010], [0, -eh / 2 + 0.010]]
+        : [
+            [-ew / 2 + 0.011, eh / 2 - 0.011],
+            [ew / 2 - 0.011, eh / 2 - 0.011],
+            [-ew / 2 + 0.011, -eh / 2 + 0.011],
+            [ew / 2 - 0.011, -eh / 2 + 0.011],
+          ];
+    screwCoords.forEach(([sx, sy]) => {
+      const scr = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0025, 12), screwMat);
+      scr.rotation.x = Math.PI / 2;
+      scr.position.set(sx, sy, faceZ + faceT / 2 + 0.001);
+      g.add(scr);
+    });
+
+    // ─── 3. TAMPA / VISOR FUMÊ BASCULANTE POR FILEIRA (ABRE PARA CIMA) ───
+    const visorH = winH + 0.016;
+    const visorW = winW + 0.012;
+    const visorFlangeGeo = new THREE.BoxGeometry(0.003, visorH, 0.013);
+
+    sortedRows.forEach((ry, rowIdx) => {
+      const visorTopY = ry + winH / 2 + 0.008;
+      const visorPivot = new THREE.Group();
+      visorPivot.name = `BreakerEnclosureLidPivot_${rowIdx}`;
+      visorPivot.position.set(0, visorTopY, faceZ + faceT / 2 + 0.001);
+
+      const visorPane = new THREE.Mesh(new THREE.BoxGeometry(visorW, visorH, 0.003), visorMat);
+      visorPane.position.set(0, -visorH / 2, 0.012);
+      visorPivot.add(visorPane);
+
+      // Abas laterais do visor fumê
+      [-visorW / 2 + 0.0015, visorW / 2 - 0.0015].forEach((fx) => {
+        const fl = new THREE.Mesh(visorFlangeGeo, visorMat);
+        fl.position.set(fx, -visorH / 2, 0.006);
+        visorPivot.add(fl);
+      });
+
+      // Aba superior e inferior do visor fumê
+      const visorTopLip = new THREE.Mesh(new THREE.BoxGeometry(visorW, 0.003, 0.013), visorMat);
+      visorTopLip.position.set(0, -0.0015, 0.006);
+      visorPivot.add(visorTopLip);
+
+      const visorBotLip = new THREE.Mesh(new THREE.BoxGeometry(visorW, 0.003, 0.013), visorMat);
+      visorBotLip.position.set(0, -visorH + 0.0015, 0.006);
+      visorPivot.add(visorBotLip);
+
+      // Quando aberta, bascula ~80 graus para cima (igual à foto de referência)
+      visorPivot.rotation.x = lidOpen ? -Math.PI * 0.44 : 0;
+      g.add(visorPivot);
+    });
 
     return g;
   }
@@ -122,22 +492,101 @@ export class BoxElectronicsBuilder {
 
   private createSwitch12vMesh(): THREE.Group {
     const g = new THREE.Group();
-    const bezelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
-    const rockerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
-    const ledMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const plateMat = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.58, metalness: 0.08 });
+    const collarMat = new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.48, metalness: 0.1 });
+    const rockerMat = new THREE.MeshStandardMaterial({ color: 0x1f242c, roughness: 0.42, metalness: 0.12 });
+    const blackScrewMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.7 });
+    const ledDotMat = new THREE.MeshStandardMaterial({
+      color: 0x2563eb,
+      emissive: 0x3b82f6,
+      emissiveIntensity: 1.4,
+      roughness: 0.2,
+    });
+    const silverTermMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, metalness: 0.9, roughness: 0.2 });
+    const brassTermMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.9, roughness: 0.22 });
+    const blueBootMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0ea5e9,
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.25,
+    });
 
-    const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.048, 0.012), bezelMat);
-    bezel.castShadow = true;
-    g.add(bezel);
+    // 1. Espelho quadrado com cantos arredondados (36 × 36 × 4 mm)
+    const s = 0.018;
+    const r = 0.004;
+    const plateShape = new THREE.Shape();
+    plateShape.moveTo(-s + r, -s);
+    plateShape.lineTo(s - r, -s);
+    plateShape.quadraticCurveTo(s, -s, s, -s + r);
+    plateShape.lineTo(s, s - r);
+    plateShape.quadraticCurveTo(s, s, s - r, s);
+    plateShape.lineTo(-s + r, s);
+    plateShape.quadraticCurveTo(-s, s, -s, s - r);
+    plateShape.lineTo(-s, -s + r);
+    plateShape.quadraticCurveTo(-s, -s, -s + r, -s);
 
-    const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.036, 0.010), rockerMat);
-    rocker.rotation.x = 0.14;
-    rocker.position.z = 0.008;
+    const plateGeo = new THREE.ExtrudeGeometry(plateShape, { depth: 0.004, bevelEnabled: false });
+    plateGeo.translate(0, 0, -0.002);
+    const plate = new THREE.Mesh(plateGeo, plateMat);
+    plate.castShadow = true;
+    plate.receiveShadow = true;
+    g.add(plate);
+
+    // 2. 4× Furos escareados e parafusos pretos nos cantos (±12.5 mm)
+    const screwGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 0.002, 12);
+    screwGeo.rotateX(Math.PI / 2);
+    [-0.0125, 0.0125].forEach((sx) => {
+      [-0.0125, 0.0125].forEach((sy) => {
+        const sc = new THREE.Mesh(screwGeo, blackScrewMat);
+        sc.position.set(sx, sy, 0.0022);
+        sc.userData.isScrew = true;
+        g.add(sc);
+      });
+    });
+
+    // 3. Anel / colar circular frontal (Ø 23 mm)
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.012, 0.0045, 24), collarMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.z = 0.0038;
+    collar.castShadow = true;
+    g.add(collar);
+
+    // 4. Tecla gangorra preta curva + ponto LED azul
+    const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.0115, 0.0185, 0.0075), rockerMat);
+    rocker.rotation.x = 0.22;
+    rocker.position.set(0, 0, 0.0065);
+    rocker.castShadow = true;
     g.add(rocker);
 
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.004, 0.003), ledMat);
-    strip.position.set(0, 0.011, 0.014);
-    g.add(strip);
+    const ledDot = new THREE.Mesh(new THREE.SphereGeometry(0.0014, 12, 12), ledDotMat);
+    ledDot.position.set(0, -0.0045, 0.0108);
+    g.add(ledDot);
+
+    // 5. Corpo cilíndrico traseiro (Ø 20 mm × 16 mm)
+    const rearBody = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.016, 20), plateMat);
+    rearBody.rotation.x = Math.PI / 2;
+    rearBody.position.z = -0.010;
+    rearBody.castShadow = true;
+    g.add(rearBody);
+
+    // 6. 3× Terminais Faston traseiros (1 latão + 2 prata) + 2 capas azuis
+    const bladeGeo = new THREE.BoxGeometry(0.0063, 0.0008, 0.009);
+    const topBrass = new THREE.Mesh(bladeGeo, brassTermMat);
+    topBrass.position.set(0, 0.0052, -0.022);
+    g.add(topBrass);
+
+    [0, -0.0052].forEach((ty) => {
+      const blade = new THREE.Mesh(bladeGeo, silverTermMat);
+      blade.position.set(0, ty, -0.022);
+      g.add(blade);
+    });
+
+    [0.0052, -0.0052].forEach((by) => {
+      const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0032, 0.011, 12), blueBootMat);
+      boot.rotation.x = Math.PI / 2;
+      boot.position.set(0, by, -0.025);
+      g.add(boot);
+    });
 
     return g;
   }
@@ -207,9 +656,44 @@ export class BoxElectronicsBuilder {
     l: number,
     h: number,
     box: InternalBoxItem,
-    isSelected: boolean
+    isSelected: boolean,
+    hoverContext?: {
+      allElectronics?: InstalledElectronicItem[];
+      allWireRoutes?: InstalledWireRoute[];
+    }
   ) {
     if ((!box.electronics || box.electronics.length === 0) && (!box.wireRoutes || box.wireRoutes.length === 0)) return;
+
+    const allHoverElectronics = hoverContext?.allElectronics ?? [
+      ...(box.electronics || []),
+      ...(box.upperCabinetElectronics || []),
+    ];
+    const allHoverRoutes = hoverContext?.allWireRoutes ?? [
+      ...(box.wireRoutes || []),
+      ...(box.upperCabinetWireRoutes || []),
+    ];
+
+    const getComponentConnections = (itemKey: string): string[] => {
+      const polLabel: Record<InstalledWireRoute['polarity'], string> = {
+        pos: '+ Pos',
+        neg: '− Neg',
+        signal: 'Sinal',
+        ac: 'AC',
+      };
+      const out: string[] = [];
+      for (const r of allHoverRoutes) {
+        if (r.fromKey !== itemKey && r.toKey !== itemKey) continue;
+        const isFrom = r.fromKey === itemKey;
+        const peerKey = isFrom ? r.toKey : r.fromKey;
+        const peerItem = allHoverElectronics.find((e) => (e.instanceId || e.id) === peerKey);
+        const peerMeta = peerItem ? ELECTRONIC_COMPONENTS_CATALOG[peerItem.id] : undefined;
+        const peerName = peerItem?.label || peerMeta?.shortName || peerKey;
+        const arrow = isFrom ? '→' : '←';
+        const gauge = r.gaugeMm2 || 10;
+        out.push(`${polLabel[r.polarity]} (${gauge}mm²) ${arrow} ${peerName}`);
+      }
+      return out;
+    };
 
     // Se for gaveta deslizante, anexa ao grupo da gaveta móvel para deslizar junto ao abrir
     const targetParent = (container.getObjectByName('DrawerSlide') as THREE.Group) || container;
@@ -359,6 +843,12 @@ export class BoxElectronicsBuilder {
         mesh = FuseBoxBuilder.createFuseBoxMesh(fbPreset.id);
       } else if (item.id === 'breaker') {
         mesh = this.createBreakerMesh();
+      } else if (item.id === 'breaker_enclosure') {
+        const encPreset = getBreakerEnclosurePreset(item.enclosureWays);
+        compW = encPreset.dimensionsMm.width / 1000;
+        compH = encPreset.dimensionsMm.height / 1000;
+        compD = encPreset.dimensionsMm.depth / 1000;
+        mesh = this.createBreakerEnclosureMesh(item.enclosureWays, item.enclosureLidOpen !== false);
       } else if (item.id === 'inline_fuse') {
         mesh = this.createInlineFuseMesh();
       } else if (item.id === 'battery_switch') {
@@ -465,15 +955,20 @@ export class BoxElectronicsBuilder {
             weightKg: fbPresetMeta?.weightKg ?? bbPresetMeta?.weightKg ?? catalogMeta.weightKg,
           };
 
+      const compConnections = getComponentConnections(item.instanceId || item.id);
+      const hoverMetaWithConnections = compConnections.length > 0
+        ? { ...baseHoverMeta, connections: compConnections }
+        : baseHoverMeta;
+
       mesh.userData = {
-        ...baseHoverMeta,
+        ...hoverMetaWithConnections,
         boxId: box.id,
         boxName: box.name,
       };
       mesh.traverse((child: any) => {
         if (child.isMesh) {
           child.userData = {
-            ...baseHoverMeta,
+            ...hoverMetaWithConnections,
             isElectricalRoot: false,
             electricalRoot: mesh,
             boxId: box.id,
@@ -490,12 +985,14 @@ export class BoxElectronicsBuilder {
       // bornes, alças e tampa) e usa as dimensões reais para que nenhuma parte atravesse as paredes.
       mesh.updateMatrixWorld(true);
       const localBounds = new THREE.Box3().setFromObject(mesh);
+      let realCenterZ = 0;
       if (!localBounds.isEmpty()) {
         const realSize = new THREE.Vector3();
         const realCenter = new THREE.Vector3();
         localBounds.getSize(realSize);
         localBounds.getCenter(realCenter);
         mesh.position.sub(realCenter);
+        realCenterZ = realCenter.z;
         compW = realSize.x;
         compH = realSize.y;
         compD = realSize.z;
@@ -520,6 +1017,12 @@ export class BoxElectronicsBuilder {
           item.id === 'outlet_12v' ||
           item.id === 'wire_exit' ||
           item.id === 'battery_switch');
+      const getRecessInset = (tWall: number) =>
+        item.id === 'switch_12v' && isRecessedOuter
+          ? compD / 2 + (-0.002 - realCenterZ)
+          : isRecessedOuter
+            ? Math.min(compD * 0.65, tWall)
+            : 0;
       const pos = item.position || 'center';
       const rotDeg = Number(item.rotationDeg || 0);
       const isRotated90 = (rotDeg === 90 || rotDeg === 270);
@@ -573,6 +1076,42 @@ export class BoxElectronicsBuilder {
         compWrapper.rotation.set(0, 0, 0);
         contentGroup.rotation.y = rotRad;
 
+        if (item.id === 'battery') {
+          const enableWoodFrame = item.batteryWoodFrame !== false;
+          const enableRatchetStrap = item.batteryRatchetStrap !== false;
+          if (enableWoodFrame || enableRatchetStrap) {
+            const floorY = (drawerSlide && drawerSlide.userData?.trayTopY !== undefined)
+              ? drawerSlide.userData.trayTopY
+              : (-h / 2 + bottomThickness);
+            const woodMat = createBoxMaterial(box, isSelected);
+            const woodEdgeMat = new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.35 });
+            const retentionGroup = BatteryBuilder.createBatteryRetentionAssembly({
+              batCenterX: compWrapper.position.x,
+              batCenterZ: compWrapper.position.z,
+              floorY,
+              compW,
+              compH,
+              compD,
+              rotDeg,
+              innerBounds: {
+                xMin: -w / 2 + tRight,
+                xMax: w / 2 - tLeft,
+                zMin: -l / 2 + tRear,
+                zMax: l / 2 - tFront,
+              },
+              woodMat,
+              woodEdgeMat,
+              woodMaterialName: getWoodMaterialName(box.material),
+              boxId: box.id,
+              boxName: box.name,
+              boxRoot: container,
+              enableWoodFrame,
+              enableRatchetStrap,
+            });
+            targetParent.add(retentionGroup);
+          }
+        }
+
         if (item.id !== 'battery' && item.id !== 'fridge' && item.id !== 'wire_exit' && item.id !== 'fuse_box' && item.id !== 'busbar_pos' && item.id !== 'busbar_neg' && item.id !== 'usina' && item.id !== 'mppt' && item.id !== 'dcdc_converter' && item.id !== 'inverter') {
           [
             [-compW / 2 - 0.006, -compH / 2 + 0.002, -compD / 2 + 0.012],
@@ -592,7 +1131,7 @@ export class BoxElectronicsBuilder {
       // FIXAÇÃO 2: PARAFUSADO NA PAREDE TRASEIRA (FACE: 'rear_wall')
       // ─────────────────────────────────────────────────────────────
       else if (face === 'rear_wall') {
-        const inset = isRecessedOuter ? Math.min(compD * 0.65, tRear) : 0;
+        const inset = getRecessInset(tRear);
         const posZ = isOuter
           ? -l / 2 - compD / 2 + inset + customOffZ
           : -l / 2 + tRear + compD / 2 + customOffZ;
@@ -635,7 +1174,7 @@ export class BoxElectronicsBuilder {
       // FIXAÇÃO 3: PARAFUSADO NA PAREDE DIANTEIRA (FACE: 'front_wall')
       // ─────────────────────────────────────────────────────────────
       else if (face === 'front_wall') {
-        const inset = isRecessedOuter ? Math.min(compD * 0.65, tFront) : 0;
+        const inset = getRecessInset(tFront);
         const posZ = isOuter
           ? l / 2 + compD / 2 - inset + customOffZ
           : l / 2 - tFront - compD / 2 + customOffZ;
@@ -678,7 +1217,7 @@ export class BoxElectronicsBuilder {
       // FIXAÇÃO 4: PARAFUSADO NA PAREDE LATERAL ESQUERDA (FACE: 'left_wall')
       // ─────────────────────────────────────────────────────────────
       else if (face === 'left_wall') {
-        const inset = isRecessedOuter ? Math.min(compD * 0.65, tLeft) : 0;
+        const inset = getRecessInset(tLeft);
         const posX = isOuter
           ? w / 2 + compD / 2 - inset + customOffX
           : w / 2 - tLeft - compD / 2 + customOffX;
@@ -721,7 +1260,7 @@ export class BoxElectronicsBuilder {
       // FIXAÇÃO 5: PARAFUSADO NA PAREDE LATERAL DIREITA (FACE: 'right_wall')
       // ─────────────────────────────────────────────────────────────
       else if (face === 'right_wall') {
-        const inset = isRecessedOuter ? Math.min(compD * 0.65, tRight) : 0;
+        const inset = getRecessInset(tRight);
         const posX = isOuter
           ? -w / 2 - compD / 2 + inset + customOffX
           : -w / 2 + tRight + compD / 2 + customOffX;
@@ -762,6 +1301,17 @@ export class BoxElectronicsBuilder {
       }
 
       const compKey = item.instanceId || item.id;
+      compWrapper.userData.compKey = compKey;
+      if (item.parentEnclosureKey) {
+        compWrapper.userData.parentEnclosureKey = item.parentEnclosureKey;
+        // Avança o disjuntor para apoiar no trilho DIN interno da Caixa de Disjuntor
+        const encOffset = 0.010;
+        if (face === 'rear_wall') compWrapper.position.z += isOuter ? -encOffset : encOffset;
+        else if (face === 'front_wall') compWrapper.position.z += isOuter ? encOffset : -encOffset;
+        else if (face === 'left_wall') compWrapper.position.x += isOuter ? encOffset : -encOffset;
+        else if (face === 'right_wall') compWrapper.position.x += isOuter ? -encOffset : encOffset;
+        else if (face === 'bottom') compWrapper.position.y += encOffset;
+      }
       mountedCenters.set(compKey, compWrapper.position.clone());
       targetParent.add(compWrapper);
     });
@@ -786,8 +1336,13 @@ export class BoxElectronicsBuilder {
       };
 
       box.wireRoutes.forEach((route) => {
-        const pFrom = mountedCenters.get(route.fromKey);
-        const pTo = mountedCenters.get(route.toKey);
+        const pFrom = mountedCenters.get(route.fromKey) || (route.crossLevel && route.waypoints3d?.[0]
+          ? new THREE.Vector3(route.waypoints3d[0].xMm / 1000, route.waypoints3d[0].yMm / 1000, route.waypoints3d[0].zMm / 1000)
+          : undefined);
+        const lastWp = route.waypoints3d?.[route.waypoints3d.length - 1];
+        const pTo = mountedCenters.get(route.toKey) || (route.crossLevel && lastWp
+          ? new THREE.Vector3(lastWp.xMm / 1000, lastWp.yMm / 1000, lastWp.zMm / 1000)
+          : undefined);
         if (!pFrom || !pTo) return;
 
         const gauge = route.gaugeMm2 || 10;

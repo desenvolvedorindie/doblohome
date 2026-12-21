@@ -95,7 +95,7 @@ export class UpperCabinetBuilder {
     const hasDoors = closure === 'doors';
     const isSlidingDoors = closure === 'sliding_doors';
     const isDrawer = false;
-    const numShelves = Math.max(1, Math.min(3, box.upperCabinetShelves ?? 1));
+    const numShelves = Math.max(0, Math.min(3, box.upperCabinetShelves ?? 1));
     const shelfDoorDiscountMm = getUpperCabinetShelfDoorDiscountMm(box);
     const shelfDoorDiscountM = shelfDoorDiscountMm / 1000;
 
@@ -190,7 +190,10 @@ export class UpperCabinetBuilder {
             front: false,
           },
         };
-        this.electronicsBuilder.buildBoxElectronics(upperGroup, cabW, cabL, cabinetH, upperVirtualBox, isSelected);
+        this.electronicsBuilder.buildBoxElectronics(upperGroup, cabW, cabL, cabinetH, upperVirtualBox, isSelected, {
+          allElectronics: [...(box.electronics || []), ...(box.upperCabinetElectronics || [])],
+          allWireRoutes: [...(box.wireRoutes || []), ...(box.upperCabinetWireRoutes || [])],
+        });
       }
 
       container.add(upperGroup);

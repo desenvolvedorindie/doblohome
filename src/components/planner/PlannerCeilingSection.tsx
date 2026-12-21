@@ -4,8 +4,10 @@ import { CeilingConfig, CeilingLedConfig } from '../../types';
 import { DEFAULT_CEILING_CONFIG } from '../../data/internalBoxesPresets';
 import { PlannerCeilingMaterial } from './PlannerCeilingMaterial';
 import { PlannerCeilingLighting } from './PlannerCeilingLighting';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 export const PlannerCeilingSection: React.FC = () => {
+  const isLight = useIsLightTheme();
   const { internalGrid, setCeiling, toggleCeiling3D } = useSolar();
 
   const ceilingCfg: CeilingConfig = internalGrid.ceiling || DEFAULT_CEILING_CONFIG;
@@ -30,11 +32,13 @@ export const PlannerCeilingSection: React.FC = () => {
   return (
           <div
             style={{
-              background: 'rgba(15, 23, 42, 0.85)',
+              background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.85)',
               borderRadius: '12px',
-              border: isCeilingEnabled ? '1.5px solid rgba(245, 158, 11, 0.45)' : '1px solid rgba(148, 163, 184, 0.25)',
+              border: isCeilingEnabled
+                ? (isLight ? '1.5px solid #d97706' : '1.5px solid rgba(245, 158, 11, 0.45)')
+                : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.25)'),
               padding: '16px',
-              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.45)',
+              boxShadow: isLight ? '0 2px 10px rgba(15, 23, 42, 0.06)' : '0 4px 20px rgba(0, 0, 0, 0.45)',
               transition: 'all 0.2s ease'
             }}
           >
@@ -43,11 +47,11 @@ export const PlannerCeilingSection: React.FC = () => {
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ fontSize: '18px' }}>🪵</span>
-                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 800, color: isLight ? '#b45309' : '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                     TETO & FORRO DO CAMPERVAN
                   </div>
                 </div>
-                <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '2px' }}>
+                <div style={{ fontSize: '10.5px', color: isLight ? '#475569' : '#94a3b8', marginTop: '2px' }}>
                   Forro de teto acústico e térmico: ripado de madeira nobre ou chapa contínua (MDF / compensado) com LED
                 </div>
               </div>
@@ -65,9 +69,15 @@ export const PlannerCeilingSection: React.FC = () => {
                       padding: '5px 10px',
                       borderRadius: '6px',
                       cursor: 'pointer',
-                      border: isCeilingVisible3D ? '1px solid rgba(56, 189, 248, 0.4)' : '1.5px solid #fbbf24',
-                      background: isCeilingVisible3D ? 'rgba(30, 41, 59, 0.6)' : 'rgba(217, 119, 6, 0.25)',
-                      color: isCeilingVisible3D ? '#94a3b8' : '#fbbf24',
+                      border: isCeilingVisible3D
+                        ? (isLight ? '1px solid #0284c7' : '1px solid rgba(56, 189, 248, 0.4)')
+                        : (isLight ? '1.5px solid #d97706' : '1.5px solid #fbbf24'),
+                      background: isCeilingVisible3D
+                        ? (isLight ? '#f1f5f9' : 'rgba(30, 41, 59, 0.6)')
+                        : (isLight ? '#fef3c7' : 'rgba(217, 119, 6, 0.25)'),
+                      color: isCeilingVisible3D
+                        ? (isLight ? '#0f172a' : '#94a3b8')
+                        : (isLight ? '#b45309' : '#fbbf24'),
                       transition: 'all 0.15s ease'
                     }}
                     title={
@@ -109,7 +119,7 @@ export const PlannerCeilingSection: React.FC = () => {
             </div>
 
             {!isCeilingEnabled ? (
-              <div style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1.55, background: 'rgba(15, 23, 42, 0.5)', padding: '12px', borderRadius: '8px', border: '1px solid rgba(148, 163, 184, 0.15)' }}>
+              <div style={{ fontSize: '11px', color: isLight ? '#475569' : '#94a3b8', lineHeight: 1.55, background: isLight ? '#f8fafc' : 'rgba(15, 23, 42, 0.5)', padding: '12px', borderRadius: '8px', border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.15)' }}>
                 💡 <em>O teto do campervan isola termicamente a cabine da Doblò contra o calor do teto de metal, oferece acabamento de alto padrão (madeira ripada ou chapa lisa) e acomoda fita LED linear ou spots embutidos para iluminação geral do veículo. Clique no botão acima para incluir o teto no seu projeto.</em>
               </div>
             ) : (
@@ -120,14 +130,14 @@ export const PlannerCeilingSection: React.FC = () => {
             totalSlatAreaM2={totalSlatAreaM2}
           />
                 {/* 4. OPACIDADE NO 3D & AJUSTES DIMENSIONAIS */}
-                <div style={{ background: 'rgba(2, 6, 23, 0.5)', padding: '12px', borderRadius: '8px', border: '1px solid rgba(148, 163, 184, 0.2)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                <div style={{ background: isLight ? '#f8fafc' : 'rgba(2, 6, 23, 0.5)', padding: '12px', borderRadius: '8px', border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.2)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
                   {/* Curvatura Transversal do Teto */}
-                  <div style={{ gridColumn: '1 / -1', background: 'rgba(15, 23, 42, 0.6)', padding: '10px', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px', color: '#e2e8f0' }}>
-                      <span style={{ fontWeight: 700, color: '#fbbf24' }}>
+                  <div style={{ gridColumn: '1 / -1', background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.6)', padding: '10px', borderRadius: '8px', border: isLight ? '1px solid #f59e0b' : '1px solid rgba(245, 158, 11, 0.3)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0' }}>
+                      <span style={{ fontWeight: 700, color: isLight ? '#b45309' : '#fbbf24' }}>
                         🏹 Curvatura do Teto (Arco Transversal da Doblò):
                       </span>
-                      <strong style={{ color: (ceilingCfg.curvatureMm ?? 25) > 0 ? '#34d399' : '#94a3b8', fontSize: '11px' }}>
+                      <strong style={{ color: (ceilingCfg.curvatureMm ?? 25) > 0 ? (isLight ? '#059669' : '#34d399') : (isLight ? '#475569' : '#94a3b8'), fontSize: '11px' }}>
                         {(ceilingCfg.curvatureMm ?? 25) > 0 ? `${ceilingCfg.curvatureMm ?? 25} mm de Flecha (Abaulado)` : '0 mm (Totalmente Plano)'}
                       </strong>
                     </div>
@@ -143,7 +153,7 @@ export const PlannerCeilingSection: React.FC = () => {
                     />
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', flexWrap: 'wrap', gap: '6px' }}>
-                      <span style={{ fontSize: '9px', color: '#94a3b8' }}>
+                      <span style={{ fontSize: '9px', color: isLight ? '#475569' : '#94a3b8' }}>
                         Base de referência nas laterais mais baixas; o arco compensa subindo ao centro (+pé-direito)
                       </span>
 
@@ -154,7 +164,9 @@ export const PlannerCeilingSection: React.FC = () => {
                           { val: 20, label: '20mm (Médio)' },
                           { val: 25, label: '25mm (Doblò)' },
                           { val: 30, label: '30mm (Máx)' }
-                        ].map((btn) => (
+                        ].map((btn) => {
+                          const isAct = (ceilingCfg.curvatureMm ?? 25) === btn.val;
+                          return (
                           <button
                             key={btn.val}
                             onClick={() => setCeiling({ curvatureMm: btn.val })}
@@ -164,23 +176,30 @@ export const PlannerCeilingSection: React.FC = () => {
                               padding: '2px 6px',
                               borderRadius: '4px',
                               cursor: 'pointer',
-                              border: (ceilingCfg.curvatureMm ?? 25) === btn.val ? '1px solid #fbbf24' : '1px solid rgba(148, 163, 184, 0.3)',
-                              background: (ceilingCfg.curvatureMm ?? 25) === btn.val ? 'rgba(245, 158, 11, 0.3)' : 'rgba(30, 41, 59, 0.5)',
-                              color: (ceilingCfg.curvatureMm ?? 25) === btn.val ? '#ffffff' : '#94a3b8'
+                              border: isAct
+                                ? (isLight ? '1.5px solid #d97706' : '1px solid #fbbf24')
+                                : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.3)'),
+                              background: isAct
+                                ? (isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.3)')
+                                : (isLight ? '#ffffff' : 'rgba(30, 41, 59, 0.5)'),
+                              color: isAct
+                                ? (isLight ? '#92400e' : '#ffffff')
+                                : (isLight ? '#334155' : '#94a3b8')
                             }}
                           >
                             {btn.label}
                           </button>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
 
                   {/* Opacidade 3D */}
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: '#e2e8f0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0' }}>
                       <span>Opacidade 3D:</span>
-                      <strong style={{ color: '#38bdf8' }}>{Math.round(ceilingOpacity * 100)}%</strong>
+                      <strong style={{ color: isLight ? '#0284c7' : '#38bdf8' }}>{Math.round(ceilingOpacity * 100)}%</strong>
                     </div>
                     <input
                       type="range"
@@ -191,16 +210,16 @@ export const PlannerCeilingSection: React.FC = () => {
                       onChange={(e) => setCeiling({ opacity: Number(e.target.value) / 100 })}
                       style={{ width: '100%', marginTop: '4px' }}
                     />
-                    <div style={{ fontSize: '9px', color: '#94a3b8', marginTop: '2px' }}>
+                    <div style={{ fontSize: '9px', color: isLight ? '#475569' : '#94a3b8', marginTop: '2px' }}>
                       Reduza para ver através do teto no 3D
                     </div>
                   </div>
 
                   {/* Comprimento do Teto */}
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: '#e2e8f0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0' }}>
                       <span>Comprimento:</span>
-                      <strong style={{ color: '#38bdf8' }}>{ceilingL} mm</strong>
+                      <strong style={{ color: isLight ? '#0284c7' : '#38bdf8' }}>{ceilingL} mm</strong>
                     </div>
                     <input
                       type="range"
@@ -215,9 +234,9 @@ export const PlannerCeilingSection: React.FC = () => {
 
                   {/* Largura do Teto */}
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: '#e2e8f0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0' }}>
                       <span>Largura:</span>
-                      <strong style={{ color: '#38bdf8' }}>{ceilingW} mm</strong>
+                      <strong style={{ color: isLight ? '#0284c7' : '#38bdf8' }}>{ceilingW} mm</strong>
                     </div>
                     <input
                       type="range"

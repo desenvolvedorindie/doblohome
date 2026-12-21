@@ -763,6 +763,12 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         sunHour: viewMgr.sunHour,
         hoveredBar: viewMgr.hoveredBar,
         hoverPos: viewMgr.hoverPos,
+        setHoverInfo: (data, x, y) => {
+          viewMgr.setHoveredBar(data);
+          if (x !== undefined && y !== undefined) {
+            viewMgr.setHoverPos({ x, y });
+          }
+        },
         soloBar: viewMgr.soloBar,
         clearSoloBar: viewMgr.clearSoloBar,
         activeModal: viewMgr.activeModal,

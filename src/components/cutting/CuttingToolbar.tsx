@@ -1,6 +1,7 @@
 import React from 'react';
 import { SheetStandard, MaterialGroup } from './types';
 import { API_URL } from '../../sync/config';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 interface CuttingToolbarProps {
   sheetStandard: SheetStandard;
@@ -25,6 +26,7 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
   activeGroupKey,
   onSelectGroupKey
 }) => {
+  const isLight = useIsLightTheme();
   const activeGroup = materialGroups.find((g) => g.key === activeGroupKey) || materialGroups[0];
   const isFabricGroup = Boolean(
     activeGroup?.woodMaterial?.includes('Tecido') ||
@@ -48,7 +50,7 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
           gap: '8px',
           marginBottom: '10px',
           paddingBottom: '8px',
-          borderBottom: '1px solid rgba(148, 163, 184, 0.2)'
+          borderBottom: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.2)'
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -56,7 +58,7 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
             style={{
               fontSize: '13px',
               fontWeight: 800,
-              color: '#f59e0b',
+              color: isLight ? '#b45309' : '#f59e0b',
               display: 'flex',
               alignItems: 'center',
               gap: '5px'
@@ -71,9 +73,9 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
               fontWeight: 700,
               padding: '2px 6px',
               borderRadius: '4px',
-              background: 'rgba(245, 158, 11, 0.18)',
-              border: '1px solid rgba(245, 158, 11, 0.4)',
-              color: '#fbbf24'
+              background: isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.18)',
+              border: isLight ? '1px solid #f59e0b' : '1px solid rgba(245, 158, 11, 0.4)',
+              color: isLight ? '#b45309' : '#fbbf24'
             }}
           >
             Corte Cloud Nesting
@@ -82,16 +84,16 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
 
         {/* Seletor de Chapa / Barrote e Botão Otimizar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ fontSize: '10px', color: '#94a3b8' }}>
+          <span style={{ fontSize: '10px', color: isLight ? '#475569' : '#94a3b8', fontWeight: 600 }}>
             {isSolidWoodGroup ? 'Barrote:' : 'Chapa:'}
           </span>
           <select
             value={sheetStandard}
             onChange={(e) => onSheetStandardChange(e.target.value as SheetStandard)}
             style={{
-              background: 'rgba(15, 23, 42, 0.9)',
-              color: '#38bdf8',
-              border: '1px solid rgba(56, 189, 248, 0.35)',
+              background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.9)',
+              color: isLight ? '#0369a1' : '#38bdf8',
+              border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(56, 189, 248, 0.35)',
               borderRadius: '6px',
               padding: '4px 8px',
               fontSize: '10.5px',
@@ -158,9 +160,9 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
                 padding: '4px 9px',
                 fontSize: '10.5px',
                 fontWeight: 800,
-                background: 'rgba(2, 132, 199, 0.25)',
-                border: '1px solid #0284c7',
-                color: '#38bdf8',
+                background: isLight ? '#e0f2fe' : 'rgba(2, 132, 199, 0.25)',
+                border: isLight ? '1px solid #0284c7' : '1px solid #0284c7',
+                color: isLight ? '#0369a1' : '#38bdf8',
                 borderRadius: '6px',
                 cursor: 'pointer',
                 display: 'flex',
@@ -182,9 +184,9 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
               padding: '4px 9px',
               fontSize: '10.5px',
               fontWeight: 800,
-              background: 'rgba(245, 158, 11, 0.25)',
-              border: '1px solid #f59e0b',
-              color: '#fbbf24',
+              background: isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.25)',
+              border: isLight ? '1px solid #d97706' : '1px solid #f59e0b',
+              color: isLight ? '#b45309' : '#fbbf24',
               borderRadius: '6px',
               textDecoration: 'none',
               display: 'flex',
@@ -209,22 +211,13 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
         {materialGroups.map((g) => {
           const isSelected = g.key === activeGroupKey;
           const isFoam = Boolean(g.isUpholstery || g.woodMaterial.includes('Espuma'));
-          const activeBg = isFoam
-            ? 'linear-gradient(135deg, rgba(2, 132, 199, 0.35), rgba(14, 165, 233, 0.2))'
-            : 'linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(217, 119, 6, 0.35))';
-          const activeBorder = isFoam ? '#38bdf8' : '#f59e0b';
-          const activeText = isFoam ? '#7dd3fc' : '#fef08a';
-
-          const activeGroup = materialGroups.find((g) => g.key === activeGroupKey) || materialGroups[0];
-  const isFabricGroup = Boolean(
-    activeGroup?.woodMaterial?.includes('Tecido') ||
-    activeGroup?.pieces.some((p) => p.partType === 'awning_fabric')
-  );
-  const isFoamGroup = Boolean(
-    !isFabricGroup &&
-    (activeGroup?.isUpholstery || activeGroup?.woodMaterial?.includes('Espuma'))
-  );
-  const isSolidWoodGroup = Boolean(!isFabricGroup && !isFoamGroup && activeGroup?.isSolidWood);
+          const activeBg = isLight
+            ? (isFoam ? '#e0f2fe' : '#fef3c7')
+            : (isFoam
+              ? 'linear-gradient(135deg, rgba(2, 132, 199, 0.35), rgba(14, 165, 233, 0.2))'
+              : 'linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(217, 119, 6, 0.35))');
+          const activeBorder = isLight ? (isFoam ? '#0284c7' : '#d97706') : (isFoam ? '#38bdf8' : '#f59e0b');
+          const activeText = isLight ? (isFoam ? '#0369a1' : '#92400e') : (isFoam ? '#7dd3fc' : '#fef08a');
 
   return (
             <button
@@ -235,9 +228,9 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
                 width: '100%',
                 padding: '7px 12px',
                 borderRadius: '6px',
-                border: isSelected ? `1px solid ${activeBorder}` : '1px solid rgba(148, 163, 184, 0.25)',
-                background: isSelected ? activeBg : 'rgba(15, 23, 42, 0.65)',
-                color: isSelected ? '#ffffff' : '#94a3b8',
+                border: isSelected ? `1.5px solid ${activeBorder}` : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.25)'),
+                background: isSelected ? activeBg : (isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.65)'),
+                color: isSelected ? activeText : (isLight ? '#334155' : '#94a3b8'),
                 fontSize: '11px',
                 fontWeight: isSelected ? 800 : 600,
                 cursor: 'pointer',
@@ -249,20 +242,20 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '13px' }}>{isFoam ? '🛏️' : '🪵'}</span>
-                <span style={{ color: isSelected ? activeText : '#f8fafc', fontWeight: 700 }}>
+                <span style={{ color: isSelected ? activeText : (isLight ? '#0f172a' : '#f8fafc'), fontWeight: 700 }}>
                   {g.isSolidWood ? `Barrote ${g.woodMaterial}` : g.woodMaterial}
                 </span>
                 {g.isSolidWood && g.barWidthMm ? (
-                  <span style={{ fontSize: '10px', color: '#cbd5e1' }}>
+                  <span style={{ fontSize: '10px', color: isLight ? '#475569' : '#cbd5e1' }}>
                     {g.barWidthMm}×{g.thicknessMm}mm · {(g.totalLinearM || 0).toFixed(2)}m
                   </span>
                 ) : null}
                 <span
                   style={{
                     background: isSelected
-                      ? isFoam ? '#0284c7' : '#f59e0b'
-                      : 'rgba(148, 163, 184, 0.2)',
-                    color: isSelected ? '#ffffff' : '#cbd5e1',
+                      ? (isFoam ? '#0284c7' : '#d97706')
+                      : (isLight ? '#e2e8f0' : 'rgba(148, 163, 184, 0.2)'),
+                    color: isSelected ? '#ffffff' : (isLight ? '#334155' : '#cbd5e1'),
                     borderRadius: '4px',
                     padding: '1px 6px',
                     fontSize: '10px',
@@ -277,7 +270,7 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
                   style={{
                     fontSize: '10px',
                     fontWeight: 600,
-                    color: isSelected ? '#fbbf24' : '#94a3b8'
+                    color: isSelected ? (isLight ? '#b45309' : '#fbbf24') : (isLight ? '#475569' : '#94a3b8')
                   }}
                 >
                   {g.totalPieces} {g.totalPieces === 1 ? 'peça' : 'peças'}
@@ -286,12 +279,12 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
                   <span
                     style={{
                       fontSize: '9.5px',
-                      color: '#f59e0b',
+                      color: isLight ? '#92400e' : '#f59e0b',
                       fontWeight: 800,
-                      background: 'rgba(245, 158, 11, 0.2)',
+                      background: isLight ? 'rgba(245, 158, 11, 0.18)' : 'rgba(245, 158, 11, 0.2)',
                       padding: '1px 6px',
                       borderRadius: '4px',
-                      border: '1px solid rgba(245, 158, 11, 0.4)'
+                      border: isLight ? '1px solid #d97706' : '1px solid rgba(245, 158, 11, 0.4)'
                     }}
                   >
                     ✓ Ativo

@@ -6,6 +6,15 @@ import {
   getFuseColorSpec
 } from '../../../types/electricalPlanar';
 import { renderPortDotStyle } from './schematicTheme';
+import { useIsLightTheme } from '../../../hooks/useAppTheme';
+
+function getPortLabelColor(polarity: ElectricalPort['polarity'], fallbackColor: string, isLight: boolean): string {
+  if (!isLight) return fallbackColor;
+  if (polarity === 'pos') return '#b91c1c';
+  if (polarity === 'neg') return '#334155';
+  if (polarity === 'ac_phase' || polarity === 'ac_neutral' || polarity === 'ac_ground') return '#c2410c';
+  return '#0369a1';
+}
 
 function getHighlightedLabelStyle(
   baseColor: string,
@@ -53,6 +62,7 @@ export const SchematicTopPorts: React.FC<{
   highlightColor?: string;
   onPortHover?: (portId: string | null) => void;
 }> = ({ ports, highlightedPortIds, highlightColor, onPortHover }) => {
+  const isLight = useIsLightTheme();
   if (ports.length === 0) return null;
 
   return (
@@ -63,8 +73,8 @@ export const SchematicTopPorts: React.FC<{
         alignItems: 'center',
         gap: '8px',
         padding: '5px 10px 3px 10px',
-        borderBottom: '1px dashed rgba(148, 163, 184, 0.18)',
-        background: 'rgba(2, 6, 23, 0.35)',
+        borderBottom: isLight ? '1px dashed #cbd5e1' : '1px dashed rgba(148, 163, 184, 0.18)',
+        background: isLight ? '#f8fafc' : 'rgba(2, 6, 23, 0.35)',
         borderTopLeftRadius: '9px',
         borderTopRightRadius: '9px'
       }}
@@ -101,7 +111,7 @@ export const SchematicTopPorts: React.FC<{
             />
             <span
               style={getHighlightedLabelStyle(
-                port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder,
+                getPortLabelColor(port.polarity, port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder, isLight),
                 portHighlight,
                 '9.5px',
                 700
@@ -386,6 +396,7 @@ export const SchematicBottomPorts: React.FC<{
   highlightColor?: string;
   onPortHover?: (portId: string | null) => void;
 }> = ({ ports, highlightedPortIds, highlightColor, onPortHover }) => {
+  const isLight = useIsLightTheme();
   if (ports.length === 0) return null;
 
   return (
@@ -397,8 +408,8 @@ export const SchematicBottomPorts: React.FC<{
         gap: '6px',
         flexWrap: 'wrap',
         padding: '4px 10px 6px 10px',
-        borderTop: '1px dashed rgba(148, 163, 184, 0.18)',
-        background: 'rgba(2, 6, 23, 0.4)',
+        borderTop: isLight ? '1px dashed #cbd5e1' : '1px dashed rgba(148, 163, 184, 0.18)',
+        background: isLight ? '#f8fafc' : 'rgba(2, 6, 23, 0.4)',
         borderBottomLeftRadius: '9px',
         borderBottomRightRadius: '9px'
       }}
@@ -421,7 +432,7 @@ export const SchematicBottomPorts: React.FC<{
           >
             <span
               style={getHighlightedLabelStyle(
-                port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder,
+                getPortLabelColor(port.polarity, port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder, isLight),
                 portHighlight,
                 '9px',
                 700

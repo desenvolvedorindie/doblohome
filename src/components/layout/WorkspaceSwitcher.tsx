@@ -34,19 +34,19 @@ const WORKSPACES: Array<{ id: ViewMode; label: string; title: string }> = [
     title: 'Esquemático Elétrico Planar (DC/AC, Fusíveis, Cabos)',
   },
   {
-    id: 'module_wiring',
-    label: '7. Montagem',
-    title: 'Editor de Instalação nas Paredes dos Módulos e Armários Aéreos, Barramentos e Saídas de Fio',
-  },
-  {
     id: 'consumption',
-    label: '8. Consumo',
+    label: '7. Consumo',
     title: 'Calculadora de Consumo Diário & Balanço Energético',
   },
   {
     id: 'hydraulic_planar',
-    label: '9. Hidráulica',
+    label: '8. Hidráulica',
     title: 'Esquemático Hidráulico Planar (Água Fria, Quente, Cinza)',
+  },
+  {
+    id: 'module_wiring',
+    label: '9. Montagem',
+    title: 'Editor de Instalação nas Paredes dos Módulos e Armários Aéreos, Barramentos e Saídas de Fio',
   },
   {
     id: 'weights',

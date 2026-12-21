@@ -554,7 +554,8 @@ export interface InternalBoxItem {
   upperCabinetDoorThicknessMm?: number; // Espessura das portas (correr/basculante) e frisos anti-queda do armário aéreo (mm, padrão 6mm)
   isUpperCabinetOpen?: boolean;  // Estado aberto/fechado individual das portas do armário aéreo
   upperCabinetSlidingSide?: 'closed' | 'left' | 'right'; // Lado de abertura das portas de correr do armário aéreo
-  upperCabinetShelves?: number;  // Quantidade de prateleiras internas (1 a 3, padrão 1)
+  upperCabinetShelves?: number;  // Quantidade de prateleiras internas (0 a 3, padrão 1)
+  upperCabinetShelfHeightsMm?: number[]; // Altura personalizada em mm de cada prateleira (#1, #2, #3) a partir da base interna do armário aéreo
   upperCabinetShelfDoorDiscountMm?: number; // Desconto/recuo frontal da prateleira para as portas (em mm, padrão automático: 30mm p/ correr, 25mm p/ abrir, 15mm p/ nicho)
   upperCabinetHasBasePanel?: boolean; // Chapa de fundo inferior do armário: true = 5 faces (com base), false = 4 faces (sem base, encosta na caixa abaixo), undefined = automático
   upperCabinetJointStyle?: BoxJointStyle; // Tipo de montagem das chapas do armário aéreo: 'sides_outside' (laterais passantes), 'top_bottom_cap' (tampo e base maiores) ou 'back_over_all' (fundo cobrindo tudo)
@@ -651,6 +652,8 @@ export interface InternalBoxItem {
   wireRoutes?: InstalledWireRoute[];      // Rotas de fios 3D conectando componentes, barramentos e saídas de fio neste módulo
   upperCabinetElectronics?: InstalledElectronicItem[]; // Componentes elétricos instalados no armário aéreo deste módulo
   upperCabinetWireRoutes?: InstalledWireRoute[];       // Rotas de fios 3D no armário aéreo deste módulo
+  /** Sobrescrita manual por rota (`routeId` -> 'wall' | 'direct') mantendo os padrões quando ausente */
+  wireRoutingOverrides?: Record<string, 'wall' | 'direct'>;
 }
 
 export interface InternalGridConfig {

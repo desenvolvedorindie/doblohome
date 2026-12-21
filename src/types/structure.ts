@@ -146,4 +146,5 @@ export interface BarMeasurementData {
   efficiency?: string;
   statusText?: string;
   features?: string[];
+  connections?: string[];
 }

@@ -403,6 +403,43 @@ export const PlannerBatterySection: React.FC<PlannerBatterySectionProps> = ({
             </div>
           </div>
 
+          {/* Fixação da Bateria no Piso (Moldura 15mm + Cinta Catracada) */}
+          <div
+            style={{
+              background: 'rgba(15, 23, 42, 0.55)',
+              border: '1px solid rgba(249, 115, 22, 0.25)',
+              borderRadius: '6px',
+              padding: '7px 10px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '5px'
+            }}
+          >
+            <div style={{ fontSize: '10px', fontWeight: 700, color: '#fb923c' }}>
+              🔩 Fixação Mecânica da Bateria no Piso
+            </div>
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', fontSize: '10.5px', color: '#e2e8f0' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={batteryInThisBox?.batteryWoodFrame !== false}
+                  onChange={(e) => updateBatteryItem({ batteryWoodFrame: e.target.checked })}
+                  style={{ accentColor: '#22c55e', cursor: 'pointer' }}
+                />
+                <span>Moldura de madeira em volta da base (15 mm altura)</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={batteryInThisBox?.batteryRatchetStrap !== false}
+                  onChange={(e) => updateBatteryItem({ batteryRatchetStrap: e.target.checked })}
+                  style={{ accentColor: '#f97316', cursor: 'pointer' }}
+                />
+                <span>1× Cinta catracada prendendo no piso</span>
+              </label>
+            </div>
+          </div>
+
           {/* Card com Detalhes da Bateria Selecionada */}
           <div
             style={{

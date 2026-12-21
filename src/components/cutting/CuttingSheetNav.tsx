@@ -1,5 +1,6 @@
 import React from 'react';
 import { CuttingResult, SheetPlan } from '../../utils/cuttingOptimizer';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 interface CuttingSheetNavProps {
   currentPlan: CuttingResult;
@@ -16,6 +17,7 @@ export const CuttingSheetNav: React.FC<CuttingSheetNavProps> = ({
   onSelectSheetIdx,
   onAddBlankSheet
 }) => {
+  const isLight = useIsLightTheme();
   return (
     <div
       style={{
@@ -25,14 +27,14 @@ export const CuttingSheetNav: React.FC<CuttingSheetNavProps> = ({
         gap: '8px',
         marginBottom: '8px',
         padding: '6px 8px',
-        background: 'rgba(15, 23, 42, 0.75)',
+        background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.75)',
         borderRadius: '6px',
-        border: '1px solid rgba(56, 189, 248, 0.25)'
+        border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(56, 189, 248, 0.25)'
       }}
     >
       {/* Botões de Seleção de Folha */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '10px', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>
+        <span style={{ fontSize: '10px', color: isLight ? '#475569' : '#94a3b8', textTransform: 'uppercase', fontWeight: 700 }}>
           Folhas:
         </span>
         {currentPlan.sheets.map((s, idx) => {
@@ -44,9 +46,13 @@ export const CuttingSheetNav: React.FC<CuttingSheetNavProps> = ({
               style={{
                 padding: '3px 8px',
                 borderRadius: '4px',
-                border: isCurrent ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.2)',
-                background: isCurrent ? 'rgba(56, 189, 248, 0.25)' : 'rgba(30, 41, 59, 0.5)',
-                color: isCurrent ? '#ffffff' : '#94a3b8',
+                border: isCurrent
+                  ? (isLight ? '1px solid #0369a1' : '1px solid #38bdf8')
+                  : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.2)'),
+                background: isCurrent
+                  ? (isLight ? '#0284c7' : 'rgba(56, 189, 248, 0.25)')
+                  : (isLight ? '#f1f5f9' : 'rgba(30, 41, 59, 0.5)'),
+                color: isCurrent ? '#ffffff' : (isLight ? '#334155' : '#94a3b8'),
                 fontSize: '10px',
                 fontWeight: isCurrent ? 800 : 600,
                 cursor: 'pointer'
@@ -63,9 +69,9 @@ export const CuttingSheetNav: React.FC<CuttingSheetNavProps> = ({
           style={{
             padding: '3px 6px',
             borderRadius: '4px',
-            border: '1px dashed rgba(148, 163, 184, 0.4)',
+            border: isLight ? '1px dashed #94a3b8' : '1px dashed rgba(148, 163, 184, 0.4)',
             background: 'transparent',
-            color: '#94a3b8',
+            color: isLight ? '#475569' : '#94a3b8',
             fontSize: '10px',
             cursor: 'pointer'
           }}
@@ -78,15 +84,15 @@ export const CuttingSheetNav: React.FC<CuttingSheetNavProps> = ({
       {currentSheet && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '10.5px' }}>
           <div>
-            <span style={{ color: '#94a3b8' }}>Aproveitamento: </span>
+            <span style={{ color: isLight ? '#475569' : '#94a3b8' }}>Aproveitamento: </span>
             <strong
               style={{
                 color:
                   currentSheet.efficiencyPct >= 80
-                    ? '#34d399'
+                    ? (isLight ? '#059669' : '#34d399')
                     : currentSheet.efficiencyPct >= 60
-                      ? '#fbbf24'
-                      : '#f87171',
+                      ? (isLight ? '#b45309' : '#fbbf24')
+                      : (isLight ? '#dc2626' : '#f87171'),
                 fontFamily: 'var(--font-mono)'
               }}
             >
@@ -98,8 +104,8 @@ export const CuttingSheetNav: React.FC<CuttingSheetNavProps> = ({
           </div>
 
           <div>
-            <span style={{ color: '#94a3b8' }}>Peças: </span>
-            <strong style={{ color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+            <span style={{ color: isLight ? '#475569' : '#94a3b8' }}>Peças: </span>
+            <strong style={{ color: isLight ? '#0284c7' : '#38bdf8', fontFamily: 'var(--font-mono)' }}>
               {currentSheet.placedPieces.length} un
             </strong>
           </div>

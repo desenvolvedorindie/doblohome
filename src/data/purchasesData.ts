@@ -11,6 +11,7 @@ import { HydraulicBomSummary } from '../utils/hydraulicCalculations';
 import { WoodGroupByCategory, ProfileSummary, UpholsteryStats, ModulePiecesSummary } from '../utils/woodUtils';
 import { PvcCuttingPlanResult } from '../utils/pvcUtils';
 import { AwningHardwareStats } from '../utils/awningHardwareUtils';
+import { getBreakerEnclosurePreset } from '../types/electronics';
 
 const STORAGE_PREFIX = 'doblo_purchases_v1_';
 
@@ -847,6 +848,36 @@ export function syncProjectItemsToPurchases({
         notes: grp.details.length > 0 ? `${grp.details.join(' / ')} (Elétrica)` : 'Elétrica',
       });
     }
+  }
+
+  // 2c-bis. Caixas de Disjuntor DIN instaladas na Montagem (7. Montagem)
+  const enclosureGroups = new Map<number, { ways: number; qty: number; locations: string[] }>();
+  for (const box of internalBoxes) {
+    const parts: Array<{ items: typeof box.electronics; loc: string }> = [
+      { items: box.electronics || [], loc: box.name },
+      { items: box.upperCabinetElectronics || [], loc: `Armário Aéreo — ${box.name}` },
+    ];
+    for (const part of parts) {
+      for (const it of part.items || []) {
+        if (it.id !== 'breaker_enclosure') continue;
+        const preset = getBreakerEnclosurePreset(it.enclosureWays);
+        const cur = enclosureGroups.get(preset.ways) || { ways: preset.ways, qty: 0, locations: [] };
+        cur.qty += 1;
+        if (!cur.locations.includes(part.loc)) cur.locations.push(part.loc);
+        enclosureGroups.set(preset.ways, cur);
+      }
+    }
+  }
+  for (const encGrp of enclosureGroups.values()) {
+    const preset = getBreakerEnclosurePreset(encGrp.ways);
+    upsertSynced({
+      sourceId: `wiring_breaker_enclosure_${preset.ways}`,
+      name: `Caixa de Disjuntores DIN ${preset.ways} Módulos (IP65)`,
+      category: 'eletrica',
+      essential: true,
+      quantity: encGrp.qty,
+      notes: `${preset.label} · ${preset.dimensionsMm.width}×${preset.dimensionsMm.height}×${preset.dimensionsMm.depth}mm (${encGrp.locations.join(', ')})`,
+    });
   }
 
   // 2d. Itens da Hidráulica (Mangueiras/Tubos, Engates Rápidos e Componentes)

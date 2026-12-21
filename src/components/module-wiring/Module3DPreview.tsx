@@ -1,18 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { InternalBoxItem } from '../../types';
+import { InternalBoxItem, InternalGridConfig } from '../../types';
 import { BoxElectronicsBuilder } from '../../three/boxes/BoxElectronicsBuilder';
+import { UpperCabinetBuilder } from '../../three/boxes/UpperCabinetBuilder';
 import { buildFridgeApplianceAccessory } from '../../three/boxes/accessories/FridgePortaPottiBuilder';
 import { BoxToggleClampBuilder } from '../../three/boxes/accessories/BoxToggleClampBuilder';
 import { BoxCornerBracketBuilder } from '../../three/boxes/accessories/BoxCornerBracketBuilder';
 import { getBoxThickness, PLYWOOD_THICKNESS } from '../../three/boxes/BoxGeometryHelpers';
+import { useSolar } from '../../context/SolarContext';
+import { buildTargetHoverPayload } from '../../three/scene/raycaster/RaycasterHoverPayloads';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 interface Module3DPreviewProps {
   box: InternalBoxItem;
   boxWMm: number;
   boxLMm: number;
   boxHMm: number;
+  internalGrid?: InternalGridConfig;
   selectedKey?: string | null;
 }
 
@@ -23,6 +28,7 @@ export const Module3DPreview: React.FC<Module3DPreviewProps> = ({
   boxWMm,
   boxLMm,
   boxHMm,
+  internalGrid,
   selectedKey,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -31,9 +37,14 @@ export const Module3DPreview: React.FC<Module3DPreviewProps> = ({
   const controlsRef = useRef<OrbitControls | null>(null);
   const moduleGroupRef = useRef<THREE.Group | null>(null);
   const electronicsBuilderRef = useRef<BoxElectronicsBuilder>(new BoxElectronicsBuilder());
+  const upperCabinetBuilderRef = useRef<UpperCabinetBuilder>(new UpperCabinetBuilder());
 
   const [wallOpacity, setWallOpacity] = useState<number>(0.24);
   const [camView, setCamView] = useState<CamView>('iso');
+  const isLight = useIsLightTheme();
+  const { setHoverInfo } = useSolar();
+  const setHoverInfoRef = useRef(setHoverInfo);
+  setHoverInfoRef.current = setHoverInfo;
 
   const applyCameraPreset = (preset: CamView) => {
     setCamView(preset);
@@ -57,7 +68,7 @@ export const Module3DPreview: React.FC<Module3DPreviewProps> = ({
     if (!el) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x070d1a);
+    scene.background = new THREE.Color(isLight ? 0xe2e8f0 : 0x070d1a);
     sceneRef.current = scene;
 
     const width = el.clientWidth || 420;
@@ -94,6 +105,64 @@ export const Module3DPreview: React.FC<Module3DPreviewProps> = ({
     scene.add(moduleGroup);
     moduleGroupRef.current = moduleGroup;
 
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    const findHoverTarget = (obj: THREE.Object3D | null): THREE.Object3D | null => {
+      let cur: THREE.Object3D | null = obj;
+      while (cur && cur !== moduleGroup) {
+        const ud = cur.userData || {};
+        if (ud.isElectricalRoot || ud.isElectrical || ud.isWoodPart || ud.isAppliance) {
+          return ud.electricalRoot || cur;
+        }
+        cur = cur.parent;
+      }
+      return null;
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (e.buttons !== 0) {
+        setHoverInfoRef.current(null);
+        return;
+      }
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(moduleGroup.children, true);
+      let hoverObj: THREE.Object3D | null = null;
+      for (const hit of hits) {
+        const obj = hit.object;
+        if (!obj.visible || obj.userData?.isPreviewWall || obj.userData?.isScrew || obj.type === 'LineSegments' || obj.type === 'Box3Helper') {
+          continue;
+        }
+        const resolved = findHoverTarget(obj);
+        if (resolved) {
+          hoverObj = resolved;
+          break;
+        }
+      }
+
+      if (hoverObj) {
+        renderer.domElement.style.cursor = 'pointer';
+        setHoverInfoRef.current(buildTargetHoverPayload(hoverObj), e.clientX, e.clientY);
+      } else {
+        renderer.domElement.style.cursor = 'grab';
+        setHoverInfoRef.current(null);
+      }
+    };
+
+    const handleMouseLeave = () => {
+      renderer.domElement.style.cursor = 'grab';
+      setHoverInfoRef.current(null);
+    };
+
+    renderer.domElement.addEventListener('mousemove', handleMouseMove);
+    renderer.domElement.addEventListener('mouseleave', handleMouseLeave);
+    renderer.domElement.addEventListener('pointerdown', handleMouseLeave);
+
     let animId = 0;
     const animate = () => {
       animId = requestAnimationFrame(animate);
@@ -114,6 +183,10 @@ export const Module3DPreview: React.FC<Module3DPreviewProps> = ({
 
     return () => {
       cancelAnimationFrame(animId);
+      renderer.domElement.removeEventListener('mousemove', handleMouseMove);
+      renderer.domElement.removeEventListener('mouseleave', handleMouseLeave);
+      renderer.domElement.removeEventListener('pointerdown', handleMouseLeave);
+      setHoverInfoRef.current(null);
       ro.disconnect();
       controls.dispose();
       renderer.dispose();
@@ -170,6 +243,7 @@ export const Module3DPreview: React.FC<Module3DPreviewProps> = ({
       const geo = new THREE.BoxGeometry(sx, sy, sz);
       const mesh = new THREE.Mesh(geo, wallMat);
       mesh.position.set(px, py, pz);
+      mesh.userData.isPreviewWall = true;
       grp.add(mesh);
 
       const edges = new THREE.LineSegments(
@@ -224,23 +298,72 @@ export const Module3DPreview: React.FC<Module3DPreviewProps> = ({
       }
     }
 
-    // Constrói os componentes elétricos, parafusos, barramentos, saídas de fio e cabos 3D
+    // Constrói os componentes elétricos, parafusos, barramentos, saídas de fio e cabos 3D do módulo base
     electronicsBuilderRef.current.buildBoxElectronics(grp, w, l, h, box, true);
 
-    // Destaca o componente selecionado com uma caixa wireframe ciano
+    // Se o módulo possuir Armário Aéreo, renderiza o armário junto acima da parte de baixo
+    if (box.upperCabinet) {
+      const upperContainer = new THREE.Group();
+      upperContainer.name = `PreviewUpperCabinet_${box.id}`;
+      upperCabinetBuilderRef.current.buildUpperCabinet(
+        upperContainer,
+        w,
+        l,
+        h,
+        box,
+        false,
+        Boolean(box.isUpperCabinetOpen),
+        internalGrid
+      );
+      // Torna as chapas de madeira do armário aéreo semitransparentes como a caixa base
+      upperContainer.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const ud = mesh.userData || {};
+        if (ud.isWoodPart && !ud.isElectrical && !ud.isElectricalRoot) {
+          mesh.material = wallMat;
+          mesh.userData.isPreviewWall = true;
+          mesh.castShadow = false;
+          mesh.receiveShadow = false;
+        }
+      });
+      grp.add(upperContainer);
+
+      // Centraliza verticalmente o conjunto (base + armário aéreo) na cena
+      grp.updateMatrixWorld(true);
+      const totalBox = new THREE.Box3().setFromObject(grp);
+      if (!totalBox.isEmpty()) {
+        const center = new THREE.Vector3();
+        totalBox.getCenter(center);
+        grp.position.set(0, -center.y, 0);
+      }
+    } else {
+      grp.position.set(0, 0, 0);
+    }
+
+    // Destaca o componente selecionado com uma caixa wireframe ciano (em coordenadas locais de grp)
     if (selectedKey) {
+      grp.updateMatrixWorld(true);
+      const invGrp = grp.matrixWorld.clone().invert();
       const targetName = `Installed_${selectedKey.split('__')[0]}_${box.id}`;
       grp.traverse((obj) => {
         if (obj.name === targetName || obj.userData?.compKey === selectedKey) {
           const b3 = new THREE.Box3().setFromObject(obj);
           if (!b3.isEmpty()) {
+            b3.applyMatrix4(invGrp);
             const helper = new THREE.Box3Helper(b3, 0x38bdf8);
             grp.add(helper);
           }
         }
       });
     }
-  }, [box, boxWMm, boxLMm, boxHMm, wallOpacity, selectedKey]);
+  }, [box, boxWMm, boxLMm, boxHMm, internalGrid, wallOpacity, selectedKey]);
+
+  useEffect(() => {
+    if (sceneRef.current) {
+      sceneRef.current.background = new THREE.Color(isLight ? 0xe2e8f0 : 0x070d1a);
+    }
+  }, [isLight]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
@@ -251,14 +374,16 @@ export const Module3DPreview: React.FC<Module3DPreviewProps> = ({
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: '6px',
-          padding: '6px 10px',
-          background: 'rgba(15, 23, 42, 0.9)',
-          borderBottom: '1px solid rgba(148, 163, 184, 0.2)',
+          minHeight: '38px',
+          boxSizing: 'border-box',
+          padding: '4px 10px',
+          background: isLight ? '#f1f5f9' : 'rgba(15, 23, 42, 0.9)',
+          borderBottom: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.2)',
           fontSize: '10px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-          <span style={{ color: '#94a3b8', fontWeight: 700 }}>Vista 3D:</span>
+          <span style={{ color: isLight ? '#475569' : '#94a3b8', fontWeight: 700 }}>Vista 3D:</span>
           {(
             [
               { id: 'iso', label: 'Iso' },
@@ -276,9 +401,15 @@ export const Module3DPreview: React.FC<Module3DPreviewProps> = ({
               style={{
                 padding: '2px 7px',
                 borderRadius: '4px',
-                border: camView === v.id ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
-                background: camView === v.id ? 'rgba(56, 189, 248, 0.22)' : 'rgba(30, 41, 59, 0.7)',
-                color: camView === v.id ? '#7dd3fc' : '#cbd5e1',
+                border: camView === v.id
+                  ? (isLight ? '1px solid #0284c7' : '1px solid #38bdf8')
+                  : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.25)'),
+                background: camView === v.id
+                  ? (isLight ? 'rgba(14, 165, 233, 0.14)' : 'rgba(56, 189, 248, 0.22)')
+                  : (isLight ? '#ffffff' : 'rgba(30, 41, 59, 0.7)'),
+                color: camView === v.id
+                  ? (isLight ? '#0369a1' : '#7dd3fc')
+                  : (isLight ? '#334155' : '#cbd5e1'),
                 fontSize: '9.5px',
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -289,7 +420,7 @@ export const Module3DPreview: React.FC<Module3DPreviewProps> = ({
           ))}
         </div>
 
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#94a3b8' }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: isLight ? '#475569' : '#94a3b8' }}>
           <span>Transparência Madeira:</span>
           <input
             type="range"

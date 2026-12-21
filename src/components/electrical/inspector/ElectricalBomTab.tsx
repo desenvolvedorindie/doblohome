@@ -3,6 +3,7 @@ import { FUSE_COLOR_TABLE } from '../../../types/electricalPlanar';
 import { ElectricalBomSummary } from '../../../utils/electricalCalculations';
 import { ConnectorIllustration } from '../schematic/ConnectorIllustration';
 import { useElectricalIconScale } from '../planar/ElectricalIconScaleContext';
+import { useIsLightTheme } from '../../../hooks/useAppTheme';
 
 interface ElectricalBomTabProps {
   bom: ElectricalBomSummary;
@@ -13,9 +14,21 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
   bom,
   nodesCount
 }) => {
+  const isLight = useIsLightTheme();
   const iconScale = useElectricalIconScale();
   const [bomSearch, setBomSearch] = useState('');
   const q = bomSearch.trim().toLowerCase();
+
+  const cardBg = isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.7)';
+  const cardBorder = isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.2)';
+  const rowBg = isLight ? '#f8fafc' : 'rgba(2, 6, 23, 0.45)';
+  const rowBorder = isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.14)';
+  const textPrimary = isLight ? '#0f172a' : '#f1f5f9';
+  const textSecondary = isLight ? '#475569' : '#94a3b8';
+  const cyanAccent = isLight ? '#0284c7' : '#38bdf8';
+  const purpleAccent = isLight ? '#7c3aed' : '#a78bfa';
+  const amberAccent = isLight ? '#b45309' : '#fbbf24';
+  const greenAccent = isLight ? '#047857' : '#34d399';
 
   const filteredCables = q
     ? bom.cables.filter((c) => `${c.polarityLabel} ${c.gaugeMm2}mm`.toLowerCase().includes(q))
@@ -45,9 +58,9 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
           boxSizing: 'border-box',
           padding: '6px 9px',
           borderRadius: '7px',
-          border: '1px solid rgba(148, 163, 184, 0.25)',
-          background: 'rgba(15, 23, 42, 0.85)',
-          color: '#f8fafc',
+          border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.25)',
+          background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.85)',
+          color: isLight ? '#0f172a' : '#f8fafc',
           fontSize: '11px',
           outline: 'none',
         }}
@@ -55,13 +68,13 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
       {/* Lista de Cabos */}
       <div
         style={{
-          background: 'rgba(15, 23, 42, 0.7)',
-          border: '1px solid rgba(148, 163, 184, 0.2)',
+          background: cardBg,
+          border: cardBorder,
           borderRadius: '8px',
           padding: '9px'
         }}
       >
-        <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', marginBottom: '6px' }}>
+        <div style={{ fontSize: '11px', fontWeight: 800, color: cyanAccent, marginBottom: '6px' }}>
           🧵 Cabos Flexíveis ({bom.totalCableMeters}m total)
         </div>
         {bom.cables.length === 0 ? (
@@ -79,8 +92,8 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
                   justifyContent: 'space-between',
                   padding: '5px 7px',
                   borderRadius: '6px',
-                  background: 'rgba(2, 6, 23, 0.45)',
-                  border: '1px solid rgba(148, 163, 184, 0.14)',
+                  background: rowBg,
+                  border: rowBorder,
                   fontSize: '11px'
                 }}
               >
@@ -91,14 +104,14 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
                       height: '10px',
                       borderRadius: '50%',
                       background: c.polarity === 'neg' ? '#334155' : c.color,
-                      border: '1px solid rgba(255,255,255,0.4)'
+                      border: isLight ? '1px solid rgba(15,23,42,0.25)' : '1px solid rgba(255,255,255,0.4)'
                     }}
                   />
                   <div>
-                    <div style={{ fontWeight: 700, color: '#f1f5f9' }}>
+                    <div style={{ fontWeight: 700, color: textPrimary }}>
                       {c.gaugeMm2} mm² · {c.polarityLabel}
                     </div>
-                    <div style={{ fontSize: '9.5px', color: '#94a3b8' }}>
+                    <div style={{ fontSize: '9.5px', color: textSecondary }}>
                       {c.wireCount} trecho(s)
                     </div>
                   </div>
@@ -107,7 +120,7 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
                   style={{
                     fontFamily: 'var(--font-mono)',
                     fontWeight: 800,
-                    color: '#38bdf8'
+                    color: cyanAccent
                   }}
                 >
                   {c.totalMeters} m
@@ -121,13 +134,13 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
       {/* Lista de Conectores & Terminais */}
       <div
         style={{
-          background: 'rgba(15, 23, 42, 0.7)',
-          border: '1px solid rgba(148, 163, 184, 0.2)',
+          background: cardBg,
+          border: cardBorder,
           borderRadius: '8px',
           padding: '9px'
         }}
       >
-        <div style={{ fontSize: '11px', fontWeight: 800, color: '#a78bfa', marginBottom: '6px' }}>
+        <div style={{ fontSize: '11px', fontWeight: 800, color: purpleAccent, marginBottom: '6px' }}>
           🔌 Conectores & Terminais ({bom.totalConnectors} un)
         </div>
         {bom.connectors.length === 0 ? (
@@ -145,19 +158,19 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
                   justifyContent: 'space-between',
                   padding: '4px 7px',
                   borderRadius: '6px',
-                  background: 'rgba(2, 6, 23, 0.45)',
-                  border: '1px solid rgba(148, 163, 184, 0.14)',
+                  background: rowBg,
+                  border: rowBorder,
                   fontSize: '10.5px'
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
                   <ConnectorIllustration type={conn.connectorType} size={26} />
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, color: '#f1f5f9' }}>{conn.label}</div>
+                    <div style={{ fontWeight: 700, color: textPrimary }}>{conn.label}</div>
                     {conn.gaugeMm2 !== undefined && (
                       <div
                         style={{
-                          color: '#94a3b8',
+                          color: textSecondary,
                           fontSize: '9.5px',
                           fontFamily: 'var(--font-mono)'
                         }}
@@ -171,7 +184,7 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
                   style={{
                     fontFamily: 'var(--font-mono)',
                     fontWeight: 800,
-                    color: '#a78bfa',
+                    color: purpleAccent,
                     marginLeft: '6px'
                   }}
                 >
@@ -187,13 +200,13 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
       {bom.switchesAndBreakers.length > 0 && (
         <div
           style={{
-            background: 'rgba(15, 23, 42, 0.7)',
-            border: '1px solid rgba(56, 189, 248, 0.25)',
+            background: cardBg,
+            border: isLight ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.25)',
             borderRadius: '8px',
             padding: '9px'
           }}
         >
-          <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', marginBottom: '6px' }}>
+          <div style={{ fontSize: '11px', fontWeight: 800, color: cyanAccent, marginBottom: '6px' }}>
             🔘 Chaves, Interruptores &amp; Disjuntores ({bom.totalSwitchesAndBreakers} un)
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -207,11 +220,11 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
                   padding: '5px 7px',
                   borderRadius: '6px',
                   background: sb.isOverloaded
-                    ? 'rgba(127, 29, 29, 0.35)'
-                    : 'rgba(2, 6, 23, 0.45)',
+                    ? (isLight ? '#fef2f2' : 'rgba(127, 29, 29, 0.35)')
+                    : rowBg,
                   border: sb.isOverloaded
-                    ? '1px solid rgba(239, 68, 68, 0.55)'
-                    : '1px solid rgba(148, 163, 184, 0.14)',
+                    ? (isLight ? '1px solid #fca5a5' : '1px solid rgba(239, 68, 68, 0.55)')
+                    : rowBorder,
                   fontSize: '10.5px',
                   gap: '6px'
                 }}
@@ -219,12 +232,12 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
                 <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
                     <span style={{ fontSize: `${Math.round(12 * iconScale)}px` }}>{sb.icon}</span>
-                    <span style={{ fontWeight: 700, color: '#f1f5f9' }}>{sb.label}</span>
+                    <span style={{ fontWeight: 700, color: textPrimary }}>{sb.label}</span>
                   </div>
                   <div
                     style={{
                       fontSize: '9.5px',
-                      color: sb.isOverloaded ? '#fca5a5' : '#94a3b8',
+                      color: sb.isOverloaded ? (isLight ? '#b91c1c' : '#fca5a5') : textSecondary,
                       fontFamily: 'var(--font-mono)',
                       marginTop: '1px'
                     }}
@@ -241,7 +254,7 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
                   style={{
                     fontFamily: 'var(--font-mono)',
                     fontWeight: 800,
-                    color: sb.isOverloaded ? '#f87171' : '#38bdf8',
+                    color: sb.isOverloaded ? (isLight ? '#dc2626' : '#f87171') : cyanAccent,
                     flexShrink: 0
                   }}
                 >
@@ -256,13 +269,13 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
       {/* Lista de Fusíveis */}
       <div
         style={{
-          background: 'rgba(15, 23, 42, 0.7)',
-          border: '1px solid rgba(148, 163, 184, 0.2)',
+          background: cardBg,
+          border: cardBorder,
           borderRadius: '8px',
           padding: '9px'
         }}
       >
-        <div style={{ fontSize: '11px', fontWeight: 800, color: '#fbbf24', marginBottom: '6px' }}>
+        <div style={{ fontSize: '11px', fontWeight: 800, color: amberAccent, marginBottom: '6px' }}>
           🛡️ Fusíveis Lâmina ({bom.totalFuses} un)
         </div>
         {bom.fuses.length === 0 ? (
@@ -280,8 +293,8 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
                   gap: '5px',
                   padding: '4px 7px',
                   borderRadius: '6px',
-                  background: 'rgba(2, 6, 23, 0.5)',
-                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                  background: rowBg,
+                  border: rowBorder,
                   fontSize: '10.5px'
                 }}
               >
@@ -293,9 +306,9 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
                     background: f.hex
                   }}
                 />
-                <span style={{ fontWeight: 800, color: '#f8fafc' }}>{f.amps}A</span>
-                <span style={{ color: '#94a3b8' }}>({f.colorName})</span>
-                <span style={{ fontWeight: 800, color: '#fbbf24' }}>×{f.qty}</span>
+                <span style={{ fontWeight: 800, color: textPrimary }}>{f.amps}A</span>
+                <span style={{ color: textSecondary }}>({f.colorName})</span>
+                <span style={{ fontWeight: 800, color: amberAccent }}>×{f.qty}</span>
               </div>
             ))}
           </div>
@@ -305,13 +318,13 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
       {/* Equipamentos e Proteções */}
       <div
         style={{
-          background: 'rgba(15, 23, 42, 0.7)',
-          border: '1px solid rgba(148, 163, 184, 0.2)',
+          background: cardBg,
+          border: cardBorder,
           borderRadius: '8px',
           padding: '9px'
         }}
       >
-        <div style={{ fontSize: '11px', fontWeight: 800, color: '#34d399', marginBottom: '6px' }}>
+        <div style={{ fontSize: '11px', fontWeight: 800, color: greenAccent, marginBottom: '6px' }}>
           📦 Componentes no Diagrama ({nodesCount})
         </div>
         {bom.equipment.length === 0 ? (
@@ -329,7 +342,8 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
                   justifyContent: 'space-between',
                   padding: '4px 7px',
                   borderRadius: '6px',
-                  background: 'rgba(2, 6, 23, 0.45)',
+                  background: rowBg,
+                  border: rowBorder,
                   fontSize: '10.5px'
                 }}
               >
@@ -337,12 +351,12 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
                   <span style={{ marginRight: '5px', fontSize: `${Math.round(12 * iconScale)}px` }}>
                     {eq.icon}
                   </span>
-                  <span style={{ fontWeight: 700, color: '#f1f5f9' }}>{eq.label}</span>
-                  <span style={{ color: '#94a3b8', marginLeft: '5px', fontSize: '9.5px' }}>
+                  <span style={{ fontWeight: 700, color: textPrimary }}>{eq.label}</span>
+                  <span style={{ color: textSecondary, marginLeft: '5px', fontSize: '9.5px' }}>
                     {eq.detail}
                   </span>
                 </div>
-                <span style={{ fontWeight: 800, color: '#34d399', marginLeft: '6px' }}>
+                <span style={{ fontWeight: 800, color: greenAccent, marginLeft: '6px' }}>
                   ×{eq.qty}
                 </span>
               </div>
@@ -354,13 +368,13 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
       {/* Tabela de Referência de Cores de Fusíveis Automotivos */}
       <div
         style={{
-          background: 'rgba(15, 23, 42, 0.6)',
-          border: '1px solid rgba(148, 163, 184, 0.16)',
+          background: cardBg,
+          border: cardBorder,
           borderRadius: '8px',
           padding: '8px'
         }}
       >
-        <div style={{ fontSize: '10px', fontWeight: 800, color: '#cbd5e1', marginBottom: '5px' }}>
+        <div style={{ fontSize: '10px', fontWeight: 800, color: isLight ? '#334155' : '#cbd5e1', marginBottom: '5px' }}>
           🎨 Referência Padrão de Fusíveis Automotivos
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
@@ -372,7 +386,7 @@ export const ElectricalBomTab: React.FC<ElectricalBomTabProps> = ({
                 alignItems: 'center',
                 gap: '5px',
                 fontSize: '9.5px',
-                color: '#cbd5e1'
+                color: isLight ? '#334155' : '#cbd5e1'
               }}
             >
               <span

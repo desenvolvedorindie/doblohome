@@ -1,5 +1,6 @@
 import React from 'react';
 import { PlacedPiece, CuttingResult } from '../../utils/cuttingOptimizer';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 interface CuttingPieceInspectorProps {
   selectedPiece?: PlacedPiece;
@@ -20,14 +21,15 @@ export const CuttingPieceInspector: React.FC<CuttingPieceInspectorProps> = ({
   onRotateSelectedPiece,
   onMovePieceToSheet
 }) => {
+  const isLight = useIsLightTheme();
   return (
     <div
       style={{
         marginTop: '8px',
         padding: '8px 10px',
-        background: 'rgba(15, 23, 42, 0.85)',
+        background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.85)',
         borderRadius: '6px',
-        border: '1px solid rgba(148, 163, 184, 0.25)',
+        border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.25)',
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',
@@ -38,12 +40,12 @@ export const CuttingPieceInspector: React.FC<CuttingPieceInspectorProps> = ({
       {selectedPiece ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <div>
-            <span style={{ fontSize: '10px', color: '#94a3b8' }}>Selecionada: </span>
-            <strong style={{ fontSize: '11px', color: '#38bdf8' }}>{selectedPiece.label}</strong>
+            <span style={{ fontSize: '10px', color: isLight ? '#475569' : '#94a3b8' }}>Selecionada: </span>
+            <strong style={{ fontSize: '11px', color: isLight ? '#0284c7' : '#38bdf8' }}>{selectedPiece.label}</strong>
             <span
               style={{
                 fontSize: '10px',
-                color: '#cbd5e1',
+                color: isLight ? '#334155' : '#cbd5e1',
                 marginLeft: '6px',
                 fontFamily: 'var(--font-mono)'
               }}
@@ -119,9 +121,9 @@ export const CuttingPieceInspector: React.FC<CuttingPieceInspectorProps> = ({
                   padding: '3px 6px',
                   fontSize: '10px',
                   borderRadius: '4px',
-                  background: 'rgba(30, 41, 59, 0.8)',
-                  color: '#f8fafc',
-                  border: '1px solid rgba(148, 163, 184, 0.3)'
+                  background: isLight ? '#f1f5f9' : 'rgba(30, 41, 59, 0.8)',
+                  color: isLight ? '#0f172a' : '#f8fafc',
+                  border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.3)'
                 }}
               >
                 {currentPlan.sheets.map((_, idx) => (
@@ -134,7 +136,7 @@ export const CuttingPieceInspector: React.FC<CuttingPieceInspectorProps> = ({
           </div>
         </div>
       ) : (
-        <div style={{ fontSize: '10.5px', color: '#94a3b8' }}>
+        <div style={{ fontSize: '10.5px', color: isLight ? '#475569' : '#94a3b8' }}>
           💡 <em>Clique em uma peça na chapa para girar 90°, arrastar para reposicionar ou mover entre folhas.</em>
         </div>
       )}

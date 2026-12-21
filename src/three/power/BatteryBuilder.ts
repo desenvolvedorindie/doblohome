@@ -469,4 +469,347 @@ export class BatteryBuilder {
     batGroup.position.set(-0.25, 0.75, zCenter);
     targetGroup.add(batGroup);
   }
+
+  /**
+   * Constrói os 2 elementos de fixação da bateria no piso do módulo:
+   * 1. Moldura/batente de madeira em volta da base (~15mm de altura) para sustentação lateral.
+   * 2. Cinta catracada prendendo a bateria ao piso com olhais metálicos e catraca.
+   */
+  static createBatteryRetentionAssembly(params: {
+    batCenterX: number;
+    batCenterZ: number;
+    floorY: number;
+    compW: number;
+    compH: number;
+    compD: number;
+    rotDeg: number;
+    innerBounds: { xMin: number; xMax: number; zMin: number; zMax: number };
+    woodMat: THREE.Material;
+    woodEdgeMat?: THREE.LineBasicMaterial;
+    woodMaterialName: string;
+    boxId: string;
+    boxName: string;
+    boxRoot: THREE.Group;
+    enableWoodFrame?: boolean;
+    enableRatchetStrap?: boolean;
+  }): THREE.Group {
+    const group = new THREE.Group();
+    group.name = `BatteryRetention_${params.boxId}`;
+
+    const {
+      batCenterX,
+      batCenterZ,
+      floorY,
+      compW,
+      compH,
+      compD,
+      rotDeg,
+      innerBounds,
+      woodMat,
+      woodEdgeMat,
+      woodMaterialName,
+      boxId,
+      boxName,
+      boxRoot,
+      enableWoodFrame = true,
+      enableRatchetStrap = true,
+    } = params;
+
+    const normRot = ((rotDeg % 360) + 360) % 360;
+    const isRotated90 = normRot === 90 || normRot === 270;
+    const rotRad = (normRot * Math.PI) / 180;
+
+    // A carcaça inferior da Kingbo é 248×372mm (recuada 12mm em X e 13mm em Z sob a aba da tampa 272×398mm)
+    const localBaseW = compW * (0.248 / 0.272);
+    const localBaseD = compD * (0.372 / 0.398);
+    const effBaseW = isRotated90 ? localBaseD : localBaseW;
+    const effBaseD = isRotated90 ? localBaseW : localBaseD;
+
+    // ─── 1. MOLDURA DE MADEIRA (~15mm DE ALTURA) EM VOLTA DA BASE ───
+    if (enableWoodFrame) {
+      const woodGroup = new THREE.Group();
+      woodGroup.name = `BatteryWoodFrame_${boxId}`;
+
+      const frameH = 0.015; // 15 mm de altura
+      const nomThick = 0.015; // 15 mm de espessura
+      const minGap = 0.005;
+
+      const gapLeft = innerBounds.xMax - (batCenterX + effBaseW / 2);
+      const gapRight = (batCenterX - effBaseW / 2) - innerBounds.xMin;
+      const gapFront = innerBounds.zMax - (batCenterZ + effBaseD / 2);
+      const gapRear = (batCenterZ - effBaseD / 2) - innerBounds.zMin;
+
+      const calcStripThick = (gap: number) =>
+        gap < minGap ? 0 : gap >= nomThick ? nomThick : Math.floor(gap * 1000) / 1000;
+
+      const tLeft = calcStripThick(gapLeft);
+      const tRight = calcStripThick(gapRight);
+      const tFront = calcStripThick(gapFront);
+      const tRear = calcStripThick(gapRear);
+
+      const addWoodStrip = (
+        w: number,
+        h: number,
+        l: number,
+        px: number,
+        py: number,
+        pz: number,
+        sideLabel: string
+      ) => {
+        if (w <= 0.001 || l <= 0.001) return;
+        const geo = new THREE.BoxGeometry(w, h, l);
+        const mesh = new THREE.Mesh(geo, woodMat);
+        mesh.position.set(px, py, pz);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        const lenMm = Math.round(Math.max(w, l) * 1000);
+        const widMm = Math.round(Math.min(w, l) * 1000);
+        mesh.userData = {
+          isWoodPart: true,
+          dimW: w,
+          dimH: h,
+          dimL: l,
+          thicknessMm: 15,
+          woodMaterial: woodMaterialName,
+          material: `${woodMaterialName} 15mm (Moldura Bateria)`,
+          partLabel: `Moldura Base Bateria - ${sideLabel} (${lenMm}×${widMm}×15mm)`,
+          moduleName: boxName,
+          partType: 'battery_retention',
+          isInternalBox: true,
+          boxId,
+          boxRoot,
+        };
+        woodGroup.add(mesh);
+
+        if (woodEdgeMat) {
+          const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), woodEdgeMat);
+          edges.position.set(px, py, pz);
+          woodGroup.add(edges);
+        }
+      };
+
+      const yCenter = floorY + frameH / 2;
+
+      // Laterais esquerda (+X) e direita (-X)
+      if (tLeft > 0) {
+        addWoodStrip(tLeft, frameH, effBaseD, batCenterX + effBaseW / 2 + tLeft / 2, yCenter, batCenterZ, 'Lateral Esq.');
+      }
+      if (tRight > 0) {
+        addWoodStrip(tRight, frameH, effBaseD, batCenterX - effBaseW / 2 - tRight / 2, yCenter, batCenterZ, 'Lateral Dir.');
+      }
+
+      // Frente (+Z) e Traseira (-Z) cobrindo os cantos
+      const capW = effBaseW + tLeft + tRight;
+      const capOffsetX = (tLeft - tRight) / 2;
+      if (tFront > 0) {
+        addWoodStrip(capW, frameH, tFront, batCenterX + capOffsetX, yCenter, batCenterZ + effBaseD / 2 + tFront / 2, 'Frontal');
+      }
+      if (tRear > 0) {
+        addWoodStrip(capW, frameH, tRear, batCenterX + capOffsetX, yCenter, batCenterZ - effBaseD / 2 - tRear / 2, 'Traseira');
+      }
+
+      group.add(woodGroup);
+    }
+
+    // ─── 2. CINTA CATRACADA PRENDENDO A BATERIA NO PISO ───
+    if (enableRatchetStrap) {
+      const strapGroup = new THREE.Group();
+      strapGroup.name = `BatteryRatchetStrap_${boxId}`;
+      strapGroup.position.set(batCenterX, floorY, batCenterZ);
+      strapGroup.rotation.y = rotRad;
+
+      const strapMat = new THREE.MeshStandardMaterial({
+        color: 0xf97316, // Laranja alta visibilidade (poliéster)
+        roughness: 0.72,
+        metalness: 0.04,
+      });
+      const steelMat = new THREE.MeshStandardMaterial({
+        color: 0xcbd5e1,
+        metalness: 0.88,
+        roughness: 0.24,
+      });
+      const darkGripMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.85,
+        metalness: 0.1,
+      });
+
+      const strapW = 0.030; // 30 mm de largura
+      const strapT = 0.003; // 3 mm de espessura
+      // Passa sobre a metade -X da tampa (desviando dos bornes, display JK BMS e botão power em +X)
+      const localStrapX = -0.032 * (compW / 0.272);
+      const lidTopH = compH * (0.282 / 0.335); // altura da tampa superior acima do piso
+
+      // Verifica folga nas direções ±Z locais da bateria para posicionar os olhais de piso sem atravessar paredes
+      const cosR = Math.cos(rotRad);
+      const sinR = Math.sin(rotRad);
+      const worldDirPosZ = { x: sinR, z: cosR };
+      const worldDirNegZ = { x: -sinR, z: -cosR };
+
+      const calcClearanceAlongDir = (dir: { x: number; z: number }) => {
+        let minClear = 0.10;
+        if (dir.x > 0.5) minClear = innerBounds.xMax - (batCenterX + localBaseD / 2);
+        else if (dir.x < -0.5) minClear = (batCenterX - localBaseD / 2) - innerBounds.xMin;
+        else if (dir.z > 0.5) minClear = innerBounds.zMax - (batCenterZ + localBaseD / 2);
+        else if (dir.z < -0.5) minClear = (batCenterZ - localBaseD / 2) - innerBounds.zMin;
+        return Math.max(0, minClear);
+      };
+
+      const clearPosZ = calcClearanceAlongDir(worldDirPosZ);
+      const clearNegZ = calcClearanceAlongDir(worldDirNegZ);
+
+      const strapSideZ = compD / 2 + 0.003;
+      const anchorPosZ = clearPosZ >= 0.028
+        ? localBaseD / 2 + 0.024
+        : localBaseD / 2 + Math.max(0.006, clearPosZ * 0.5);
+      const anchorNegZ = clearNegZ >= 0.028
+        ? -(localBaseD / 2 + 0.024)
+        : -(localBaseD / 2 + Math.max(0.006, clearNegZ * 0.5));
+
+      const strapMeta = {
+        isElectrical: true,
+        isBatteryRetention: true,
+        name: 'Cinta Catracada 30mm de Fixação da Bateria',
+        category: '🔩 Fixação Estrutural no Piso',
+        description: 'Cinta catracada em poliéster com olhais metálicos parafusados no piso do módulo.',
+        boxId,
+        boxName,
+      };
+
+      // Trecho horizontal superior sobre a tampa
+      const topLen = strapSideZ * 2 + strapT;
+      const topStrap = new THREE.Mesh(
+        new THREE.BoxGeometry(strapW, strapT, topLen),
+        strapMat
+      );
+      topStrap.position.set(localStrapX, lidTopH + strapT / 2, 0);
+      topStrap.castShadow = true;
+      topStrap.userData = strapMeta;
+      strapGroup.add(topStrap);
+
+      // Trechos verticais (+Z e -Z) da tampa até próximo ao piso/olhal
+      const anchorH = 0.016;
+      const vertH = Math.max(0.05, lidTopH - anchorH);
+      [strapSideZ, -strapSideZ].forEach((sz) => {
+        const vertStrap = new THREE.Mesh(
+          new THREE.BoxGeometry(strapW, vertH, strapT),
+          strapMat
+        );
+        vertStrap.position.set(localStrapX, anchorH + vertH / 2, sz);
+        vertStrap.castShadow = true;
+        vertStrap.userData = strapMeta;
+        strapGroup.add(vertStrap);
+      });
+
+      // Ligações inclinadas da base vertical até os olhais no piso + Olhais metálicos parafusados
+      [
+        { sideZ: strapSideZ, anchZ: anchorPosZ },
+        { sideZ: -strapSideZ, anchZ: anchorNegZ },
+      ].forEach(({ sideZ, anchZ }) => {
+        const dz = anchZ - sideZ;
+        const dy = -anchorH + 0.006;
+        const segLen = Math.hypot(dz, dy);
+        const tail = new THREE.Mesh(
+          new THREE.BoxGeometry(strapW, segLen, strapT),
+          strapMat
+        );
+        tail.position.set(localStrapX, (anchorH + 0.006) / 2, (sideZ + anchZ) / 2);
+        tail.rotation.x = Math.atan2(dz, -dy);
+        tail.userData = strapMeta;
+        strapGroup.add(tail);
+
+        // Chapa olhal metálica parafusada no piso
+        const bracket = new THREE.Mesh(
+          new THREE.BoxGeometry(0.038, 0.003, 0.022),
+          steelMat
+        );
+        bracket.position.set(localStrapX, 0.0015, anchZ);
+        bracket.castShadow = true;
+        bracket.userData = strapMeta;
+        strapGroup.add(bracket);
+
+        // Argola D-ring metálica
+        const dRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.008, 0.002, 8, 16),
+          steelMat
+        );
+        dRing.rotation.y = Math.PI / 2;
+        dRing.position.set(localStrapX, 0.007, anchZ);
+        dRing.userData = strapMeta;
+        strapGroup.add(dRing);
+
+        // 2 parafusos inox no piso
+        const screwGeo = new THREE.CylinderGeometry(0.0028, 0.0028, 0.0025, 8);
+        [-0.013, 0.013].forEach((sx) => {
+          const sc = new THREE.Mesh(screwGeo, steelMat);
+          sc.position.set(localStrapX + sx, 0.004, anchZ);
+          sc.userData.isScrew = true;
+          strapGroup.add(sc);
+        });
+      });
+
+      // Mecanismo da Catraca Metálica no lado mais acessível (+Z ou -Z)
+      const ratchetSideSign = clearPosZ >= clearNegZ ? 1 : -1;
+      const ratchetZ = ratchetSideSign * (strapSideZ + 0.008);
+      const ratchetY = lidTopH * 0.48;
+      const ratchetGroup = new THREE.Group();
+      ratchetGroup.name = 'RatchetMechanism';
+      ratchetGroup.position.set(localStrapX, ratchetY, ratchetZ);
+      if (ratchetSideSign < 0) ratchetGroup.rotation.y = Math.PI;
+
+      // Placas laterais da catraca
+      [-0.017, 0.017].forEach((rx) => {
+        const plate = new THREE.Mesh(
+          new THREE.BoxGeometry(0.003, 0.056, 0.022),
+          steelMat
+        );
+        plate.position.set(rx, 0, 0);
+        plate.castShadow = true;
+        plate.userData = strapMeta;
+        ratchetGroup.add(plate);
+      });
+
+      // Carretel central com cinta enrolada
+      const spool = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.009, 0.009, 0.036, 16),
+        steelMat
+      );
+      spool.rotation.z = Math.PI / 2;
+      spool.userData = strapMeta;
+      ratchetGroup.add(spool);
+
+      const wrappedStrap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.011, 0.011, 0.029, 16),
+        strapMat
+      );
+      wrappedStrap.rotation.z = Math.PI / 2;
+      wrappedStrap.userData = strapMeta;
+      ratchetGroup.add(wrappedStrap);
+
+      // Alavanca da catraca + punho emborrachado
+      const leverArm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.032, 0.044, 0.005),
+        steelMat
+      );
+      leverArm.position.set(0, 0.026, 0.012);
+      leverArm.rotation.x = 0.28;
+      leverArm.userData = strapMeta;
+      ratchetGroup.add(leverArm);
+
+      const leverGrip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.038, 0.024, 0.012),
+        darkGripMat
+      );
+      leverGrip.position.set(0, 0.046, 0.018);
+      leverGrip.rotation.x = 0.28;
+      leverGrip.castShadow = true;
+      leverGrip.userData = strapMeta;
+      ratchetGroup.add(leverGrip);
+
+      strapGroup.add(ratchetGroup);
+      group.add(strapGroup);
+    }
+
+    return group;
+  }
 }

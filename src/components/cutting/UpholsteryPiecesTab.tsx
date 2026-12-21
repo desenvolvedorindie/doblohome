@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { WoodGroupByCategory, UpholsteryStats, UpholsteryFabricId } from '../../utils/woodUtils';
 import { MattressTopDownConnector } from './MattressTopDownConnector';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 export interface UpholsteryPiecesTabProps {
   upholsteryStats: UpholsteryStats;
@@ -19,8 +20,19 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
   setActiveGroupKey,
   setActiveTab
 }) => {
+  const isLight = useIsLightTheme();
   const [selectedFabricId, setSelectedFabricId] = useState<UpholsteryFabricId>('acquablock');
   const activeFabricEst = upholsteryStats.fabricEstimates.find((f) => f.fabric.id === selectedFabricId) || upholsteryStats.fabricEstimates[0];
+  const cardBg = isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.75)';
+  const cardAltBg = isLight ? '#f8fafc' : 'rgba(15, 23, 42, 0.65)';
+  const cardBorder = isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.25)';
+  const textPrimary = isLight ? '#0f172a' : '#f8fafc';
+  const textSecondary = isLight ? '#334155' : '#cbd5e1';
+  const textMuted = isLight ? '#475569' : '#94a3b8';
+  const cyanAccent = isLight ? '#0284c7' : '#38bdf8';
+  const greenAccent = isLight ? '#059669' : '#4ade80';
+  const amberAccent = isLight ? '#b45309' : '#fbbf24';
+  const theadBg = isLight ? '#f1f5f9' : 'rgba(30, 41, 59, 0.6)';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, minHeight: 0, overflowY: 'auto' }}>
@@ -28,11 +40,11 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
       <div
         style={{
           padding: '9px 11px',
-          background: 'rgba(2, 132, 199, 0.15)',
+          background: isLight ? '#f0f9ff' : 'rgba(2, 132, 199, 0.15)',
           borderRadius: '8px',
-          border: '1px solid rgba(56, 189, 248, 0.35)',
+          border: isLight ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.35)',
           fontSize: '11px',
-          color: '#38bdf8',
+          color: cyanAccent,
           display: 'flex',
           flexDirection: 'column',
           gap: '6px'
@@ -42,28 +54,28 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
           <span>
             🛏️ <strong>Espuma:</strong> {upholsteryStats.totalPieces} {upholsteryStats.totalPieces === 1 ? 'almofada' : 'almofadas'} ({upholsteryStats.totalAreaM2.toFixed(2)} m² planta · {upholsteryStats.totalVolumeLiters.toFixed(1)} L)
           </span>
-          <span style={{ fontSize: '10px', color: '#cbd5e1' }}>
+          <span style={{ fontSize: '10px', color: textSecondary }}>
             ~{upholsteryStats.estimatedSheets1900} {upholsteryStats.estimatedSheets1900 === 1 ? 'bloco' : 'blocos'} padrão 1.90×1.40m
           </span>
         </div>
 
         {/* Cards de Área dos 6 Planos (Tampo + Fundo + 4 Faixas Laterais) */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: '6px' }}>
-          <div style={{ background: 'rgba(15, 23, 42, 0.65)', padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
-            <div style={{ color: '#94a3b8' }}>Tampos + Fundos (2 faces):</div>
-            <strong style={{ color: '#f8fafc', fontSize: '11px' }}>{upholsteryStats.totalTopBottomAreaM2.toFixed(2)} m²</strong>
+          <div style={{ background: cardBg, border: cardBorder, padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
+            <div style={{ color: textMuted }}>Tampos + Fundos (2 faces):</div>
+            <strong style={{ color: textPrimary, fontSize: '11px' }}>{upholsteryStats.totalTopBottomAreaM2.toFixed(2)} m²</strong>
           </div>
-          <div style={{ background: 'rgba(15, 23, 42, 0.65)', padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
-            <div style={{ color: '#94a3b8' }}>Faixas Laterais (4 faces):</div>
-            <strong style={{ color: '#38bdf8', fontSize: '11px' }}>{upholsteryStats.totalSidesAreaM2.toFixed(2)} m²</strong>
+          <div style={{ background: cardBg, border: cardBorder, padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
+            <div style={{ color: textMuted }}>Faixas Laterais (4 faces):</div>
+            <strong style={{ color: cyanAccent, fontSize: '11px' }}>{upholsteryStats.totalSidesAreaM2.toFixed(2)} m²</strong>
           </div>
-          <div style={{ background: 'rgba(15, 23, 42, 0.65)', padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
-            <div style={{ color: '#94a3b8' }}>Área Líquida (6 Planos):</div>
-            <strong style={{ color: '#4ade80', fontSize: '11px' }}>{upholsteryStats.totalSurfaceNetAreaM2.toFixed(2)} m²</strong>
+          <div style={{ background: cardBg, border: cardBorder, padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
+            <div style={{ color: textMuted }}>Área Líquida (6 Planos):</div>
+            <strong style={{ color: greenAccent, fontSize: '11px' }}>{upholsteryStats.totalSurfaceNetAreaM2.toFixed(2)} m²</strong>
           </div>
-          <div style={{ background: 'rgba(15, 23, 42, 0.65)', padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
-            <div style={{ color: '#94a3b8' }}>Corte c/ Costura + Zíper:</div>
-            <strong style={{ color: '#fbbf24', fontSize: '11px' }}>
+          <div style={{ background: cardBg, border: cardBorder, padding: '5px 8px', borderRadius: '5px', fontSize: '10px' }}>
+            <div style={{ color: textMuted }}>Corte c/ Costura + Zíper:</div>
+            <strong style={{ color: amberAccent, fontSize: '11px' }}>
               {upholsteryStats.totalCutAreaWithSeamM2.toFixed(2)} m² • {upholsteryStats.totalZipperMeters.toFixed(1)}m zíper
             </strong>
           </div>
@@ -74,7 +86,7 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
       <MattressTopDownConnector />
 
       {upholsteryCategories.length === 0 ? (
-        <div style={{ padding: '24px', textAlign: 'center', color: '#94a3b8', fontSize: '12px' }}>
+        <div style={{ padding: '24px', textAlign: 'center', color: textMuted, fontSize: '12px' }}>
           Nenhuma almofada de colchão encontrada nos módulos de cama.
         </div>
       ) : (
@@ -83,8 +95,8 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
             <div
               key={cat.key}
               style={{
-                background: 'rgba(15, 23, 42, 0.75)',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
+                background: cardBg,
+                border: cardBorder,
                 borderRadius: '8px',
                 padding: '10px',
                 display: 'flex',
@@ -94,10 +106,10 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
                 <div>
-                  <strong style={{ fontSize: '12px', color: '#38bdf8' }}>
+                  <strong style={{ fontSize: '12px', color: cyanAccent }}>
                     {cat.woodMaterial} {cat.thicknessMm}mm
                   </strong>
-                  <span style={{ fontSize: '10.5px', color: '#94a3b8', marginLeft: '6px' }}>
+                  <span style={{ fontSize: '10.5px', color: textMuted, marginLeft: '6px' }}>
                     ({cat.totalPieces} {cat.totalPieces === 1 ? 'almofada' : 'almofadas'} • {cat.totalAreaM2.toFixed(2)} m² base)
                   </span>
                 </div>
@@ -117,7 +129,7 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10.5px' }}>
                   <thead>
-                    <tr style={{ background: 'rgba(30, 41, 59, 0.6)', color: '#94a3b8', textAlign: 'left' }}>
+                    <tr style={{ background: theadBg, color: textMuted, textAlign: 'left' }}>
                       <th style={{ padding: '4px 6px' }}>Almofada</th>
                       <th style={{ padding: '4px 6px' }}>Medidas (mm)</th>
                       <th style={{ padding: '4px 6px' }}>Qtd</th>
@@ -135,11 +147,11 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
                         <tr
                           key={p.key}
                           style={{
-                            borderBottom: '1px solid rgba(148, 163, 184, 0.15)',
-                            background: isSelected ? 'rgba(56, 189, 248, 0.18)' : 'transparent'
+                            borderBottom: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.15)',
+                            background: isSelected ? (isLight ? '#e0f2fe' : 'rgba(56, 189, 248, 0.18)') : 'transparent'
                           }}
                         >
-                          <td style={{ padding: '4px 6px', color: isSelected ? '#38bdf8' : '#f8fafc', fontWeight: 600 }}>
+                          <td style={{ padding: '4px 6px', color: isSelected ? cyanAccent : textPrimary, fontWeight: 600 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                               <span style={{ fontSize: '13px' }}>🛏️</span>
                               <span>{p.label}</span>
@@ -148,8 +160,8 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
                               <span
                                 style={{
                                   fontSize: '8.5px',
-                                  color: '#38bdf8',
-                                  background: 'rgba(56, 189, 248, 0.15)',
+                                  color: cyanAccent,
+                                  background: isLight ? '#e0f2fe' : 'rgba(56, 189, 248, 0.15)',
                                   padding: '1px 4px',
                                   borderRadius: '3px'
                                 }}
@@ -160,8 +172,8 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
                                 <span
                                   style={{
                                     fontSize: '8.5px',
-                                    color: '#fbbf24',
-                                    background: 'rgba(245, 158, 11, 0.15)',
+                                    color: amberAccent,
+                                    background: isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.15)',
                                     padding: '1px 4px',
                                     borderRadius: '3px'
                                   }}
@@ -171,20 +183,20 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
                               )}
                             </div>
                           </td>
-                          <td style={{ padding: '4px 6px', color: '#cbd5e1', fontFamily: 'var(--font-mono)' }}>
+                          <td style={{ padding: '4px 6px', color: textSecondary, fontFamily: 'var(--font-mono)' }}>
                             {p.lengthMm} × {p.widthMm} × {p.thicknessMm}
                           </td>
-                          <td style={{ padding: '4px 6px', color: '#f59e0b', fontWeight: 700 }}>{p.qty}x</td>
-                          <td style={{ padding: '4px 6px', color: '#cbd5e1', fontFamily: 'var(--font-mono)' }}>
+                          <td style={{ padding: '4px 6px', color: amberAccent, fontWeight: 700 }}>{p.qty}x</td>
+                          <td style={{ padding: '4px 6px', color: textSecondary, fontFamily: 'var(--font-mono)' }}>
                             {bd ? `${(bd.topBottomAreaM2 * p.qty).toFixed(2)} m²` : '-'}
                           </td>
-                          <td style={{ padding: '4px 6px', color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+                          <td style={{ padding: '4px 6px', color: cyanAccent, fontFamily: 'var(--font-mono)' }}>
                             {bd ? `${(bd.sidesStripAreaM2 * p.qty).toFixed(2)} m²` : '-'}
                           </td>
-                          <td style={{ padding: '4px 6px', color: '#4ade80', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                          <td style={{ padding: '4px 6px', color: greenAccent, fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
                             {bd ? `${bd.totalNetAreaM2.toFixed(2)} m²` : '-'}
                             {bd && (
-                              <div style={{ fontSize: '8.5px', color: '#94a3b8', fontWeight: 400 }}>
+                              <div style={{ fontSize: '8.5px', color: textMuted, fontWeight: 400 }}>
                                 c/ costura: {bd.totalCutAreaM2.toFixed(2)} m²
                               </div>
                             )}
@@ -200,8 +212,8 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
                               style={{
                                 fontSize: '9.5px',
                                 padding: '2px 6px',
-                                background: isSelected ? 'rgba(56, 189, 248, 0.3)' : 'rgba(30, 41, 59, 0.8)',
-                                color: isSelected ? '#38bdf8' : '#cbd5e1'
+                                background: isSelected ? (isLight ? '#e0f2fe' : 'rgba(56, 189, 248, 0.3)') : (isLight ? '#f1f5f9' : 'rgba(30, 41, 59, 0.8)'),
+                                color: isSelected ? cyanAccent : textSecondary
                               }}
                             >
                               {isSelected ? '✓ Selecionado' : '🔍 Otimizar'}
@@ -219,8 +231,8 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
           {/* Calculadora de Cobertura de Tecidos para Capas dos Colchões */}
           <div
             style={{
-              background: 'rgba(15, 23, 42, 0.82)',
-              border: '1px solid rgba(16, 185, 129, 0.35)',
+              background: cardBg,
+              border: isLight ? '1px solid #10b981' : '1px solid rgba(16, 185, 129, 0.35)',
               borderRadius: '8px',
               padding: '10px',
               display: 'flex',
@@ -230,10 +242,10 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
               <div>
-                <strong style={{ fontSize: '12px', color: '#34d399' }}>
+                <strong style={{ fontSize: '12px', color: greenAccent }}>
                   🧵 Cobertura Têxtil dos Colchões (6 Faces + Costura + Rolo Comercial)
                 </strong>
-                <div style={{ fontSize: '10px', color: '#94a3b8' }}>
+                <div style={{ fontSize: '10px', color: textMuted }}>
                   Cálculo completo para envelopamento de todas as almofadas (Tampo Superior + Fundo Inferior + 4 Faixas de Borda/Fole)
                 </div>
               </div>
@@ -242,9 +254,9 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
                   style={{
                     fontSize: '10.5px',
                     fontWeight: 800,
-                    color: '#10b981',
-                    background: 'rgba(16, 185, 129, 0.15)',
-                    border: '1px solid rgba(16, 185, 129, 0.4)',
+                    color: greenAccent,
+                    background: isLight ? '#d1fae5' : 'rgba(16, 185, 129, 0.15)',
+                    border: isLight ? '1px solid #10b981' : '1px solid rgba(16, 185, 129, 0.4)',
                     padding: '3px 8px',
                     borderRadius: '6px'
                   }}
@@ -265,9 +277,9 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
                     onClick={() => setSelectedFabricId(row.fabric.id)}
                     style={{
                       background: isSelected
-                        ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(5, 150, 105, 0.2))'
-                        : 'rgba(30, 41, 59, 0.65)',
-                      border: isSelected ? '1px solid #10b981' : '1px solid rgba(148, 163, 184, 0.2)',
+                        ? (isLight ? '#d1fae5' : 'linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(5, 150, 105, 0.2))')
+                        : (isLight ? '#f8fafc' : 'rgba(30, 41, 59, 0.65)'),
+                      border: isSelected ? '1.5px solid #10b981' : cardBorder,
                       borderRadius: '6px',
                       padding: '6px 8px',
                       textAlign: 'left',
@@ -279,14 +291,14 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '10px', fontWeight: 700, color: isSelected ? '#34d399' : '#f8fafc' }}>
+                      <span style={{ fontSize: '10px', fontWeight: 700, color: isSelected ? greenAccent : textPrimary }}>
                         {row.fabric.name.split(' (')[0]}
                       </span>
-                      <span style={{ fontSize: '9.5px', fontWeight: 800, color: '#fbbf24', fontFamily: 'var(--font-mono)' }}>
+                      <span style={{ fontSize: '9.5px', fontWeight: 800, color: amberAccent, fontFamily: 'var(--font-mono)' }}>
                         {row.recommendedBuyMeters.toFixed(1)}m
                       </span>
                     </div>
-                    <span style={{ fontSize: '8.5px', color: '#94a3b8' }}>
+                    <span style={{ fontSize: '8.5px', color: textMuted }}>
                       Rolo {row.fabric.rollWidthM.toFixed(2)}m • {row.totalCutAreaWithWasteM2.toFixed(2)} m²
                     </span>
                   </button>
@@ -298,7 +310,7 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10.5px' }}>
                 <thead>
-                  <tr style={{ background: 'rgba(30, 41, 59, 0.6)', color: '#94a3b8', textAlign: 'left' }}>
+                  <tr style={{ background: theadBg, color: textMuted, textAlign: 'left' }}>
                     <th style={{ padding: '4px 6px' }}>Tecido / Revestimento</th>
                     <th style={{ padding: '4px 6px' }}>Larg. Rolo</th>
                     <th style={{ padding: '4px 6px' }}>Costura</th>
@@ -315,33 +327,33 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
                         key={row.fabric.id}
                         onClick={() => setSelectedFabricId(row.fabric.id)}
                         style={{
-                          borderBottom: '1px solid rgba(148, 163, 184, 0.15)',
-                          background: isSelected ? 'rgba(16, 185, 129, 0.14)' : 'transparent',
+                          borderBottom: isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.15)',
+                          background: isSelected ? (isLight ? '#ecfdf5' : 'rgba(16, 185, 129, 0.14)') : 'transparent',
                           cursor: 'pointer'
                         }}
                       >
-                        <td style={{ padding: '5px 6px', fontWeight: 700, color: isSelected ? '#34d399' : '#f8fafc' }}>
+                        <td style={{ padding: '5px 6px', fontWeight: 700, color: isSelected ? greenAccent : textPrimary }}>
                           {row.fabric.name}
-                          <div style={{ fontSize: '8.5px', color: '#38bdf8', fontWeight: 500 }}>
+                          <div style={{ fontSize: '8.5px', color: cyanAccent, fontWeight: 500 }}>
                             {row.fabric.waterproofLevel}
                           </div>
                         </td>
-                        <td style={{ padding: '5px 6px', fontFamily: 'var(--font-mono)', color: '#cbd5e1' }}>
+                        <td style={{ padding: '5px 6px', fontFamily: 'var(--font-mono)', color: textSecondary }}>
                           {row.fabric.rollWidthM.toFixed(2)} m
                         </td>
-                        <td style={{ padding: '5px 6px', fontFamily: 'var(--font-mono)', color: '#94a3b8' }}>
+                        <td style={{ padding: '5px 6px', fontFamily: 'var(--font-mono)', color: textMuted }}>
                           +{row.fabric.seamAllowanceMm} mm
                         </td>
-                        <td style={{ padding: '5px 6px', fontFamily: 'var(--font-mono)', color: '#38bdf8', fontWeight: 600 }}>
+                        <td style={{ padding: '5px 6px', fontFamily: 'var(--font-mono)', color: cyanAccent, fontWeight: 600 }}>
                           {row.totalCutAreaWithWasteM2.toFixed(2)} m²
                         </td>
-                        <td style={{ padding: '5px 6px', fontFamily: 'var(--font-mono)', color: '#fbbf24', fontWeight: 800 }}>
+                        <td style={{ padding: '5px 6px', fontFamily: 'var(--font-mono)', color: amberAccent, fontWeight: 800 }}>
                           {row.linearMetersNeeded.toFixed(2)} m
-                          <span style={{ fontSize: '9px', color: '#4ade80', marginLeft: '4px' }}>
+                          <span style={{ fontSize: '9px', color: greenAccent, marginLeft: '4px' }}>
                             (Comprar {row.recommendedBuyMeters.toFixed(1)}m)
                           </span>
                         </td>
-                        <td style={{ padding: '5px 6px', color: '#94a3b8', fontSize: '9.5px' }}>
+                        <td style={{ padding: '5px 6px', color: textMuted, fontSize: '9.5px' }}>
                           {row.fabric.notes}
                         </td>
                       </tr>
@@ -358,15 +370,15 @@ export const UpholsteryPiecesTab: React.FC<UpholsteryPiecesTabProps> = ({
       <div
         style={{
           padding: '8px 10px',
-          background: 'rgba(15, 23, 42, 0.65)',
+          background: cardAltBg,
           borderRadius: '6px',
-          border: '1px solid rgba(148, 163, 184, 0.2)',
+          border: cardBorder,
           fontSize: '10.5px',
-          color: '#94a3b8',
+          color: textMuted,
           lineHeight: '1.4'
         }}
       >
-        <strong style={{ color: '#fbbf24' }}>💡 Dica Profissional de Corte da Espuma & Capas com Zíper:</strong>
+        <strong style={{ color: amberAccent }}>💡 Dica Profissional de Corte da Espuma & Capas com Zíper:</strong>
         <p style={{ margin: '4px 0 0 0' }}>
           Cada almofada possui <strong>6 planos de tecido</strong>: 1 tampo superior, 1 tampo inferior e 4 faixas laterais (fole de {upholsteryCategories[0]?.thicknessMm || 80}mm). Instale <strong>zíper reforçado nº 6 ou nº 8</strong> ({upholsteryStats.totalZipperMeters.toFixed(1)}m no total) ao longo da faixa lateral traseira avançando 5cm nas duas quinas para remover e lavar as capas com facilidade.
         </p>

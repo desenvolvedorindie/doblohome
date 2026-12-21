@@ -26,6 +26,7 @@ import { extractPvcCutStats } from '../../utils/pvcUtils';
 import { extractAwningHardwareStats } from '../../utils/awningHardwareUtils';
 import { extractShowerTentHardwareStats } from '../../utils/showerTentHardwareUtils';
 import { API_URL } from '../../sync/config';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 export type CuttingTabId =
   | 'cutting_plan'
@@ -50,6 +51,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
   activeTab: controlledTab,
   onTabChange,
 }) => {
+  const isLight = useIsLightTheme();
   const {
     sceneManager,
     partsFilter,
@@ -264,6 +266,18 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
     return extractMotoTrailerCutStats(trailerEnabled);
   }, [trailerEnabled]);
 
+  useEffect(() => {
+    if (
+      (activeTab === 'pvc_pipes' && !waterTank.enabled) ||
+      (activeTab === 'awning_hardware' && !awning.enabled) ||
+      (activeTab === 'shower_tent' && !showerTent.enabled) ||
+      (activeTab === 'air_conditioner' && !airConditioner.enabled) ||
+      (activeTab === 'trailer_pieces' && !trailerEnabled)
+    ) {
+      setActiveTab('cutting_plan');
+    }
+  }, [activeTab, waterTank.enabled, awning.enabled, showerTent.enabled, airConditioner.enabled, trailerEnabled]);
+
   const totalAllPieces =
     woodStats.totalPieces +
     barStats.totalPieces +
@@ -469,7 +483,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
                         : '📐'}
           </span>
           <div>
-            <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.01em' }}>
+            <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc', letterSpacing: '-0.01em' }}>
               {activeTab === 'upholstery_pieces'
                 ? 'Plano de Corte & Estofaria (Espuma D33)'
                 : activeTab === 'wood_pieces'
@@ -486,7 +500,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
                           ? 'Lista de Peças & Filetes de Cortiça Emborrachada'
                           : 'Plano de Corte & Otimização 2D'}
             </h3>
-            <span style={{ fontSize: '10.5px', color: '#94a3b8' }}>
+            <span style={{ fontSize: '10.5px', color: isLight ? '#475569' : '#94a3b8' }}>
               {activeTab === 'upholstery_pieces'
                 ? 'Bloco de Espuma D33 • Faca de Estofador • Cama Campervan'
                 : activeTab === 'wood_pieces'
@@ -518,9 +532,9 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
               fontSize: '11px',
               padding: '4px 8px',
               textDecoration: 'none',
-              background: 'rgba(245, 158, 11, 0.22)',
-              border: '1px solid #f59e0b',
-              color: '#fbbf24',
+              background: isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.22)',
+              border: isLight ? '1px solid #d97706' : '1px solid #f59e0b',
+              color: isLight ? '#b45309' : '#fbbf24',
               display: 'flex',
               alignItems: 'center',
               gap: '3px',
@@ -569,7 +583,8 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
           display: 'flex',
           flexDirection: 'column',
           gap: '4px',
-          background: 'rgba(15, 23, 42, 0.7)',
+          background: isLight ? '#f1f5f9' : 'rgba(15, 23, 42, 0.7)',
+          border: isLight ? '1px solid #cbd5e1' : 'none',
           padding: '5px',
           borderRadius: '8px'
         }}
@@ -666,134 +681,139 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
           </span>
         </button>
 
-        <button
-          className={`btn-compact ${activeTab === 'pvc_pipes' ? 'active primary' : ''}`}
-          onClick={() => setActiveTab('pvc_pipes')}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '11px',
-            padding: '6px 10px',
-            fontWeight: 700,
-            borderRadius: '6px',
-            opacity: waterTank.enabled ? 1 : 0.65
-          }}
-          title="Lista de corte dos tubos PVC e conexões hidráulicas da caixa d'água em U"
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span>💧</span>
-            <span>Canos PVC {waterTank.enabled ? `(${pvcStats.totalPieces})` : '(Off)'}</span>
-          </span>
-          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-            Caixa d'Água U
-          </span>
-        </button>
+        {waterTank.enabled && (
+          <button
+            className={`btn-compact ${activeTab === 'pvc_pipes' ? 'active primary' : ''}`}
+            onClick={() => setActiveTab('pvc_pipes')}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: '11px',
+              padding: '6px 10px',
+              fontWeight: 700,
+              borderRadius: '6px'
+            }}
+            title="Lista de corte dos tubos PVC e conexões hidráulicas da caixa d'água em U"
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span>💧</span>
+              <span>Canos PVC ({pvcStats.totalPieces})</span>
+            </span>
+            <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+              Caixa d'Água U
+            </span>
+          </button>
+        )}
 
-        <button
-          className={`btn-compact ${activeTab === 'awning_hardware' ? 'active accent-amber' : ''}`}
-          onClick={() => setActiveTab('awning_hardware')}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '11px',
-            padding: '6px 10px',
-            fontWeight: 700,
-            borderRadius: '6px',
-            opacity: awning.enabled ? 1 : 0.65,
-            borderColor: activeTab === 'awning_hardware' ? '#f59e0b' : undefined,
-            color: activeTab === 'awning_hardware' ? '#fbbf24' : undefined
-          }}
-          title="Plano de corte e cálculo separado da ferragem do toldo retrátil overland"
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span>⛺</span>
-            <span>Toldo {awning.enabled ? `(${awningStats.totalProfilePieces + awningFabricPiecesCount})` : '(Off)'}</span>
-          </span>
-          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-            Overland 270°
-          </span>
-        </button>
+        {awning.enabled && (
+          <button
+            className={`btn-compact ${activeTab === 'awning_hardware' ? 'active accent-amber' : ''}`}
+            onClick={() => setActiveTab('awning_hardware')}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: '11px',
+              padding: '6px 10px',
+              fontWeight: 700,
+              borderRadius: '6px',
+              borderColor: activeTab === 'awning_hardware' ? '#f59e0b' : undefined,
+              color: activeTab === 'awning_hardware' ? '#fbbf24' : undefined
+            }}
+            title="Plano de corte e cálculo separado da ferragem do toldo retrátil overland"
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span>⛺</span>
+              <span>Toldo ({awningStats.totalProfilePieces + awningFabricPiecesCount})</span>
+            </span>
+            <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+              Overland 270°
+            </span>
+          </button>
+        )}
 
-        <button
-          className={`btn-compact ${activeTab === 'shower_tent' ? 'active primary' : ''}`}
-          onClick={() => setActiveTab('shower_tent')}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '11px',
-            padding: '6px 10px',
-            fontWeight: 700,
-            borderRadius: '6px',
-            opacity: showerTent.enabled ? 1 : 0.65,
-            borderColor: activeTab === 'shower_tent' ? '#38bdf8' : undefined,
-            color: activeTab === 'shower_tent' ? '#7dd3fc' : undefined
-          }}
-          title="Peças, perfis, cortina e bolsa do banheiro dobrável (lado oposto ao toldo)"
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span>🚿</span>
-            <span>Banheiro {showerTent.enabled ? `(${showerTentStats.totalProfilePieces + showerTentStats.fabricItems.reduce((a, b) => a + b.qty, 0)})` : '(Off)'}</span>
-          </span>
-          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-            Lado Oposto
-          </span>
-        </button>
+        {showerTent.enabled && (
+          <button
+            className={`btn-compact ${activeTab === 'shower_tent' ? 'active primary' : ''}`}
+            onClick={() => setActiveTab('shower_tent')}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: '11px',
+              padding: '6px 10px',
+              fontWeight: 700,
+              borderRadius: '6px',
+              borderColor: activeTab === 'shower_tent' ? '#38bdf8' : undefined,
+              color: activeTab === 'shower_tent' ? '#7dd3fc' : undefined
+            }}
+            title="Peças, perfis, cortina e bolsa do banheiro dobrável (lado oposto ao toldo)"
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span>🚿</span>
+              <span>Banheiro ({showerTentStats.totalProfilePieces + showerTentStats.fabricItems.reduce((a, b) => a + b.qty, 0)})</span>
+            </span>
+            <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+              Lado Oposto
+            </span>
+          </button>
+        )}
 
-        <button
-          className={`btn-compact ${activeTab === 'air_conditioner' ? 'active primary' : ''}`}
-          onClick={() => setActiveTab('air_conditioner')}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '11px',
-            padding: '6px 10px',
-            fontWeight: 700,
-            borderRadius: '6px',
-            opacity: airConditioner.enabled ? 1 : 0.65
-          }}
-          title="Plano de corte da caixa em Metalon Alumínio 10×10 mm e chapas de ACM 6 mm do Ar Condicionado"
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span>❄️</span>
-            <span>Ar Condicionado {airConditioner.enabled ? `(${acCutStats.totalAllCutPieces})` : '(Off)'}</span>
-          </span>
-          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-            Alum. 10×10 + ACM
-          </span>
-        </button>
+        {airConditioner.enabled && (
+          <button
+            className={`btn-compact ${activeTab === 'air_conditioner' ? 'active primary' : ''}`}
+            onClick={() => setActiveTab('air_conditioner')}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: '11px',
+              padding: '6px 10px',
+              fontWeight: 700,
+              borderRadius: '6px'
+            }}
+            title="Plano de corte da caixa em Metalon Alumínio 10×10 mm e chapas de ACM 6 mm do Ar Condicionado"
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span>❄️</span>
+              <span>Ar Condicionado ({acCutStats.totalAllCutPieces})</span>
+            </span>
+            <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+              Alum. 10×10 + ACM
+            </span>
+          </button>
+        )}
 
-        <button
-          className={`btn-compact ${activeTab === 'trailer_pieces' ? 'active primary' : ''}`}
-          onClick={() => setActiveTab('trailer_pieces')}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '11px',
-            padding: '6px 10px',
-            fontWeight: 700,
-            borderRadius: '6px',
-            opacity: trailerEnabled ? 1 : 0.65
-          }}
-          title="Lista de corte e peças da estrutura do reboque misto (quadriciclo + moto no centro)"
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span>🏍️</span>
-            <span>Reboque Misto {trailerEnabled ? `(${trailerStats.totalAllPieces})` : '(Off)'}</span>
-          </span>
-          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-            Calha {trailerStats.railLengthMm}mm
-          </span>
-        </button>
+        {trailerEnabled && (
+          <button
+            className={`btn-compact ${activeTab === 'trailer_pieces' ? 'active primary' : ''}`}
+            onClick={() => setActiveTab('trailer_pieces')}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: '11px',
+              padding: '6px 10px',
+              fontWeight: 700,
+              borderRadius: '6px'
+            }}
+            title="Lista de corte e peças da estrutura do reboque misto (quadriciclo + moto no centro)"
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span>🏍️</span>
+              <span>Reboque Misto ({trailerStats.totalAllPieces})</span>
+            </span>
+            <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
+              Calha {trailerStats.railLengthMm}mm
+            </span>
+          </button>
+        )}
 
         <button
           className={`btn-compact ${activeTab === 'cork_pieces' ? 'active accent-amber' : ''}`}
@@ -829,14 +849,14 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: 'rgba(30, 41, 59, 0.5)',
+            background: isLight ? '#f8fafc' : 'rgba(30, 41, 59, 0.5)',
             padding: '6px 10px',
             borderRadius: '6px',
             fontSize: '11px',
-            border: '1px solid rgba(148, 163, 184, 0.15)'
+            border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.15)'
           }}
         >
-          <span style={{ color: '#cbd5e1' }}>
+          <span style={{ color: isLight ? '#334155' : '#cbd5e1' }}>
             🛠️ Deseja inspecionar as peças lado a lado na bancada 3D no solo?
           </span>
           <button

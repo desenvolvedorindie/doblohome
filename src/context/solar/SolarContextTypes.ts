@@ -199,6 +199,7 @@ export interface SolarContextType {
 
   hoveredBar: BarMeasurementData | null;
   hoverPos: { x: number; y: number };
+  setHoverInfo: (data: BarMeasurementData | null, x?: number, y?: number) => void;
   soloBar: BarMeasurementData | null;
   clearSoloBar: () => void;
   activeModal: ActiveModalId;

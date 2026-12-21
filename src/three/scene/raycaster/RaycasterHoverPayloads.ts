@@ -162,8 +162,9 @@ export function buildTargetHoverPayload(target: THREE.Object3D): BarMeasurementD
       capacity: d.capacity,
       weightText: d.weightKg !== undefined ? `${d.weightKg} kg` : undefined,
       material: d.material,
-      purpose: d.purpose,
-      features: d.features
+      purpose: d.purpose || d.description,
+      features: d.features,
+      connections: d.connections
     };
   }
   if (d.isElectrical) {
@@ -178,8 +179,9 @@ export function buildTargetHoverPayload(target: THREE.Object3D): BarMeasurementD
       power: d.power,
       efficiency: d.efficiency,
       material: d.material,
-      purpose: d.purpose,
-      features: d.features
+      purpose: d.purpose || d.description,
+      features: d.features,
+      connections: d.connections
     };
   }
   if (d.isWeldBead) {

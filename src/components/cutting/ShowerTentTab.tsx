@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { ShowerTentConfig } from '../../types/showerTent';
 import { AwningSide } from '../../types/awning';
 import { extractShowerTentHardwareStats } from '../../utils/showerTentHardwareUtils';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 interface ShowerTentTabProps {
   showerTent: ShowerTentConfig;
@@ -18,6 +19,18 @@ export const ShowerTentTab: React.FC<ShowerTentTabProps> = ({
   setPartsFilter,
   setViewMode,
 }) => {
+  const isLight = useIsLightTheme();
+  const cardBg = isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.7)';
+  const cardBorder = isLight ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.06)';
+  const textPrimary = isLight ? '#0f172a' : '#f8fafc';
+  const textSecondary = isLight ? '#334155' : '#cbd5e1';
+  const textMuted = isLight ? '#475569' : '#94a3b8';
+  const cyanAccent = isLight ? '#0284c7' : '#38bdf8';
+  const amberAccent = isLight ? '#b45309' : '#fbbf24';
+  const greenAccent = isLight ? '#059669' : '#4ade80';
+  const emeraldAccent = isLight ? '#047857' : '#34d399';
+  const purpleAccent = isLight ? '#7c3aed' : '#a78bfa';
+  const rowBorder = isLight ? '1px solid #e2e8f0' : '1px solid rgba(255,255,255,0.05)';
   const stats = useMemo(
     () => extractShowerTentHardwareStats(showerTent, awningSide),
     [showerTent, awningSide]
@@ -28,8 +41,8 @@ export const ShowerTentTab: React.FC<ShowerTentTabProps> = ({
       {/* Cabeçalho / Resumo */}
       <div
         style={{
-          background: 'rgba(14, 165, 233, 0.10)',
-          border: '1px solid rgba(56, 189, 248, 0.35)',
+          background: isLight ? '#f0f9ff' : 'rgba(14, 165, 233, 0.10)',
+          border: isLight ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.35)',
           borderRadius: '8px',
           padding: '12px',
           display: 'flex',
@@ -40,10 +53,10 @@ export const ShowerTentTab: React.FC<ShowerTentTabProps> = ({
         }}
       >
         <div>
-          <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#38bdf8' }}>
+          <div style={{ fontSize: '13.5px', fontWeight: 800, color: cyanAccent }}>
             🚿 Banheiro Dobrável Overland ({stats.mountSideLabel})
           </div>
-          <div style={{ fontSize: '11px', color: '#cbd5e1', marginTop: '2px' }}>
+          <div style={{ fontSize: '11px', color: textSecondary, marginTop: '2px' }}>
             Montagem no lado oposto ao toldo • Dobra os 2 braços para dentro da bolsa ({stats.bagLengthMm}×{stats.bagWidthMm}×{stats.bagHeightMm} mm)
           </div>
         </div>
@@ -57,8 +70,8 @@ export const ShowerTentTab: React.FC<ShowerTentTabProps> = ({
                 padding: '6px 10px',
                 borderRadius: '6px',
                 border: '1px solid #10b981',
-                background: 'rgba(16, 185, 129, 0.2)',
-                color: '#34d399',
+                background: isLight ? '#d1fae5' : 'rgba(16, 185, 129, 0.2)',
+                color: emeraldAccent,
                 fontSize: '11px',
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -76,9 +89,9 @@ export const ShowerTentTab: React.FC<ShowerTentTabProps> = ({
             style={{
               padding: '6px 10px',
               borderRadius: '6px',
-              border: '1px solid #38bdf8',
-              background: 'rgba(56, 189, 248, 0.2)',
-              color: '#bae6fd',
+              border: isLight ? '1px solid #0284c7' : '1px solid #38bdf8',
+              background: isLight ? '#e0f2fe' : 'rgba(56, 189, 248, 0.2)',
+              color: isLight ? '#0369a1' : '#bae6fd',
               fontSize: '11px',
               fontWeight: 700,
               cursor: 'pointer',
@@ -91,32 +104,32 @@ export const ShowerTentTab: React.FC<ShowerTentTabProps> = ({
 
       {/* Cards de Peso e Dimensões */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '8px' }}>
-        <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.06)' }}>
-          <span style={{ fontSize: '9.5px', color: '#94a3b8', display: 'block' }}>CABINE ABERTA</span>
-          <strong style={{ fontSize: '12px', color: '#f8fafc' }}>{stats.widthMm} × {stats.extensionMm} mm</strong>
+        <div style={{ background: cardBg, padding: '8px 10px', borderRadius: '6px', border: cardBorder }}>
+          <span style={{ fontSize: '9.5px', color: textMuted, display: 'block' }}>CABINE ABERTA</span>
+          <strong style={{ fontSize: '12px', color: textPrimary }}>{stats.widthMm} × {stats.extensionMm} mm</strong>
         </div>
-        <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.06)' }}>
-          <span style={{ fontSize: '9.5px', color: '#94a3b8', display: 'block' }}>PERFIS ALUMÍNIO</span>
-          <strong style={{ fontSize: '12px', color: '#38bdf8' }}>{stats.totalProfilePieces} pç ({stats.totalLinearMeters} m)</strong>
+        <div style={{ background: cardBg, padding: '8px 10px', borderRadius: '6px', border: cardBorder }}>
+          <span style={{ fontSize: '9.5px', color: textMuted, display: 'block' }}>PERFIS ALUMÍNIO</span>
+          <strong style={{ fontSize: '12px', color: cyanAccent }}>{stats.totalProfilePieces} pç ({stats.totalLinearMeters} m)</strong>
         </div>
-        <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.06)' }}>
-          <span style={{ fontSize: '9.5px', color: '#94a3b8', display: 'block' }}>ÁREA DE TECIDO</span>
-          <strong style={{ fontSize: '12px', color: '#fbbf24' }}>{stats.totalFabricAreaM2} m² (Cabine + Bolsa)</strong>
+        <div style={{ background: cardBg, padding: '8px 10px', borderRadius: '6px', border: cardBorder }}>
+          <span style={{ fontSize: '9.5px', color: textMuted, display: 'block' }}>ÁREA DE TECIDO</span>
+          <strong style={{ fontSize: '12px', color: amberAccent }}>{stats.totalFabricAreaM2} m² (Cabine + Bolsa)</strong>
         </div>
-        <div style={{ background: 'rgba(15, 23, 42, 0.7)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.06)' }}>
-          <span style={{ fontSize: '9.5px', color: '#94a3b8', display: 'block' }}>PESO TOTAL</span>
-          <strong style={{ fontSize: '12px', color: '#4ade80' }}>{stats.totalWeightKg} kg</strong>
+        <div style={{ background: cardBg, padding: '8px 10px', borderRadius: '6px', border: cardBorder }}>
+          <span style={{ fontSize: '9.5px', color: textMuted, display: 'block' }}>PESO TOTAL</span>
+          <strong style={{ fontSize: '12px', color: greenAccent }}>{stats.totalWeightKg} kg</strong>
         </div>
       </div>
 
       {/* 1. Perfis de Alumínio */}
-      <div style={{ background: 'rgba(15, 23, 42, 0.65)', borderRadius: '8px', padding: '10px', border: '1px solid rgba(255,255,255,0.06)' }}>
-        <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#38bdf8', marginBottom: '8px' }}>
+      <div style={{ background: cardBg, borderRadius: '8px', padding: '10px', border: cardBorder }}>
+        <div style={{ fontSize: '11.5px', fontWeight: 800, color: cyanAccent, marginBottom: '8px' }}>
           🔩 1. Perfis Estruturais de Alumínio ({stats.profilesWeightKg} kg)
         </div>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
           <thead>
-            <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', textAlign: 'left' }}>
+            <tr style={{ borderBottom: isLight ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.1)', color: textMuted, textAlign: 'left' }}>
               <th style={{ padding: '5px 8px' }}>Peça</th>
               <th style={{ padding: '5px 8px' }}>Perfil</th>
               <th style={{ padding: '5px 8px' }}>Comprimento</th>
@@ -126,12 +139,12 @@ export const ShowerTentTab: React.FC<ShowerTentTabProps> = ({
           </thead>
           <tbody>
             {stats.profileItems.map((p) => (
-              <tr key={p.key} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                <td style={{ padding: '5px 8px', fontWeight: 700, color: '#f8fafc' }}>{p.label}</td>
-                <td style={{ padding: '5px 8px', color: '#cbd5e1' }}>{p.dimensionsMm}</td>
-                <td style={{ padding: '5px 8px', color: '#fbbf24', fontWeight: 700 }}>{p.lengthMm} mm</td>
-                <td style={{ padding: '5px 8px', textAlign: 'center', fontWeight: 800, color: '#38bdf8' }}>{p.qty}×</td>
-                <td style={{ padding: '5px 8px', color: '#4ade80' }}>{p.totalWeightKg} kg</td>
+              <tr key={p.key} style={{ borderBottom: rowBorder }}>
+                <td style={{ padding: '5px 8px', fontWeight: 700, color: textPrimary }}>{p.label}</td>
+                <td style={{ padding: '5px 8px', color: textSecondary }}>{p.dimensionsMm}</td>
+                <td style={{ padding: '5px 8px', color: amberAccent, fontWeight: 700 }}>{p.lengthMm} mm</td>
+                <td style={{ padding: '5px 8px', textAlign: 'center', fontWeight: 800, color: cyanAccent }}>{p.qty}×</td>
+                <td style={{ padding: '5px 8px', color: greenAccent }}>{p.totalWeightKg} kg</td>
               </tr>
             ))}
           </tbody>
@@ -139,13 +152,13 @@ export const ShowerTentTab: React.FC<ShowerTentTabProps> = ({
       </div>
 
       {/* 2. Ferragens & Alças */}
-      <div style={{ background: 'rgba(15, 23, 42, 0.65)', borderRadius: '8px', padding: '10px', border: '1px solid rgba(255,255,255,0.06)' }}>
-        <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#a78bfa', marginBottom: '8px' }}>
+      <div style={{ background: cardBg, borderRadius: '8px', padding: '10px', border: cardBorder }}>
+        <div style={{ fontSize: '11.5px', fontWeight: 800, color: purpleAccent, marginBottom: '8px' }}>
           ⚙️ 2. Pivôs, Suportes L &amp; Alças de Suspensão ({stats.fittingsWeightKg} kg)
         </div>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
           <thead>
-            <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', textAlign: 'left' }}>
+            <tr style={{ borderBottom: isLight ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.1)', color: textMuted, textAlign: 'left' }}>
               <th style={{ padding: '5px 8px' }}>Item</th>
               <th style={{ padding: '5px 8px' }}>Especificação</th>
               <th style={{ padding: '5px 8px', textAlign: 'center' }}>Qtd</th>
@@ -154,11 +167,11 @@ export const ShowerTentTab: React.FC<ShowerTentTabProps> = ({
           </thead>
           <tbody>
             {stats.fittings.map((f) => (
-              <tr key={f.key} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                <td style={{ padding: '5px 8px', fontWeight: 700, color: '#f8fafc' }}>{f.label}</td>
-                <td style={{ padding: '5px 8px', color: '#cbd5e1' }}>{f.spec}</td>
-                <td style={{ padding: '5px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>{f.qty} {f.unit}</td>
-                <td style={{ padding: '5px 8px', color: '#34d399' }}>{f.material}</td>
+              <tr key={f.key} style={{ borderBottom: rowBorder }}>
+                <td style={{ padding: '5px 8px', fontWeight: 700, color: textPrimary }}>{f.label}</td>
+                <td style={{ padding: '5px 8px', color: textSecondary }}>{f.spec}</td>
+                <td style={{ padding: '5px 8px', textAlign: 'center', fontWeight: 800, color: amberAccent }}>{f.qty} {f.unit}</td>
+                <td style={{ padding: '5px 8px', color: emeraldAccent }}>{f.material}</td>
               </tr>
             ))}
           </tbody>
@@ -166,13 +179,13 @@ export const ShowerTentTab: React.FC<ShowerTentTabProps> = ({
       </div>
 
       {/* 3. Corte de Tecido da Cabine & Bolsa */}
-      <div style={{ background: 'rgba(15, 23, 42, 0.65)', borderRadius: '8px', padding: '10px', border: '1px solid rgba(255,255,255,0.06)' }}>
-        <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#fbbf24', marginBottom: '8px' }}>
+      <div style={{ background: cardBg, borderRadius: '8px', padding: '10px', border: cardBorder }}>
+        <div style={{ fontSize: '11.5px', fontWeight: 800, color: amberAccent, marginBottom: '8px' }}>
           ✂️ 3. Corte de Tecido da Cabine &amp; Bolsa Protetora ({stats.fabricWeightKg} kg • {stats.totalFabricAreaM2} m²)
         </div>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
           <thead>
-            <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: '#94a3b8', textAlign: 'left' }}>
+            <tr style={{ borderBottom: isLight ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.1)', color: textMuted, textAlign: 'left' }}>
               <th style={{ padding: '5px 8px' }}>Peça</th>
               <th style={{ padding: '5px 8px' }}>Corte Bruto (mm)</th>
               <th style={{ padding: '5px 8px' }}>Medida Acabada</th>
@@ -182,12 +195,12 @@ export const ShowerTentTab: React.FC<ShowerTentTabProps> = ({
           </thead>
           <tbody>
             {stats.fabricItems.map((fb) => (
-              <tr key={fb.key} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                <td style={{ padding: '5px 8px', fontWeight: 700, color: '#f8fafc' }}>{fb.label}</td>
-                <td style={{ padding: '5px 8px', fontWeight: 800, color: '#fbbf24' }}>{fb.cutWidthMm} × {fb.cutLengthMm} mm</td>
-                <td style={{ padding: '5px 8px', color: '#38bdf8' }}>{fb.finishedSpec}</td>
-                <td style={{ padding: '5px 8px', textAlign: 'center', fontWeight: 800, color: '#fbbf24' }}>{fb.qty}×</td>
-                <td style={{ padding: '5px 8px', color: '#34d399' }}>{fb.material}</td>
+              <tr key={fb.key} style={{ borderBottom: rowBorder }}>
+                <td style={{ padding: '5px 8px', fontWeight: 700, color: textPrimary }}>{fb.label}</td>
+                <td style={{ padding: '5px 8px', fontWeight: 800, color: amberAccent }}>{fb.cutWidthMm} × {fb.cutLengthMm} mm</td>
+                <td style={{ padding: '5px 8px', color: cyanAccent }}>{fb.finishedSpec}</td>
+                <td style={{ padding: '5px 8px', textAlign: 'center', fontWeight: 800, color: amberAccent }}>{fb.qty}×</td>
+                <td style={{ padding: '5px 8px', color: emeraldAccent }}>{fb.material}</td>
               </tr>
             ))}
           </tbody>

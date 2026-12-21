@@ -12,6 +12,7 @@ import {
 import { useSolar } from '../../context/SolarContext';
 import { ConnectorIllustration } from './schematic/ConnectorIllustration';
 import { useElectricalIconScale } from './planar/ElectricalIconScaleContext';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 interface ElectricalPaletteSidebarProps {
   onAddTemplate: (template: ElectricalCatalogTemplate) => void;
@@ -28,6 +29,7 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
   onCreateCustomTemplate,
   onRemoveCustomTemplate
 }) => {
+  const isLight = useIsLightTheme();
   const {
     energyStats,
     b2bCharger,
@@ -150,8 +152,8 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
           gap: '8px',
           padding: '7px 9px',
           borderRadius: '8px',
-          background: 'rgba(15, 23, 42, 0.72)',
-          border: `1px solid ${isPlaced ? accentColor : 'rgba(148, 163, 184, 0.2)'}`,
+          background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.72)',
+          border: `1px solid ${isPlaced ? accentColor : (isLight ? '#cbd5e1' : 'rgba(148, 163, 184, 0.2)')}`,
           cursor: 'grab',
           transition: 'all 0.15s ease'
         }}
@@ -169,7 +171,7 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
               style={{
                 fontSize: '11px',
                 fontWeight: 700,
-                color: '#f1f5f9',
+                color: isLight ? '#0f172a' : '#f1f5f9',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis'
@@ -180,7 +182,7 @@ export const ElectricalPaletteSidebar: React.FC<ElectricalPaletteSidebarProps> =
             <div
               style={{
                 fontSize: '9.5px',
-                color: '#94a3b8',
+                color: isLight ? '#475569' : '#94a3b8',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis'

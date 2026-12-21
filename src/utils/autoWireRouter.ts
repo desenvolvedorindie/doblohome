@@ -131,8 +131,9 @@ export function getComponentTerminalLiftMm(
     case 'busbar_neg':
     case 'shunt_monitor':
     case 'battery_switch':
-    case 'breaker':
       return 24;
+    case 'breaker':
+      return 39;
     default:
       return baseLiftMm;
   }
@@ -573,6 +574,8 @@ export interface AutoWireRouterInput {
   dims: ModuleInnerDimsMm;
   /** Tamanho alvo da célula do grid em mm (padrão 16 mm para bom equilíbrio entre precisão e performance) */
   cellSizeMm?: number;
+  /** Sobrescrita manual por rota (`routeId` -> 'wall' | 'direct') */
+  routingOverrides?: Record<string, 'wall' | 'direct'>;
 }
 
 interface PendingRouteSpec {
@@ -763,9 +766,15 @@ export function resolveComponentTerminalUV(
     lx = side * Math.max(12, bw / 2 - 16);
     ly = 0;
   } else if (id === 'breaker') {
-    const topOrBot = slotIndex % 2 === 0 ? -1 : 1;
-    lx = 0;
-    ly = topOrBot * Math.max(6, bh / 2 - 4);
+    // Disjuntor bipolar DIHOOL (54 × 80 mm): polo (-) à esquerda (-13,5mm) e polo (+) à direita (+13,5mm),
+    // com entradas de cabo superior (1/2) e inferior (3/4) a ±38,5mm do centro
+    const poleSign = polarity === 'neg' ? -1 : 1;
+    lx = poleSign * Math.max(10, bw * 0.25);
+    const preferTop =
+      peer && peer.face === p.face
+        ? peer.vMm < p.vMm
+        : slotIndex % 2 === 1;
+    ly = (preferTop ? -1 : 1) * Math.max(10, bh * 0.48);
   } else if (id === 'wire_exit') {
     lx = 0;
     ly = 0;
@@ -789,7 +798,7 @@ export function resolveComponentTerminalUV(
  * Os fios partem dos bornes reais de cada equipamento (bateria segue rota direta relaxada).
  */
 export function computeAutoWireRoutes(input: AutoWireRouterInput): InstalledWireRoute[] {
-  const { schematicNodes, schematicEdges, placedItems, dims } = input;
+  const { schematicNodes, schematicEdges, placedItems, dims, routingOverrides } = input;
   if (placedItems.length < 2 || schematicEdges.length === 0) return [];
 
   const nodeToKey = mapSchematicNodesToPlacedKeys(schematicNodes, placedItems);
@@ -823,12 +832,16 @@ export function computeAutoWireRoutes(input: AutoWireRouterInput): InstalledWire
       (posA.zMm - posB.zMm) ** 2
     );
 
-    const relaxed = isRelaxedWireItem(pA.item.id) || isRelaxedWireItem(pB.item.id);
+    const routeId = `auto_${pairKey.replace(/[^a-zA-Z0-9_:-]/g, '_')}`;
+    const override = routingOverrides?.[routeId];
+    const relaxed = override
+      ? override === 'direct'
+      : (isRelaxedWireItem(pA.item.id) || isRelaxedWireItem(pB.item.id));
     const fromName = pA.item.label || ELECTRONIC_COMPONENTS_CATALOG[pA.item.id]?.shortName || pA.key;
     const toName = pB.item.label || ELECTRONIC_COMPONENTS_CATALOG[pB.item.id]?.shortName || pB.key;
 
     dedup.set(pairKey, {
-      id: `auto_${pairKey.replace(/[^a-zA-Z0-9_:-]/g, '_')}`,
+      id: routeId,
       from: pA,
       to: pB,
       polarity,
@@ -1227,4 +1240,190 @@ function snapToEdgeV(face: ElectronicMountFace, other: ElectronicMountFace, v: n
   if (face === 'bottom' && other === 'rear_wall') return 0;
   if (face === 'bottom' && other === 'front_wall') return fh;
   return v;
+}
+
+export interface CrossLevelWireRouterInput {
+  schematicNodes: SchematicNodeForWiring[];
+  schematicEdges: SchematicEdgeForWiring[];
+  lowerItems: PlacedWiringItem[];
+  upperItems: PlacedWiringItem[];
+  lowerDims: ModuleInnerDimsMm;
+  upperDims: ModuleInnerDimsMm;
+  upperOffsetMm: { xMm: number; yMm: number; zMm: number };
+}
+
+/**
+ * Calcula rotas de fiação entre componentes da parte inferior e do armário aéreo superior
+ * pertencentes ao mesmo módulo.
+ */
+export function computeCrossLevelWireRoutes(input: CrossLevelWireRouterInput): InstalledWireRoute[] {
+  const {
+    schematicNodes,
+    schematicEdges,
+    lowerItems,
+    upperItems,
+    lowerDims,
+    upperDims,
+    upperOffsetMm,
+  } = input;
+
+  if (lowerItems.length === 0 || upperItems.length === 0 || schematicEdges.length === 0) return [];
+
+  const lowerKeys = new Set(lowerItems.map((p) => p.key));
+  const upperKeys = new Set(upperItems.map((p) => p.key));
+  const allItems = [...lowerItems, ...upperItems];
+  const nodeToKey = mapSchematicNodesToPlacedKeys(schematicNodes, allItems);
+  const placedByKey = new Map<string, PlacedWiringItem>();
+  allItems.forEach((p) => placedByKey.set(p.key, p));
+
+  const dedup = new Map<string, {
+    id: string;
+    from: PlacedWiringItem;
+    to: PlacedWiringItem;
+    fromIsUpper: boolean;
+    polarity: InstalledWireRoute['polarity'];
+    gaugeMm2: number;
+    label: string;
+  }>();
+
+  for (const edge of schematicEdges) {
+    const kA = nodeToKey.get(edge.source);
+    const kB = nodeToKey.get(edge.target);
+    if (!kA || !kB || kA === kB) continue;
+
+    const aInLower = lowerKeys.has(kA);
+    const aInUpper = upperKeys.has(kA);
+    const bInLower = lowerKeys.has(kB);
+    const bInUpper = upperKeys.has(kB);
+
+    // Somente arestas que cruzam parte inferior <-> armário aéreo
+    if (!((aInLower && bInUpper) || (aInUpper && bInLower))) continue;
+
+    const pA = placedByKey.get(kA);
+    const pB = placedByKey.get(kB);
+    if (!pA || !pB) continue;
+
+    const polarity = mapEdgePolarity(edge.data?.polarity);
+    const pairKey = [kA, kB].sort().join('||') + `::${polarity}`;
+    const gaugeMm2 = Number(edge.data?.gaugeMm2) > 0 ? Number(edge.data?.gaugeMm2) : 10;
+    const existing = dedup.get(pairKey);
+    if (existing) {
+      if (gaugeMm2 > existing.gaugeMm2) existing.gaugeMm2 = gaugeMm2;
+      continue;
+    }
+
+    const fromName = pA.item.label || ELECTRONIC_COMPONENTS_CATALOG[pA.item.id]?.shortName || pA.key;
+    const toName = pB.item.label || ELECTRONIC_COMPONENTS_CATALOG[pB.item.id]?.shortName || pB.key;
+
+    dedup.set(pairKey, {
+      id: `cross_${pairKey.replace(/[^a-zA-Z0-9_:-]/g, '_')}`,
+      from: pA,
+      to: pB,
+      fromIsUpper: aInUpper,
+      polarity,
+      gaugeMm2,
+      label: edge.data?.customLabel || `${fromName} → ${toName} (${gaugeMm2}mm²)`,
+    });
+  }
+
+  const specs = Array.from(dedup.values());
+  if (specs.length === 0) return [];
+
+  const slotTotals = new Map<string, number>();
+  const slotCounters = new Map<string, number>();
+  for (const s of specs) {
+    const k1 = `${s.from.key}::${s.polarity}`;
+    const k2 = `${s.to.key}::${s.polarity}`;
+    slotTotals.set(k1, (slotTotals.get(k1) || 0) + 1);
+    slotTotals.set(k2, (slotTotals.get(k2) || 0) + 1);
+  }
+  const takeSlot = (key: string, polarity: InstalledWireRoute['polarity']) => {
+    const ck = `${key}::${polarity}`;
+    const idx = slotCounters.get(ck) || 0;
+    slotCounters.set(ck, idx + 1);
+    return { slotIndex: idx, slotCount: slotTotals.get(ck) || 1 };
+  };
+
+  const results: InstalledWireRoute[] = [];
+  for (let i = 0; i < specs.length; i++) {
+    const spec = specs[i];
+    const radiusMm = getRealWireRadiusMm(spec.gaugeMm2);
+    const liftMm = Math.round((radiusMm + 1.5 + (i % 3) * 0.3) * 10) / 10;
+
+    const fromDims = spec.fromIsUpper ? upperDims : lowerDims;
+    const toDims = spec.fromIsUpper ? lowerDims : upperDims;
+
+    const fromSlot = takeSlot(spec.from.key, spec.polarity);
+    const toSlot = takeSlot(spec.to.key, spec.polarity);
+    const fromPeer = {
+      ...spec.to,
+      face: spec.from.face,
+      vMm: spec.fromIsUpper ? spec.from.vMm + 10000 : spec.from.vMm - 10000,
+    };
+    const toPeer = {
+      ...spec.from,
+      face: spec.to.face,
+      vMm: spec.fromIsUpper ? spec.to.vMm - 10000 : spec.to.vMm + 10000,
+    };
+    const fromTerm = resolveComponentTerminalUV(spec.from, spec.polarity, fromDims, fromSlot.slotIndex, fromSlot.slotCount, fromPeer);
+    const toTerm = resolveComponentTerminalUV(spec.to, spec.polarity, toDims, toSlot.slotIndex, toSlot.slotCount, toPeer);
+
+    const fromLift3D = getComponentTerminalLiftMm(spec.from.item.id, liftMm);
+    const toLift3D = getComponentTerminalLiftMm(spec.to.item.id, liftMm);
+
+    const rawFrom3D = faceUVToBox3DMm(spec.from.face, fromTerm.uMm, fromTerm.vMm, fromDims, fromLift3D);
+    const rawTo3D = faceUVToBox3DMm(spec.to.face, toTerm.uMm, toTerm.vMm, toDims, toLift3D);
+
+    const pFrom3D: WireWaypoint3D = spec.fromIsUpper
+      ? {
+          xMm: +(rawFrom3D.xMm + upperOffsetMm.xMm).toFixed(2),
+          yMm: +(rawFrom3D.yMm + upperOffsetMm.yMm).toFixed(2),
+          zMm: +(rawFrom3D.zMm + upperOffsetMm.zMm).toFixed(2),
+        }
+      : rawFrom3D;
+
+    const pTo3D: WireWaypoint3D = !spec.fromIsUpper
+      ? {
+          xMm: +(rawTo3D.xMm + upperOffsetMm.xMm).toFixed(2),
+          yMm: +(rawTo3D.yMm + upperOffsetMm.yMm).toFixed(2),
+          zMm: +(rawTo3D.zMm + upperOffsetMm.zMm).toFixed(2),
+        }
+      : rawTo3D;
+
+    const lowerTopY = lowerDims.hMm / 2 - 14;
+    const upperBotY = upperOffsetMm.yMm - upperDims.hMm / 2 + 14;
+    const wpMid1: WireWaypoint3D = {
+      xMm: pFrom3D.xMm,
+      yMm: +(spec.fromIsUpper ? upperBotY : lowerTopY).toFixed(2),
+      zMm: pFrom3D.zMm,
+    };
+    const wpMid2: WireWaypoint3D = {
+      xMm: pTo3D.xMm,
+      yMm: +(spec.fromIsUpper ? lowerTopY : upperBotY).toFixed(2),
+      zMm: pTo3D.zMm,
+    };
+
+    const waypoints3d: WireWaypoint3D[] = [pFrom3D, wpMid1, wpMid2, pTo3D];
+    const waypoints2d: WireWaypoint2D[] = [
+      { face: spec.from.face, uMm: Math.round(fromTerm.uMm), vMm: Math.round(fromTerm.vMm) },
+      { face: spec.to.face, uMm: Math.round(toTerm.uMm), vMm: Math.round(toTerm.vMm) },
+    ];
+
+    results.push({
+      id: spec.id,
+      fromKey: spec.from.key,
+      toKey: spec.to.key,
+      polarity: spec.polarity,
+      gaugeMm2: spec.gaugeMm2,
+      label: spec.label,
+      autoGenerated: true,
+      relaxed: true,
+      crossLevel: true,
+      waypoints2d,
+      waypoints3d,
+      lengthMm: estimateLength3D(waypoints3d),
+    });
+  }
+
+  return results;
 }

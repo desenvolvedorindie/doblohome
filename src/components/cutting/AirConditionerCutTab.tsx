@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AirConditionerCuttingStats } from '../../utils/airConditionerCuttingUtils';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 export interface AirConditionerCutTabProps {
   acStats: AirConditionerCuttingStats;
@@ -18,7 +19,18 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
   setViewMode,
   onOpen2DOptimizer,
 }) => {
+  const isLight = useIsLightTheme();
   const [barStandard, setBarStandard] = useState<'6m' | '3m'>('6m');
+  const cardBg = isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.72)';
+  const cardAltBg = isLight ? '#f8fafc' : 'rgba(30, 41, 59, 0.5)';
+  const cardBorder = isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.2)';
+  const textPrimary = isLight ? '#0f172a' : '#e2e8f0';
+  const textSecondary = isLight ? '#334155' : '#cbd5e1';
+  const textMuted = isLight ? '#475569' : '#94a3b8';
+  const cyanAccent = isLight ? '#0284c7' : '#38bdf8';
+  const emeraldAccent = isLight ? '#047857' : '#34d399';
+  const amberAccent = isLight ? '#b45309' : '#fbbf24';
+  const rowBorder = isLight ? '1px solid #e2e8f0' : '1px solid rgba(148, 163, 184, 0.1)';
 
   if (!acStats.enabled) {
     return (
@@ -26,8 +38,8 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
         <div
           style={{
             padding: '16px',
-            background: 'rgba(15, 23, 42, 0.85)',
-            border: '1px solid rgba(56, 189, 248, 0.3)',
+            background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.85)',
+            border: isLight ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.3)',
             borderRadius: '8px',
             textAlign: 'center',
             display: 'flex',
@@ -37,10 +49,10 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
           }}
         >
           <span style={{ fontSize: '28px' }}>❄️</span>
-          <div style={{ fontSize: '13px', fontWeight: 800, color: '#38bdf8' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, color: cyanAccent }}>
             Ar Condicionado 12V Desativado
           </div>
-          <div style={{ fontSize: '11px', color: '#94a3b8', maxWidth: '420px', lineHeight: 1.5 }}>
+          <div style={{ fontSize: '11px', color: textMuted, maxWidth: '420px', lineHeight: 1.5 }}>
             Ative o Ar Condicionado na porta direita traseira para gerar o plano de corte da caixa de Metalon Alumínio {acStats.profileSizeMm}×{acStats.profileSizeMm} mm e das chapas de ACM 6 mm.
           </div>
           <button
@@ -98,9 +110,9 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
       <div
         style={{
           padding: '10px 12px',
-          background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(2, 132, 199, 0.24))',
+          background: isLight ? '#f0f9ff' : 'linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(2, 132, 199, 0.24))',
           borderRadius: '8px',
-          border: '1px solid rgba(56, 189, 248, 0.4)',
+          border: isLight ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.4)',
           display: 'flex',
           flexDirection: 'column',
           gap: '7px',
@@ -110,10 +122,10 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '20px' }}>❄️</span>
             <div>
-              <strong style={{ fontSize: '12px', color: '#38bdf8' }}>
+              <strong style={{ fontSize: '12px', color: cyanAccent }}>
                 CAIXA AR CONDICIONADO • METALON ALUMÍNIO {acStats.profileSizeMm}×{acStats.profileSizeMm} MM + ACM 6 MM
               </strong>
-              <div style={{ fontSize: '10px', color: '#cbd5e1' }}>
+              <div style={{ fontSize: '10px', color: textSecondary }}>
                 {acStats.frameWidthMm} × {acStats.frameHeightMm} × {acStats.boxDepthMm} mm • Alumínio 6063-T5 (parede {acStats.wallThicknessMm} mm)
               </div>
             </div>
@@ -146,39 +158,39 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
 
         {/* KPIs Compactos */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
-          <div style={{ background: 'rgba(15, 23, 42, 0.72)', padding: '6px 8px', borderRadius: '6px', border: '1px solid rgba(56, 189, 248, 0.22)' }}>
-            <div style={{ fontSize: '8.5px', color: '#94a3b8' }}>METALON {acStats.profileSizeMm}×{acStats.profileSizeMm}</div>
-            <div style={{ fontSize: '12px', fontWeight: 800, color: '#38bdf8', fontFamily: 'var(--font-mono)' }}>
+          <div style={{ background: cardBg, padding: '6px 8px', borderRadius: '6px', border: isLight ? '1px solid #bae6fd' : '1px solid rgba(56, 189, 248, 0.22)' }}>
+            <div style={{ fontSize: '8.5px', color: textMuted }}>METALON {acStats.profileSizeMm}×{acStats.profileSizeMm}</div>
+            <div style={{ fontSize: '12px', fontWeight: 800, color: cyanAccent, fontFamily: 'var(--font-mono)' }}>
               {acStats.totalMetalonLinearM.toFixed(2)} m
             </div>
-            <div style={{ fontSize: '8.5px', color: '#cbd5e1' }}>
+            <div style={{ fontSize: '8.5px', color: textSecondary }}>
               {acStats.totalMetalonPieces} peças • {acStats.metalonWeightKg.toFixed(2)} kg
             </div>
           </div>
-          <div style={{ background: 'rgba(15, 23, 42, 0.72)', padding: '6px 8px', borderRadius: '6px', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
-            <div style={{ fontSize: '8.5px', color: '#94a3b8' }}>BARRAS ({barStandard.toUpperCase()})</div>
-            <div style={{ fontSize: '12px', fontWeight: 800, color: '#34d399', fontFamily: 'var(--font-mono)' }}>
+          <div style={{ background: cardBg, padding: '6px 8px', borderRadius: '6px', border: isLight ? '1px solid #a7f3d0' : '1px solid rgba(16, 185, 129, 0.25)' }}>
+            <div style={{ fontSize: '8.5px', color: textMuted }}>BARRAS ({barStandard.toUpperCase()})</div>
+            <div style={{ fontSize: '12px', fontWeight: 800, color: emeraldAccent, fontFamily: 'var(--font-mono)' }}>
               {activePlan.length} un
             </div>
-            <div style={{ fontSize: '8.5px', color: '#cbd5e1' }}>
+            <div style={{ fontSize: '8.5px', color: textSecondary }}>
               {activePlan[0]?.efficiencyPct ?? 0}% aprox.
             </div>
           </div>
-          <div style={{ background: 'rgba(15, 23, 42, 0.72)', padding: '6px 8px', borderRadius: '6px', border: '1px solid rgba(148, 163, 184, 0.25)' }}>
-            <div style={{ fontSize: '8.5px', color: '#94a3b8' }}>ACM 6 MM</div>
-            <div style={{ fontSize: '12px', fontWeight: 800, color: '#e2e8f0', fontFamily: 'var(--font-mono)' }}>
+          <div style={{ background: cardBg, padding: '6px 8px', borderRadius: '6px', border: cardBorder }}>
+            <div style={{ fontSize: '8.5px', color: textMuted }}>ACM 6 MM</div>
+            <div style={{ fontSize: '12px', fontWeight: 800, color: textPrimary, fontFamily: 'var(--font-mono)' }}>
               {acStats.totalAcmAreaM2.toFixed(2)} m²
             </div>
-            <div style={{ fontSize: '8.5px', color: '#cbd5e1' }}>
+            <div style={{ fontSize: '8.5px', color: textSecondary }}>
               {acStats.totalAcmPieces} peça(s) • {acStats.acmWeightKg.toFixed(2)} kg
             </div>
           </div>
-          <div style={{ background: 'rgba(15, 23, 42, 0.72)', padding: '6px 8px', borderRadius: '6px', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
-            <div style={{ fontSize: '8.5px', color: '#94a3b8' }}>PESO ESTRUTURA</div>
-            <div style={{ fontSize: '12px', fontWeight: 800, color: '#fbbf24', fontFamily: 'var(--font-mono)' }}>
+          <div style={{ background: cardBg, padding: '6px 8px', borderRadius: '6px', border: isLight ? '1px solid #fde68a' : '1px solid rgba(245, 158, 11, 0.3)' }}>
+            <div style={{ fontSize: '8.5px', color: textMuted }}>PESO ESTRUTURA</div>
+            <div style={{ fontSize: '12px', fontWeight: 800, color: amberAccent, fontFamily: 'var(--font-mono)' }}>
               {acStats.totalStructureWeightKg.toFixed(2)} kg
             </div>
-            <div style={{ fontSize: '8.5px', color: '#cbd5e1' }}>
+            <div style={{ fontSize: '8.5px', color: textSecondary }}>
               Alumínio + ACM + Fix.
             </div>
           </div>
@@ -189,16 +201,16 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
       <div
         style={{
           padding: '10px 12px',
-          background: 'rgba(15, 23, 42, 0.72)',
+          background: cardBg,
           borderRadius: '8px',
-          border: '1px solid rgba(148, 163, 184, 0.2)',
+          border: cardBorder,
           display: 'flex',
           flexDirection: 'column',
           gap: '8px',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-          <strong style={{ fontSize: '11px', color: '#38bdf8' }}>
+          <strong style={{ fontSize: '11px', color: cyanAccent }}>
             ✂️ Aproveitamento de Corte — Barras de Alumínio {acStats.profileSizeMm}×{acStats.profileSizeMm} mm
           </strong>
           <div style={{ display: 'flex', gap: '4px' }}>
@@ -218,12 +230,12 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
 
         {activePlan.map((bar) => (
           <div key={bar.barIndex} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: '#cbd5e1' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: textSecondary }}>
               <span>
                 <strong>Barra #{bar.barIndex}</strong> ({bar.barLengthMm / 1000} m)
               </span>
-              <span style={{ fontFamily: 'var(--font-mono)', color: '#94a3b8' }}>
-                Usado: <strong style={{ color: '#38bdf8' }}>{bar.usedMm} mm</strong> • Sobra: <strong>{bar.wasteMm} mm</strong> ({bar.efficiencyPct}%)
+              <span style={{ fontFamily: 'var(--font-mono)', color: textMuted }}>
+                Usado: <strong style={{ color: cyanAccent }}>{bar.usedMm} mm</strong> • Sobra: <strong>{bar.wasteMm} mm</strong> ({bar.efficiencyPct}%)
               </span>
             </div>
             <div
@@ -272,20 +284,20 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
       <div
         style={{
           padding: '10px 12px',
-          background: 'rgba(15, 23, 42, 0.72)',
+          background: cardBg,
           borderRadius: '8px',
-          border: '1px solid rgba(148, 163, 184, 0.2)',
+          border: cardBorder,
           display: 'flex',
           flexDirection: 'column',
           gap: '6px',
         }}
       >
-        <strong style={{ fontSize: '11px', color: '#e2e8f0' }}>
+        <strong style={{ fontSize: '11px', color: textPrimary }}>
           🔩 Lista de Cortes — Metalon Alumínio {acStats.profileSizeMm}×{acStats.profileSizeMm} × {acStats.wallThicknessMm.toFixed(1).replace('.', ',')} mm ({acStats.totalMetalonPieces} peças)
         </strong>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10px' }}>
           <thead>
-            <tr style={{ color: '#94a3b8', borderBottom: '1px solid rgba(148, 163, 184, 0.2)', textAlign: 'left' }}>
+            <tr style={{ color: textMuted, borderBottom: cardBorder, textAlign: 'left' }}>
               <th style={{ padding: '4px 4px' }}>Peça</th>
               <th style={{ padding: '4px 4px', textAlign: 'right' }}>Medida</th>
               <th style={{ padding: '4px 4px', textAlign: 'center' }}>Qtd</th>
@@ -295,21 +307,21 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
           </thead>
           <tbody>
             {acStats.metalonItems.map((item) => (
-              <tr key={item.id} style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.1)', color: '#e2e8f0' }}>
+              <tr key={item.id} style={{ borderBottom: rowBorder, color: textPrimary }}>
                 <td style={{ padding: '5px 4px' }}>
                   <div style={{ fontWeight: 700 }}>{item.label}</div>
-                  <div style={{ fontSize: '8.5px', color: '#94a3b8' }}>{item.notes}</div>
+                  <div style={{ fontSize: '8.5px', color: textMuted }}>{item.notes}</div>
                 </td>
-                <td style={{ padding: '5px 4px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#38bdf8', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                <td style={{ padding: '5px 4px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: cyanAccent, fontWeight: 800, whiteSpace: 'nowrap' }}>
                   {item.lengthMm} mm
                 </td>
                 <td style={{ padding: '5px 4px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
                   {item.qty}×
                 </td>
-                <td style={{ padding: '5px 4px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#cbd5e1', whiteSpace: 'nowrap' }}>
+                <td style={{ padding: '5px 4px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: textSecondary, whiteSpace: 'nowrap' }}>
                   {(item.totalLinearMm / 1000).toFixed(2)} m
                 </td>
-                <td style={{ padding: '5px 4px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#fbbf24', whiteSpace: 'nowrap' }}>
+                <td style={{ padding: '5px 4px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: amberAccent, whiteSpace: 'nowrap' }}>
                   {item.weightKg.toFixed(2)} kg
                 </td>
               </tr>
@@ -322,16 +334,16 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
       <div
         style={{
           padding: '10px 12px',
-          background: 'rgba(15, 23, 42, 0.72)',
+          background: cardBg,
           borderRadius: '8px',
-          border: '1px solid rgba(148, 163, 184, 0.2)',
+          border: cardBorder,
           display: 'flex',
           flexDirection: 'column',
           gap: '6px',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-          <strong style={{ fontSize: '11px', color: '#e2e8f0' }}>
+          <strong style={{ fontSize: '11px', color: textPrimary }}>
             🛡️ Chapas de ACM 6 mm ({acStats.totalAcmPieces} peça(s) • {acStats.totalAcmAreaM2.toFixed(3)} m²)
           </strong>
           {onOpen2DOptimizer && (
@@ -347,7 +359,7 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
         </div>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10px' }}>
           <thead>
-            <tr style={{ color: '#94a3b8', borderBottom: '1px solid rgba(148, 163, 184, 0.2)', textAlign: 'left' }}>
+            <tr style={{ color: textMuted, borderBottom: cardBorder, textAlign: 'left' }}>
               <th style={{ padding: '4px 4px' }}>Peça</th>
               <th style={{ padding: '4px 4px', textAlign: 'right' }}>Dimensões</th>
               <th style={{ padding: '4px 4px', textAlign: 'center' }}>Qtd</th>
@@ -356,18 +368,18 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
           </thead>
           <tbody>
             {acStats.acmItems.map((item) => (
-              <tr key={item.id} style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.1)', color: '#e2e8f0' }}>
+              <tr key={item.id} style={{ borderBottom: rowBorder, color: textPrimary }}>
                 <td style={{ padding: '5px 4px' }}>
                   <div style={{ fontWeight: 700 }}>{item.label}</div>
-                  <div style={{ fontSize: '8.5px', color: '#94a3b8' }}>{item.notes}</div>
+                  <div style={{ fontSize: '8.5px', color: textMuted }}>{item.notes}</div>
                 </td>
-                <td style={{ padding: '5px 4px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#38bdf8', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                <td style={{ padding: '5px 4px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: cyanAccent, fontWeight: 800, whiteSpace: 'nowrap' }}>
                   {item.lengthMm}×{item.widthMm}×{item.thicknessMm} mm
                 </td>
                 <td style={{ padding: '5px 4px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
                   {item.qty}×
                 </td>
-                <td style={{ padding: '5px 4px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#fbbf24', whiteSpace: 'nowrap' }}>
+                <td style={{ padding: '5px 4px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: amberAccent, whiteSpace: 'nowrap' }}>
                   {item.weightKg.toFixed(2)} kg
                 </td>
               </tr>
@@ -380,15 +392,15 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
       <div
         style={{
           padding: '10px 12px',
-          background: 'rgba(15, 23, 42, 0.72)',
+          background: cardBg,
           borderRadius: '8px',
-          border: '1px solid rgba(148, 163, 184, 0.2)',
+          border: cardBorder,
           display: 'flex',
           flexDirection: 'column',
           gap: '5px',
         }}
       >
-        <strong style={{ fontSize: '11px', color: '#cbd5e1' }}>
+        <strong style={{ fontSize: '11px', color: textSecondary }}>
           🔧 Ferragens, Coxins e Vedação ({acStats.hardwareWeightKg.toFixed(2)} kg)
         </strong>
         {acStats.hardwareItems.map((hw, idx) => (
@@ -400,16 +412,17 @@ export const AirConditionerCutTab: React.FC<AirConditionerCutTabProps> = ({
               alignItems: 'center',
               fontSize: '9.5px',
               padding: '4px 6px',
-              background: 'rgba(30, 41, 59, 0.5)',
+              background: cardAltBg,
+              border: cardBorder,
               borderRadius: '5px',
               gap: '8px',
             }}
           >
             <div>
-              <span style={{ fontWeight: 700, color: '#e2e8f0' }}>{hw.label}</span>
-              <span style={{ color: '#94a3b8', marginLeft: '6px' }}>• {hw.spec}</span>
+              <span style={{ fontWeight: 700, color: textPrimary }}>{hw.label}</span>
+              <span style={{ color: textMuted, marginLeft: '6px' }}>• {hw.spec}</span>
             </div>
-            <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#38bdf8', whiteSpace: 'nowrap' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: cyanAccent, whiteSpace: 'nowrap' }}>
               {hw.qty} {hw.unit}
             </span>
           </div>

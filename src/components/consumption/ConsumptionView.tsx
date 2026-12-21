@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { dbGet } from '../../data/db';
 import { useApplianceLocks } from '../../hooks/useApplianceLocks';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 import {
   getDefaultHoursForCatalogId,
   isSchematicConsumerNode,
@@ -11,6 +12,7 @@ import {
 type LoadsSortKey = 'enabled' | 'name' | 'watts' | 'hours' | 'qty' | 'wh';
 
 export const ConsumptionView: React.FC = () => {
+  const isLight = useIsLightTheme();
   const {
     openModal,
     setViewMode,
@@ -168,8 +170,8 @@ export const ConsumptionView: React.FC = () => {
         height: '100%',
         overflowY: 'auto',
         padding: '20px 24px 36px',
-        background: 'var(--bg-canvas, #0b1120)',
-        color: 'var(--text-primary, #f8fafc)',
+        background: isLight ? '#f1f5f9' : 'var(--bg-canvas, #0b1120)',
+        color: isLight ? '#0f172a' : 'var(--text-primary, #f8fafc)',
       }}
     >
       <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -182,14 +184,14 @@ export const ConsumptionView: React.FC = () => {
             justifyContent: 'space-between',
             gap: '12px',
             paddingBottom: '12px',
-            borderBottom: '1px solid rgba(148, 163, 184, 0.18)',
+            borderBottom: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.18)',
           }}
         >
           <div>
-            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#f8fafc' }}>
+            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc' }}>
               🔌 Calculadora &amp; Consumo de Cargas (Motorhome Doblò)
             </h2>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '3px' }}>
+            <div style={{ fontSize: '12px', color: isLight ? '#475569' : 'var(--text-muted)', marginTop: '3px' }}>
               Insira o consumo (Watts), horas por dia e quantidade de cada equipamento · Bateria {activeBatteryPreset?.name || 'Kingbo LiFePO4 560Ah'}
             </div>
           </div>
@@ -201,9 +203,9 @@ export const ConsumptionView: React.FC = () => {
                 className="icon-btn"
                 onClick={toggleB2BEngine}
                 style={{
-                  borderColor: b2bCharger.isEngineRunning ? 'rgba(56, 189, 248, 0.6)' : undefined,
-                  background: b2bCharger.isEngineRunning ? 'rgba(14, 165, 233, 0.2)' : undefined,
-                  color: b2bCharger.isEngineRunning ? '#7dd3fc' : undefined,
+                  borderColor: b2bCharger.isEngineRunning ? (isLight ? '#0284c7' : 'rgba(56, 189, 248, 0.6)') : undefined,
+                  background: b2bCharger.isEngineRunning ? (isLight ? 'rgba(14, 165, 233, 0.14)' : 'rgba(14, 165, 233, 0.2)') : undefined,
+                  color: b2bCharger.isEngineRunning ? (isLight ? '#0369a1' : '#7dd3fc') : undefined,
                 }}
                 title="Ligar/desligar Alternador B2B"
               >
@@ -216,9 +218,9 @@ export const ConsumptionView: React.FC = () => {
                     alignItems: 'center',
                     gap: '4px',
                     fontSize: '11px',
-                    color: '#cbd5e1',
-                    background: 'rgba(15, 23, 42, 0.75)',
-                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    color: isLight ? '#334155' : '#cbd5e1',
+                    background: isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.75)',
+                    border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(56, 189, 248, 0.45)',
                     borderRadius: '6px',
                     padding: '4px 7px',
                   }}
@@ -235,7 +237,7 @@ export const ConsumptionView: React.FC = () => {
                       width: '44px',
                       background: 'transparent',
                       border: 'none',
-                      color: '#38bdf8',
+                      color: isLight ? '#0284c7' : '#38bdf8',
                       fontWeight: 800,
                       fontFamily: 'var(--font-mono)',
                       fontSize: '11.5px',
@@ -252,9 +254,9 @@ export const ConsumptionView: React.FC = () => {
               className="icon-btn"
               onClick={toggleUsinaAC}
               style={{
-                borderColor: usinaCharger.isConnectedAC ? 'rgba(52, 211, 153, 0.6)' : undefined,
-                background: usinaCharger.isConnectedAC ? 'rgba(16, 185, 129, 0.2)' : undefined,
-                color: usinaCharger.isConnectedAC ? '#6ee7b7' : undefined,
+                borderColor: usinaCharger.isConnectedAC ? (isLight ? '#059669' : 'rgba(52, 211, 153, 0.6)') : undefined,
+                background: usinaCharger.isConnectedAC ? (isLight ? 'rgba(16, 185, 129, 0.14)' : 'rgba(16, 185, 129, 0.2)') : undefined,
+                color: usinaCharger.isConnectedAC ? (isLight ? '#047857' : '#6ee7b7') : undefined,
               }}
               title="Ligar/desligar Fonte Usina AC (Shore Power 110/220V)"
             >
@@ -580,9 +582,9 @@ export const ConsumptionView: React.FC = () => {
                           style={{
                             fontSize: '9px',
                             fontWeight: 800,
-                            color: '#38bdf8',
-                            background: 'rgba(56, 189, 248, 0.14)',
-                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            color: isLight ? '#0369a1' : '#38bdf8',
+                            background: isLight ? 'rgba(14, 165, 233, 0.12)' : 'rgba(56, 189, 248, 0.14)',
+                            border: isLight ? '1px solid rgba(2, 132, 199, 0.35)' : '1px solid rgba(56, 189, 248, 0.35)',
                             borderRadius: '4px',
                             padding: '1px 4px',
                             whiteSpace: 'nowrap'
@@ -598,9 +600,9 @@ export const ConsumptionView: React.FC = () => {
                         style={{
                           background: 'transparent',
                           border: 'none',
-                          color: 'inherit',
+                          color: isLight ? '#0f172a' : '#f8fafc',
                           width: '100%',
-                          fontWeight: 500
+                          fontWeight: 600
                         }}
                       />
                     </div>
@@ -611,9 +613,9 @@ export const ConsumptionView: React.FC = () => {
                       value={app.watts}
                       onChange={(e) => updateAppliance(app.id, { watts: parseFloat(e.target.value) || 0 })}
                       style={{
-                        background: 'rgba(0,0,0,0.25)',
-                        border: '1px solid rgba(255,255,255,0.1)',
-                        color: 'inherit',
+                        background: isLight ? '#f8fafc' : 'rgba(0,0,0,0.25)',
+                        border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.1)',
+                        color: isLight ? '#0f172a' : '#f8fafc',
                         width: '80px',
                         textAlign: 'center',
                         borderRadius: '4px',
@@ -630,9 +632,9 @@ export const ConsumptionView: React.FC = () => {
                       step="0.5"
                       onChange={(e) => updateAppliance(app.id, { hours: parseFloat(e.target.value) || 0 })}
                       style={{
-                        background: 'rgba(0,0,0,0.25)',
-                        border: '1px solid rgba(255,255,255,0.1)',
-                        color: 'inherit',
+                        background: isLight ? '#f8fafc' : 'rgba(0,0,0,0.25)',
+                        border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.1)',
+                        color: isLight ? '#0f172a' : '#f8fafc',
                         width: '70px',
                         textAlign: 'center',
                         borderRadius: '4px',
@@ -647,9 +649,9 @@ export const ConsumptionView: React.FC = () => {
                       min="1"
                       onChange={(e) => updateAppliance(app.id, { qty: parseInt(e.target.value) || 1 })}
                       style={{
-                        background: 'rgba(0,0,0,0.25)',
-                        border: '1px solid rgba(255,255,255,0.1)',
-                        color: 'inherit',
+                        background: isLight ? '#f8fafc' : 'rgba(0,0,0,0.25)',
+                        border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(255,255,255,0.1)',
+                        color: isLight ? '#0f172a' : '#f8fafc',
                         width: '50px',
                         textAlign: 'center',
                         borderRadius: '4px',
@@ -657,14 +659,14 @@ export const ConsumptionView: React.FC = () => {
                       }}
                     />
                   </td>
-                  <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>
+                  <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', color: isLight ? '#0f172a' : '#f8fafc' }}>
                     {(() => {
                       const rowWh = app.whPerDay ?? Math.round(app.watts * app.hours * app.qty);
                       const rowAh = (rowWh / 12.8).toFixed(1);
                       return (
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.25 }}>
-                          <span>{rowWh} Wh/dia</span>
-                          <span style={{ fontSize: '10px', color: '#38bdf8' }}>{rowAh} Ah/dia</span>
+                          <span style={{ fontWeight: 600 }}>{rowWh} Wh/dia</span>
+                          <span style={{ fontSize: '10px', color: isLight ? '#0284c7' : '#38bdf8' }}>{rowAh} Ah/dia</span>
                         </div>
                       );
                     })()}
@@ -702,7 +704,7 @@ export const ConsumptionView: React.FC = () => {
             </tbody>
             <tfoot>
               <tr className="loads-total-row">
-                <td colSpan={2} style={{ textAlign: 'right', fontWeight: 700, color: '#f1f5f9' }}>
+                <td colSpan={2} style={{ textAlign: 'right', fontWeight: 700, color: isLight ? '#0f172a' : '#f1f5f9' }}>
                   TOTAL GERAL ATIVO:
                 </td>
                 <td
@@ -711,16 +713,16 @@ export const ConsumptionView: React.FC = () => {
                     fontWeight: 800,
                     fontFamily: 'var(--font-mono)',
                     fontSize: '11.5px',
-                    color: '#fbbf24'
+                    color: isLight ? '#b45309' : '#fbbf24'
                   }}
                   title="Soma das potências e corrente máxima simultânea @ 12.8V"
                 >
                   <div>{loadsSummary.totalWatts} W</div>
-                  <div style={{ fontSize: '10.5px', color: '#f59e0b' }}>
+                  <div style={{ fontSize: '10.5px', color: isLight ? '#d97706' : '#f59e0b' }}>
                     {(loadsSummary.totalWatts / 12.8).toFixed(1)} A @ 12.8V
                   </div>
                 </td>
-                <td colSpan={2} style={{ textAlign: 'center', fontSize: '10.5px', color: '#94a3b8' }}>
+                <td colSpan={2} style={{ textAlign: 'center', fontSize: '10.5px', color: isLight ? '#475569' : '#94a3b8' }}>
                   {loadsSummary.activeCount} / {loadsSummary.count} ativos
                 </td>
                 <td
@@ -728,12 +730,13 @@ export const ConsumptionView: React.FC = () => {
                     textAlign: 'right',
                     fontWeight: 800,
                     fontFamily: 'var(--font-mono)',
-                    fontSize: '13px'
+                    fontSize: '13px',
+                    color: isLight ? '#0f172a' : '#f8fafc'
                   }}
                   id="loads-table-total-val"
                 >
                   <div>{loadsSummary.totalWh} Wh/dia</div>
-                  <div style={{ fontSize: '11.5px', color: '#38bdf8' }}>
+                  <div style={{ fontSize: '11.5px', color: isLight ? '#0284c7' : '#38bdf8' }}>
                     {loadsSummary.totalAh} Ah/dia @ 12.8V
                   </div>
                 </td>

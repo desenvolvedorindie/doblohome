@@ -2,12 +2,14 @@ import React from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { CeilingConfig, CeilingLedConfig, CeilingLedType } from '../../types';
 import { DEFAULT_CEILING_CONFIG } from '../../data/internalBoxesPresets';
+import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 interface PlannerCeilingLightingProps {
   ceilingCfg: CeilingConfig;
 }
 
 export const PlannerCeilingLighting: React.FC<PlannerCeilingLightingProps> = ({ ceilingCfg }) => {
+  const isLight = useIsLightTheme();
   const { setCeiling } = useSolar();
 
   const ledCfg: CeilingLedConfig = ceilingCfg.led || {
@@ -25,9 +27,9 @@ export const PlannerCeilingLighting: React.FC<PlannerCeilingLightingProps> = ({ 
                 <div
                   style={{
                     background: isLedEnabled
-                      ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(15, 23, 42, 0.85) 100%)'
-                      : 'rgba(30, 41, 59, 0.4)',
-                    border: isLedEnabled ? '1.5px solid #f59e0b' : '1px solid rgba(148, 163, 184, 0.25)',
+                      ? (isLight ? '#fffbeb' : 'linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(15, 23, 42, 0.85) 100%)')
+                      : (isLight ? '#f8fafc' : 'rgba(30, 41, 59, 0.4)'),
+                    border: isLedEnabled ? (isLight ? '1.5px solid #d97706' : '1.5px solid #f59e0b') : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.25)'),
                     borderRadius: '10px',
                     padding: '14px',
                     transition: 'all 0.2s ease'
@@ -37,10 +39,10 @@ export const PlannerCeilingLighting: React.FC<PlannerCeilingLightingProps> = ({ 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <span style={{ fontSize: '18px' }}>💡</span>
                       <div>
-                        <div style={{ fontSize: '12px', fontWeight: 800, color: isLedEnabled ? '#fbbf24' : '#e2e8f0' }}>
+                        <div style={{ fontSize: '12px', fontWeight: 800, color: isLedEnabled ? (isLight ? '#b45309' : '#fbbf24') : (isLight ? '#0f172a' : '#e2e8f0') }}>
                           ILUMINAÇÃO LED NO TETO
                         </div>
-                        <div style={{ fontSize: '10px', color: '#94a3b8' }}>
+                        <div style={{ fontSize: '10px', color: isLight ? '#475569' : '#94a3b8' }}>
                           Perfis de fita LED COB com difusor leitoso ou spots circulares com iluminação real no 3D
                         </div>
                       </div>
@@ -79,7 +81,7 @@ export const PlannerCeilingLighting: React.FC<PlannerCeilingLightingProps> = ({ 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '10px' }}>
                       {/* Tipo de Iluminação */}
                       <div>
-                        <label style={{ display: 'block', fontSize: '10.5px', color: '#e2e8f0', marginBottom: '6px', fontWeight: 700 }}>
+                        <label style={{ display: 'block', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0', marginBottom: '6px', fontWeight: 700 }}>
                           Estilo da Luminária do Teto:
                         </label>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '6px' }}>
@@ -97,13 +99,19 @@ export const PlannerCeilingLighting: React.FC<PlannerCeilingLightingProps> = ({ 
                                 borderRadius: '6px',
                                 cursor: 'pointer',
                                 textAlign: 'left',
-                                border: ledCfg.type === item.id ? '1.5px solid #fbbf24' : '1px solid rgba(148, 163, 184, 0.3)',
-                                background: ledCfg.type === item.id ? 'rgba(245, 158, 11, 0.25)' : 'rgba(15, 23, 42, 0.6)',
-                                color: ledCfg.type === item.id ? '#ffffff' : '#cbd5e1'
+                                border: ledCfg.type === item.id
+                                  ? (isLight ? '1.5px solid #d97706' : '1.5px solid #fbbf24')
+                                  : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.3)'),
+                                background: ledCfg.type === item.id
+                                  ? (isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.25)')
+                                  : (isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.6)'),
+                                color: ledCfg.type === item.id
+                                  ? (isLight ? '#92400e' : '#ffffff')
+                                  : (isLight ? '#334155' : '#cbd5e1')
                               }}
                             >
                               <div style={{ fontSize: '10.5px', fontWeight: 700 }}>{item.label}</div>
-                              <div style={{ fontSize: '8.5px', color: '#94a3b8' }}>{item.desc}</div>
+                              <div style={{ fontSize: '8.5px', color: isLight ? '#475569' : '#94a3b8' }}>{item.desc}</div>
                             </button>
                           ))}
                         </div>
@@ -112,7 +120,7 @@ export const PlannerCeilingLighting: React.FC<PlannerCeilingLightingProps> = ({ 
                       {/* Se Spots: Quantidade de Spots */}
                       {ledCfg.type === 'spots' && (
                         <div>
-                          <label style={{ display: 'block', fontSize: '10.5px', color: '#e2e8f0', marginBottom: '4px', fontWeight: 700 }}>
+                          <label style={{ display: 'block', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0', marginBottom: '4px', fontWeight: 700 }}>
                             Quantidade de Spots de LED:
                           </label>
                           <div style={{ display: 'flex', gap: '8px' }}>
@@ -127,9 +135,15 @@ export const PlannerCeilingLighting: React.FC<PlannerCeilingLightingProps> = ({ 
                                   fontWeight: 700,
                                   borderRadius: '6px',
                                   cursor: 'pointer',
-                                  border: (ledCfg.spotsCount || 4) === qty ? '1.5px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.3)',
-                                  background: (ledCfg.spotsCount || 4) === qty ? 'rgba(56, 189, 248, 0.25)' : 'rgba(15, 23, 42, 0.6)',
-                                  color: (ledCfg.spotsCount || 4) === qty ? '#ffffff' : '#94a3b8'
+                                  border: (ledCfg.spotsCount || 4) === qty
+                                    ? (isLight ? '1.5px solid #0284c7' : '1.5px solid #38bdf8')
+                                    : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.3)'),
+                                  background: (ledCfg.spotsCount || 4) === qty
+                                    ? (isLight ? '#e0f2fe' : 'rgba(56, 189, 248, 0.25)')
+                                    : (isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.6)'),
+                                  color: (ledCfg.spotsCount || 4) === qty
+                                    ? (isLight ? '#0369a1' : '#ffffff')
+                                    : (isLight ? '#334155' : '#94a3b8')
                                 }}
                               >
                                 {qty} Spots
@@ -142,10 +156,10 @@ export const PlannerCeilingLighting: React.FC<PlannerCeilingLightingProps> = ({ 
                       {/* Cor da Luz / Presets Rápidos */}
                       <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                          <span style={{ fontSize: '10.5px', color: '#e2e8f0', fontWeight: 700 }}>
+                          <span style={{ fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0', fontWeight: 700 }}>
                             Tonalidade da Luz:
                           </span>
-                          <span style={{ fontSize: '10px', color: '#fbbf24', fontWeight: 700 }}>
+                          <span style={{ fontSize: '10px', color: isLight ? '#b45309' : '#fbbf24', fontWeight: 700 }}>
                             {ledCfg.color === '#fef3c7'
                               ? '3000K Branco Quente'
                               : ledCfg.color === '#ffffff'
@@ -182,9 +196,9 @@ export const PlannerCeilingLighting: React.FC<PlannerCeilingLightingProps> = ({ 
                                   fontSize: '10px',
                                   fontWeight: 700,
                                   cursor: 'pointer',
-                                  border: isSelected ? '1.5px solid #fbbf24' : '1px solid rgba(148, 163, 184, 0.3)',
-                                  background: isSelected ? 'rgba(245, 158, 11, 0.25)' : 'rgba(15, 23, 42, 0.6)',
-                                  color: isSelected ? '#ffffff' : '#cbd5e1'
+                                  border: isSelected ? (isLight ? '1.5px solid #d97706' : '1.5px solid #fbbf24') : (isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.3)'),
+                                  background: isSelected ? (isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.25)') : (isLight ? '#ffffff' : 'rgba(15, 23, 42, 0.6)'),
+                                  color: isSelected ? (isLight ? '#92400e' : '#ffffff') : (isLight ? '#334155' : '#cbd5e1')
                                 }}
                               >
                                 <span
@@ -226,9 +240,9 @@ export const PlannerCeilingLighting: React.FC<PlannerCeilingLightingProps> = ({ 
 
                       {/* Brilho / Intensidade */}
                       <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: '#e2e8f0' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', color: isLight ? '#0f172a' : '#e2e8f0' }}>
                           <span>Brilho / Intensidade Luminosa:</span>
-                          <strong style={{ color: '#fbbf24' }}>{ledCfg.brightness ?? 85}%</strong>
+                          <strong style={{ color: isLight ? '#b45309' : '#fbbf24' }}>{ledCfg.brightness ?? 85}%</strong>
                         </div>
                         <input
                           type="range"
