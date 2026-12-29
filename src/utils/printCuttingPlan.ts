@@ -11,8 +11,32 @@ const PALETTE = [
   { fill: '#f1f5f9', stroke: '#475569', text: '#334155' }
 ];
 
-export function printCuttingPlan(currentPlan: CuttingResult, allPlans?: CuttingResult[]): void {
-  const plansToPrint = allPlans && allPlans.length > 0 ? allPlans : [currentPlan];
+export interface LinearBarPrintGroup {
+  title: string;
+  material: string;
+  barLengthMm: number;
+  kerfMm: number;
+  efficiencyPct: number;
+  bars: Array<{
+    barIndex: number;
+    barLengthMm: number;
+    usedMm: number;
+    wasteMm: number;
+    efficiencyPct: number;
+    segments: Array<{ lengthMm: number; label: string; moduleName?: string }>;
+  }>;
+}
+
+const BAR_COLORS = ['#0284c7', '#059669', '#d97706', '#7c3aed', '#db2777', '#0d9488'];
+
+export function printCuttingPlan(
+  currentPlan: CuttingResult | null,
+  allPlans?: CuttingResult[],
+  linearGroups?: LinearBarPrintGroup[]
+): void {
+  const plansToPrint = allPlans && allPlans.length > 0 ? allPlans : currentPlan ? [currentPlan] : [];
+  const linearToPrint = linearGroups ?? [];
+  if (plansToPrint.length === 0 && linearToPrint.length === 0) return;
 
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
@@ -144,6 +168,60 @@ export function printCuttingPlan(currentPlan: CuttingResult, allPlans?: CuttingR
 
       globalSheetIndex++;
     }
+  }
+
+  let linearHtml = '';
+  for (const lg of linearToPrint) {
+    const barsHtml = lg.bars
+      .map((bar) => {
+        let cursor = 0;
+        const rects = bar.segments
+          .map((seg, idx) => {
+            const x = cursor;
+            cursor += seg.lengthMm + lg.kerfMm;
+            const col = BAR_COLORS[idx % BAR_COLORS.length];
+            const labelFontSize = Math.min(
+              14,
+              Math.max(7.5, Math.floor((seg.lengthMm - 14) / Math.max(1, seg.label.length * 0.56)))
+            );
+            return `<g transform="translate(${x}, 4)">
+              <rect width="${seg.lengthMm}" height="46" rx="4" fill="${col}" />
+              <text x="${seg.lengthMm / 2}" y="22" text-anchor="middle" fill="#fff" font-size="22" font-weight="700">${seg.lengthMm}mm</text>
+              <text x="${seg.lengthMm / 2}" y="40" text-anchor="middle" fill="#e2e8f0" font-size="${labelFontSize}">${escapeHtml(seg.label)}</text>
+            </g>`;
+          })
+          .join('');
+
+        return `<div style="margin-bottom:10px;">
+          <div style="font-size:11px;font-weight:700;margin-bottom:4px;color:#0f172a;">
+            Barra #${bar.barIndex} — Uso: ${bar.usedMm} mm (${bar.efficiencyPct.toFixed(1)}%) • Sobra: ${bar.wasteMm} mm
+          </div>
+          <svg viewBox="0 0 ${bar.barLengthMm} 54" style="width:100%;height:42px;border:1px solid #94a3b8;background:#f8fafc;border-radius:4px;">
+            ${rects}
+          </svg>
+        </div>`;
+      })
+      .join('');
+
+    linearHtml += `
+      <div class="sheet-page">
+        <div class="sheet-header">
+          <div>
+            <div class="brand">FIAT DOBLÒ CAMPERVAN • CORTE LINEAR (BARRAS / PERFIS)</div>
+            <h2 class="sheet-title">${escapeHtml(lg.title)}</h2>
+            <div class="sheet-sub">${escapeHtml(lg.material)} • Barras comerciais de ${lg.barLengthMm} mm</div>
+          </div>
+          <div class="stats-box">
+            <div class="badge badge-primary">⚡ Aproveitamento: ${lg.efficiencyPct.toFixed(1)}%</div>
+            <div class="stat-item">Total de Barras: <strong>${lg.bars.length} un</strong></div>
+            <div class="stat-item">Kerf (Serra): <strong>${lg.kerfMm} mm</strong></div>
+          </div>
+        </div>
+        <div style="flex:1;overflow:hidden;padding-top:6px;">
+          ${barsHtml}
+        </div>
+      </div>
+    `;
   }
 
   const htmlContent = `
@@ -288,10 +366,39 @@ export function printCuttingPlan(currentPlan: CuttingResult, allPlans?: CuttingR
             border-radius: 8px;
           }
         }
+        .print-toolbar {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          max-width: 297mm;
+          margin: 0 auto 12px auto;
+          padding: 10px 14px;
+          background: #0f172a;
+          color: #f8fafc;
+          border-radius: 8px;
+          font-size: 12px;
+        }
+        .print-toolbar button {
+          background: #0284c7;
+          color: #ffffff;
+          border: none;
+          padding: 7px 14px;
+          border-radius: 6px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        @media print {
+          .no-print { display: none !important; }
+        }
       </style>
     </head>
     <body>
+      <div class="print-toolbar no-print">
+        <strong>Plano de Corte Completo — Fiat Doblò Campervan (${plansToPrint.reduce((a, p) => a + p.sheets.length, 0)} chapas • ${linearToPrint.length} grupos lineares)</strong>
+        <button type="button" onclick="window.print()">🖨️ Imprimir / Salvar PDF</button>
+      </div>
       ${sheetsHtml}
+      ${linearHtml}
       <script>
         window.addEventListener('load', () => {
           setTimeout(() => {

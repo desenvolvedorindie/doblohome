@@ -54,10 +54,28 @@ export function useInternalBoxesManager(
   const isolatedBoxId = externalSelection ? externalSelection.isolatedBoxId : localIsolatedBoxId;
   const setIsolatedBoxIdState = externalSelection ? externalSelection.setIsolatedBoxIdState : setLocalIsolatedBoxIdState;
 
-  const [isOpenPreview, setIsOpenPreview] = useState<boolean>(false);
-  const [isCabinetsOpenPreview, setIsCabinetsOpenPreview] = useState<boolean>(false);
-  const [isBedOpenPreview, setIsBedOpenPreview] = useState<boolean>(false);
-  const [showMattress, setShowMattress] = useState<boolean>(true);
+  const readBoolPref = (key: string, fallback: boolean): boolean => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === 'true') return true;
+      if (raw === 'false') return false;
+    } catch { }
+    return fallback;
+  };
+
+  const [isOpenPreview, setIsOpenPreview] = useState<boolean>(() => readBoolPref('doblo_view_open_preview_v1', false));
+  const [isCabinetsOpenPreview, setIsCabinetsOpenPreview] = useState<boolean>(() => readBoolPref('doblo_view_cabinets_open_preview_v1', false));
+  const [isBedOpenPreview, setIsBedOpenPreview] = useState<boolean>(() => readBoolPref('doblo_view_bed_open_preview_v1', false));
+  const [showMattress, setShowMattress] = useState<boolean>(() => readBoolPref('doblo_view_show_mattress_v1', true));
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('doblo_view_open_preview_v1', String(isOpenPreview));
+      localStorage.setItem('doblo_view_cabinets_open_preview_v1', String(isCabinetsOpenPreview));
+      localStorage.setItem('doblo_view_bed_open_preview_v1', String(isBedOpenPreview));
+      localStorage.setItem('doblo_view_show_mattress_v1', String(showMattress));
+    } catch { }
+  }, [isOpenPreview, isCabinetsOpenPreview, isBedOpenPreview, showMattress]);
   const [rulerState, setRulerState] = useState<RulerLiveState>(INITIAL_RULER_STATE);
 
   const toggleCabinetsOpenPreview = (forceState?: boolean) => {

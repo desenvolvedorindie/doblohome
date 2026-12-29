@@ -544,11 +544,11 @@ export class DrawerBuilder {
         drawerBodyGroup.add(handleGroup);
       }
 
-      // Par de corrediças telescópicas pesadas H45 com trava (espessura 12.7mm no vão de 13mm)
+      // Par de corrediças telescópicas pesadas H45 com trava (espessura 10mm no vão de 13mm, sem colidir com a madeira)
       const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.92, roughness: 0.28 });
       const railAccentMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.4 });
-      const railThickness = 0.0127; // 12.7mm (1/2" padrão industrial de corrediça telescópica pesada)
-      const railHeight = 0.045; // 45mm de altura (perfil H45)
+      const railThickness = 0.010; // 10mm efetivo no vão de 13mm (folga de 1.5mm da parede de madeira)
+      const railHeight = isSlideTray ? Math.min(0.045, Math.max(0.020, lipH - 0.002)) : 0.045;
       const railY = trayY + lipH / 2;
 
       const hasSlides = !isSlideTray || (box.slideTrayHasSlides ?? (box.slideTrayRunner !== 'wheels'));
@@ -612,29 +612,31 @@ export class DrawerBuilder {
 
       if (renderSideSlides && !isTransverse) {
         // Deslizamento Longitudinal: corrediças nas laterais esquerda e direita alojadas no vão de 13mm
+        const slideLen = Math.min(dL, Math.max(0.05, cabInnerL - DEPTH_CLEARANCE));
+        const slideOffsetInBodyZ = extendSlideTrayToBackEnd ? (cabCenterZ - trayCenterZ) : 0;
         [-1, 1].forEach((dir, idx) => {
           const railGroup = new THREE.Group();
           railGroup.name = `TelescopicSlide_${dir === -1 ? 'Right' : 'Left'}`;
 
-          const posX = dir * (dW / 2 + SLIDE_CLEARANCE_PER_SIDE / 2);
-          railGroup.position.set(posX, railY, 0);
+          const posX = dir * (dW / 2 + SLIDE_CLEARANCE_PER_SIDE / 2 - 0.0005);
+          railGroup.position.set(posX, railY, slideOffsetInBodyZ);
 
           // Perfil de aço zincado
-          const railGeo = new THREE.BoxGeometry(railThickness, railHeight, dL);
+          const railGeo = new THREE.BoxGeometry(railThickness, railHeight, slideLen);
           const railMesh = new THREE.Mesh(railGeo, railMat);
           railGroup.add(railMesh);
 
           // Canaleta interna com rolamentos de esferas
-          const grooveGeo = new THREE.BoxGeometry(0.002, railHeight * 0.35, dL);
+          const grooveGeo = new THREE.BoxGeometry(0.002, railHeight * 0.35, slideLen);
           const grooveMesh = new THREE.Mesh(grooveGeo, railAccentMat);
-          grooveMesh.position.set(dir * 0.004, 0, 0);
+          grooveMesh.position.set(dir * 0.003, 0, 0);
           railGroup.add(grooveMesh);
 
           // Gatilho de trava de fim de curso
-          const lockTriggerGeo = new THREE.BoxGeometry(0.006, 0.018, 0.020);
+          const lockTriggerGeo = new THREE.BoxGeometry(0.006, Math.min(0.018, railHeight * 0.7), 0.020);
           const lockTriggerMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.2, roughness: 0.6 });
           const lockTriggerMesh = new THREE.Mesh(lockTriggerGeo, lockTriggerMat);
-          lockTriggerMesh.position.set(0, -railHeight * 0.2, slideDir === 'rear' ? -dL / 2 + 0.015 : dL / 2 - 0.015);
+          lockTriggerMesh.position.set(0, -railHeight * 0.2, slideDir === 'rear' ? -slideLen / 2 + 0.015 : slideLen / 2 - 0.015);
           railGroup.add(lockTriggerMesh);
 
           railGroup.userData = {
@@ -646,20 +648,22 @@ export class DrawerBuilder {
         });
       } else if (renderSideSlides) {
         // Deslizamento Transversal: corrediças na frente e atrás alojadas no vão de 13mm
+        const slideLen = Math.min(dW, Math.max(0.05, cabInnerW - DEPTH_CLEARANCE));
+        const slideOffsetInBodyX = extendSlideTrayToBackEnd ? (cabCenterX - trayCenterX) : 0;
         [-1, 1].forEach((dir, idx) => {
           const railGroup = new THREE.Group();
           railGroup.name = `TelescopicSlide_${dir === -1 ? 'Rear' : 'Front'}`;
 
-          const posZ = dir * (dL / 2 + SLIDE_CLEARANCE_PER_SIDE / 2);
-          railGroup.position.set(0, railY, posZ);
+          const posZ = dir * (dL / 2 + SLIDE_CLEARANCE_PER_SIDE / 2 - 0.0005);
+          railGroup.position.set(slideOffsetInBodyX, railY, posZ);
 
-          const railGeo = new THREE.BoxGeometry(dW, railHeight, railThickness);
+          const railGeo = new THREE.BoxGeometry(slideLen, railHeight, railThickness);
           const railMesh = new THREE.Mesh(railGeo, railMat);
           railGroup.add(railMesh);
 
-          const grooveGeo = new THREE.BoxGeometry(dW, railHeight * 0.35, 0.002);
+          const grooveGeo = new THREE.BoxGeometry(slideLen, railHeight * 0.35, 0.002);
           const grooveMesh = new THREE.Mesh(grooveGeo, railAccentMat);
-          grooveMesh.position.set(0, 0, dir * 0.004);
+          grooveMesh.position.set(0, 0, dir * 0.003);
           railGroup.add(grooveMesh);
 
           railGroup.userData = {

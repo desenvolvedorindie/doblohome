@@ -497,6 +497,60 @@ export function addPerforatedPanel(
  * Constrói a geometria do tampo de madeira vazado com o recorte passante CNC exato
  * para a cuba (redonda ou retangular) e furação passante da torneira de bancada.
  */
+export function computeSinkPositionOnBox(
+  w: number,
+  l: number,
+  sWM: number,
+  sLM: number,
+  box: InternalBoxItem
+): { sinkX: number; sinkZ: number } {
+  const sinkElec = (box.electronics || []).find((e) => e.id === 'sink');
+  const maxX = Math.max(0, w / 2 - sWM / 2 - 0.03);
+  const maxZ = Math.max(0, l / 2 - sLM / 2 - 0.03);
+
+  if (sinkElec && sinkElec.wallUMm !== undefined && sinkElec.wallVMm !== undefined) {
+    const tConfig = getBoxThickness(box);
+    const tLeft = (box.panels?.left ?? true) ? tConfig.left : 0;
+    const tRear = (box.panels?.rear ?? true) ? tConfig.rear : 0;
+    const rawX = (w / 2 - tLeft) - sinkElec.wallUMm / 1000;
+    const rawZ = (-l / 2 + tRear) + sinkElec.wallVMm / 1000;
+    return {
+      sinkX: Math.max(-maxX, Math.min(maxX, rawX)) + (sinkElec.customOffsetXmm || 0) / 1000,
+      sinkZ: Math.max(-maxZ, Math.min(maxZ, rawZ)) + (sinkElec.customOffsetZmm || 0) / 1000,
+    };
+  }
+  if (sinkElec) {
+    const p = sinkElec.position || 'center';
+    let sinkX = 0;
+    if (p.includes('left')) sinkX = maxX;
+    else if (p.includes('right')) sinkX = -maxX;
+    let sinkZ = 0;
+    if (p.includes('front')) sinkZ = maxZ;
+    else if (p.includes('rear')) sinkZ = -maxZ;
+    return {
+      sinkX: sinkX + (sinkElec.customOffsetXmm || 0) / 1000,
+      sinkZ: sinkZ + (sinkElec.customOffsetZmm || 0) / 1000,
+    };
+  }
+
+  const alignX = box.sinkAlignX || 'center';
+  const alignZ = box.sinkAlignZ || 'center';
+  const offsetX = (box.sinkOffsetX || 0) / 1000;
+  const offsetZ = (box.sinkOffsetZ || 0) / 1000;
+
+  let sinkX = 0;
+  if (alignX === 'left') sinkX = maxX;
+  else if (alignX === 'right') sinkX = -maxX;
+  sinkX += offsetX;
+
+  let sinkZ = 0;
+  if (alignZ === 'front') sinkZ = maxZ;
+  else if (alignZ === 'back') sinkZ = -maxZ;
+  sinkZ += offsetZ;
+
+  return { sinkX, sinkZ };
+}
+
 export function createSinkCutoutGeometry(
   w: number,
   h: number,
@@ -530,26 +584,7 @@ export function createSinkCutoutGeometry(
   const sLM = rawL / 1000;
   const flangeM = flangeMm / 1000;
 
-  const alignX = box.sinkAlignX || 'center';
-  const alignZ = box.sinkAlignZ || 'center';
-  const offsetX = (box.sinkOffsetX || 0) / 1000;
-  const offsetZ = (box.sinkOffsetZ || 0) / 1000;
-
-  let sinkX = 0;
-  if (alignX === 'left') {
-    sinkX = (w / 2) - (sWM / 2) - 0.03;
-  } else if (alignX === 'right') {
-    sinkX = (-w / 2) + (sWM / 2) + 0.03;
-  }
-  sinkX += offsetX;
-
-  let sinkZ = 0;
-  if (alignZ === 'front') {
-    sinkZ = (l / 2) - (sLM / 2) - 0.03;
-  } else if (alignZ === 'back') {
-    sinkZ = (-l / 2) + (sLM / 2) + 0.03;
-  }
-  sinkZ += offsetZ;
+  const { sinkX, sinkZ } = computeSinkPositionOnBox(w, l, sWM, sLM, box);
 
   // Ajusta a posição da cuba para o sistema de coordenadas local da chapa
   const relX = sinkX - panelOffsetX;

@@ -77,8 +77,20 @@ function splitGuillotineFreeRect(
   }
 }
 
+function hasPieceMachining(p: CutPieceInput): boolean {
+  return Boolean(
+    p.isPerforated ||
+    p.hasCabinetCutout ||
+    (p.cutOutlineNorm && p.cutOutlineNorm.length > 0) ||
+    p.partType === 'floor'
+  );
+}
+
 function sortItemsForPacking(items: CutPieceInput[], rule: SortRule): CutPieceInput[] {
   return [...items].sort((a, b) => {
+    const machDiff = (hasPieceMachining(b) ? 1 : 0) - (hasPieceMachining(a) ? 1 : 0);
+    if (machDiff !== 0) return machDiff;
+
     if (rule === 'max_side_desc') {
       const diff = Math.max(b.lengthMm, b.widthMm) - Math.max(a.lengthMm, a.widthMm);
       if (diff !== 0) return diff;
@@ -452,11 +464,26 @@ export function optimizeCuttingPlan(
       const lastSheetUsedArea = lastSheet
         ? lastSheet.plan.placedPieces.reduce((acc, p) => acc + p.w * p.h, 0)
         : 0;
+      const machinedSheetScore = strategySheets.reduce(
+        (acc, s, sIdx) =>
+          acc +
+          (s.plan.placedPieces.some(
+            (p) =>
+              p.isPerforated ||
+              p.hasCabinetCutout ||
+              (p.cutOutlineNorm && p.cutOutlineNorm.length > 0) ||
+              p.partType === 'floor'
+          )
+            ? sIdx + 1
+            : 0),
+        0
+      );
 
       return {
         sheets: strategySheets,
         unplaced: strategyUnplaced,
-        lastSheetUsedArea
+        lastSheetUsedArea,
+        machinedSheetScore
       };
     };
 
@@ -477,7 +504,9 @@ export function optimizeCuttingPlan(
         (candidate.unplaced.length === best.unplaced.length &&
           (candidate.sheets.length < best.sheets.length ||
             (candidate.sheets.length === best.sheets.length &&
-              candidate.lastSheetUsedArea < best.lastSheetUsedArea)))
+              (candidate.machinedSheetScore < best.machinedSheetScore ||
+                (candidate.machinedSheetScore === best.machinedSheetScore &&
+                  candidate.lastSheetUsedArea < best.lastSheetUsedArea)))))
       ) {
         best = candidate;
       }

@@ -28,24 +28,25 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
     setShowMattress,
   } = useSolar();
 
-  const [wallsGhost, setWallsGhost] = useState<boolean>(
-    () => Boolean(sceneManager?.internalBoxesBuilder?.ghostWalls)
-  );
+  const [wallsGhost, setWallsGhost] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('doblo_view_walls_ghost_v1');
+      if (saved === 'true') return true;
+      if (saved === 'false') return false;
+    } catch { }
+    return Boolean(sceneManager?.internalBoxesBuilder?.ghostWalls);
+  });
 
   useEffect(() => {
-    setWallsGhost(Boolean(sceneManager?.internalBoxesBuilder?.ghostWalls));
-  }, [sceneManager]);
-
-  useEffect(
-    () => () => {
-      sceneManager?.setModuleWallsGhost(false);
-    },
-    [sceneManager]
-  );
+    sceneManager?.setModuleWallsGhost(wallsGhost);
+  }, [sceneManager, wallsGhost]);
 
   const toggleWallsGhost = () => {
     const next = !wallsGhost;
     setWallsGhost(next);
+    try {
+      localStorage.setItem('doblo_view_walls_ghost_v1', String(next));
+    } catch { }
     sceneManager?.setModuleWallsGhost(next);
   };
 

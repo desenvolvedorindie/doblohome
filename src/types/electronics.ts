@@ -15,6 +15,9 @@ export type ElectronicComponentId =
   | 'shunt_monitor'
   | 'wire_exit'
   | 'fridge'
+  | 'water_jug'
+  | 'sink'
+  | 'stove'
   | 'dcdc_converter'
   | 'switch_12v'
   | 'outlet_usb'
@@ -492,6 +495,70 @@ export const ELECTRONIC_COMPONENTS_CATALOG: Record<ElectronicComponentId, Electr
       'Compressor 12V/24V com proteção de bateria integrada',
       'Baixo consumo (~48W em modo ECO)',
       'Ligação direta no barramento / caixa de fusíveis 12V'
+    ]
+  },
+  water_jug: {
+    id: 'water_jug',
+    name: 'Garrafão de Água Mineral (10L / 20L)',
+    shortName: 'Garrafão Água',
+    category: 'Hidráulica & Água',
+    icon: '💧',
+    brand: 'Retornável',
+    model: 'Galão 10L / 20L',
+    voltage: '—',
+    current: '—',
+    power: '—',
+    dimensionsMm: { width: 222, height: 390, depth: 222 },
+    weightKg: 10.4,
+    allowedFaces: ['bottom', 'rear_wall', 'front_wall', 'left_wall', 'right_wall'],
+    mountType: 'floor_only',
+    description: 'Garrafão de água potável (10L ou 20L) posicionado no interior ou sobre o tampo do módulo.',
+    features: [
+      'Posicionamento livre na base do módulo',
+      'Integração direta com a bomba 12V / torneira',
+      'Compatível com presets 10L e 20L'
+    ]
+  },
+  sink: {
+    id: 'sink',
+    name: 'Cuba de Pia + Torneira',
+    shortName: 'Cuba de Pia',
+    category: 'Hidráulica & Água',
+    icon: '🚰',
+    brand: 'Inox 304',
+    model: 'Cuba Redonda / Retangular',
+    voltage: '—',
+    current: '—',
+    power: '—',
+    dimensionsMm: { width: 300, height: 135, depth: 300 },
+    weightKg: 2.2,
+    allowedFaces: ['bottom', 'rear_wall', 'front_wall', 'left_wall', 'right_wall'],
+    mountType: 'floor_only',
+    description: 'Cuba de pia embutida no tampo superior com recorte CNC sincronizado e torneira dobrável.',
+    features: [
+      'Posicionamento sincronizado com o recorte CNC do tampo',
+      'Ligação hidráulica com bomba 12V e água cinza'
+    ]
+  },
+  stove: {
+    id: 'stove',
+    name: 'Fogareiro Portátil',
+    shortName: 'Fogareiro',
+    category: 'Cozinha & Gás',
+    icon: '🔥',
+    brand: 'NTK / Portátil',
+    model: 'Duo Ceramik / 1-2 Bocas',
+    voltage: '—',
+    current: '—',
+    power: '—',
+    dimensionsMm: { width: 340, height: 95, depth: 280 },
+    weightKg: 2.5,
+    allowedFaces: ['bottom', 'rear_wall', 'front_wall', 'left_wall', 'right_wall'],
+    mountType: 'floor_only',
+    description: 'Fogareiro portátil instalado sobre a bancada, gaveta ou prateleira traseira do módulo.',
+    features: [
+      'Posicionamento livre na bancada ou bandeja',
+      'Alinhamento e deslocamento fino sincronizados com o 3D'
     ]
   },
   dcdc_converter: {

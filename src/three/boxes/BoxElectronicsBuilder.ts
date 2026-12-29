@@ -18,6 +18,7 @@ import { loadB2bPresets, loadActiveB2bPresetId } from '../../data/b2bPresets';
 import { loadWaterPumpPresets, loadActiveWaterPumpPresetId } from '../../data/waterPumpPresets';
 import { loadInverterPresets, loadActiveInverterPresetId } from '../../data/inverterPresets';
 import { loadFridgePresets, DEFAULT_FRIDGE_PRESETS } from '../../data/fridgePresets';
+import { getWaterJugPresetById } from '../../data/waterJugPresets';
 
 export class BoxElectronicsBuilder {
   private createBreakerMesh(amps?: number, poles: 1 | 2 = 2): THREE.Group {
@@ -901,6 +902,66 @@ export class BoxElectronicsBuilder {
         lid.position.y = fh * 0.44;
         fg.add(body, lid);
         mesh = fg;
+      } else if (item.id === 'water_jug') {
+        const existingJug = targetParent.getObjectByName(`WaterJugAppliance_${box.id}`);
+        if (existingJug) {
+          mountedCenters.set(item.instanceId || item.id, existingJug.position.clone());
+          return;
+        }
+        const jp = getWaterJugPresetById(item.presetId || box.waterJugPresetId);
+        const jd = (jp?.diameterMm || 222) / 1000;
+        const jh = (jp?.heightMm || 390) / 1000;
+        compW = jd;
+        compH = jh;
+        compD = jd;
+        const jg = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(jd / 2, jd / 2, jh * 0.85, 20),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, roughness: 0.2 })
+        );
+        body.position.y = -jh * 0.075;
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.03, 0.03, jh * 0.15, 16),
+          new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 })
+        );
+        cap.position.y = jh * 0.425;
+        jg.add(body, cap);
+        mesh = jg;
+      } else if (item.id === 'sink') {
+        const existingSink = targetParent.getObjectByName(`SinkAppliance_${box.id}`);
+        if (existingSink) {
+          mountedCenters.set(item.instanceId || item.id, existingSink.position.clone());
+          return;
+        }
+        const sw = (box.sinkWidthMm || 300) / 1000;
+        const sl = (box.sinkShape === 'rectangular' ? (box.sinkLengthMm || 300) : (box.sinkWidthMm || 300)) / 1000;
+        const sd = (box.sinkDepthMm || 135) / 1000;
+        compW = sw;
+        compH = sd;
+        compD = sl;
+        const sg = new THREE.Group();
+        const bowl = new THREE.Mesh(
+          new THREE.BoxGeometry(sw, sd, sl),
+          new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.75, roughness: 0.3 })
+        );
+        sg.add(bowl);
+        mesh = sg;
+      } else if (item.id === 'stove') {
+        const existingStove = targetParent.getObjectByName(`StoveAppliance_${box.id}`);
+        if (existingStove) {
+          mountedCenters.set(item.instanceId || item.id, existingStove.position.clone());
+          return;
+        }
+        compW = 0.34;
+        compH = 0.095;
+        compD = 0.28;
+        const stg = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(compW, compH, compD),
+          new THREE.MeshStandardMaterial({ color: 0x5c3a21, metalness: 0.35, roughness: 0.4 })
+        );
+        stg.add(body);
+        mesh = stg;
       } else {
         return;
       }
@@ -908,6 +969,9 @@ export class BoxElectronicsBuilder {
       const isFloorNative =
         item.id === 'battery' ||
         item.id === 'fridge' ||
+        item.id === 'water_jug' ||
+        item.id === 'sink' ||
+        item.id === 'stove' ||
         item.id === 'usina' ||
         item.id === 'inverter' ||
         item.id === 'seaflo_pump';
@@ -1025,7 +1089,10 @@ export class BoxElectronicsBuilder {
         item.mountSide === 'outer' &&
         face !== 'bottom' &&
         item.id !== 'battery' &&
-        item.id !== 'fridge';
+        item.id !== 'fridge' &&
+        item.id !== 'water_jug' &&
+        item.id !== 'sink' &&
+        item.id !== 'stove';
       const isRecessedOuter =
         isOuter &&
         (item.id === 'switch_12v' ||
@@ -1128,7 +1195,7 @@ export class BoxElectronicsBuilder {
           }
         }
 
-        if (item.id !== 'battery' && item.id !== 'fridge' && item.id !== 'wire_exit' && item.id !== 'fuse_box' && item.id !== 'busbar_pos' && item.id !== 'busbar_neg' && item.id !== 'usina' && item.id !== 'mppt' && item.id !== 'dcdc_converter' && item.id !== 'inverter') {
+        if (item.id !== 'battery' && item.id !== 'fridge' && item.id !== 'water_jug' && item.id !== 'sink' && item.id !== 'stove' && item.id !== 'wire_exit' && item.id !== 'fuse_box' && item.id !== 'busbar_pos' && item.id !== 'busbar_neg' && item.id !== 'usina' && item.id !== 'mppt' && item.id !== 'dcdc_converter' && item.id !== 'inverter') {
           [
             [-compW / 2 - 0.006, -compH / 2 + 0.002, -compD / 2 + 0.012],
             [compW / 2 + 0.006, -compH / 2 + 0.002, -compD / 2 + 0.012],

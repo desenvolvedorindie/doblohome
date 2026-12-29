@@ -331,16 +331,38 @@ export function buildStoveApplianceAccessory(
   const slackX = Math.max(0, (w - effW) / 2 - 0.005);
   const slackZ = Math.max(0, (l - effD) / 2 - 0.005);
 
-  let alignXOffset = 0;
-  if (box.stoveAlignX === 'left') alignXOffset = slackX;
-  else if (box.stoveAlignX === 'right') alignXOffset = -slackX;
+  const stoveElec = (box.electronics || []).find((e) => e.id === 'stove');
+  let posOffsetX = 0;
+  let posOffsetZ = 0;
 
-  let alignZOffset = 0;
-  if (box.stoveAlignZ === 'front') alignZOffset = slackZ;
-  else if (box.stoveAlignZ === 'back') alignZOffset = -slackZ;
+  if (stoveElec && stoveElec.wallUMm !== undefined && stoveElec.wallVMm !== undefined) {
+    const tConfig = getBoxThickness(box);
+    const tLeft = (box.panels?.left ?? true) ? tConfig.left : 0;
+    const tRear = (box.panels?.rear ?? true) ? tConfig.rear : 0;
+    const rawX = (w / 2 - tLeft) - stoveElec.wallUMm / 1000;
+    const rawZ = (-l / 2 + tRear) + stoveElec.wallVMm / 1000;
+    posOffsetX = Math.max(-slackX, Math.min(slackX, rawX)) + (stoveElec.customOffsetXmm || 0) / 1000;
+    posOffsetZ = Math.max(-slackZ, Math.min(slackZ, rawZ)) + (stoveElec.customOffsetZmm || 0) / 1000;
+  } else if (stoveElec) {
+    const p = stoveElec.position || 'center';
+    if (p.includes('left')) posOffsetX = slackX;
+    else if (p.includes('right')) posOffsetX = -slackX;
+    if (p.includes('front')) posOffsetZ = slackZ;
+    else if (p.includes('rear')) posOffsetZ = -slackZ;
+    posOffsetX += (stoveElec.customOffsetXmm || 0) / 1000;
+    posOffsetZ += (stoveElec.customOffsetZmm || 0) / 1000;
+  } else {
+    let alignXOffset = 0;
+    if (box.stoveAlignX === 'left') alignXOffset = slackX;
+    else if (box.stoveAlignX === 'right') alignXOffset = -slackX;
 
-  const fineOffsetX = (box.stoveOffsetX || 0) / 1000;
-  const fineOffsetZ = (box.stoveOffsetZ || 0) / 1000;
+    let alignZOffset = 0;
+    if (box.stoveAlignZ === 'front') alignZOffset = slackZ;
+    else if (box.stoveAlignZ === 'back') alignZOffset = -slackZ;
+
+    posOffsetX = alignXOffset + (box.stoveOffsetX || 0) / 1000;
+    posOffsetZ = alignZOffset + (box.stoveOffsetZ || 0) / 1000;
+  }
 
   // Posicionamento conforme o local escolhido
   if (placement === 'top') {
@@ -352,17 +374,17 @@ export function buildStoveApplianceAccessory(
       const hasTop = box.panels?.top ?? true;
       const tTop = hasTop ? tConfig.top : 0;
       stoveGroup.position.set(
-        alignXOffset + fineOffsetX,
+        posOffsetX,
         tTop / 2 + sh / 2 + 0.001,
-        alignZOffset + fineOffsetZ
+        posOffsetZ
       );
       liftLid.add(stoveGroup);
     } else {
       // Sobre o Tampo / Bancada com alinhamento e deslocamento fino configurável
       stoveGroup.position.set(
-        alignXOffset + fineOffsetX,
+        posOffsetX,
         h / 2 + sh / 2 + 0.001,
-        alignZOffset + fineOffsetZ
+        posOffsetZ
       );
       container.add(stoveGroup);
     }
@@ -376,7 +398,7 @@ export function buildStoveApplianceAccessory(
 
       const uprightWrapper = new THREE.Group();
       uprightWrapper.name = `StoveRearShelfUpright_${box.id}`;
-      uprightWrapper.position.set(alignXOffset + fineOffsetX, -shelfH / 2, -shelfT - 0.003 - sh / 2);
+      uprightWrapper.position.set(posOffsetX, -shelfH / 2, -shelfT - 0.003 - sh / 2);
       uprightWrapper.rotation.x = -Math.PI / 2;
       uprightWrapper.add(stoveGroup);
       rearPivot.add(uprightWrapper);
@@ -386,13 +408,13 @@ export function buildStoveApplianceAccessory(
       const hasBottom = Boolean(box.panels?.bottom);
       const bottomThickness = hasBottom ? tConfig.bottom : 0;
       const bottomY = -h / 2 + sh / 2 + bottomThickness;
-      stoveGroup.position.set(alignXOffset + fineOffsetX, bottomY, alignZOffset + fineOffsetZ);
+      stoveGroup.position.set(posOffsetX, bottomY, posOffsetZ);
       targetParent.add(stoveGroup);
     }
   } else {
     if (drawerSlide && drawerSlide.userData?.trayTopY !== undefined) {
-      const posX = (drawerSlide.userData.cabCenterX || 0) + alignXOffset + fineOffsetX;
-      const posZ = (drawerSlide.userData.cabCenterZ || 0) + alignZOffset + fineOffsetZ;
+      const posX = (drawerSlide.userData.cabCenterX || 0) + posOffsetX;
+      const posZ = (drawerSlide.userData.cabCenterZ || 0) + posOffsetZ;
       const posY = drawerSlide.userData.trayTopY + sh / 2;
       stoveGroup.position.set(posX, posY, posZ);
     } else {
@@ -400,7 +422,7 @@ export function buildStoveApplianceAccessory(
       const hasBottom = Boolean(box.panels?.bottom);
       const bottomThickness = hasBottom ? tConfig.bottom : 0;
       const bottomY = -h / 2 + sh / 2 + bottomThickness;
-      stoveGroup.position.set(alignXOffset + fineOffsetX, bottomY, alignZOffset + fineOffsetZ);
+      stoveGroup.position.set(posOffsetX, bottomY, posOffsetZ);
     }
     targetParent.add(stoveGroup);
   }

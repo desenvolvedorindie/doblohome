@@ -848,7 +848,7 @@ export const ModuleWiringInspector: React.FC<ModuleWiringInspectorProps> = ({
             );
           })()}
 
-          {upperVirtualBox && selectedItem.id !== 'battery' && selectedItem.id !== 'fridge' && (
+          {upperVirtualBox && selectedItem.id !== 'battery' && selectedItem.id !== 'fridge' && selectedItem.id !== 'water_jug' && selectedItem.id !== 'sink' && selectedItem.id !== 'stove' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <span style={{ color: t.textMuted }}>Local / Parte do Módulo:</span>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
@@ -913,7 +913,10 @@ export const ModuleWiringInspector: React.FC<ModuleWiringInspectorProps> = ({
 
           {selectedItem.mountFace !== 'bottom' &&
             selectedItem.id !== 'battery' &&
-            selectedItem.id !== 'fridge' && (
+            selectedItem.id !== 'fridge' &&
+            selectedItem.id !== 'water_jug' &&
+            selectedItem.id !== 'sink' &&
+            selectedItem.id !== 'stove' && (
               <div>
                 <div style={{ color: t.textMuted, marginBottom: '4px' }}>Lado da Chapa (Instalação):</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>

@@ -25,6 +25,7 @@ interface CuttingToolbarProps {
   onAddBlankSheet?: () => void;
   onReoptimize: () => void;
   onPrintPlan?: () => void;
+  onPrintAllPlans?: () => void;
   materialGroups: MaterialGroup[];
   activeGroupKey: string;
   onSelectGroupKey: (key: string) => void;
@@ -51,6 +52,7 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
   onAddBlankSheet,
   onReoptimize,
   onPrintPlan,
+  onPrintAllPlans,
   materialGroups,
   activeGroupKey,
   onSelectGroupKey,
@@ -96,19 +98,6 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
           >
             <span>⚡</span>
             <span>PLANO DE CORTE CNC</span>
-          </span>
-          <span
-            style={{
-              fontSize: '9px',
-              fontWeight: 700,
-              padding: '2px 6px',
-              borderRadius: '4px',
-              background: isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.18)',
-              border: isLight ? '1px solid #f59e0b' : '1px solid rgba(245, 158, 11, 0.4)',
-              color: isLight ? '#b45309' : '#fbbf24'
-            }}
-          >
-            Corte Cloud Nesting
           </span>
         </div>
 
@@ -326,28 +315,29 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
             </button>
           )}
 
-          <a
-            href={`${API_URL}/cutting/pdf`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-compact"
-            title="Abrir PDF Técnico Completo em nova aba (14 Páginas: Marcenaria, Espuma D33, Perfis do Rack, PVC e Toldo)"
-            style={{
-              padding: '4px 9px',
-              fontSize: '10.5px',
-              fontWeight: 800,
-              background: isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.25)',
-              border: isLight ? '1px solid #d97706' : '1px solid #f59e0b',
-              color: isLight ? '#b45309' : '#fbbf24',
-              borderRadius: '6px',
-              textDecoration: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px'
-            }}
-          >
-            <span>📄 PDF Completo</span>
-          </a>
+          {onPrintAllPlans && (
+            <button
+              type="button"
+              onClick={onPrintAllPlans}
+              className="btn-compact"
+              title="Visualizar e Imprimir Plano de Corte Completo em PDF no Navegador"
+              style={{
+                padding: '4px 9px',
+                fontSize: '10.5px',
+                fontWeight: 800,
+                background: isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.25)',
+                border: isLight ? '1px solid #d97706' : '1px solid #f59e0b',
+                color: isLight ? '#b45309' : '#fbbf24',
+                borderRadius: '6px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px'
+              }}
+            >
+              <span>📄 PDF Completo</span>
+            </button>
+          )}
         </div>
       </div>
 

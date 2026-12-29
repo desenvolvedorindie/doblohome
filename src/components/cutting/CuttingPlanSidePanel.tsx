@@ -6,7 +6,9 @@ import { CuttingPlanSidePanelHeader } from './CuttingPlanSidePanelHeader';
 import { CuttingPlanSidePanelTabs } from './CuttingPlanSidePanelTabs';
 import { CuttingPlanSidePanelContent } from './CuttingPlanSidePanelContent';
 import { CuttingMaterialGroupsNav } from './CuttingMaterialGroupsNav';
-import { buildMaterialGroups } from './cuttingPlanHelpers';
+import { buildMaterialGroups, resolveSheetDimensions } from './cuttingPlanHelpers';
+import { optimizeCuttingPlan, CuttingResult } from '../../utils/cuttingOptimizer';
+import { printCuttingPlan, LinearBarPrintGroup } from '../../utils/printCuttingPlan';
 import { extractCorkStats } from '../../utils/corkUtils';
 import { extractAirConditionerCutStats } from '../../utils/airConditionerCuttingUtils';
 import { extractMotoTrailerCutStats } from '../../utils/motoTrailerCuttingUtils';
@@ -15,7 +17,9 @@ import {
   extractWoodCutGroups,
   extractBarStats,
   groupWoodCutPieces,
-  extractUpholsteryStats
+  extractUpholsteryStats,
+  optimizeLinearBarCuts,
+  LinearBarCutSegment
 } from '../../utils/woodUtils';
 import { calculateWeldedJoints } from '../../utils/weldedJointsUtils';
 import { extractPvcCutStats } from '../../utils/pvcUtils';
@@ -522,6 +526,57 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
           docked={docked}
           isDockLeft={isDockLeft}
           isWide={isWide}
+          onPrintCompletePlan={() => {
+            const sheetPlans: CuttingResult[] = [];
+            const linearGroups: LinearBarPrintGroup[] = [];
+            let savedMap: Record<string, any> = {};
+            try {
+              const raw = localStorage.getItem('doblo_cutting_settings_v1');
+              if (raw) savedMap = JSON.parse(raw) || {};
+            } catch { }
+            for (const group of materialGroups) {
+              const saved = savedMap[group.key];
+              const isFabric = Boolean(group.woodMaterial?.includes('Tecido') || group.pieces.some((p) => p.partType === 'awning_fabric'));
+              const isFoam = Boolean(group.isUpholstery || group.woodMaterial?.includes('Espuma'));
+              const isMetal = Boolean(group.isMetalBar);
+              const isSolid = Boolean(group.isSolidWood);
+              const std = saved?.sheetStandard ?? (isFabric ? 'fabric_roll' : isFoam ? 'foam_1900' : isMetal ? 'barrote_6000' : isSolid ? 'barrote_3000' : 'plywood_2440');
+              const gKerf = saved?.kerfMm ?? (isFabric ? 1 : isFoam || isMetal ? 2 : 3);
+              const dims = resolveSheetDimensions(std, saved?.customSheetW ?? 2440, saved?.customSheetH ?? 1220);
+              if (isSolid || isMetal) {
+                const segments: LinearBarCutSegment[] = group.pieces.map((p) => ({
+                  id: p.id,
+                  pieceId: p.pieceId || p.id,
+                  label: p.label,
+                  moduleName: p.moduleName,
+                  lengthMm: Math.max(p.lengthMm, p.widthMm),
+                  widthMm: Math.min(p.lengthMm, p.widthMm),
+                }));
+                const barLen = Math.max(1000, dims.sheetWidthMm);
+                const bars = optimizeLinearBarCuts(segments, barLen, gKerf);
+                const totalUsed = bars.reduce((a, b) => a + b.usedMm, 0);
+                const totalCap = bars.length * barLen;
+                linearGroups.push({
+                  title: `${group.woodMaterial} ${group.thicknessMm}mm`,
+                  material: `${group.woodMaterial} (${group.thicknessMm}mm)`,
+                  barLengthMm: barLen,
+                  kerfMm: gKerf,
+                  efficiencyPct: totalCap > 0 ? +(totalUsed / totalCap * 100).toFixed(1) : 0,
+                  bars,
+                });
+              } else {
+                const plan = optimizeCuttingPlan(group.pieces, group.key, group.woodMaterial, group.thicknessMm, {
+                  sheetWidthMm: dims.sheetWidthMm,
+                  sheetHeightMm: dims.sheetHeightMm,
+                  kerfMm: gKerf,
+                  marginMm: saved?.marginMm ?? 10,
+                  allowRotation: saved?.allowRotation ?? true,
+                });
+                if (plan.sheets.length > 0) sheetPlans.push(plan);
+              }
+            }
+            printCuttingPlan(sheetPlans[0] ?? null, sheetPlans, linearGroups);
+          }}
           onToggleDock={() => setDockPosition((prev) => (prev === 'left' ? 'right' : 'left'))}
           onToggleWide={() => setIsWide((prev) => !prev)}
           onCollapse={() => setIsCollapsed(true)}

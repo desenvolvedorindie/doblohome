@@ -42,6 +42,15 @@ import {
 import { extractPvcCutStats } from '../../utils/pvcUtils';
 import { extractAwningHardwareStats } from '../../utils/awningHardwareUtils';
 
+export type PurchaseSortField =
+  | 'name'
+  | 'purchased'
+  | 'essential'
+  | 'weight'
+  | 'quantity'
+  | 'unitPrice'
+  | 'total';
+
 export function usePurchasesState() {
   const {
     sceneManager,
@@ -313,8 +322,17 @@ export function usePurchasesState() {
   ]);
 
   const persistItems = (nextItems: PurchaseItem[], nextHidden?: string[]) => {
+    const nextSourceIds = new Set(nextItems.map((it) => it.sourceId).filter(Boolean));
+    // Preserva itens sincronizados que já tiveram preço ou compra marcada mesmo se estiverem
+    // temporariamente ausentes (ex: carregamento assíncrono do diagrama ou item removido/alterado)
+    const preservedOrphanSynced = savedState.items.filter(
+      (it) =>
+        it.sourceId &&
+        !nextSourceIds.has(it.sourceId) &&
+        (it.purchased || (it.purchasedQty ?? 0) > 0 || (it.unitPrice ?? 0) > 0)
+    );
     const nextState: PurchasesSavedState = {
-      items: nextItems,
+      items: [...nextItems, ...preservedOrphanSynced],
       hiddenSourceIds: nextHidden ?? savedState.hiddenSourceIds,
       updatedAt: new Date().toISOString(),
     };
@@ -326,6 +344,17 @@ export function usePurchasesState() {
   const [categoryFilter, setCategoryFilter] = useState<PurchaseCategory | 'all'>('all');
   const [typeFilter, setTypeFilter] = useState<'all' | 'essential' | 'optional'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'purchased' | 'pending'>('all');
+  const [sortField, setSortField] = useState<PurchaseSortField>('name');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
+  const handleToggleSort = (field: PurchaseSortField) => {
+    if (sortField === field) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDir(field === 'name' || field === 'purchased' || field === 'essential' ? 'asc' : 'desc');
+    }
+  };
   const [chartIncludeCar, setChartIncludeCar] = useState(false);
   const [hoveredCatId, setHoveredCatId] = useState<string | null>(null);
 
@@ -497,13 +526,44 @@ export function usePurchasesState() {
   }, [items]);
 
   const groupedCategories = useMemo(() => {
+    const dir = sortDir === 'asc' ? 1 : -1;
+    const compareItems = (a: PurchaseItem, b: PurchaseItem): number => {
+      let cmp = 0;
+      switch (sortField) {
+        case 'purchased':
+          cmp = Number(a.purchased) - Number(b.purchased);
+          break;
+        case 'essential':
+          cmp = Number(b.essential) - Number(a.essential);
+          break;
+        case 'weight':
+          cmp = (a.weightKg ?? 0) - (b.weightKg ?? 0);
+          break;
+        case 'quantity':
+          cmp = (a.quantity || 0) - (b.quantity || 0);
+          break;
+        case 'unitPrice':
+          cmp = (a.unitPrice || 0) - (b.unitPrice || 0);
+          break;
+        case 'total':
+          cmp = (a.quantity || 0) * (a.unitPrice || 0) - (b.quantity || 0) * (b.unitPrice || 0);
+          break;
+        case 'name':
+        default:
+          cmp = (a.name || '').localeCompare(b.name || '', 'pt-BR', { sensitivity: 'base', numeric: true });
+          break;
+      }
+      if (cmp !== 0) return cmp * dir;
+      return (a.name || '').localeCompare(b.name || '', 'pt-BR', { sensitivity: 'base', numeric: true });
+    };
+
     return PURCHASE_CATEGORIES.map((cat) => {
-      const catItems = filteredItems.filter((it) => it.category === cat.id);
+      const catItems = filteredItems.filter((it) => it.category === cat.id).sort(compareItems);
       const catTotal = catItems.reduce((acc, it) => acc + (it.quantity || 0) * (it.unitPrice || 0), 0);
       const catPurchased = catItems.reduce((acc, it) => acc + getEffectivePurchasedQty(it) * (it.unitPrice || 0), 0);
       return { meta: cat, items: catItems, total: catTotal, purchased: catPurchased };
     }).filter((g) => g.items.length > 0);
-  }, [filteredItems]);
+  }, [filteredItems, sortField, sortDir]);
 
   const buildChartData = (onlyPurchased: boolean) => {
     const raw = PURCHASE_CATEGORIES.map((cat) => {
@@ -546,6 +606,11 @@ export function usePurchasesState() {
     setTypeFilter,
     statusFilter,
     setStatusFilter,
+    sortField,
+    setSortField,
+    sortDir,
+    setSortDir,
+    handleToggleSort,
     chartIncludeCar,
     setChartIncludeCar,
     hoveredCatId,

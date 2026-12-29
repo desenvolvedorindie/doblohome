@@ -78,7 +78,8 @@ export const CuttingPlanPanel: React.FC<CuttingPlanPanelProps> = ({
     handleRotateSelectedPiece,
     handleMovePieceToSheet,
     handleReoptimize,
-    handleAddBlankSheet
+    handleAddBlankSheet,
+    getAllPlansForPrint
   } = useCuttingPlan(
     woodCutGroups,
     selectedPieceKey,
@@ -169,6 +170,10 @@ export const CuttingPlanPanel: React.FC<CuttingPlanPanelProps> = ({
         onAddBlankSheet={handleAddBlankSheet}
         onReoptimize={handleReoptimize}
         onPrintPlan={!isSolidWoodActive && currentPlan ? () => printCuttingPlan(currentPlan) : undefined}
+        onPrintAllPlans={() => {
+          const { sheetPlans, linearGroups } = getAllPlansForPrint();
+          printCuttingPlan(sheetPlans[0] ?? null, sheetPlans, linearGroups);
+        }}
         materialGroups={materialGroups}
         activeGroupKey={activeGroupKey}
         onSelectGroupKey={(key) => {

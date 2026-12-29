@@ -5,6 +5,9 @@ import { InternalBoxItem, InternalGridConfig } from '../../types';
 import { BoxElectronicsBuilder } from '../../three/boxes/BoxElectronicsBuilder';
 import { UpperCabinetBuilder } from '../../three/boxes/UpperCabinetBuilder';
 import { buildFridgeApplianceAccessory } from '../../three/boxes/accessories/FridgePortaPottiBuilder';
+import { buildWaterJugApplianceAccessory } from '../../three/boxes/accessories/WaterJugApplianceBuilder';
+import { buildSinkApplianceAccessory } from '../../three/boxes/accessories/SinkApplianceBuilder';
+import { buildStoveApplianceAccessory } from '../../three/boxes/accessories/StoveApplianceBuilder';
 import { BoxToggleClampBuilder } from '../../three/boxes/accessories/BoxToggleClampBuilder';
 import { BoxCornerBracketBuilder } from '../../three/boxes/accessories/BoxCornerBracketBuilder';
 import { getBoxThickness, PLYWOOD_THICKNESS } from '../../three/boxes/BoxGeometryHelpers';
@@ -264,6 +267,15 @@ export const Module3DPreview: React.FC<Module3DPreviewProps> = ({
     // Constrói a geladeira caso esteja ativa via hasFridge antes dos fios para registrar a posição
     if (box.hasFridge && !(box.electronics || []).some((e) => e.id === 'fridge')) {
       buildFridgeApplianceAccessory(grp, w, l, h, box, true);
+    }
+    if (box.hasWaterJug && !(box.electronics || []).some((e) => e.id === 'water_jug')) {
+      buildWaterJugApplianceAccessory(grp, w, l, h, box, true);
+    }
+    if (box.hasSink && !(box.electronics || []).some((e) => e.id === 'sink')) {
+      buildSinkApplianceAccessory(grp, w, l, h, box, true);
+    }
+    if (box.hasStove && !(box.electronics || []).some((e) => e.id === 'stove')) {
+      buildStoveApplianceAccessory(grp, w, l, h, box, true);
     }
 
     // Fixação do móvel no chão (Grampos Toggle Clamp ou Cantoneira L 90°, meio transparentes)

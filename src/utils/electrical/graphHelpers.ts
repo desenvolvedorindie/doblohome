@@ -206,6 +206,36 @@ export function getConnectedFuseBoxLimitAmps(
 }
 
 /**
+ * Retorna o limite máximo (A) de uma tomada AC externa/interna conectada diretamente
+ * ao disjuntor (ex: Tomada Shore Power 20A), impedindo que o disjuntor exceda a tomada.
+ */
+export function getConnectedOutletLimitAmps(
+  nodeId: string,
+  edges: Edge<ElectricalEdgeData>[],
+  nodeMap: Map<string, Node<ElectricalNodeData>>
+): number | undefined {
+  const limits: number[] = [];
+  for (const e of edges) {
+    if (e.source !== nodeId && e.target !== nodeId) continue;
+    const otherId = e.source === nodeId ? e.target : e.source;
+    const otherHandle = e.source === nodeId ? e.targetHandle : e.sourceHandle;
+    const otherNode = nodeMap.get(otherId);
+    if (!otherNode || !otherNode.data.catalogId?.startsWith('outlet_ac')) continue;
+    const port = getPortOnNode(otherNode, otherHandle);
+    const limit =
+      port?.maxAmps && port.maxAmps > 0
+        ? port.maxAmps
+        : otherNode.data.amps > 0
+          ? otherNode.data.amps
+          : undefined;
+    if (limit !== undefined) {
+      limits.push(limit);
+    }
+  }
+  return limits.length > 0 ? Math.min(...limits) : undefined;
+}
+
+/**
  * Calcula a corrente máxima por polo (A) que atravessa uma chave, interruptor,
  * chave comutadora ou disjuntor a partir das arestas conectadas.
  */

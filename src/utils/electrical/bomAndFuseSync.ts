@@ -14,6 +14,7 @@ import {
 import {
   computeSwitchOrBreakerCurrent,
   getConnectedFuseBoxLimitAmps,
+  getConnectedOutletLimitAmps,
   isBatteryDisconnectNode,
   isBreakerNode,
   isInlineFuseNode,
@@ -375,12 +376,15 @@ export function syncSwitchAndBreakerNodes(
     const maxBreakerWireAmpacity =
       breakerWireAmpacities.length > 0 ? Math.min(...breakerWireAmpacities) : undefined;
     const fuseBoxLimit = getConnectedFuseBoxLimitAmps(node.id, edges, nodeMap);
+    const outletLimit = isAc ? getConnectedOutletLimitAmps(node.id, edges, nodeMap) : undefined;
     const targetAmps = isManual
       ? normalizeBreakerRating(d.breakerAmps!, isAc)
       : measuredAmps > 0
         ? (() => {
-            const raw = suggestBreakerRating(measuredAmps, isAc, maxBreakerWireAmpacity);
-            return fuseBoxLimit !== undefined ? Math.min(raw, fuseBoxLimit) : raw;
+            let rated = suggestBreakerRating(measuredAmps, isAc, maxBreakerWireAmpacity);
+            if (fuseBoxLimit !== undefined) rated = Math.min(rated, fuseBoxLimit);
+            if (outletLimit !== undefined) rated = Math.min(rated, outletLimit);
+            return rated;
           })()
         : undefined;
     const targetVoltage =
@@ -561,6 +565,9 @@ export function calculateElectricalBom(
     }
   };
 
+  const nodeMap = new Map<string, Node<ElectricalNodeData>>();
+  nodes.forEach((n) => nodeMap.set(n.id, n));
+
   const twinPortGroups = new Map<string, { count: number; maxGauge: number }>();
 
   for (const edge of edges) {
@@ -631,8 +638,6 @@ export function calculateElectricalBom(
   // Chaves, interruptores, comutadoras e disjuntores
   const switchBreakerMap = new Map<string, SwitchBreakerBomItem>();
   let totalSwitchesAndBreakers = 0;
-  const nodeMap = new Map<string, Node<ElectricalNodeData>>();
-  nodes.forEach((n) => nodeMap.set(n.id, n));
 
   // Equipamentos instanciados (especialmente proteção e distribuição)
   const equipMap = new Map<string, EquipmentBomItem>();
@@ -709,10 +714,17 @@ export function calculateElectricalBom(
           d.catalogId === 'breaker_ac' ||
           d.ports.some((p) => p.polarity === 'ac_phase' || p.polarity === 'ac_neutral');
         isManual = Boolean(d.isManualBreaker && d.breakerAmps && d.breakerAmps > 0);
+        const fuseBoxLimit = getConnectedFuseBoxLimitAmps(node.id, edges, nodeMap);
+        const outletLimit = isAc ? getConnectedOutletLimitAmps(node.id, edges, nodeMap) : undefined;
         resolvedRatedAmps = isManual
           ? normalizeBreakerRating(d.breakerAmps!, isAc)
           : measuredAmps > 0
-            ? suggestBreakerRating(measuredAmps, isAc, maxNodeWireAmpacity)
+            ? (() => {
+                let rated = suggestBreakerRating(measuredAmps, isAc, maxNodeWireAmpacity);
+                if (fuseBoxLimit !== undefined) rated = Math.min(rated, fuseBoxLimit);
+                if (outletLimit !== undefined) rated = Math.min(rated, outletLimit);
+                return rated;
+              })()
             : undefined;
         poles = d.breakerPoles || 2;
       } else {

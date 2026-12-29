@@ -1390,25 +1390,35 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
         const isSlattedTop =
           selectedBox.type === 'slat_bed' &&
           (selectedBox.bedMode !== 'hinged' || selectedBox.hingedBedSurface === 'slatted');
+        const faceExists = {
+          top: !isSlattedTop && getFaceAvailability(selectedBox, 'top', internalBoxes).status === 'active',
+          bottom: getFaceAvailability(selectedBox, 'bottom', internalBoxes).status === 'active',
+          left: getFaceAvailability(selectedBox, 'left', internalBoxes).status === 'active',
+          right: getFaceAvailability(selectedBox, 'right', internalBoxes).status === 'active',
+          front: getFaceAvailability(selectedBox, 'front', internalBoxes).status === 'active',
+          rear: getFaceAvailability(selectedBox, 'rear', internalBoxes).status === 'active',
+        };
         const currentSides = {
-          top: !isSlattedTop && Boolean(selectedBox.perforatedSides?.top ?? selectedBox.topPerforated),
-          bottom: Boolean(selectedBox.perforatedSides?.bottom),
-          left: Boolean(selectedBox.perforatedSides?.left),
-          right: Boolean(selectedBox.perforatedSides?.right),
-          front: Boolean(selectedBox.perforatedSides?.front),
-          rear: Boolean(selectedBox.perforatedSides?.rear),
+          top: faceExists.top && Boolean(selectedBox.perforatedSides?.top ?? selectedBox.topPerforated),
+          bottom: faceExists.bottom && Boolean(selectedBox.perforatedSides?.bottom),
+          left: faceExists.left && Boolean(selectedBox.perforatedSides?.left),
+          right: faceExists.right && Boolean(selectedBox.perforatedSides?.right),
+          front: faceExists.front && Boolean(selectedBox.perforatedSides?.front),
+          rear: faceExists.rear && Boolean(selectedBox.perforatedSides?.rear),
         };
         const activeCount = Object.values(currentSides).filter(Boolean).length;
         const hasAnyPerforated = activeCount > 0;
-        const sideOptions: Array<{ key: 'top' | 'bottom' | 'left' | 'right' | 'front' | 'rear'; label: string }> = [
-          ...(!isSlattedTop ? [{ key: 'top' as const, label: '⬆️ Topo' }] : []),
+        const allSideOptions: Array<{ key: 'top' | 'bottom' | 'left' | 'right' | 'front' | 'rear'; label: string }> = [
+          { key: 'top', label: '⬆️ Topo' },
           { key: 'left', label: '⬅️ Lat. Esq.' },
           { key: 'right', label: '➡️ Lat. Dir.' },
           { key: 'front', label: '🔼 Frente' },
           { key: 'rear', label: '🔽 Traseira' },
           { key: 'bottom', label: '⬇️ Fundo' },
         ];
+        const sideOptions = allSideOptions.filter((s) => faceExists[s.key]);
         const toggleSide = (sideKey: 'top' | 'bottom' | 'left' | 'right' | 'front' | 'rear') => {
+          if (!faceExists[sideKey]) return;
           const nextSides = { ...currentSides, [sideKey]: !currentSides[sideKey] };
           updateInternalBox(selectedBox.id, {
             perforatedSides: nextSides,
@@ -1417,12 +1427,12 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
         };
         const setAllSides = (enabled: boolean) => {
           const nextSides = {
-            top: !isSlattedTop && enabled,
-            bottom: enabled,
-            left: enabled,
-            right: enabled,
-            front: enabled,
-            rear: enabled,
+            top: faceExists.top && enabled,
+            bottom: faceExists.bottom && enabled,
+            left: faceExists.left && enabled,
+            right: faceExists.right && enabled,
+            front: faceExists.front && enabled,
+            rear: faceExists.rear && enabled,
           };
           updateInternalBox(selectedBox.id, {
             perforatedSides: nextSides,

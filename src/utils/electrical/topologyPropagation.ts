@@ -30,6 +30,7 @@ import {
   suggestInlineFuseRating,
   isPassThroughNode,
   getConnectedFuseBoxLimitAmps,
+  getConnectedOutletLimitAmps,
   isSwitchNode,
   isTransferSwitchNode,
   suggestConnectorForPort
@@ -884,8 +885,10 @@ export function recalculateDiagramEdges(
           wireAmpacities.length > 0 ? Math.min(...wireAmpacities) : undefined;
         const rawRating = suggestBreakerRating(circuitAmps, isAc, maxWireAmpacity);
         const fuseBoxLimit = getConnectedFuseBoxLimitAmps(node.id, edges, nodeMap);
-        const breakerRating =
-          fuseBoxLimit !== undefined ? Math.min(rawRating, fuseBoxLimit) : rawRating;
+        const outletLimit = isAc ? getConnectedOutletLimitAmps(node.id, edges, nodeMap) : undefined;
+        let breakerRating = rawRating;
+        if (fuseBoxLimit !== undefined) breakerRating = Math.min(breakerRating, fuseBoxLimit);
+        if (outletLimit !== undefined) breakerRating = Math.min(breakerRating, outletLimit);
         return { maxAmps: breakerRating, protectionAmps: breakerRating };
       }
       return {};

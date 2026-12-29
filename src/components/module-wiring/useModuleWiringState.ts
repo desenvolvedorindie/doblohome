@@ -359,6 +359,9 @@ export function useModuleWiringState() {
       for (const e of elecs) bumpItem(e, b.name);
       if (b.hasBattery && !elecs.some((e) => e.id === 'battery')) bump('battery', b.name);
       if (b.hasFridge && !elecs.some((e) => e.id === 'fridge')) bump('fridge', b.name);
+      if (b.hasWaterJug && !elecs.some((e) => e.id === 'water_jug')) bump('water_jug', b.name);
+      if (b.hasSink && !elecs.some((e) => e.id === 'sink')) bump('sink', b.name);
+      if (b.hasStove && !elecs.some((e) => e.id === 'stove')) bump('stove', b.name);
       for (const ue of b.upperCabinetElectronics || []) bumpItem(ue, `Armário Aéreo — ${b.name}`);
     }
     return { counts, where };
@@ -372,7 +375,7 @@ export function useModuleWiringState() {
     if (!internalBoxes || internalBoxes.length === 0) return null;
     const byId = internalBoxes.find((b) => b.id === rawSelectedBoxId);
     if (byId) return byId;
-    const withElec = internalBoxes.find((b) => (b.electronics?.length || 0) > 0 || b.hasBattery || b.hasFridge);
+    const withElec = internalBoxes.find((b) => (b.electronics?.length || 0) > 0 || b.hasBattery || b.hasFridge || b.hasWaterJug || b.hasSink || b.hasStove);
     return withElec || internalBoxes[0];
   }, [internalBoxes, rawSelectedBoxId]);
 
@@ -405,6 +408,9 @@ export function useModuleWiringState() {
       name: `Armário Aéreo — ${baseBox.name}`,
       hasBattery: false,
       hasFridge: false,
+      hasWaterJug: false,
+      hasSink: false,
+      hasStove: false,
       electronics: dedupeElectronics(baseBox.upperCabinetElectronics),
       wireRoutes: baseBox.upperCabinetWireRoutes || [],
       panels: {
@@ -430,6 +436,15 @@ export function useModuleWiringState() {
     }
     if (baseBox.hasFridge && !cur.some((e) => e.id === 'fridge')) {
       additions.push({ id: 'fridge', mountFace: 'bottom', position: 'center', rotationDeg: 0, presetId: baseBox.fridgePresetId });
+    }
+    if (baseBox.hasWaterJug && !cur.some((e) => e.id === 'water_jug')) {
+      additions.push({ id: 'water_jug', mountFace: 'bottom', position: 'center', rotationDeg: 0, presetId: baseBox.waterJugPresetId });
+    }
+    if (baseBox.hasSink && !cur.some((e) => e.id === 'sink')) {
+      additions.push({ id: 'sink', mountFace: 'bottom', position: 'center', rotationDeg: 0, presetId: baseBox.sinkPresetId });
+    }
+    if (baseBox.hasStove && !cur.some((e) => e.id === 'stove')) {
+      additions.push({ id: 'stove', mountFace: 'bottom', position: 'center', rotationDeg: 0, presetId: baseBox.stovePresetId });
     }
     if (additions.length > 0) {
       setInternalBoxes((prev) =>
@@ -624,7 +639,7 @@ export function useModuleWiringState() {
 
     const instanceId = isMulti ? `${compId}_${Date.now().toString(36)}_${nextNum}` : undefined;
     const stagger = (existingCount % 4) * 35;
-    const effectiveFace: ElectronicMountFace = compId === 'battery' || compId === 'fridge' ? 'bottom' : targetFace;
+    const effectiveFace: ElectronicMountFace = compId === 'battery' || compId === 'fridge' || compId === 'water_jug' || compId === 'sink' || compId === 'stove' ? 'bottom' : targetFace;
 
     const newItem: InstalledElectronicItem = {
       id: compId,
@@ -669,6 +684,9 @@ export function useModuleWiringState() {
           return {
             ...b,
             ...(compId === 'fridge' ? { hasFridge: true } : {}),
+            ...(compId === 'water_jug' ? { hasWaterJug: true } : {}),
+            ...(compId === 'sink' ? { hasSink: true } : {}),
+            ...(compId === 'stove' ? { hasStove: true } : {}),
             ...(compId === 'battery' ? { hasBattery: true } : {}),
             electronics: parentEnclosureKey
               ? syncEnclosureChildrenForDims(nextList, targetDims, getItemDimsMm)
@@ -679,6 +697,9 @@ export function useModuleWiringState() {
           return {
             ...b,
             ...(compId === 'fridge' ? { hasFridge: false } : {}),
+            ...(compId === 'water_jug' ? { hasWaterJug: false } : {}),
+            ...(compId === 'sink' ? { hasSink: false } : {}),
+            ...(compId === 'stove' ? { hasStove: false } : {}),
             ...(compId === 'battery' ? { hasBattery: false } : {}),
             electronics: (b.electronics || []).filter((e) => e.id !== compId),
             upperCabinetElectronics: (b.upperCabinetElectronics || []).filter((e) => e.id !== compId),
@@ -737,6 +758,9 @@ export function useModuleWiringState() {
       return {
         ...b,
         ...(key === 'fridge' ? { hasFridge: false } : {}),
+        ...(key === 'water_jug' ? { hasWaterJug: false } : {}),
+        ...(key === 'sink' ? { hasSink: false } : {}),
+        ...(key === 'stove' ? { hasStove: false } : {}),
         ...(key === 'battery' ? { hasBattery: false } : {}),
         electronics: syncEnclosureChildrenForDims(remaining, dimsObj, getItemDimsMm),
         wireRoutes: (b.wireRoutes || []).filter((r) => r.fromKey !== key && r.toKey !== key),

@@ -67,6 +67,8 @@ export class InternalBoxesBuilder {
   private accessoriesBuilder = new BoxAccessoriesBuilder();
   private electronicsBuilder = new BoxElectronicsBuilder();
   private ceilingBuilder!: CeilingBuilder;
+  public hiddenBoxIds: Set<string> = new Set();
+  public hiddenPartKeys: Set<string> = new Set();
 
   constructor() {
     InternalBoxesBuilder.activeInstances.add(this);
@@ -649,6 +651,114 @@ export class InternalBoxesBuilder {
 
         this.boxesGroup.add(res.mesh);
       });
+    }
+
+    this.applyVisibilityFilters();
+  }
+
+  public setVisibilityFilters(hiddenBoxIds: Set<string>, hiddenPartKeys: Set<string>): void {
+    this.hiddenBoxIds = new Set(hiddenBoxIds);
+    this.hiddenPartKeys = new Set(hiddenPartKeys);
+    this.applyVisibilityFilters();
+  }
+
+  private getObjectPartLabel(obj: THREE.Object3D): string | null {
+    if (obj.name === '__box_hitbox' || obj.name === '__module_box_frame') return null;
+    const ud = obj.userData || {};
+    const raw = ud.partLabel || ud.barLabel;
+    return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : null;
+  }
+
+  public getModuleTreeItems(boxId: string): {
+    mainParts: string[];
+    upperCabinets: Array<{ key: string; label: string; parts: string[] }>;
+  } {
+    const container = this.boxesGroup.getObjectByName(`BoxContainer_${boxId}`);
+    if (!container) return { mainParts: [], upperCabinets: [] };
+
+    const sideLabels: Record<string, string> = {
+      rear: 'Traseira',
+      front: 'Frente',
+      left: 'Lat. Esq.',
+      right: 'Lat. Dir.',
+    };
+
+    const mainSeen = new Set<string>();
+    const upperCabinets: Array<{ key: string; label: string; parts: string[] }> = [];
+
+    const collectLabels = (root: THREE.Object3D, skipUpper: boolean, target: Set<string>) => {
+      const visit = (node: THREE.Object3D) => {
+        if (node !== root) {
+          if (skipUpper && node.name.startsWith('UpperCabinet_')) return;
+          const label = this.getObjectPartLabel(node);
+          if (label) {
+            target.add(label);
+            return;
+          }
+        }
+        for (const child of node.children) {
+          visit(child);
+        }
+      };
+      visit(root);
+    };
+
+    collectLabels(container, true, mainSeen);
+
+    container.traverse((obj) => {
+      if (!obj.name.startsWith(`UpperCabinet_${boxId}_`)) return;
+      const side = obj.name.slice(`UpperCabinet_${boxId}_`.length);
+      const uSeen = new Set<string>();
+      collectLabels(obj, false, uSeen);
+      upperCabinets.push({
+        key: `${boxId}::upper::${side}`,
+        label: `Armário Aéreo (${sideLabels[side] || side})`,
+        parts: Array.from(uSeen).sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base', numeric: true })),
+      });
+    });
+
+    return {
+      mainParts: Array.from(mainSeen).sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base', numeric: true })),
+      upperCabinets,
+    };
+  }
+
+  public getModulePartLabels(boxId: string): string[] {
+    const tree = this.getModuleTreeItems(boxId);
+    const all = new Set<string>(tree.mainParts);
+    tree.upperCabinets.forEach((u) => u.parts.forEach((p) => all.add(p)));
+    return Array.from(all).sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base', numeric: true }));
+  }
+
+  public applyVisibilityFilters(): void {
+    for (const child of this.boxesGroup.children) {
+      if (!child.name.startsWith('BoxContainer_')) continue;
+      const boxId = String(child.userData?.boxId || child.name.slice('BoxContainer_'.length));
+      const isBoxHidden = this.hiddenBoxIds.has(boxId);
+      child.visible = !isBoxHidden;
+      if (isBoxHidden) continue;
+
+      const visit = (node: THREE.Object3D) => {
+        if (node !== child) {
+          if (node.name.startsWith(`UpperCabinet_${boxId}_`)) {
+            const side = node.name.slice(`UpperCabinet_${boxId}_`.length);
+            const upperKey = `${boxId}::upper::${side}`;
+            const isUpperHidden = this.hiddenPartKeys.has(upperKey);
+            node.visible = !isUpperHidden;
+            if (isUpperHidden) return;
+          } else {
+            const label = this.getObjectPartLabel(node);
+            if (label) {
+              node.visible = !this.hiddenPartKeys.has(`${boxId}::${label}`);
+              return;
+            }
+          }
+        }
+        for (const sub of node.children) {
+          visit(sub);
+        }
+      };
+      visit(child);
     }
   }
 

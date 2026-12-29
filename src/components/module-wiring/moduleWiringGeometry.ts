@@ -61,7 +61,7 @@ export const PALETTE_SECTIONS: Array<{ title: string; ids: ElectronicComponentId
   },
   {
     title: 'Equipamentos',
-    ids: ['battery', 'fridge', 'mppt', 'b2b', 'usina', 'inverter', 'seaflo_pump', 'dcdc_converter'],
+    ids: ['battery', 'fridge', 'water_jug', 'sink', 'stove', 'mppt', 'b2b', 'usina', 'inverter', 'seaflo_pump', 'dcdc_converter'],
   },
   { title: 'Comando & Tomadas', ids: ['switch_12v', 'outlet_usb', 'outlet_12v'] },
 ];
@@ -224,7 +224,7 @@ export function getItemDimsMmWithPresets(
   const rawH = meta?.dimensionsMm.height || 80;
   const rawD = meta?.dimensionsMm.depth || 50;
   const isFloorNativeDevice =
-    item.id === 'battery' || item.id === 'fridge' || item.id === 'usina' || item.id === 'seaflo_pump';
+    item.id === 'battery' || item.id === 'fridge' || item.id === 'water_jug' || item.id === 'sink' || item.id === 'stove' || item.id === 'usina' || item.id === 'seaflo_pump';
   if (isFloorNativeDevice) {
     return { cw: isRot90 ? rawD : rawW, ch: isRot90 ? rawW : rawD };
   }

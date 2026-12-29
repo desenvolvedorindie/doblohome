@@ -1,5 +1,4 @@
 import React from 'react';
-import { API_URL } from '../../sync/config';
 import type { CuttingTabId } from './CuttingPlanSidePanel';
 
 interface CuttingPlanSidePanelHeaderProps {
@@ -11,6 +10,7 @@ interface CuttingPlanSidePanelHeaderProps {
   onToggleDock: () => void;
   onToggleWide: () => void;
   onCollapse: () => void;
+  onPrintCompletePlan?: () => void;
 }
 
 export const CuttingPlanSidePanelHeader: React.FC<CuttingPlanSidePanelHeaderProps> = ({
@@ -21,7 +21,8 @@ export const CuttingPlanSidePanelHeader: React.FC<CuttingPlanSidePanelHeaderProp
   isWide,
   onToggleDock,
   onToggleWide,
-  onCollapse
+  onCollapse,
+  onPrintCompletePlan
 }) => (
   <div
     style={{
@@ -97,27 +98,28 @@ export const CuttingPlanSidePanelHeader: React.FC<CuttingPlanSidePanelHeaderProp
     </div>
 
     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-      <a
-        href={`${API_URL}/cutting/pdf`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="btn-compact"
-        title="Abrir Plano de Corte Completo em PDF em nova aba (14 Páginas c/ Desenho dos Cortes, Espuma, Perfis do Rack, PVC e Toldo)"
-        style={{
-          fontSize: '11px',
-          padding: '4px 8px',
-          textDecoration: 'none',
-          background: isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.22)',
-          border: isLight ? '1px solid #d97706' : '1px solid #f59e0b',
-          color: isLight ? '#b45309' : '#fbbf24',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '3px',
-          fontWeight: 700
-        }}
-      >
-        <span>📄 PDF</span>
-      </a>
+      {onPrintCompletePlan && (
+        <button
+          type="button"
+          onClick={onPrintCompletePlan}
+          className="btn-compact"
+          title="Visualizar e Imprimir Plano de Corte Completo em PDF no Navegador"
+          style={{
+            fontSize: '11px',
+            padding: '4px 8px',
+            background: isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.22)',
+            border: isLight ? '1px solid #d97706' : '1px solid #f59e0b',
+            color: isLight ? '#b45309' : '#fbbf24',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '3px',
+            fontWeight: 700,
+            cursor: 'pointer'
+          }}
+        >
+          <span>📄 PDF</span>
+        </button>
+      )}
 
       {!docked && (
         <>

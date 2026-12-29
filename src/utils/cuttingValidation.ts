@@ -16,12 +16,11 @@ export function computePerforationHoles(
   const diameterMm = Math.max(15, Math.min(85, options?.holeDiameterMm ?? 40));
   const spacingMm = Math.max(diameterMm + 12, Math.min(180, options?.spacingMm ?? 85));
 
-  // Margem mínima de segurança na borda da madeira
-  const marginX = Math.min(45, Math.max(25, wMm * 0.10));
-  const marginY = Math.min(45, Math.max(25, hMm * 0.10));
+  // Margem estrutural idêntica ao modelo 3D (BoxGeometryHelpers.createPerforatedGeometry)
+  const margin = Math.min(50, Math.min(wMm, hMm) * 0.12);
 
-  const usableW = Math.max(20, wMm - 2 * marginX);
-  const usableH = Math.max(20, hMm - 2 * marginY);
+  const usableW = Math.max(20, wMm - 2 * margin);
+  const usableH = Math.max(20, hMm - 2 * margin);
 
   const cols = Math.max(1, Math.round(usableW / spacingMm));
   const rows = Math.max(1, Math.round(usableH / spacingMm));
@@ -29,36 +28,31 @@ export function computePerforationHoles(
   const stepX = usableW / cols;
   const stepY = usableH / rows;
 
-  const maxSafeRadius = Math.max(6, Math.min(stepX, stepY) * 0.45);
+  const maxSafeRadius = Math.max(8, Math.min(stepX, stepY) * 0.46);
   const holeRadius = Math.min(diameterMm / 2, maxSafeRadius);
+  const rMeters = holeRadius / 1000;
 
   const holes: CutHole[] = [];
 
-  // Exclusões convertidas para mm relativas ao centro da peça
+  // Exclusões convertidas para metros relativas ao centro da peça
   const exclusions = options?.exclusionZones || [];
 
-  for (let c = 0; c <= cols; c++) {
-    const hx = marginX + c * stepX;
-    // Centralizado relativo ao centro da peça
+  for (let c = 0; c < cols; c++) {
+    const hx = margin + (c + 0.5) * stepX;
     const relX = (hx - wMm / 2) / 1000;
 
-    for (let r = 0; r <= rows; r++) {
-      const hy = marginY + r * stepY;
+    for (let r = 0; r < rows; r++) {
+      const hy = margin + (r + 0.5) * stepY;
       const relY = (hy - hMm / 2) / 1000;
 
       // Verifica se o furo cai em zona proibida
-      let isExcluded = false;
-      for (const zone of exclusions) {
-        if (
-          relX >= zone.minX - 0.015 &&
-          relX <= zone.maxX + 0.015 &&
-          relY >= zone.minZ - 0.015 &&
-          relY <= zone.maxZ + 0.015
-        ) {
-          isExcluded = true;
-          break;
-        }
-      }
+      const isExcluded = exclusions.some(
+        (zone) =>
+          relX + rMeters >= zone.minX &&
+          relX - rMeters <= zone.maxX &&
+          relY + rMeters >= zone.minZ &&
+          relY - rMeters <= zone.maxZ
+      );
 
       if (!isExcluded) {
         holes.push({

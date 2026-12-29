@@ -45,6 +45,10 @@ export class BarsLineupCollector {
 
     solarSystem.group.traverse((obj: any) => {
       if (!obj.isMesh || !obj.userData || !obj.userData.isBar) return;
+      if (obj.userData.isUClamp) return;
+      const rawBarLabel = String(obj.userData.barLabel || '');
+      const rawProfileSpec = String(obj.userData.profileSpec || '');
+      if (rawBarLabel.includes('Presilha em U') || rawProfileSpec.includes('Presilha em U')) return;
 
       if (cargoDisabled && cargoGroup) {
         let p = obj.parent;

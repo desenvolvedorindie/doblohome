@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { InternalBoxItem, SinkPreset, SinkShape, SinkFinish } from '../../../types';
-import { getBoxThickness } from '../BoxGeometryHelpers';
+import { getBoxThickness, computeSinkPositionOnBox } from '../BoxGeometryHelpers';
 import { DEFAULT_SINK_PRESETS, loadSinkPresets } from '../../../data/sinkPresets';
 
 /**
@@ -758,26 +758,7 @@ export function buildSinkApplianceAccessory(
   }
 
   // ─── 5. POSICIONAMENTO DO CONJUNTO SOBRE A BANCADA / TAMPO ───────────────────
-  const alignX = box.sinkAlignX || 'center';
-  const alignZ = box.sinkAlignZ || 'center';
-  const offsetX = (box.sinkOffsetX || 0) / 1000;
-  const offsetZ = (box.sinkOffsetZ || 0) / 1000;
-
-  let posX = 0;
-  if (alignX === 'left') {
-    posX = (w / 2) - (sWM / 2) - 0.03;
-  } else if (alignX === 'right') {
-    posX = (-w / 2) + (sWM / 2) + 0.03;
-  }
-  posX += offsetX;
-
-  let posZ = 0;
-  if (alignZ === 'front') {
-    posZ = (l / 2) - (sLM / 2) - 0.03;
-  } else if (alignZ === 'back') {
-    posZ = (-l / 2) + (sLM / 2) + 0.03;
-  }
-  posZ += offsetZ;
+  const { sinkX: posX, sinkZ: posZ } = computeSinkPositionOnBox(w, l, sWM, sLM, box);
 
   // A flange assenta perfeitamente sobre a face superior do tampo do móvel.
   // Quando instalado em módulo com elevação vertical (pistão a gás),

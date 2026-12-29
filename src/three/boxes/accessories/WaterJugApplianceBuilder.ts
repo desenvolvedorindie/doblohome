@@ -339,31 +339,52 @@ export function buildWaterJugApplianceAccessory(
   const slackX = Math.max(0, (availW - jugD) / 2);
   const slackZ = Math.max(0, (availD - jugD) / 2);
 
-  let alignXOffset = 0;
-  if (box.waterJugAlignX === 'left') alignXOffset = -slackX;
-  else if (box.waterJugAlignX === 'right') alignXOffset = slackX;
+  const jugElec = (box.electronics || []).find((e) => e.id === 'water_jug');
+  let posOffsetX = 0;
+  let posOffsetZ = 0;
 
-  let alignZOffset = 0;
-  if (box.waterJugAlignZ === 'front') alignZOffset = -slackZ;
-  else if (box.waterJugAlignZ === 'back') alignZOffset = slackZ;
+  if (jugElec && jugElec.wallUMm !== undefined && jugElec.wallVMm !== undefined) {
+    const tLeft = (box.panels?.left ?? true) ? tConfig.left : 0;
+    const tRear = (box.panels?.rear ?? true) ? tConfig.rear : 0;
+    const rawX = (w / 2 - tLeft) - jugElec.wallUMm / 1000;
+    const rawZ = (-l / 2 + tRear) + jugElec.wallVMm / 1000;
+    posOffsetX = Math.max(-slackX, Math.min(slackX, rawX)) + (jugElec.customOffsetXmm || 0) / 1000;
+    posOffsetZ = Math.max(-slackZ, Math.min(slackZ, rawZ)) + (jugElec.customOffsetZmm || 0) / 1000;
+  } else if (jugElec) {
+    const p = jugElec.position || 'center';
+    if (p.includes('left')) posOffsetX = slackX;
+    else if (p.includes('right')) posOffsetX = -slackX;
+    if (p.includes('front')) posOffsetZ = slackZ;
+    else if (p.includes('rear')) posOffsetZ = -slackZ;
+    posOffsetX += (jugElec.customOffsetXmm || 0) / 1000;
+    posOffsetZ += (jugElec.customOffsetZmm || 0) / 1000;
+  } else {
+    let alignXOffset = 0;
+    if (box.waterJugAlignX === 'left') alignXOffset = -slackX;
+    else if (box.waterJugAlignX === 'right') alignXOffset = slackX;
 
-  const fineOffsetX = (box.waterJugOffsetX || 0) / 1000;
-  const fineOffsetZ = (box.waterJugOffsetZ || 0) / 1000;
+    let alignZOffset = 0;
+    if (box.waterJugAlignZ === 'front') alignZOffset = -slackZ;
+    else if (box.waterJugAlignZ === 'back') alignZOffset = slackZ;
+
+    posOffsetX = alignXOffset + (box.waterJugOffsetX || 0) / 1000;
+    posOffsetZ = alignZOffset + (box.waterJugOffsetZ || 0) / 1000;
+  }
 
   if (placement === 'top') {
     const hasTop = box.panels?.top ?? true;
     const posY = liftLid ? (hasTop ? tConfig.top / 2 : 0) + jugH / 2 : h / 2 + jugH / 2;
-    jugGroup.position.set(alignXOffset + fineOffsetX, posY, alignZOffset + fineOffsetZ);
+    jugGroup.position.set(posOffsetX, posY, posOffsetZ);
   } else if (drawerSlide && drawerSlide.userData?.trayTopY !== undefined) {
-    const posX = (drawerSlide.userData.cabCenterX || 0) + alignXOffset + fineOffsetX;
-    const posZ = (drawerSlide.userData.cabCenterZ || 0) + alignZOffset + fineOffsetZ;
+    const posX = (drawerSlide.userData.cabCenterX || 0) + posOffsetX;
+    const posZ = (drawerSlide.userData.cabCenterZ || 0) + posOffsetZ;
     const posY = drawerSlide.userData.trayTopY + jugH / 2;
     jugGroup.position.set(posX, posY, posZ);
   } else {
     const hasBottom = Boolean(box.panels?.bottom);
     const bottomThickness = hasBottom ? tConfig.bottom : 0;
     const bottomY = -h / 2 + jugH / 2 + bottomThickness;
-    jugGroup.position.set(alignXOffset + fineOffsetX, bottomY, alignZOffset + fineOffsetZ);
+    jugGroup.position.set(posOffsetX, bottomY, posOffsetZ);
   }
 
   const currentWaterLiters = +((preset.capacityLiters * fillPercent) / 100).toFixed(1);

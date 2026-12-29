@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { PlannerBoxInspector } from './PlannerBoxInspector';
+import { PlannerModuleVisibilityTree } from './PlannerModuleVisibilityTree';
 
 export const PlannerBoxPropertiesPanel: React.FC = () => {
   const {
@@ -17,6 +18,9 @@ export const PlannerBoxPropertiesPanel: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {/* Árvore de Visibilidade (2 níveis: Módulo > Itens) */}
+      <PlannerModuleVisibilityTree />
+
       {/* Cabeçalho do Painel Direito */}
       <div
         style={{

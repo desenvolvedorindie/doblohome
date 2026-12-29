@@ -13,6 +13,8 @@ import { dbGet, dbSet } from '../../data/db';
 import { SheetStandard, WoodCutGroupInput, MaterialGroup } from './types';
 import type { CuttingElementCategory } from './CuttingElementLegend';
 import { buildMaterialGroups, resolveSheetDimensions } from './cuttingPlanHelpers';
+import { optimizeLinearBarCuts, LinearBarCutSegment } from '../../utils/woodUtils';
+import type { LinearBarPrintGroup } from '../../utils/printCuttingPlan';
 
 type VisibleElementsMap = Record<CuttingElementCategory, boolean>;
 
@@ -410,7 +412,83 @@ export function useCuttingPlan(
 
     const updatedPieces = currentSheet.placedPieces.map((p) => {
       if (p.id === draggingPieceId) {
-        return {
+        const getAllPlansForPrint = useCallback(() => {
+    const sheetPlans: CuttingResult[] = [];
+    const linearGroups: LinearBarPrintGroup[] = [];
+
+    for (const group of materialGroups) {
+      const saved = settingsByGroupRef.current[group.key];
+      const isFabric = Boolean(
+        group.woodMaterial?.includes('Tecido') ||
+        group.pieces.some((p) => p.partType === 'awning_fabric')
+      );
+      const isFoam = Boolean(group.isUpholstery || group.woodMaterial?.includes('Espuma'));
+      const isMetal = Boolean(group.isMetalBar);
+      const isSolid = Boolean(group.isSolidWood);
+
+      const defaultStd: SheetStandard = isFabric
+        ? 'fabric_roll'
+        : isFoam
+          ? 'foam_1900'
+          : isMetal
+            ? 'barrote_6000'
+            : isSolid
+              ? 'barrote_3000'
+              : 'plywood_2440';
+      const std = saved?.sheetStandard ?? defaultStd;
+      const gKerf = saved?.kerfMm ?? (isFabric ? 1 : isFoam || isMetal ? 2 : 3);
+      const gMargin = saved?.marginMm ?? 10;
+      const gAllowRot = saved?.allowRotation ?? true;
+      const dims = resolveSheetDimensions(std, saved?.customSheetW ?? 2440, saved?.customSheetH ?? 1220);
+
+      if (isSolid || isMetal) {
+        const segments: LinearBarCutSegment[] = group.pieces.map((p) => ({
+          id: p.id,
+          pieceId: p.pieceId || p.id,
+          label: p.label,
+          moduleName: p.moduleName,
+          lengthMm: Math.max(p.lengthMm, p.widthMm),
+          widthMm: Math.min(p.lengthMm, p.widthMm),
+        }));
+        const barLen = Math.max(1000, dims.sheetWidthMm);
+        const bars = optimizeLinearBarCuts(segments, barLen, gKerf);
+        const totalUsed = bars.reduce((a, b) => a + b.usedMm, 0);
+        const totalCap = bars.length * barLen;
+        linearGroups.push({
+          title: `${group.woodMaterial} ${group.thicknessMm}mm`,
+          material: `${group.woodMaterial} (${group.thicknessMm}mm)`,
+          barLengthMm: barLen,
+          kerfMm: gKerf,
+          efficiencyPct: totalCap > 0 ? +(totalUsed / totalCap * 100).toFixed(1) : 0,
+          bars,
+        });
+      } else {
+        const existing = cuttingPlans[group.key];
+        const plan =
+          existing ??
+          optimizeCuttingPlan(
+            group.pieces,
+            group.key,
+            group.woodMaterial,
+            group.thicknessMm,
+            {
+              sheetWidthMm: dims.sheetWidthMm,
+              sheetHeightMm: dims.sheetHeightMm,
+              kerfMm: gKerf,
+              marginMm: gMargin,
+              allowRotation: gAllowRot,
+            }
+          );
+        if (plan.sheets.length > 0) {
+          sheetPlans.push(plan);
+        }
+      }
+    }
+
+    return { sheetPlans, linearGroups };
+  }, [materialGroups, cuttingPlans]);
+
+  return {
           ...p,
           x: Math.max(marginMm, Math.min(sheetWidthMm - p.w - marginMm, dragPos.x)),
           y: Math.max(marginMm, Math.min(sheetHeightMm - p.h - marginMm, dragPos.y))
@@ -586,6 +664,82 @@ export function useCuttingPlan(
 
   const selectedPiece = currentSheet?.placedPieces.find((p) => p.id === selectedPlacedPieceId);
 
+  const getAllPlansForPrint = useCallback(() => {
+    const sheetPlans: CuttingResult[] = [];
+    const linearGroups: LinearBarPrintGroup[] = [];
+
+    for (const group of materialGroups) {
+      const saved = settingsByGroupRef.current[group.key];
+      const isFabric = Boolean(
+        group.woodMaterial?.includes('Tecido') ||
+        group.pieces.some((p) => p.partType === 'awning_fabric')
+      );
+      const isFoam = Boolean(group.isUpholstery || group.woodMaterial?.includes('Espuma'));
+      const isMetal = Boolean(group.isMetalBar);
+      const isSolid = Boolean(group.isSolidWood);
+
+      const defaultStd: SheetStandard = isFabric
+        ? 'fabric_roll'
+        : isFoam
+          ? 'foam_1900'
+          : isMetal
+            ? 'barrote_6000'
+            : isSolid
+              ? 'barrote_3000'
+              : 'plywood_2440';
+      const std = saved?.sheetStandard ?? defaultStd;
+      const gKerf = saved?.kerfMm ?? (isFabric ? 1 : isFoam || isMetal ? 2 : 3);
+      const gMargin = saved?.marginMm ?? 10;
+      const gAllowRot = saved?.allowRotation ?? true;
+      const dims = resolveSheetDimensions(std, saved?.customSheetW ?? 2440, saved?.customSheetH ?? 1220);
+
+      if (isSolid || isMetal) {
+        const segments: LinearBarCutSegment[] = group.pieces.map((p) => ({
+          id: p.id,
+          pieceId: p.pieceId || p.id,
+          label: p.label,
+          moduleName: p.moduleName,
+          lengthMm: Math.max(p.lengthMm, p.widthMm),
+          widthMm: Math.min(p.lengthMm, p.widthMm),
+        }));
+        const barLen = Math.max(1000, dims.sheetWidthMm);
+        const bars = optimizeLinearBarCuts(segments, barLen, gKerf);
+        const totalUsed = bars.reduce((a, b) => a + b.usedMm, 0);
+        const totalCap = bars.length * barLen;
+        linearGroups.push({
+          title: `${group.woodMaterial} ${group.thicknessMm}mm`,
+          material: `${group.woodMaterial} (${group.thicknessMm}mm)`,
+          barLengthMm: barLen,
+          kerfMm: gKerf,
+          efficiencyPct: totalCap > 0 ? +(totalUsed / totalCap * 100).toFixed(1) : 0,
+          bars,
+        });
+      } else {
+        const existing = cuttingPlans[group.key];
+        const plan =
+          existing ??
+          optimizeCuttingPlan(
+            group.pieces,
+            group.key,
+            group.woodMaterial,
+            group.thicknessMm,
+            {
+              sheetWidthMm: dims.sheetWidthMm,
+              sheetHeightMm: dims.sheetHeightMm,
+              kerfMm: gKerf,
+              marginMm: gMargin,
+              allowRotation: gAllowRot,
+            }
+          );
+        if (plan.sheets.length > 0) {
+          sheetPlans.push(plan);
+        }
+      }
+    }
+
+    return { sheetPlans, linearGroups };
+  }, [materialGroups, cuttingPlans]);
+
   return {
     sheetStandard,
     setSheetStandard,
@@ -627,6 +781,7 @@ export function useCuttingPlan(
     handleRotateSelectedPiece,
     handleMovePieceToSheet,
     handleReoptimize,
-    handleAddBlankSheet
+    handleAddBlankSheet,
+    getAllPlansForPrint
   };
 }

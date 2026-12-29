@@ -11,6 +11,7 @@ import {
   tdStyle,
   thStyle,
 } from './purchasesStyles';
+import type { PurchaseSortField } from './usePurchasesState';
 
 interface GroupedCategory {
   meta: PurchaseCategoryMeta;
@@ -28,6 +29,11 @@ interface PurchasesTableSectionProps {
   setTypeFilter: (v: 'all' | 'essential' | 'optional') => void;
   statusFilter: 'all' | 'purchased' | 'pending';
   setStatusFilter: (v: 'all' | 'purchased' | 'pending') => void;
+  sortField: PurchaseSortField;
+  setSortField: (v: PurchaseSortField) => void;
+  sortDir: 'asc' | 'desc';
+  setSortDir: (v: 'asc' | 'desc') => void;
+  handleToggleSort: (field: PurchaseSortField) => void;
   groupedCategories: GroupedCategory[];
   handleUpdateItem: (id: string, patch: Partial<PurchaseItem>) => void;
   handleDeleteItem: (item: PurchaseItem) => void;
@@ -42,10 +48,42 @@ export const PurchasesTableSection: React.FC<PurchasesTableSectionProps> = ({
   setTypeFilter,
   statusFilter,
   setStatusFilter,
+  sortField,
+  setSortField,
+  sortDir,
+  setSortDir,
+  handleToggleSort,
   groupedCategories,
   handleUpdateItem,
   handleDeleteItem,
-}) => (
+}) => {
+  const sortSelectValue = `${sortField}:${sortDir}`;
+  const renderSortableTh = (
+    field: PurchaseSortField,
+    label: string,
+    extraStyle?: React.CSSProperties
+  ) => {
+    const active = sortField === field;
+    const arrow = active ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+    return (
+      <th
+        onClick={() => handleToggleSort(field)}
+        style={{
+          ...thStyle,
+          ...extraStyle,
+          cursor: 'pointer',
+          userSelect: 'none',
+          color: active ? '#38bdf8' : undefined,
+        }}
+        title={`Ordenar por ${label}`}
+      >
+        {label}
+        {arrow}
+      </th>
+    );
+  };
+
+  return (
   <>
     <div
       style={{
@@ -101,6 +139,27 @@ export const PurchasesTableSection: React.FC<PurchasesTableSectionProps> = ({
         <option value="all">Todos Status</option>
         <option value="pending">Pendentes</option>
         <option value="purchased">Comprados</option>
+      </select>
+
+      <select
+        value={sortSelectValue}
+        onChange={(e) => {
+          const [f, d] = e.target.value.split(':') as [PurchaseSortField, 'asc' | 'desc'];
+          setSortField(f);
+          setSortDir(d);
+        }}
+        style={{ ...cellInputStyle, width: 'auto', minWidth: 175 }}
+        title="Ordenação dos itens dentro de cada subgrupo"
+      >
+        <option value="name:asc">Ordem: Alfabética (A–Z)</option>
+        <option value="name:desc">Ordem: Alfabética (Z–A)</option>
+        <option value="total:desc">Ordem: Maior Total</option>
+        <option value="total:asc">Ordem: Menor Total</option>
+        <option value="unitPrice:desc">Ordem: Maior Preço</option>
+        <option value="purchased:asc">Ordem: Pendentes 1º</option>
+        <option value="purchased:desc">Ordem: Comprados 1º</option>
+        <option value="weight:desc">Ordem: Maior Peso</option>
+        <option value="quantity:desc">Ordem: Maior Qtd.</option>
       </select>
     </div>
 
@@ -165,13 +224,13 @@ export const PurchasesTableSection: React.FC<PurchasesTableSectionProps> = ({
                       background: 'rgba(15, 23, 42, 0.35)',
                     }}
                   >
-                    <th style={{ ...thStyle, width: 112, textAlign: 'center' }}>Comp.</th>
-                    <th style={{ ...thStyle, minWidth: 220 }}>Descrição</th>
-                    <th style={{ ...thStyle, width: 130 }}>Tipo</th>
-                    <th style={{ ...thStyle, width: 85 }}>Peso (kg)</th>
-                    <th style={{ ...thStyle, width: 82 }}>Q.</th>
-                    <th style={{ ...thStyle, width: 115 }}>Preço (R$)</th>
-                    <th style={{ ...thStyle, width: 120, textAlign: 'right' }}>Total</th>
+                    {renderSortableTh('purchased', 'Comp.', { width: 112, textAlign: 'center' })}
+                    {renderSortableTh('name', 'Descrição', { minWidth: 220 })}
+                    {renderSortableTh('essential', 'Tipo', { width: 130 })}
+                    {renderSortableTh('weight', 'Peso (kg)', { width: 85 })}
+                    {renderSortableTh('quantity', 'Q.', { width: 82 })}
+                    {renderSortableTh('unitPrice', 'Preço (R$)', { width: 115 })}
+                    {renderSortableTh('total', 'Total', { width: 120, textAlign: 'right' })}
                     <th style={{ ...thStyle, minWidth: 180 }}>Obs / Link</th>
                     <th style={{ ...thStyle, width: 135 }}>Categoria</th>
                     <th style={{ ...thStyle, width: 42 }}></th>
@@ -389,4 +448,5 @@ export const PurchasesTableSection: React.FC<PurchasesTableSectionProps> = ({
       </div>
     )}
   </>
-);
+  );
+};

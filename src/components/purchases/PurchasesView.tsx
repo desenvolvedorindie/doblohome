@@ -144,6 +144,11 @@ export const PurchasesView: React.FC = () => {
           setTypeFilter={s.setTypeFilter}
           statusFilter={s.statusFilter}
           setStatusFilter={s.setStatusFilter}
+          sortField={s.sortField}
+          setSortField={s.setSortField}
+          sortDir={s.sortDir}
+          setSortDir={s.setSortDir}
+          handleToggleSort={s.handleToggleSort}
           groupedCategories={s.groupedCategories}
           handleUpdateItem={s.handleUpdateItem}
           handleDeleteItem={s.handleDeleteItem}
