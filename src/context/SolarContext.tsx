@@ -23,8 +23,34 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<any>(null);
   const isDbLoadedRef = useRef<boolean>(false);
-  const [selectedBoxId, setSelectedBoxIdState] = useState<string | null>(null);
-  const [isolatedBoxId, setIsolatedBoxIdState] = useState<string | null>(null);
+  const [selectedBoxId, setSelectedBoxIdState] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('doblo_selected_box_id') || null;
+    } catch {
+      return null;
+    }
+  });
+  const [isolatedBoxId, setIsolatedBoxIdState] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('doblo_isolated_box_id') || null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (selectedBoxId) localStorage.setItem('doblo_selected_box_id', selectedBoxId);
+      else localStorage.removeItem('doblo_selected_box_id');
+    } catch {}
+  }, [selectedBoxId]);
+
+  useEffect(() => {
+    try {
+      if (isolatedBoxId) localStorage.setItem('doblo_isolated_box_id', isolatedBoxId);
+      else localStorage.removeItem('doblo_isolated_box_id');
+    } catch {}
+  }, [isolatedBoxId]);
 
   // Integração com Projetos
   let projectCtx: ReturnType<typeof useProject> | null = null;
@@ -106,14 +132,12 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }
   );
 
-  // Limpa seleção/isolamento ao sair do modo internal_boxes
+  // Limpa apenas o hover 3D ao sair do modo internal_boxes (preserva seleção e modo foco)
   useEffect(() => {
-    if (viewMgr.viewMode !== 'internal_boxes' && (selectedBoxId || isolatedBoxId)) {
-      setSelectedBoxIdState(null);
-      setIsolatedBoxIdState(null);
+    if (viewMgr.viewMode !== 'internal_boxes') {
       sceneManager?.clearBarHover();
     }
-  }, [viewMgr.viewMode, selectedBoxId, isolatedBoxId, sceneManager]);
+  }, [viewMgr.viewMode, sceneManager]);
 
   const getRestoreHandlers = useCallback(() => ({
     setStackLevelsState: structureMgr.setStackLevelsState,
@@ -500,7 +524,7 @@ export const SolarProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         openChests: boxesMgr.isOpenPreview,
         showMattress: boxesMgr.showMattress
       },
-      boxesMgr.isolatedBoxId
+      viewMgr.viewMode === 'internal_boxes' ? boxesMgr.isolatedBoxId : null
     );
 
     if (

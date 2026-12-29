@@ -37,10 +37,10 @@ export const RightPanelExpansionSection: React.FC = () => {
           {/* Visualização da Lataria do Veículo */}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <span style={{ fontSize: '10.5px', color: '#94a3b8', fontWeight: 700 }}>
+              <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', fontWeight: 700 }}>
                 👁️ Visibilidade da Doblò:
               </span>
-              <span style={{ fontSize: '9.5px', color: '#cbd5e1' }}>
+              <span style={{ fontSize: '9.5px', color: 'var(--text-main)' }}>
                 {isVehicleVisible ? (vehicleOpacity < 0.99 ? 'Translúcida (30%)' : 'Opaca (100%)') : 'Oculta'}
               </span>
             </div>
@@ -80,10 +80,10 @@ export const RightPanelExpansionSection: React.FC = () => {
           {/* Película (insulfilm) dos vidros */}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <span style={{ fontSize: '10.5px', color: '#94a3b8', fontWeight: 700 }}>
+              <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', fontWeight: 700 }}>
                 🚕 Película dos Vidros:
               </span>
-              <span style={{ fontSize: '9.5px', color: '#cbd5e1' }}>
+              <span style={{ fontSize: '9.5px', color: 'var(--text-main)' }}>
                 {windowTintVlt >= 100 ? 'Sem película' : `${windowTintVlt}% de luz (inclui traseiro)`}
               </span>
             </div>
@@ -240,7 +240,7 @@ export const RightPanelExpansionSection: React.FC = () => {
                 <button
                   className="btn-compact"
                   title="Copiar relatório de colisões"
-                  style={{ fontSize: '10px', padding: '2px 7px', color: '#94a3b8' }}
+                  style={{ fontSize: '10px', padding: '2px 7px', color: 'var(--text-muted)' }}
                   onClick={() => {
                     const lines = [
                       `🔴 Relatório de Colisões Estruturais`,
@@ -336,7 +336,7 @@ export const RightPanelExpansionSection: React.FC = () => {
                 <button
                   className="btn-compact"
                   title="Copiar relatório de peças flutuantes"
-                  style={{ fontSize: '10px', padding: '2px 7px', color: '#94a3b8' }}
+                  style={{ fontSize: '10px', padding: '2px 7px', color: 'var(--text-muted)' }}
                   onClick={() => {
                     const lines = [
                       `⚠️ Relatório de Peças Flutuantes (Sem Sustentação Inferior)`,
@@ -365,7 +365,7 @@ export const RightPanelExpansionSection: React.FC = () => {
                 >
                   <span style={{ color: '#f59e0b' }}>⚠</span>{' '}
                   <span style={{ fontFamily: 'var(--font-mono)', color: '#fde68a' }}>{f.label}</span>
-                  <span style={{ fontSize: '9px', color: '#94a3b8', marginLeft: '4px' }}>
+                  <span style={{ fontSize: '9px', color: 'var(--text-muted)', marginLeft: '4px' }}>
                     (Y: {f.box.min.y.toFixed(2)}m)
                   </span>
                 </div>

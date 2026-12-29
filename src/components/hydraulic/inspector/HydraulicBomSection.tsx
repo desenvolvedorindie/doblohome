@@ -34,9 +34,9 @@ export const HydraulicBomSection: React.FC<HydraulicBomSectionProps> = ({
           boxSizing: 'border-box',
           padding: '6px 9px',
           borderRadius: '7px',
-          border: '1px solid rgba(148, 163, 184, 0.25)',
-          background: 'rgba(15, 23, 42, 0.85)',
-          color: '#f8fafc',
+          border: '1px solid var(--border-color)',
+          background: 'var(--bg-surface)',
+          color: 'var(--text-main)',
           fontSize: '11px',
           outline: 'none',
         }}
@@ -50,11 +50,11 @@ export const HydraulicBomSection: React.FC<HydraulicBomSectionProps> = ({
           padding: '9px'
         }}
       >
-        <div style={{ fontSize: '11px', fontWeight: 800, color: '#38bdf8', marginBottom: '6px' }}>
+        <div style={{ fontSize: '11px', fontWeight: 800, color: '#0284c7', marginBottom: '6px' }}>
           〰️ Mangueiras & Tubos ({bom.totalPipeMeters}m total)
         </div>
         {bom.pipes.length === 0 ? (
-          <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+          <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
             Conecte os componentes no diagrama para calcular a metragem por linha, material e bitola.
           </div>
         ) : (
@@ -68,8 +68,8 @@ export const HydraulicBomSection: React.FC<HydraulicBomSectionProps> = ({
                   justifyContent: 'space-between',
                   padding: '5px 7px',
                   borderRadius: '6px',
-                  background: 'rgba(2, 6, 23, 0.45)',
-                  border: '1px solid rgba(148, 163, 184, 0.14)',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-color)',
                   fontSize: '11px'
                 }}
               >
@@ -84,10 +84,10 @@ export const HydraulicBomSection: React.FC<HydraulicBomSectionProps> = ({
                     }}
                   />
                   <div>
-                    <div style={{ fontWeight: 700, color: '#f1f5f9' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>
                       {p.diameterLabel} · {p.fluidLabel}
                     </div>
-                    <div style={{ fontSize: '9.5px', color: '#94a3b8' }}>
+                    <div style={{ fontSize: '9.5px', color: 'var(--text-muted)' }}>
                       {p.materialLabel} · {p.segmentCount} trecho(s)
                     </div>
                   </div>
@@ -96,7 +96,7 @@ export const HydraulicBomSection: React.FC<HydraulicBomSectionProps> = ({
                   style={{
                     fontFamily: 'var(--font-mono)',
                     fontWeight: 800,
-                    color: '#38bdf8'
+                    color: '#0284c7'
                   }}
                 >
                   {p.totalMeters} m
@@ -115,7 +115,7 @@ export const HydraulicBomSection: React.FC<HydraulicBomSectionProps> = ({
               background: 'rgba(14, 165, 233, 0.12)',
               border: '1px solid rgba(56, 189, 248, 0.25)',
               fontSize: '10px',
-              color: '#bae6fd',
+              color: 'var(--text-main)',
               display: 'flex',
               justifyContent: 'space-between'
             }}
@@ -135,11 +135,11 @@ export const HydraulicBomSection: React.FC<HydraulicBomSectionProps> = ({
           padding: '9px'
         }}
       >
-        <div style={{ fontSize: '11px', fontWeight: 800, color: '#34d399', marginBottom: '6px' }}>
+        <div style={{ fontSize: '11px', fontWeight: 800, color: '#059669', marginBottom: '6px' }}>
           📦 Conexões, Válvulas & Tanques ({nodeCount})
         </div>
         {bom.components.length === 0 ? (
-          <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+          <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
             Diagrama vazio.
           </div>
         ) : (
@@ -153,18 +153,19 @@ export const HydraulicBomSection: React.FC<HydraulicBomSectionProps> = ({
                   justifyContent: 'space-between',
                   padding: '4px 7px',
                   borderRadius: '6px',
-                  background: 'rgba(2, 6, 23, 0.45)',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-color)',
                   fontSize: '10.5px'
                 }}
               >
                 <div style={{ minWidth: 0 }}>
                   <span style={{ marginRight: '5px' }}>{comp.icon}</span>
-                  <span style={{ fontWeight: 700, color: '#f1f5f9' }}>{comp.label}</span>
-                  <span style={{ color: '#94a3b8', marginLeft: '5px', fontSize: '9.5px' }}>
+                  <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>{comp.label}</span>
+                  <span style={{ color: 'var(--text-muted)', marginLeft: '5px', fontSize: '9.5px' }}>
                     {comp.detail}
                   </span>
                 </div>
-                <span style={{ fontWeight: 800, color: '#34d399', marginLeft: '6px' }}>
+                <span style={{ fontWeight: 800, color: '#059669', marginLeft: '6px' }}>
                   ×{comp.qty}
                 </span>
               </div>

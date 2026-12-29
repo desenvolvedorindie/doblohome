@@ -623,9 +623,6 @@ export function useViewAndInspectionActions(
 
   const setViewMode = (mode: ViewMode) => {
     setViewModeState(mode);
-    if (mode !== 'internal_boxes' && isolatedBoxId) {
-      setIsolatedBoxId(null);
-    }
     if (sceneManager) {
       sceneManager.setViewMode(mode, isVehicleVisible);
       if (mode === 'internal_boxes') {

@@ -263,6 +263,23 @@ export function faceUVToBox3DMm(
   };
 }
 
+function getFaceBackLiftMm(
+  face: ElectronicMountFace,
+  dims: ModuleInnerDimsMm,
+  clearanceMm = 8
+): number {
+  const W = dims.wMm ?? dims.wInMm;
+  const L = dims.lMm ?? dims.lInMm;
+  const H = dims.hMm ?? dims.hInMm;
+  const tWall =
+    face === 'left_wall' ? (dims.tLeftMm ?? (W - dims.wInMm) / 2)
+    : face === 'right_wall' ? (dims.tRightMm ?? (W - dims.wInMm) / 2)
+    : face === 'rear_wall' ? (dims.tRearMm ?? (L - dims.lInMm) / 2)
+    : face === 'front_wall' ? (dims.tFrontMm ?? (L - dims.lInMm) / 2)
+    : (dims.tBottomMm ?? (H - dims.hInMm) / 2);
+  return -(Math.max(6, tWall) + clearanceMm);
+}
+
 function getFaceSize(face: ElectronicMountFace, dims: ModuleInnerDimsMm): { fw: number; fh: number } {
   if (face === 'bottom') return { fw: dims.wInMm, fh: dims.lInMm };
   if (face === 'left_wall' || face === 'right_wall') return { fw: dims.lInMm, fh: dims.hInMm };
@@ -1202,12 +1219,44 @@ export function computeAutoWireRoutes(input: AutoWireRouterInput): InstalledWire
     raw2d.push({ face: spec.to.face, uMm: endU, vMm: endV });
 
     const waypoints2d = compressWaypoints2D(raw2d);
-    const waypoints3d = waypoints2d.map((wp, idx) => {
+    const isBackRouted = (id: string) => id === 'fuse_box' || id === 'breaker' || id === 'breaker_enclosure';
+    const fromIsFuseBox = isBackRouted(spec.from.item.id);
+    const toIsFuseBox = isBackRouted(spec.to.item.id);
+    let waypoints3d = waypoints2d.map((wp, idx) => {
       const isStart = idx === 0;
       const isEnd = idx === waypoints2d.length - 1;
-      const wpLift = isStart ? fromLift3D : isEnd ? toLift3D : liftMm;
+      const routeBehindFace =
+        (fromIsFuseBox && wp.face === spec.from.face) ||
+        (toIsFuseBox && wp.face === spec.to.face);
+      const wpLift = isStart
+        ? fromLift3D
+        : isEnd
+          ? toLift3D
+          : routeBehindFace
+            ? getFaceBackLiftMm(wp.face, dims)
+            : liftMm;
       return faceUVToBox3DMm(wp.face, wp.uMm, wp.vMm, dims, wpLift);
     });
+    if (fromIsFuseBox && waypoints3d.length >= 2) {
+      const backStart = faceUVToBox3DMm(
+        spec.from.face,
+        fromTerm.uMm,
+        fromTerm.vMm,
+        dims,
+        getFaceBackLiftMm(spec.from.face, dims)
+      );
+      waypoints3d = [waypoints3d[0], backStart, ...waypoints3d.slice(1)];
+    }
+    if (toIsFuseBox && waypoints3d.length >= 2) {
+      const backEnd = faceUVToBox3DMm(
+        spec.to.face,
+        toTerm.uMm,
+        toTerm.vMm,
+        dims,
+        getFaceBackLiftMm(spec.to.face, dims)
+      );
+      waypoints3d = [...waypoints3d.slice(0, -1), backEnd, waypoints3d[waypoints3d.length - 1]];
+    }
 
     results.push({
       id: spec.id,
@@ -1392,18 +1441,51 @@ export function computeCrossLevelWireRoutes(input: CrossLevelWireRouterInput): I
 
     const lowerTopY = lowerDims.hMm / 2 - 14;
     const upperBotY = upperOffsetMm.yMm - upperDims.hMm / 2 + 14;
+    const isBackRouted = (id: string) => id === 'fuse_box' || id === 'breaker' || id === 'breaker_enclosure';
+    const fromIsFuseBox = isBackRouted(spec.from.item.id);
+    const toIsFuseBox = isBackRouted(spec.to.item.id);
+
+    const addOffset = (wp: WireWaypoint3D, apply: boolean): WireWaypoint3D =>
+      apply
+        ? {
+            xMm: +(wp.xMm + upperOffsetMm.xMm).toFixed(2),
+            yMm: +(wp.yMm + upperOffsetMm.yMm).toFixed(2),
+            zMm: +(wp.zMm + upperOffsetMm.zMm).toFixed(2),
+          }
+        : wp;
+
+    const pBackFrom = fromIsFuseBox
+      ? addOffset(
+          faceUVToBox3DMm(spec.from.face, fromTerm.uMm, fromTerm.vMm, fromDims, getFaceBackLiftMm(spec.from.face, fromDims)),
+          spec.fromIsUpper
+        )
+      : pFrom3D;
+    const pBackTo = toIsFuseBox
+      ? addOffset(
+          faceUVToBox3DMm(spec.to.face, toTerm.uMm, toTerm.vMm, toDims, getFaceBackLiftMm(spec.to.face, toDims)),
+          !spec.fromIsUpper
+        )
+      : pTo3D;
+
     const wpMid1: WireWaypoint3D = {
-      xMm: pFrom3D.xMm,
+      xMm: pBackFrom.xMm,
       yMm: +(spec.fromIsUpper ? upperBotY : lowerTopY).toFixed(2),
-      zMm: pFrom3D.zMm,
+      zMm: pBackFrom.zMm,
     };
     const wpMid2: WireWaypoint3D = {
-      xMm: pTo3D.xMm,
+      xMm: pBackTo.xMm,
       yMm: +(spec.fromIsUpper ? lowerTopY : upperBotY).toFixed(2),
-      zMm: pTo3D.zMm,
+      zMm: pBackTo.zMm,
     };
 
-    const waypoints3d: WireWaypoint3D[] = [pFrom3D, wpMid1, wpMid2, pTo3D];
+    const waypoints3d: WireWaypoint3D[] = [
+      pFrom3D,
+      ...(fromIsFuseBox ? [pBackFrom] : []),
+      wpMid1,
+      wpMid2,
+      ...(toIsFuseBox ? [pBackTo] : []),
+      pTo3D,
+    ];
     const waypoints2d: WireWaypoint2D[] = [
       { face: spec.from.face, uMm: Math.round(fromTerm.uMm), vMm: Math.round(fromTerm.vMm) },
       { face: spec.to.face, uMm: Math.round(toTerm.uMm), vMm: Math.round(toTerm.vMm) },

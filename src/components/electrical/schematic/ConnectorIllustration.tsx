@@ -120,6 +120,25 @@ export const ConnectorIllustration: React.FC<ConnectorIllustrationProps> = ({
           </>
         );
 
+      case 'ferrule_twin':
+        return (
+          <>
+            {/* Terminal Tubular Duplo / Ilhós Duplo (pino único + colar largo para 2 fios) */}
+            <rect x="20" y="5" width="8" height="21" rx="1.5" fill="#e2e8f0" stroke="#64748b" strokeWidth="1.4" />
+            <line x1="22.5" y1="7" x2="22.5" y2="24" stroke="#ffffff" strokeWidth="1.2" opacity="0.7" />
+            <path
+              d="M11 26 L37 26 L40 43 L8 43 Z"
+              fill="#0284c7"
+              stroke="#7dd3fc"
+              strokeWidth="1.3"
+              strokeLinejoin="round"
+            />
+            <line x1="24" y1="27" x2="24" y2="42" stroke="#0369a1" strokeWidth="1.4" />
+            <circle cx="16.5" cy="37" r="2.6" fill="#0f172a" stroke="#bae6fd" strokeWidth="1" />
+            <circle cx="31.5" cy="37" r="2.6" fill="#0f172a" stroke="#bae6fd" strokeWidth="1" />
+          </>
+        );
+
       case 'mc4':
         return (
           <>

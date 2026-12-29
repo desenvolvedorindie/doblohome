@@ -44,7 +44,8 @@ const WORKSPACE_SUBTITLES: Record<ViewMode, string> = {
   project_config: 'Configuração',
   internal_boxes: 'Módulos',
   assembled: 'Doblò',
-  bars_lineup: 'Peças & Corte',
+  bars_lineup: 'Peças 3D',
+  cutting_plan: 'Plano de Corte',
   technical_drawing: 'Prancha Técnica',
   consumption: 'Consumo',
   electrical_planar: 'Elétrica',
@@ -53,6 +54,8 @@ const WORKSPACE_SUBTITLES: Record<ViewMode, string> = {
   weights: 'Pesos & Cargas',
   purchases: 'Compras',
   execution_plan: 'Plano de Execução',
+  tools: 'Ferramentas',
+  guide_3d: 'Guia 3D',
 };
 
 export interface HeaderProps {
@@ -646,7 +649,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             {openMenu === 'visualizar' && (
               <div className="ide-menu-dropdown">
-                {(['project_config', 'internal_boxes', 'assembled', 'bars_lineup', 'technical_drawing', 'electrical_planar', 'module_wiring', 'consumption', 'hydraulic_planar', 'weights', 'purchases', 'execution_plan'] as ViewMode[]).map((mode) => (
+                {(['project_config', 'internal_boxes', 'assembled', 'bars_lineup', 'cutting_plan', 'technical_drawing', 'electrical_planar', 'module_wiring', 'consumption', 'hydraulic_planar', 'weights', 'purchases', 'execution_plan', 'tools', 'guide_3d'] as ViewMode[]).map((mode) => (
                   <button
                     key={mode}
                     type="button"

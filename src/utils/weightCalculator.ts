@@ -120,6 +120,15 @@ export interface VehicleSpeedEstimate {
   /** Principal fator limitante atual da velocidade */
   limitingFactor: 'legal_cruise' | 'ssf_stability' | 'roof_load' | 'payload_braking';
   limitingReason: string;
+  breakdown?: {
+    totalVehicleMassKg: number;
+    pbtMassKg: number;
+    governingSsf: number;
+    totalCdAreaM2: number;
+    ssfScaledKmh: number;
+    brakingScaledKmh: number;
+    roofPenaltyKmh: number;
+  };
 }
 
 export interface WeightBalanceSummary {
@@ -918,6 +927,15 @@ function calculateVehicleSpeedLimits(input: {
     brakingDistanceIncreasePct,
     limitingFactor,
     limitingReason,
+    breakdown: {
+      totalVehicleMassKg: Math.round(input.totalVehicleMassKg),
+      pbtMassKg: Math.round(pbtMassKg),
+      governingSsf: +input.governingSsf.toFixed(2),
+      totalCdAreaM2: +totalCdAreaM2.toFixed(3),
+      ssfScaledKmh: Math.round(ssfScaledKmh),
+      brakingScaledKmh: Math.round(brakingScaledKmh),
+      roofPenaltyKmh,
+    },
   };
 }
 

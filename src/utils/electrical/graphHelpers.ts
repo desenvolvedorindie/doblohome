@@ -174,8 +174,35 @@ export function isPassThroughNode(node: Node<ElectricalNodeData>): boolean {
     catalogId === 'mc4_splitter' ||
     catalogId === 'mc4_splitter_8' ||
     catalogId?.startsWith('mc4_splitter') ||
-    catalogId === 'shunt_monitor'
+    catalogId === 'shunt_monitor' ||
+    catalogId === 'outlet_12v_usb' ||
+    catalogId === 'outlet_usb'
   );
+}
+
+/**
+ * Retorna o limite máximo (A) da entrada principal (+ Geral / - Barra Neg) caso o nó
+ * esteja ligado diretamente a uma Caixa de Fusíveis (ex: 100A).
+ */
+export function getConnectedFuseBoxLimitAmps(
+  nodeId: string,
+  edges: Edge<ElectricalEdgeData>[],
+  nodeMap: Map<string, Node<ElectricalNodeData>>
+): number | undefined {
+  const limits: number[] = [];
+  for (const e of edges) {
+    if (e.source !== nodeId && e.target !== nodeId) continue;
+    const otherId = e.source === nodeId ? e.target : e.source;
+    const otherHandle = e.source === nodeId ? e.targetHandle : e.sourceHandle;
+    const otherNode = nodeMap.get(otherId);
+    if (!otherNode || otherNode.data.kind !== 'fuse_box') continue;
+    if (otherHandle?.startsWith('fuse_')) continue;
+    const port = getPortOnNode(otherNode, otherHandle);
+    if (port?.maxAmps && port.maxAmps > 0) {
+      limits.push(port.maxAmps);
+    }
+  }
+  return limits.length > 0 ? Math.min(...limits) : undefined;
 }
 
 /**

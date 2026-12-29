@@ -114,7 +114,7 @@ export class UpperCabinetTransverseBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Armário Aéreo (${side}) Lateral Esq. (${Math.round(sideAndCapDepth * 1000)}×${Math.round(sideHeight * 1000)}mm)`,
+          `${box.name} • Armário Aéreo (${side === 'left' ? 'Esq.' : 'Dir.'}) Lateral Esq. (${Math.round(sideAndCapDepth * 1000)}×${Math.round(sideHeight * 1000)}mm)`,
           cabinetUserData
         );
 
@@ -131,7 +131,7 @@ export class UpperCabinetTransverseBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Armário Aéreo (${side}) Lateral Dir. (${Math.round(sideAndCapDepth * 1000)}×${Math.round(sideHeight * 1000)}mm)`,
+          `${box.name} • Armário Aéreo (${side === 'left' ? 'Esq.' : 'Dir.'}) Lateral Dir. (${Math.round(sideAndCapDepth * 1000)}×${Math.round(sideHeight * 1000)}mm)`,
           cabinetUserData
         );
 
@@ -148,7 +148,7 @@ export class UpperCabinetTransverseBuilder {
           edgeMat,
           box.id,
           container,
-          `${box.name} • Armário Aéreo (${side}) Tampo Teto (${Math.round(capWidth * 1000)}×${Math.round(sideAndCapDepth * 1000)}mm)`,
+          `${box.name} • Armário Aéreo (${side === 'left' ? 'Esq.' : 'Dir.'}) Tampo Teto (${Math.round(capWidth * 1000)}×${Math.round(sideAndCapDepth * 1000)}mm)`,
           cabinetUserData
         );
 
@@ -166,7 +166,7 @@ export class UpperCabinetTransverseBuilder {
             edgeMat,
             box.id,
             container,
-            `${box.name} • Armário Aéreo (${side}) Base Inferior (${Math.round(capWidth * 1000)}×${Math.round(sideAndCapDepth * 1000)}mm)`,
+            `${box.name} • Armário Aéreo (${side === 'left' ? 'Esq.' : 'Dir.'}) Base Inferior (${Math.round(capWidth * 1000)}×${Math.round(sideAndCapDepth * 1000)}mm)`,
             cabinetUserData
           );
         }
@@ -177,8 +177,8 @@ export class UpperCabinetTransverseBuilder {
         const backH = isBackOverlay ? cabinetH : innerH;
         const backPanelY = isBackOverlay ? 0 : backY;
         const backLabel = isBackOverlay
-          ? `${box.name} • Armário Aéreo (${side}) Tampo de Fundo Sobreposto (${Math.round(backW * 1000)}×${Math.round(backH * 1000)}mm)`
-          : `${box.name} • Armário Aéreo (${side}) Fundo Embutido (${Math.round(backW * 1000)}×${Math.round(backH * 1000)}mm)`;
+          ? `${box.name} • Armário Aéreo (${side === 'left' ? 'Esq.' : 'Dir.'}) Tampo de Fundo Sobreposto (${Math.round(backW * 1000)}×${Math.round(backH * 1000)}mm)`
+          : `${box.name} • Armário Aéreo (${side === 'left' ? 'Esq.' : 'Dir.'}) Fundo Embutido (${Math.round(backW * 1000)}×${Math.round(backH * 1000)}mm)`;
         addPanel(
           upperGroup,
           backW,
@@ -228,7 +228,7 @@ export class UpperCabinetTransverseBuilder {
               edgeMat,
               box.id,
               container,
-              `${box.name} • Armário Aéreo (${side}) Prateleira #${s} (${Math.round(innerW * 1000)}×${Math.round(shelfDepthM * 1000)}mm)`,
+              `${box.name} • Armário Aéreo (${side === 'left' ? 'Esq.' : 'Dir.'}) Prateleira #${s} (${Math.round(innerW * 1000)}×${Math.round(shelfDepthM * 1000)}mm)`,
               {
                 ...cabinetUserData,
                 isUpperCabinetShelf: true,
@@ -296,7 +296,7 @@ export class UpperCabinetTransverseBuilder {
             edgeMat,
             box.id,
             container,
-            `${box.name} • Armário Aéreo (${side}) Porta de Correr (#1) (${Math.round(leafW * 1000)}×${Math.round(leafH * 1000)}mm)`,
+            `${box.name} • Armário Aéreo (${side === 'left' ? 'Esq.' : 'Dir.'}) Porta de Correr (#1) (${Math.round(leafW * 1000)}×${Math.round(leafH * 1000)}mm)`,
             doorUserData
           );
 
@@ -333,7 +333,7 @@ export class UpperCabinetTransverseBuilder {
             edgeMat,
             box.id,
             container,
-            `${box.name} • Armário Aéreo (${side}) Porta de Correr (#2) (${Math.round(leafW * 1000)}×${Math.round(leafH * 1000)}mm)`,
+            `${box.name} • Armário Aéreo (${side === 'left' ? 'Esq.' : 'Dir.'}) Porta de Correr (#2) (${Math.round(leafW * 1000)}×${Math.round(leafH * 1000)}mm)`,
             doorUserData
           );
 
@@ -415,7 +415,7 @@ export class UpperCabinetTransverseBuilder {
             edgeMat,
             box.id,
             container,
-            `${box.name} • Armário Aéreo (${side}) Porta c/ Trava (${Math.round(doorW * 1000)}×${Math.round(doorH * 1000)}×${doorTMm}mm)`,
+            `${box.name} • Armário Aéreo (${side === 'left' ? 'Esq.' : 'Dir.'}) Porta c/ Trava (${Math.round(doorW * 1000)}×${Math.round(doorH * 1000)}×${doorTMm}mm)`,
             {
               ...cabinetUserData,
               partType: 'door',
@@ -463,6 +463,7 @@ export class UpperCabinetTransverseBuilder {
           const insetFromFront = 0.095;
           const yBase = cabinetH / 2 - Math.min(doorH * 0.68, 0.22);
           const endOffsetX = innerW / 2 - 0.014;
+          const doorNormal = new THREE.Vector3(0, 0, side === 'rear' ? -1 : 1).applyEuler(doorPivot.rotation);
           [-endOffsetX, endOffsetX].forEach((endX) => {
             const pDoor = new THREE.Vector3(endX, -dDoor, side === 'rear' ? -doorT / 2 : doorT / 2)
               .applyEuler(doorPivot.rotation)
@@ -472,10 +473,13 @@ export class UpperCabinetTransverseBuilder {
               yBase,
               frontZ + (side === 'rear' ? -t - insetFromFront : t + insetFromFront)
             );
+            const baseNormal = new THREE.Vector3(endX > 0 ? -1 : 1, 0, 0);
             const gasStrut = GasStrutBuilder.createGasStrutBetweenPoints(box, pBase, pDoor, {
               forceN: 80,
               label: 'Pistão a Gás Pneumático 80N para Porta Basculante',
-              isOpen
+              isOpen,
+              baseNormal,
+              doorNormal
             });
             upperGroup.add(gasStrut);
           });
@@ -504,7 +508,7 @@ export class UpperCabinetTransverseBuilder {
             edgeMat,
             box.id,
             container,
-            `${box.name} • Armário Aéreo (${side}) Friso Anti-Queda Base (25×${doorTMm}mm)`,
+            `${box.name} • Armário Aéreo (${side === 'left' ? 'Esq.' : 'Dir.'}) Friso Anti-Queda Base (25×${doorTMm}mm)`,
             lipUserData
           );
 
@@ -525,7 +529,7 @@ export class UpperCabinetTransverseBuilder {
                 edgeMat,
                 box.id,
                 container,
-                `${box.name} • Armário Aéreo (${side}) Friso Anti-Queda Prateleira #${s} (25×${doorTMm}mm)`,
+                `${box.name} • Armário Aéreo (${side === 'left' ? 'Esq.' : 'Dir.'}) Friso Anti-Queda Prateleira #${s} (25×${doorTMm}mm)`,
                 {
                   ...lipUserData,
                   isUpperCabinetShelfLip: true,

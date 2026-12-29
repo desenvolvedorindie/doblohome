@@ -1,16 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { dbGet, dbSet } from '../../data/db';
-import { CuttingPlanPanel } from './CuttingPlanPanel';
-import { WoodPiecesTab } from './WoodPiecesTab';
-import { UpholsteryPiecesTab } from './UpholsteryPiecesTab';
-import { MetalBarsTab } from './MetalBarsTab';
-import { PvcPipesTab } from './PvcPipesTab';
-import { AwningHardwareTab } from './AwningHardwareTab';
-import { ShowerTentTab } from './ShowerTentTab';
-import { CorkPiecesTab } from './CorkPiecesTab';
-import { AirConditionerCutTab } from './AirConditionerCutTab';
-import { MotoTrailerCutTab } from './MotoTrailerCutTab';
+import { SidebarResizer } from '../layout/SidebarResizer';
+import { CuttingPlanSidePanelHeader } from './CuttingPlanSidePanelHeader';
+import { CuttingPlanSidePanelTabs } from './CuttingPlanSidePanelTabs';
+import { CuttingPlanSidePanelContent } from './CuttingPlanSidePanelContent';
+import { CuttingMaterialGroupsNav } from './CuttingMaterialGroupsNav';
+import { buildMaterialGroups } from './cuttingPlanHelpers';
 import { extractCorkStats } from '../../utils/corkUtils';
 import { extractAirConditionerCutStats } from '../../utils/airConditionerCuttingUtils';
 import { extractMotoTrailerCutStats } from '../../utils/motoTrailerCuttingUtils';
@@ -25,7 +21,6 @@ import { calculateWeldedJoints } from '../../utils/weldedJointsUtils';
 import { extractPvcCutStats } from '../../utils/pvcUtils';
 import { extractAwningHardwareStats } from '../../utils/awningHardwareUtils';
 import { extractShowerTentHardwareStats } from '../../utils/showerTentHardwareUtils';
-import { API_URL } from '../../sync/config';
 import { useIsLightTheme } from '../../hooks/useAppTheme';
 
 export type CuttingTabId =
@@ -100,10 +95,46 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
   };
 
   const [pvcBarStandard, setPvcBarStandard] = useState<'6m' | '3m'>('6m');
+  const [navWidth, setNavWidth] = useState<number>(280);
 
-  // Peça e grupo ativos para sincronização entre lista e canvas 2D
+  useEffect(() => {
+    dbGet<number>('doblo_cutting_nav_width').then((saved) => {
+      if (typeof saved === 'number' && saved >= 220 && saved <= 480) {
+        setNavWidth(saved);
+      }
+    });
+  }, []);
+
+  const handleSetNavWidth = (next: number) => {
+    setNavWidth(next);
+    void dbSet('doblo_cutting_nav_width', next);
+  };
+
+  // Peça e grupo ativos para sincronização entre lista e canvas 2D (com persistência)
   const [selectedPieceKey, setSelectedPieceKey] = useState<string | null>(null);
-  const [activeGroupKey, setActiveGroupKey] = useState<string>('');
+  const [activeGroupKey, setActiveGroupKeyState] = useState<string>(() => {
+    try {
+      return localStorage.getItem('doblo_cutting_active_group_key') || '';
+    } catch {
+      return '';
+    }
+  });
+
+  useEffect(() => {
+    dbGet<string>('doblo_cutting_active_group_key').then((saved) => {
+      if (typeof saved === 'string' && saved.length > 0) {
+        setActiveGroupKeyState((prev) => prev || saved);
+      }
+    });
+  }, []);
+
+  const setActiveGroupKey = (key: string) => {
+    setActiveGroupKeyState(key);
+    void dbSet('doblo_cutting_active_group_key', key);
+    try {
+      localStorage.setItem('doblo_cutting_active_group_key', key);
+    } catch { }
+  };
 
   // Modos de visualização do painel: normal (640px), largo (920px), colapsado (botão flutuante)
   const [isWide, setIsWideState] = useState<boolean>(() => {
@@ -347,12 +378,44 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
         });
       });
     }
+    if (barStats.cutGroups.length > 0) {
+      barStats.cutGroups.forEach((bg) => {
+        if (bg.profileSpec.includes('Presilha em U') || bg.label.includes('Presilha em U')) return;
+        const dimMatch = bg.profileSpec.match(/(\d+)\s*[x×]\s*(\d+)/i);
+        const sectionW = dimMatch ? Number(dimMatch[1]) : 30;
+        const sectionH = dimMatch ? Number(dimMatch[2]) : 30;
+        groups.push({
+          key: `metal_bar__${bg.key}`,
+          label: bg.label,
+          moduleName: '🔩 Rack Solar (Perfis Metálicos)',
+          lengthMm: bg.lengthMm,
+          widthMm: sectionW,
+          thicknessMm: sectionH,
+          lengthM: bg.lengthM,
+          widthM: sectionW / 1000,
+          areaM2: 0,
+          qty: bg.qty,
+          totalAreaM2: 0,
+          material: bg.profileSpec,
+          woodMaterial: bg.profileSpec,
+          isPerforated: false,
+          isUpholstery: false,
+          partType: 'metal_bar'
+        });
+      });
+    }
     return groups;
-  }, [woodStats.cutGroups, awning.enabled, awningStats.fabricCut, airConditioner.enabled, acCutStats.acmItems]);
+  }, [woodStats.cutGroups, awning.enabled, awningStats.fabricCut, airConditioner.enabled, acCutStats.acmItems, barStats.cutGroups]);
 
-  // Efeito para ajustar o filtro no SceneManager quando o usuário alterna entre as abas do painel
+  const materialGroups = useMemo(() => buildMaterialGroups(allCutGroups), [allCutGroups]);
+  const effectiveGroupKey =
+    activeGroupKey && materialGroups.some((g) => g.key === activeGroupKey)
+      ? activeGroupKey
+      : (materialGroups[0]?.key ?? '');
+
+  // Efeito para ajustar o filtro no SceneManager somente quando estiver no modo 3D (bars_lineup)
   useEffect(() => {
-    if (!sceneManager) return;
+    if (!sceneManager || viewMode !== 'bars_lineup') return;
     if (activeTab === 'wood_pieces') {
       if (partsFilter !== 'wood') setPartsFilter('wood');
     } else if (activeTab === 'upholstery_pieces') {
@@ -374,7 +437,7 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
     } else if (activeTab === 'cutting_plan') {
       if (partsFilter !== 'all') setPartsFilter('all');
     }
-  }, [activeTab, activeGroupKey]);
+  }, [activeTab, activeGroupKey, viewMode]);
 
   // Botão flutuante minimalista quando colapsado (somente modo não-docked)
   if (!docked && isCollapsed) {
@@ -427,8 +490,6 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
-            padding: '10px 12px',
-            gap: '10px',
             background: 'transparent',
           }
           : {
@@ -454,545 +515,172 @@ export const CuttingPlanSidePanel: React.FC<CuttingPlanSidePanelProps> = ({
           }
       }
     >
-      {/* ─── 1. CABEÇALHO DO PAINEL LATERAL ─── */}
+      <div style={docked ? { padding: '10px 14px', borderBottom: isLight ? '1px solid #cbd5e1' : '1px solid var(--border-color)' } : undefined}>
+        <CuttingPlanSidePanelHeader
+          activeTab={activeTab}
+          isLight={isLight}
+          docked={docked}
+          isDockLeft={isDockLeft}
+          isWide={isWide}
+          onToggleDock={() => setDockPosition((prev) => (prev === 'left' ? 'right' : 'left'))}
+          onToggleWide={() => setIsWide((prev) => !prev)}
+          onCollapse={() => setIsCollapsed(true)}
+        />
+      </div>
+
+      {/* ─── LAYOUT DIVIDIDO: NAVEGAÇÃO À ESQUERDA + PLANO DE CORTE À DIREITA ─── */}
       <div
         style={{
+          flex: 1,
+          minHeight: 0,
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderBottom: '1px solid rgba(148, 163, 184, 0.2)',
-          paddingBottom: '8px'
+          flexDirection: 'row',
+          overflow: 'hidden',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '18px' }}>
-            {activeTab === 'upholstery_pieces'
-              ? '🛏️'
-              : activeTab === 'wood_pieces'
-                ? '🪵'
-                : activeTab === 'metal_bars'
-                  ? '🔩'
-                  : activeTab === 'pvc_pipes'
-                    ? '💧'
-                    : activeTab === 'awning_hardware'
-                      ? '⛺'
-                      : activeTab === 'shower_tent'
-                        ? '🚿'
-                        : activeTab === 'cork_pieces'
-                        ? '🪵'
-                        : '📐'}
-          </span>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 800, color: isLight ? '#0f172a' : '#f8fafc', letterSpacing: '-0.01em' }}>
-              {activeTab === 'upholstery_pieces'
-                ? 'Plano de Corte & Estofaria (Espuma D33)'
-                : activeTab === 'wood_pieces'
-                  ? 'Lista de Peças de Madeira & Marcenaria'
-                  : activeTab === 'metal_bars'
-                    ? 'Lista de Corte & Perfis do Rack'
-                    : activeTab === 'pvc_pipes'
-                      ? "Lista de Corte & Tubulação PVC (Caixa d'Água)"
-                      : activeTab === 'awning_hardware'
-                        ? 'Plano de Corte Separado da Ferragem do Toldo'
-                        : activeTab === 'shower_tent'
-                          ? 'Banheiro Dobrável Overland (Lado Oposto ao Toldo)'
-                          : activeTab === 'cork_pieces'
-                          ? 'Lista de Peças & Filetes de Cortiça Emborrachada'
-                          : 'Plano de Corte & Otimização 2D'}
-            </h3>
-            <span style={{ fontSize: '10.5px', color: isLight ? '#475569' : '#94a3b8' }}>
-              {activeTab === 'upholstery_pieces'
-                ? 'Bloco de Espuma D33 • Faca de Estofador • Cama Campervan'
-                : activeTab === 'wood_pieces'
-                  ? 'Compensado Naval • MDF Branco Ultra • Madeira Nobre Maciça'
-                  : activeTab === 'metal_bars'
-                    ? 'Perfis Metálicos Tubulares do Rack • Alumínio & Aço Carbono'
-                    : activeTab === 'pvc_pipes'
-                      ? 'Tubos Soldáveis PVC U • Joelhos 90° • Joelhos & Tampões'
-                      : activeTab === 'awning_hardware'
-                        ? 'Perfis de Alumínio • Braços Radiais • Postes Telescópicos • Mancal 270°'
-                        : activeTab === 'shower_tent'
-                          ? '2 Braços Dobráveis 90° • Cortina c/ Alças 150mm • Bolsa PVC 1000D'
-                          : activeTab === 'cork_pieces'
-                          ? 'Cortiça Emborrachada 1mm • Assentamento de Placas • Isolamento Galvânico & Anti-Atrito'
-                          : 'Guillotine 2D • CorteCloud • Perfis do Rack • Canos PVC U • Toldo • Cortiça'}
-            </span>
+        <aside
+          style={{
+            position: 'relative',
+            width: navWidth,
+            flexShrink: 0,
+            borderRight: isLight ? '1px solid #cbd5e1' : '1px solid var(--border-color)',
+            background: isLight ? '#f8fafc' : 'var(--bg-surface)',
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+          }}
+        >
+          <SidebarResizer
+            side="left"
+            width={navWidth}
+            setWidth={handleSetNavWidth}
+            minWidth={220}
+            maxWidth={480}
+          />
+          <div style={{ padding: '10px 12px', borderBottom: isLight ? '1px solid #cbd5e1' : '1px solid var(--border-color)' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Navegação de Corte
+            </div>
           </div>
-        </div>
 
-        {/* Botões de Ação do Painel (PDF, Dock, Largura, Colapsar) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <a
-            href={`${API_URL}/cutting/pdf`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-compact"
-            title="Abrir Plano de Corte Completo em PDF em nova aba (14 Páginas c/ Desenho dos Cortes, Espuma, Perfis do Rack, PVC e Toldo)"
+          <div
             style={{
-              fontSize: '11px',
-              padding: '4px 8px',
-              textDecoration: 'none',
-              background: isLight ? '#fef3c7' : 'rgba(245, 158, 11, 0.22)',
-              border: isLight ? '1px solid #d97706' : '1px solid #f59e0b',
-              color: isLight ? '#b45309' : '#fbbf24',
+              flex: 1,
+              overflowY: 'auto',
+              padding: '10px',
               display: 'flex',
-              alignItems: 'center',
-              gap: '3px',
-              fontWeight: 700
+              flexDirection: 'column',
+              gap: '12px',
             }}
           >
-            <span>📄 PDF</span>
-          </a>
+            <CuttingPlanSidePanelTabs
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
+              isLight={isLight}
+              woodCount={woodOnlyStats.totalPieces}
+              upholsteryCount={upholsteryStats.totalPieces}
+              barCount={barStats.totalPieces}
+              waterTankEnabled={waterTank.enabled}
+              pvcCount={pvcStats.totalPieces}
+              awningEnabled={awning.enabled}
+              awningCount={awningStats.totalProfilePieces + awningFabricPiecesCount}
+              showerTentEnabled={showerTent.enabled}
+              showerTentCount={
+                showerTentStats.totalProfilePieces +
+                showerTentStats.fabricItems.reduce((a, b) => a + b.qty, 0)
+              }
+              airConditionerEnabled={airConditioner.enabled}
+              acCount={acCutStats.totalAllCutPieces}
+              trailerEnabled={trailerEnabled}
+              trailerCount={trailerStats.totalAllPieces}
+              trailerRailLengthMm={trailerStats.railLengthMm}
+              corkCount={corkStats.totalPieces}
+            />
 
-          {!docked && (
-            <>
+            {activeTab === 'cutting_plan' && (
+              <CuttingMaterialGroupsNav
+                materialGroups={materialGroups}
+                activeGroupKey={effectiveGroupKey}
+                onSelectGroupKey={setActiveGroupKey}
+                isLight={isLight}
+              />
+            )}
+
+            {viewMode !== 'bars_lineup' && (
               <button
-                className="btn-compact"
-                onClick={() => setDockPosition((prev) => (prev === 'left' ? 'right' : 'left'))}
-                style={{ fontSize: '11px', padding: '4px 8px' }}
-                title={isDockLeft ? 'Mover painel para a Direita' : 'Mover painel para a Esquerda'}
+                className="btn-compact primary"
+                onClick={() => {
+                  if (activeTab === 'upholstery_pieces') setPartsFilter('upholstery');
+                  else if (activeTab === 'wood_pieces') setPartsFilter('wood');
+                  else if (activeTab === 'metal_bars') setPartsFilter('metal');
+                  else if (activeTab === 'pvc_pipes') setPartsFilter('pvc');
+                  else if (activeTab === 'awning_hardware') setPartsFilter('awning');
+                  else if (activeTab === 'shower_tent') setPartsFilter('shower_tent');
+                  else if (activeTab === 'air_conditioner') setPartsFilter('air_conditioner');
+                  else if (activeTab === 'trailer_pieces') setPartsFilter('trailer');
+                  else if (activeTab === 'cork_pieces') setPartsFilter('cork');
+                  else {
+                    const isFoam = effectiveGroupKey.includes('Espuma') || (woodStats.cutGroups.find((g) => g.key === effectiveGroupKey)?.isUpholstery ?? false);
+                    setPartsFilter(isFoam ? 'upholstery' : 'wood');
+                  }
+                  setViewMode('bars_lineup');
+                }}
+                style={{ width: '100%', fontSize: '11px', padding: '7px 10px', fontWeight: 700, justifyContent: 'center' }}
               >
-                {isDockLeft ? '➡️ Dock Dir.' : '⬅️ Dock Esq.'}
+                📏 Ver Peças 3D (Bancada)
               </button>
+            )}
+          </div>
+        </aside>
 
-              <button
-                className="btn-compact"
-                onClick={() => setIsWide((prev) => !prev)}
-                style={{ fontSize: '11px', padding: '4px 8px' }}
-                title={isWide ? 'Modo Normal (640px)' : 'Modo Expandido Panorâmico (920px)'}
-              >
-                {isWide ? '🗗 640px' : '🗖 920px'}
-              </button>
-
-              <button
-                className="btn-compact"
-                onClick={() => setIsCollapsed(true)}
-                style={{ fontSize: '12px', padding: '4px 8px', color: '#f87171' }}
-                title="Minimizar painel lateral"
-              >
-                ✕
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* ─── 2. ABAS PRINCIPAIS (Empilhadas Verticalmente: um abaixo do outro) ─── */}
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '4px',
-          background: isLight ? '#f1f5f9' : 'rgba(15, 23, 42, 0.7)',
-          border: isLight ? '1px solid #cbd5e1' : 'none',
-          padding: '5px',
-          borderRadius: '8px'
-        }}
-      >
-        <button
-          className={`btn-compact ${activeTab === 'cutting_plan' ? 'active primary' : ''}`}
-          onClick={() => setActiveTab('cutting_plan')}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '11px',
-            padding: '6px 10px',
-            fontWeight: 700,
-            borderRadius: '6px'
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span>🧩</span>
-            <span>Otimizador 2D</span>
-          </span>
-          <span style={{ fontSize: '9.5px', opacity: 0.85, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-            Plano de Chapas
-          </span>
-        </button>
-
-        <button
-          className={`btn-compact ${activeTab === 'wood_pieces' ? 'active primary' : ''}`}
-          onClick={() => setActiveTab('wood_pieces')}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '11px',
-            padding: '6px 10px',
-            fontWeight: 700,
-            borderRadius: '6px'
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span>🪵</span>
-            <span>Madeira ({woodOnlyStats.totalPieces})</span>
-          </span>
-          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-            Módulos / Móveis
-          </span>
-        </button>
-
-        <button
-          className={`btn-compact ${activeTab === 'upholstery_pieces' ? 'active primary' : ''}`}
-          onClick={() => setActiveTab('upholstery_pieces')}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '11px',
-            padding: '6px 10px',
-            fontWeight: 700,
-            borderRadius: '6px'
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span>🛏️</span>
-            <span>Colchão ({upholsteryStats.totalPieces})</span>
-          </span>
-          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-            Espumas D33
-          </span>
-        </button>
-
-        <button
-          className={`btn-compact ${activeTab === 'metal_bars' ? 'active primary' : ''}`}
-          onClick={() => setActiveTab('metal_bars')}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '11px',
-            padding: '6px 10px',
-            fontWeight: 700,
-            borderRadius: '6px'
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span>🔩</span>
-            <span>Rack ({barStats.totalPieces})</span>
-          </span>
-          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-            Perfis Metálicos
-          </span>
-        </button>
-
-        {waterTank.enabled && (
-          <button
-            className={`btn-compact ${activeTab === 'pvc_pipes' ? 'active primary' : ''}`}
-            onClick={() => setActiveTab('pvc_pipes')}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              fontSize: '11px',
-              padding: '6px 10px',
-              fontWeight: 700,
-              borderRadius: '6px'
-            }}
-            title="Lista de corte dos tubos PVC e conexões hidráulicas da caixa d'água em U"
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <span>💧</span>
-              <span>Canos PVC ({pvcStats.totalPieces})</span>
-            </span>
-            <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-              Caixa d'Água U
-            </span>
-          </button>
-        )}
-
-        {awning.enabled && (
-          <button
-            className={`btn-compact ${activeTab === 'awning_hardware' ? 'active accent-amber' : ''}`}
-            onClick={() => setActiveTab('awning_hardware')}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              fontSize: '11px',
-              padding: '6px 10px',
-              fontWeight: 700,
-              borderRadius: '6px',
-              borderColor: activeTab === 'awning_hardware' ? '#f59e0b' : undefined,
-              color: activeTab === 'awning_hardware' ? '#fbbf24' : undefined
-            }}
-            title="Plano de corte e cálculo separado da ferragem do toldo retrátil overland"
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <span>⛺</span>
-              <span>Toldo ({awningStats.totalProfilePieces + awningFabricPiecesCount})</span>
-            </span>
-            <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-              Overland 270°
-            </span>
-          </button>
-        )}
-
-        {showerTent.enabled && (
-          <button
-            className={`btn-compact ${activeTab === 'shower_tent' ? 'active primary' : ''}`}
-            onClick={() => setActiveTab('shower_tent')}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              fontSize: '11px',
-              padding: '6px 10px',
-              fontWeight: 700,
-              borderRadius: '6px',
-              borderColor: activeTab === 'shower_tent' ? '#38bdf8' : undefined,
-              color: activeTab === 'shower_tent' ? '#7dd3fc' : undefined
-            }}
-            title="Peças, perfis, cortina e bolsa do banheiro dobrável (lado oposto ao toldo)"
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <span>🚿</span>
-              <span>Banheiro ({showerTentStats.totalProfilePieces + showerTentStats.fabricItems.reduce((a, b) => a + b.qty, 0)})</span>
-            </span>
-            <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-              Lado Oposto
-            </span>
-          </button>
-        )}
-
-        {airConditioner.enabled && (
-          <button
-            className={`btn-compact ${activeTab === 'air_conditioner' ? 'active primary' : ''}`}
-            onClick={() => setActiveTab('air_conditioner')}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              fontSize: '11px',
-              padding: '6px 10px',
-              fontWeight: 700,
-              borderRadius: '6px'
-            }}
-            title="Plano de corte da caixa em Metalon Alumínio 10×10 mm e chapas de ACM 6 mm do Ar Condicionado"
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <span>❄️</span>
-              <span>Ar Condicionado ({acCutStats.totalAllCutPieces})</span>
-            </span>
-            <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-              Alum. 10×10 + ACM
-            </span>
-          </button>
-        )}
-
-        {trailerEnabled && (
-          <button
-            className={`btn-compact ${activeTab === 'trailer_pieces' ? 'active primary' : ''}`}
-            onClick={() => setActiveTab('trailer_pieces')}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              fontSize: '11px',
-              padding: '6px 10px',
-              fontWeight: 700,
-              borderRadius: '6px'
-            }}
-            title="Lista de corte e peças da estrutura do reboque misto (quadriciclo + moto no centro)"
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <span>🏍️</span>
-              <span>Reboque Misto ({trailerStats.totalAllPieces})</span>
-            </span>
-            <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-              Calha {trailerStats.railLengthMm}mm
-            </span>
-          </button>
-        )}
-
-        <button
-          className={`btn-compact ${activeTab === 'cork_pieces' ? 'active accent-amber' : ''}`}
-          onClick={() => setActiveTab('cork_pieces')}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '11px',
-            padding: '6px 10px',
-            fontWeight: 700,
-            borderRadius: '6px',
-            borderColor: activeTab === 'cork_pieces' ? '#f59e0b' : undefined,
-            color: activeTab === 'cork_pieces' ? '#fbbf24' : undefined
-          }}
-          title="Lista executiva de fitas e filetes de cortiça emborrachada 1mm para assentamento e vedação"
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span>🪵</span>
-            <span>Cortiça ({corkStats.totalPieces})</span>
-          </span>
-          <span style={{ fontSize: '9.5px', opacity: 0.9, background: 'rgba(0, 0, 0, 0.25)', padding: '1px 6px', borderRadius: '10px' }}>
-            Filetes 1mm
-          </span>
-        </button>
-      </div>
-
-      {/* ─── 3. BARRA DE MODO 3D E BANCADA NO SOLO ─── */}
-      {viewMode !== 'bars_lineup' && (
         <div
           style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 0,
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: isLight ? '#f8fafc' : 'rgba(30, 41, 59, 0.5)',
-            padding: '6px 10px',
-            borderRadius: '6px',
-            fontSize: '11px',
-            border: isLight ? '1px solid #cbd5e1' : '1px solid rgba(148, 163, 184, 0.15)'
+            flexDirection: 'column',
+            overflowY: 'auto',
+            padding: docked ? '12px 14px' : '0',
+            gap: '10px',
           }}
         >
-          <span style={{ color: isLight ? '#334155' : '#cbd5e1' }}>
-            🛠️ Deseja inspecionar as peças lado a lado na bancada 3D no solo?
-          </span>
-          <button
-            className="btn-compact primary"
-            onClick={() => {
-              if (activeTab === 'upholstery_pieces') setPartsFilter('upholstery');
-              else if (activeTab === 'wood_pieces') setPartsFilter('wood');
-              else if (activeTab === 'metal_bars') setPartsFilter('metal');
-              else if (activeTab === 'pvc_pipes') setPartsFilter('pvc');
-              else if (activeTab === 'awning_hardware') setPartsFilter('awning');
-              else if (activeTab === 'shower_tent') setPartsFilter('shower_tent');
-              else if (activeTab === 'air_conditioner') setPartsFilter('air_conditioner');
-              else if (activeTab === 'trailer_pieces') setPartsFilter('trailer');
-              else if (activeTab === 'cork_pieces') setPartsFilter('cork');
-              else {
-                const isFoam = activeGroupKey.includes('Espuma') || (woodStats.cutGroups.find((g) => g.key === activeGroupKey)?.isUpholstery ?? false);
-                setPartsFilter(isFoam ? 'upholstery' : 'wood');
-              }
-              setViewMode('bars_lineup');
-            }}
-            style={{ fontSize: '10.5px', padding: '4px 10px', fontWeight: 700 }}
-          >
-            📏 Ver Bancada 3D
-          </button>
-        </div>
-      )}
-
-      {/* ─── 4. CONTEÚDO PRINCIPAL ─── */}
-      {activeTab === 'cutting_plan' && (
-        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-          <CuttingPlanPanel
-            woodCutGroups={allCutGroups}
+          <CuttingPlanSidePanelContent
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            allCutGroups={allCutGroups}
             selectedPieceKey={selectedPieceKey}
-            onSelectPiece={setSelectedPieceKey}
-            activeGroupKey={activeGroupKey}
-            onSelectGroupKey={setActiveGroupKey}
+            setSelectedPieceKey={setSelectedPieceKey}
+            activeGroupKey={effectiveGroupKey}
+            setActiveGroupKey={setActiveGroupKey}
+            woodOnlyStats={woodOnlyStats}
+            woodOnlyCategories={woodOnlyCategories}
+            internalBoxes={internalBoxes}
+            upholsteryStats={upholsteryStats}
+            upholsteryCategories={upholsteryCategories}
+            barStats={barStats}
+            weldedJointsReport={weldedJointsReport}
+            cargoBox={cargoBox}
+            waterTank={waterTank}
+            setWaterTankEnabled={setWaterTankEnabled}
+            pvcStats={pvcStats}
+            pvcBarStandard={pvcBarStandard}
+            setPvcBarStandard={setPvcBarStandard}
+            awning={awning}
+            showerTent={showerTent}
+            setShowerTentEnabled={(enabled) => setShowerTent({ enabled })}
+            acCutStats={acCutStats}
+            setAirConditionerEnabled={(enabled) => setAirConditioner({ enabled })}
+            trailerStats={trailerStats}
+            corkStats={corkStats}
+            isCorkVisible={isCorkVisible}
+            toggleCorkVisibility={toggleCorkVisibility}
+            flashToast={flashToast}
+            setPartsFilter={setPartsFilter}
+            setViewMode={setViewMode}
           />
         </div>
-      )}
-
-      {activeTab === 'wood_pieces' && (
-        <WoodPiecesTab
-          woodStats={woodOnlyStats}
-          woodCategories={woodOnlyCategories}
-          internalBoxes={internalBoxes}
-          woodCutGroups={woodOnlyStats.cutGroups}
-          selectedPieceKey={selectedPieceKey}
-          setSelectedPieceKey={setSelectedPieceKey}
-          setActiveGroupKey={setActiveGroupKey}
-          setActiveTab={setActiveTab}
-        />
-      )}
-
-      {activeTab === 'upholstery_pieces' && (
-        <UpholsteryPiecesTab
-          upholsteryStats={upholsteryStats}
-          upholsteryCategories={upholsteryCategories}
-          selectedPieceKey={selectedPieceKey}
-          setSelectedPieceKey={setSelectedPieceKey}
-          setActiveGroupKey={setActiveGroupKey}
-          setActiveTab={setActiveTab}
-        />
-      )}
-
-      {activeTab === 'metal_bars' && (
-        <MetalBarsTab
-          barStats={barStats}
-          weldedJointsReport={weldedJointsReport}
-          cargoBox={cargoBox}
-        />
-      )}
-
-      {activeTab === 'pvc_pipes' && (
-        <PvcPipesTab
-          waterTankEnabled={waterTank.enabled}
-          setWaterTankEnabled={setWaterTankEnabled}
-          pvcStats={pvcStats}
-          pvcBarStandard={pvcBarStandard}
-          setPvcBarStandard={setPvcBarStandard}
-          flashToast={flashToast}
-          setPartsFilter={setPartsFilter}
-          setViewMode={setViewMode}
-        />
-      )}
-
-      {activeTab === 'awning_hardware' && (
-        <AwningHardwareTab
-          awning={awning}
-          flashToast={flashToast}
-          setPartsFilter={setPartsFilter}
-          setViewMode={setViewMode}
-        />
-      )}
-
-      {activeTab === 'shower_tent' && (
-        <ShowerTentTab
-          showerTent={showerTent}
-          awningSide={awning.side}
-          setShowerTentEnabled={(enabled) => setShowerTent({ enabled })}
-          setPartsFilter={setPartsFilter}
-          setViewMode={setViewMode}
-        />
-      )}
-
-      {activeTab === 'air_conditioner' && (
-        <AirConditionerCutTab
-          acStats={acCutStats}
-          setAirConditionerEnabled={(enabled) => setAirConditioner({ enabled })}
-          flashToast={flashToast}
-          setPartsFilter={setPartsFilter}
-          setViewMode={setViewMode}
-          onOpen2DOptimizer={() => {
-            setActiveGroupKey('🛡️ Chapa ACM 6mm (Ar Condicionado) • 6mm');
-            setActiveTab('cutting_plan');
-          }}
-        />
-      )}
-
-      {activeTab === 'trailer_pieces' && (
-        <MotoTrailerCutTab
-          trailerStats={trailerStats}
-          flashToast={flashToast}
-          setPartsFilter={setPartsFilter}
-          setViewMode={setViewMode}
-        />
-      )}
-
-      {activeTab === 'cork_pieces' && (
-        <CorkPiecesTab
-          corkStats={corkStats}
-          isCorkVisible={isCorkVisible}
-          toggleCorkVisibility={toggleCorkVisibility}
-          setViewMode={setViewMode}
-          setPartsFilter={setPartsFilter}
-        />
-      )}
+      </div>
     </aside>
   );
 };

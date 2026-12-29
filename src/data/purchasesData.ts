@@ -554,6 +554,7 @@ export function syncProjectItemsToPurchases({
     const screwAgg = new Map<string, number>();
     const clampAgg = { qty: 0, spec: '' };
     let drawerLockQty = 0;
+    let miniWheelsQty = 0;
     for (const m of moduleSummaries) {
       for (const c of m.connectors) {
         const type = c.key.slice(m.moduleId.length + 1) || c.key;
@@ -568,6 +569,8 @@ export function syncProjectItemsToPurchases({
           clampAgg.spec = h.label;
         } else if (h.key.endsWith('_drawer_lock')) {
           drawerLockQty += h.qty;
+        } else if (h.key.endsWith('_slide_mini_wheels')) {
+          miniWheelsQty += h.qty;
         }
       }
     }
@@ -599,6 +602,16 @@ export function syncProjectItemsToPurchases({
         essential: true,
         quantity: clampAgg.qty,
         notes: 'Fixação dos módulos no assoalho (presilhas nas quinas inferiores)',
+      });
+    }
+    if (miniWheelsQty > 0) {
+      upsertSynced({
+        sourceId: 'wood_slide_mini_wheels',
+        name: 'Mini Rodinha de Aço c/ Roda Ø12,7mm (28×12,5mm • altura 13mm)',
+        category: 'marcenaria',
+        essential: true,
+        quantity: miniWheelsQty,
+        notes: 'Suporte aço zincado 28 × 12,5 mm, furos Ø3,2mm, altura de montagem 13 mm (0,52") — rodinhas laterais das bandejas corrediças (2 a 4 por lado) c/ parafusos',
       });
     }
     if (drawerLockQty > 0) {
@@ -772,8 +785,9 @@ export function syncProjectItemsToPurchases({
           (normBase.length >= 10 && an.startsWith(normBase))
       );
       if (matchesConsumptionAppliance) continue;
+      const isMc4SplitterEq = eq.key.startsWith('mc4_splitter');
       const alreadySynced =
-        existingElecNorm.some((n) => namesOverlap(n, norm)) ||
+        (!isMc4SplitterEq && existingElecNorm.some((n) => namesOverlap(n, norm))) ||
         hasKeywordOverlap(existingElecNorm, norm, [
           'bateria',
           'mppt',
@@ -878,6 +892,54 @@ export function syncProjectItemsToPurchases({
       quantity: encGrp.qty,
       notes: `${preset.label} · ${preset.dimensionsMm.width}×${preset.dimensionsMm.height}×${preset.dimensionsMm.depth}mm (${encGrp.locations.join(', ')})`,
     });
+  }
+
+  // 2c-ter. Cálculo estimado dos fios com base no modelo 3D (9. Montagem)
+  {
+    const polarityLabels: Record<string, string> = {
+      pos: 'Positivo (+)',
+      neg: 'Negativo (-)',
+      ac: 'AC 127V/220V',
+      signal: 'Sinal / Dados',
+    };
+    const cable3dGroups = new Map<string, { polarity: string; gaugeMm2: number; totalMm: number; wireCount: number }>();
+    for (const box of internalBoxes) {
+      const seenRouteIds = new Set<string>();
+      const allRoutes = [
+        ...(box.wireRoutes || []),
+        ...(box.upperCabinet ? (box.upperCabinetWireRoutes || []) : []),
+      ];
+      for (const route of allRoutes) {
+        if (route.id && seenRouteIds.has(route.id)) continue;
+        if (route.id) seenRouteIds.add(route.id);
+        let lenMm = route.lengthMm || 0;
+        if (lenMm <= 0 && route.waypoints3d && route.waypoints3d.length >= 2) {
+          for (let i = 1; i < route.waypoints3d.length; i++) {
+            const a = route.waypoints3d[i - 1];
+            const b = route.waypoints3d[i];
+            lenMm += Math.hypot(b.xMm - a.xMm, b.yMm - a.yMm, b.zMm - a.zMm);
+          }
+        }
+        if (lenMm <= 0) continue;
+        const polarity = route.polarity || 'pos';
+        const gaugeMm2 = route.gaugeMm2 || 10;
+        const key = `${polarity}_${gaugeMm2}`;
+        const prev = cable3dGroups.get(key) || { polarity, gaugeMm2, totalMm: 0, wireCount: 0 };
+        prev.totalMm += lenMm;
+        prev.wireCount += 1;
+        cable3dGroups.set(key, prev);
+      }
+    }
+    for (const grp of cable3dGroups.values()) {
+      const totalMeters = grp.totalMm / 1000;
+      const meters = +Math.max(0.1, totalMeters).toFixed(2);
+      const elecMatch = syncedItems.find(
+        (it) => it.sourceId === `elec_cable_${grp.polarity}_${grp.gaugeMm2}`
+      );
+      if (elecMatch) {
+        elecMatch.notes = `${elecMatch.notes ? `${elecMatch.notes} • ` : ''}Estimativa 3D: ${meters.toFixed(2)}m (${grp.wireCount} trecho${grp.wireCount === 1 ? '' : 's'})`;
+      }
+    }
   }
 
   // 2d. Itens da Hidráulica (Mangueiras/Tubos, Engates Rápidos e Componentes)

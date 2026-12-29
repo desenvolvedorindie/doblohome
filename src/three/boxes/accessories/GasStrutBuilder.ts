@@ -7,6 +7,8 @@ export interface GasStrutOptions {
   extendedLengthM?: number; // Comprimento total aberto (ex: 0.220m)
   strokeLengthM?: number;   // Curso da haste (ex: 0.080m)
   isOpen?: boolean;
+  baseNormal?: THREE.Vector3; // Normal da superfície onde a base do pistão é parafusada
+  doorNormal?: THREE.Vector3; // Normal da superfície da porta/tampa onde a haste é parafusada
 }
 
 /**
@@ -134,14 +136,18 @@ export class GasStrutBuilder {
     group.name = `GasStrut_${box.id}`;
 
     const force = options.forceN || 80;
-    const dir = new THREE.Vector3().subVectors(pDoor, pBase);
-    const dist = Math.max(0.06, dir.length());
-    dir.normalize();
+    const relDoor = new THREE.Vector3().subVectors(pDoor, pBase);
+    const dist = Math.max(0.06, relDoor.length());
+    const dir = relDoor.clone().normalize();
 
     const cylinderRadius = 0.0065;
     const rodRadius = 0.003;
     const bodyLengthM = Math.min(dist * 0.56, 0.14);
     const rodLengthM = Math.max(0.015, dist - bodyLengthM);
+
+    // Subgrupo rotacionado ao longo do eixo do pistão (corpo + haste + olhais)
+    const strutAxisGroup = new THREE.Group();
+    strutAxisGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
 
     // 1. Corpo Cilíndrico Pressurizado (Preto acetinado) a partir da base (0 -> bodyLengthM)
     const cylinderMesh = new THREE.Mesh(
@@ -149,15 +155,11 @@ export class GasStrutBuilder {
       cylinderMat
     );
     cylinderMesh.position.set(0, bodyLengthM / 2, 0);
-    group.add(cylinderMesh);
+    strutAxisGroup.add(cylinderMesh);
 
-    // Terminal olhal esférico e chapa na carcaça
+    // Terminal olhal esférico na base
     const baseJoint = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 12, 12), bracketMat);
-    group.add(baseJoint);
-
-    const baseBracket = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.002, 0.022), bracketMat);
-    baseBracket.position.set(0, -0.002, 0);
-    group.add(baseBracket);
+    strutAxisGroup.add(baseJoint);
 
     // 2. Haste Cromada Telescópica (bodyLengthM -> dist)
     const rodMesh = new THREE.Mesh(
@@ -165,19 +167,30 @@ export class GasStrutBuilder {
       rodMat
     );
     rodMesh.position.set(0, bodyLengthM + rodLengthM / 2, 0);
-    group.add(rodMesh);
+    strutAxisGroup.add(rodMesh);
 
-    // Terminal olhal e chapa na porta/tampa
+    // Terminal olhal na porta/tampa
     const topJoint = new THREE.Mesh(new THREE.SphereGeometry(0.005, 12, 12), bracketMat);
     topJoint.position.set(0, dist, 0);
-    group.add(topJoint);
+    strutAxisGroup.add(topJoint);
 
+    group.add(strutAxisGroup);
+
+    // Chapas de fixação orientadas rente às superfícies da madeira (carcaça e porta)
+    const up = new THREE.Vector3(0, 1, 0);
+    const baseN = (options.baseNormal ? options.baseNormal.clone().normalize() : dir.clone());
+    const baseBracket = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.002, 0.022), bracketMat);
+    baseBracket.quaternion.setFromUnitVectors(up, baseN);
+    baseBracket.position.copy(baseN).multiplyScalar(-0.001);
+    group.add(baseBracket);
+
+    const doorN = (options.doorNormal ? options.doorNormal.clone().normalize() : dir.clone().negate());
     const topBracket = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.002, 0.020), bracketMat);
-    topBracket.position.set(0, dist + 0.002, 0);
+    topBracket.quaternion.setFromUnitVectors(up, doorN);
+    topBracket.position.copy(relDoor).addScaledVector(doorN, -0.001);
     group.add(topBracket);
 
     group.position.copy(pBase);
-    group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
 
     const partLabel = options.label || `Pistão a Gás Pneumático ${force}N para Porta Basculante`;
     group.userData = {

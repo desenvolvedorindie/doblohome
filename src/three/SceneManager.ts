@@ -52,8 +52,10 @@ export class SceneManager {
   internalBoxesRuler: InternalBoxesRuler;
 
   viewMode: ViewMode = 'assembled';
+  savedCameraByMode: Partial<Record<ViewMode, { pos: THREE.Vector3; target: THREE.Vector3 }>> = {};
   barsLineupGroup: THREE.Group;
   currentLineupFilter: PartsGroupFilter = 'all';
+  barsModuleFilter: string | null = (typeof localStorage !== 'undefined' ? localStorage.getItem('doblo_bars_module_filter') : null) || null;
   woodLineupGroupMode: 'module' | 'category' = (typeof localStorage !== 'undefined' && localStorage.getItem('doblo_wood_view_mode') === 'category') ? 'category' : 'module';
   showDimensions: boolean = true;
   savedVehicleVisible: boolean = true;
@@ -1039,6 +1041,16 @@ export class SceneManager {
 
   setViewMode(mode: ViewMode, currentVehicleVisible: boolean = true) {
     this.clearBarHover();
+    const prevMode = this.viewMode;
+    if (
+      prevMode !== mode &&
+      (prevMode === 'internal_boxes' || prevMode === 'assembled' || prevMode === 'bars_lineup')
+    ) {
+      this.savedCameraByMode[prevMode] = {
+        pos: this.camera.position.clone(),
+        target: this.controls.target.clone(),
+      };
+    }
     this.viewMode = mode;
 
     if (mode !== 'internal_boxes' && mode !== 'assembled') {
@@ -1057,31 +1069,47 @@ export class SceneManager {
       this.syncAirConditionerVisibility();
       this.syncUnderbodyWaterTankVisibility();
 
-      // Câmera isométrica focada no assoalho traseiro da Doblò
-      this.animateCameraTo(
-        new THREE.Vector3(1.6, 2.0, -2.5),
-        new THREE.Vector3(0, 0.60, -0.85)
-      );
+      const savedCam = this.savedCameraByMode.internal_boxes;
+      if (savedCam) {
+        this.camera.position.copy(savedCam.pos);
+        this.controls.target.copy(savedCam.target);
+        this.controls.update();
+      } else {
+        // Câmera isométrica focada no assoalho traseiro da Doblò
+        this.animateCameraTo(
+          new THREE.Vector3(1.6, 2.0, -2.5),
+          new THREE.Vector3(0, 0.60, -0.85)
+        );
+      }
     } else if (mode === 'bars_lineup') {
       this.savedVehicleVisible = currentVehicleVisible;
       this.solarSystem.group.visible = false;
       this.vehicle.setVisible(false);
       this.internalBoxesBuilder.group.visible = false;
       this.airConditionerSystem.group.visible = false;
+      if (this.tvMonitorSystem) this.tvMonitorSystem.group.visible = false;
+      if (this.cabinFansSystem) this.cabinFansSystem.group.visible = false;
       this.underbodyWaterTankSystem.group.visible = false;
       this.buildBarsLineup(this.currentLineupFilter);
       this.barsLineupGroup.visible = true;
 
-      const totalSpanX = this.barsLineupGroup.userData.totalSpanX || 3.5;
-      const totalDepthZ = this.barsLineupGroup.userData.totalDepthZ || this.barsLineupGroup.userData.maxLen || 3.0;
-      const centerX = this.barsLineupGroup.userData.centerX || 0;
-      const centerZ = this.barsLineupGroup.userData.centerZ || (totalDepthZ / 2);
-      const camDist = Math.max(4.0, Math.max(totalSpanX * 0.65, totalDepthZ * 0.85));
+      const savedCam = this.savedCameraByMode.bars_lineup;
+      if (savedCam) {
+        this.camera.position.copy(savedCam.pos);
+        this.controls.target.copy(savedCam.target);
+        this.controls.update();
+      } else {
+        const totalSpanX = this.barsLineupGroup.userData.totalSpanX || 3.5;
+        const totalDepthZ = this.barsLineupGroup.userData.totalDepthZ || this.barsLineupGroup.userData.maxLen || 3.0;
+        const centerX = this.barsLineupGroup.userData.centerX || 0;
+        const centerZ = this.barsLineupGroup.userData.centerZ || (totalDepthZ / 2);
+        const camDist = Math.max(4.0, Math.max(totalSpanX * 0.65, totalDepthZ * 0.85));
 
-      this.animateCameraTo(
-        new THREE.Vector3(centerX + camDist * 0.15, camDist * 0.80, centerZ + camDist * 0.90),
-        new THREE.Vector3(centerX, 0.05, centerZ)
-      );
+        this.animateCameraTo(
+          new THREE.Vector3(centerX + camDist * 0.15, camDist * 0.80, centerZ + camDist * 0.90),
+          new THREE.Vector3(centerX, 0.05, centerZ)
+        );
+      }
     } else if (mode === 'project_config' || mode === 'consumption' || mode === 'electrical_planar' || mode === 'module_wiring' || mode === 'hydraulic_planar' || mode === 'weights' || mode === 'purchases' || mode === 'technical_drawing' || mode === 'execution_plan') {
       this.airConditionerSystem.group.visible = false;
       if (this.tvMonitorSystem) this.tvMonitorSystem.group.visible = false;
@@ -1101,7 +1129,14 @@ export class SceneManager {
       this.solarSystem.group.visible = true;
       this.vehicle.setVisible(currentVehicleVisible);
       this.internalBoxesBuilder.group.visible = true;
-      this.setCameraPreset('iso');
+      const savedCam = this.savedCameraByMode.assembled;
+      if (savedCam) {
+        this.camera.position.copy(savedCam.pos);
+        this.controls.target.copy(savedCam.target);
+        this.controls.update();
+      } else {
+        this.setCameraPreset('iso');
+      }
     }
     this.syncCabinCargoVisibility();
   }
@@ -1278,7 +1313,15 @@ export class SceneManager {
   }
 
   setBarsLineupFilter(filter: PartsGroupFilter) {
+    const filterChanged = this.currentLineupFilter !== filter;
     this.currentLineupFilter = filter;
+    if (filterChanged) {
+      this.barsModuleFilter = null;
+      delete this.savedCameraByMode.bars_lineup;
+      try {
+        localStorage.removeItem('doblo_bars_module_filter');
+      } catch { }
+    }
     if (this.viewMode === 'bars_lineup') {
       this.buildBarsLineup(filter);
       const totalSpanX = this.barsLineupGroup.userData.totalSpanX || 3.5;
@@ -1286,6 +1329,24 @@ export class SceneManager {
       const centerX = this.barsLineupGroup.userData.centerX || 0;
       const centerZ = this.barsLineupGroup.userData.centerZ || (totalDepthZ / 2);
       const camDist = Math.max(4.0, Math.max(totalSpanX * 0.65, totalDepthZ * 0.85));
+
+      this.animateCameraTo(
+        new THREE.Vector3(centerX + camDist * 0.15, camDist * 0.80, centerZ + camDist * 0.90),
+        new THREE.Vector3(centerX, 0.05, centerZ)
+      );
+    }
+  }
+
+  setBarsModuleFilter(moduleKey: string | null) {
+    this.barsModuleFilter = moduleKey;
+    delete this.savedCameraByMode.bars_lineup;
+    if (this.viewMode === 'bars_lineup') {
+      this.buildBarsLineup(this.currentLineupFilter);
+      const totalSpanX = this.barsLineupGroup.userData.totalSpanX || 3.5;
+      const totalDepthZ = this.barsLineupGroup.userData.totalDepthZ || this.barsLineupGroup.userData.maxLen || 3.0;
+      const centerX = this.barsLineupGroup.userData.centerX || 0;
+      const centerZ = this.barsLineupGroup.userData.centerZ || (totalDepthZ / 2);
+      const camDist = Math.max(3.4, Math.max(totalSpanX * 0.65, totalDepthZ * 0.85));
 
       this.animateCameraTo(
         new THREE.Vector3(centerX + camDist * 0.15, camDist * 0.80, centerZ + camDist * 0.90),
@@ -1329,8 +1390,19 @@ export class SceneManager {
 
   setWoodLineupGroupMode(mode: 'module' | 'category') {
     this.woodLineupGroupMode = mode;
+    this.barsModuleFilter = null;
     if (this.viewMode === 'bars_lineup') {
       this.buildBarsLineup(this.currentLineupFilter);
+      const totalSpanX = this.barsLineupGroup.userData.totalSpanX || 3.5;
+      const totalDepthZ = this.barsLineupGroup.userData.totalDepthZ || this.barsLineupGroup.userData.maxLen || 3.0;
+      const centerX = this.barsLineupGroup.userData.centerX || 0;
+      const centerZ = this.barsLineupGroup.userData.centerZ || (totalDepthZ / 2);
+      const camDist = Math.max(4.0, Math.max(totalSpanX * 0.65, totalDepthZ * 0.85));
+
+      this.animateCameraTo(
+        new THREE.Vector3(centerX + camDist * 0.15, camDist * 0.80, centerZ + camDist * 0.90),
+        new THREE.Vector3(centerX, 0.05, centerZ)
+      );
     }
   }
 

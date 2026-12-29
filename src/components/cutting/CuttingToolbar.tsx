@@ -2,17 +2,33 @@ import React from 'react';
 import { SheetStandard, MaterialGroup } from './types';
 import { API_URL } from '../../sync/config';
 import { useIsLightTheme } from '../../hooks/useAppTheme';
+export { CuttingElementLegend, CUTTING_ELEMENT_ITEMS } from './CuttingElementLegend';
+export type { CuttingElementCategory } from './CuttingElementLegend';
 
 interface CuttingToolbarProps {
   sheetStandard: SheetStandard;
   onSheetStandardChange: (std: SheetStandard) => void;
   customSheetW: number;
   customSheetH: number;
+  onCustomSheetWChange?: (w: number) => void;
+  onCustomSheetHChange?: (h: number) => void;
+  kerfMm?: number;
+  onKerfChange?: (v: number) => void;
+  marginMm?: number;
+  onMarginChange?: (v: number) => void;
+  allowRotation?: boolean;
+  onAllowRotationChange?: (v: boolean) => void;
+  showMachining?: boolean;
+  onShowMachiningChange?: (v: boolean) => void;
+  showCutLines?: boolean;
+  onShowCutLinesChange?: (v: boolean) => void;
+  onAddBlankSheet?: () => void;
   onReoptimize: () => void;
   onPrintPlan?: () => void;
   materialGroups: MaterialGroup[];
   activeGroupKey: string;
   onSelectGroupKey: (key: string) => void;
+  hideMaterialGroups?: boolean;
 }
 
 export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
@@ -20,11 +36,25 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
   onSheetStandardChange,
   customSheetW,
   customSheetH,
+  onCustomSheetWChange,
+  onCustomSheetHChange,
+  kerfMm = 3,
+  onKerfChange,
+  marginMm = 10,
+  onMarginChange,
+  allowRotation = true,
+  onAllowRotationChange,
+  showMachining = true,
+  onShowMachiningChange,
+  showCutLines = true,
+  onShowCutLinesChange,
+  onAddBlankSheet,
   onReoptimize,
   onPrintPlan,
   materialGroups,
   activeGroupKey,
-  onSelectGroupKey
+  onSelectGroupKey,
+  hideMaterialGroups = false
 }) => {
   const isLight = useIsLightTheme();
   const activeGroup = materialGroups.find((g) => g.key === activeGroupKey) || materialGroups[0];
@@ -85,7 +115,7 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
         {/* Seletor de Chapa / Barrote e Botão Otimizar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span style={{ fontSize: '10px', color: isLight ? '#475569' : '#94a3b8', fontWeight: 600 }}>
-            {isSolidWoodGroup ? 'Barrote:' : 'Chapa:'}
+            {activeGroup?.isMetalBar ? 'Barra:' : isSolidWoodGroup ? 'Barrote:' : 'Chapa:'}
           </span>
           <select
             value={sheetStandard}
@@ -109,19 +139,29 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
               </>
             ) : isSolidWoodGroup ? (
               <>
+                {activeGroup?.isMetalBar && (
+                  <option value="barrote_6000">
+                    Barra 6,00 m ({activeGroup?.barWidthMm || 30}×{activeGroup?.thicknessMm || 30} mm)
+                  </option>
+                )}
                 <option value="barrote_3000">
-                  Barrote 3,00 m ({activeGroup?.barWidthMm || 45}×{activeGroup?.thicknessMm || 15} mm)
+                  {activeGroup?.isMetalBar ? 'Barra' : 'Barrote'} 3,00 m ({activeGroup?.barWidthMm || 45}×{activeGroup?.thicknessMm || 15} mm)
                 </option>
                 <option value="barrote_2500">
-                  Barrote 2,50 m ({activeGroup?.barWidthMm || 45}×{activeGroup?.thicknessMm || 15} mm)
+                  {activeGroup?.isMetalBar ? 'Barra' : 'Barrote'} 2,50 m ({activeGroup?.barWidthMm || 45}×{activeGroup?.thicknessMm || 15} mm)
                 </option>
                 <option value="barrote_2000">
-                  Barrote 2,00 m ({activeGroup?.barWidthMm || 45}×{activeGroup?.thicknessMm || 15} mm)
+                  {activeGroup?.isMetalBar ? 'Barra' : 'Barrote'} 2,00 m ({activeGroup?.barWidthMm || 45}×{activeGroup?.thicknessMm || 15} mm)
                 </option>
               </>
             ) : (
               <>
-                <option value="plywood_2440">Compensado 2440 × 1220 mm</option>
+                <option value="plywood_2440">Compensado 2440 × 1220 mm (Padrão)</option>
+                <option value="plywood_2200_1600">Compensado 2200 × 1600 mm (Nacional)</option>
+                <option value="plywood_2200_1100">Compensado 2200 × 1100 mm</option>
+                <option value="plywood_2500_1250">Compensado 2500 × 1250 mm</option>
+                <option value="plywood_1600_1100">Compensado 1600 × 1100 mm (Meia Chapa)</option>
+                <option value="plywood_1220_1220">Compensado 1220 × 1220 mm (Meia Chapa)</option>
                 <option value="mdf_2750">MDF 2750 × 1830 mm</option>
               </>
             )}
@@ -129,6 +169,118 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
               <option value="custom">Personalizado ({customSheetW}×{customSheetH})</option>
             )}
           </select>
+
+          {!isSolidWoodGroup && sheetStandard === 'custom' && onCustomSheetWChange && onCustomSheetHChange && (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10.5px' }}>
+              <input
+                type="number"
+                value={customSheetW}
+                min={300}
+                max={6000}
+                onChange={(e) => onCustomSheetWChange(Number(e.target.value) || 2440)}
+                style={{ width: 64, padding: '3px 5px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.35)', background: isLight ? '#fff' : '#0f172a', color: 'inherit' }}
+                title="Largura da chapa (mm)"
+              />
+              <span>×</span>
+              <input
+                type="number"
+                value={customSheetH}
+                min={300}
+                max={4000}
+                onChange={(e) => onCustomSheetHChange(Number(e.target.value) || 1220)}
+                style={{ width: 64, padding: '3px 5px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.35)', background: isLight ? '#fff' : '#0f172a', color: 'inherit' }}
+                title="Altura da chapa (mm)"
+              />
+            </div>
+          )}
+
+          {onKerfChange && (
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10.5px' }} title="Espessura da serra (kerf)">
+              <span>Serra:</span>
+              <input
+                type="number"
+                min={0}
+                max={10}
+                step={0.1}
+                value={kerfMm}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v) && v >= 0) onKerfChange(v);
+                }}
+                style={{ width: 48, padding: '3px 5px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.35)', background: isLight ? '#fff' : '#0f172a', color: 'inherit' }}
+              />
+              <span>mm</span>
+            </label>
+          )}
+
+          {!isSolidWoodGroup && onMarginChange && (
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10.5px' }} title="Margem de refilo da chapa">
+              <span>Refilo:</span>
+              <input
+                type="number"
+                min={0}
+                max={50}
+                value={marginMm}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v) && v >= 0) onMarginChange(v);
+                }}
+                style={{ width: 46, padding: '3px 5px', borderRadius: 4, border: '1px solid rgba(148,163,184,0.35)', background: isLight ? '#fff' : '#0f172a', color: 'inherit' }}
+              />
+              <span>mm</span>
+            </label>
+          )}
+
+          {!isSolidWoodGroup && onAllowRotationChange && (
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10.5px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={allowRotation}
+                onChange={(e) => onAllowRotationChange(e.target.checked)}
+              />
+              <span>Rotacionar 90°</span>
+            </label>
+          )}
+
+          {!isSolidWoodGroup && onShowMachiningChange && (
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10.5px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={showMachining}
+                onChange={(e) => onShowMachiningChange(e.target.checked)}
+              />
+              <span>Furos & Usinagem</span>
+            </label>
+          )}
+
+          {!isSolidWoodGroup && onShowCutLinesChange && (
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10.5px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={showCutLines}
+                onChange={(e) => onShowCutLinesChange(e.target.checked)}
+              />
+              <span>Linhas de Corte</span>
+            </label>
+          )}
+
+          {!isSolidWoodGroup && onAddBlankSheet && (
+            <button
+              type="button"
+              onClick={onAddBlankSheet}
+              className="btn-compact"
+              title="Adicionar chapa em branco para redistribuição manual"
+              style={{
+                padding: '4px 8px',
+                fontSize: '10.5px',
+                fontWeight: 700,
+                borderRadius: '6px',
+                cursor: 'pointer'
+              }}
+            >
+              + Chapa
+            </button>
+          )}
 
           <button
             onClick={onReoptimize}
@@ -200,14 +352,15 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
       </div>
 
       {/* Abas / Grupos de Materiais de Madeira — Empilhados um abaixo do outro */}
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '6px',
-          marginBottom: '10px'
-        }}
-      >
+      {!hideMaterialGroups && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+            marginBottom: '10px'
+          }}
+        >
         {materialGroups.map((g) => {
           const isSelected = g.key === activeGroupKey;
           const isFoam = Boolean(g.isUpholstery || g.woodMaterial.includes('Espuma'));
@@ -294,7 +447,8 @@ export const CuttingToolbar: React.FC<CuttingToolbarProps> = ({
             </button>
           );
         })}
-      </div>
+        </div>
+      )}
     </>
   );
 };

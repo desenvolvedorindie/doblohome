@@ -68,10 +68,16 @@ export interface InstalledElectronicItem {
   fuseWayCount?: number;
   /** Quantidade de módulos DIN da caixa de disjuntor (ex.: 4, 8, 12, 16, 24) */
   enclosureWays?: number;
+  /** Quando true, o usuário escolheu manualmente o tamanho da caixa DIN em vez do modo automático */
+  isManualEnclosureSize?: boolean;
   /** Estado da tampa/visor basculante da caixa de disjuntor (padrão: true = aberta) */
   enclosureLidOpen?: boolean;
   /** Chave (`instanceId || id`) da Caixa de Disjuntor (`breaker_enclosure`) à qual este disjuntor está associado */
   parentEnclosureKey?: string;
+  /** Corrente nominal do disjuntor (A) para dimensionar largura padrão DIN (36/54/72mm) */
+  breakerAmps?: number;
+  /** Número de polos do disjuntor (1P ou 2P) */
+  breakerPoles?: 1 | 2;
   /** Chave de configuração de origem em 5. Elétrica (para diferenciar caixas/barramentos distintos) */
   configKey?: string;
   /** Moldura de madeira de 15mm em volta da base da bateria para retenção lateral (padrão: true) */
@@ -589,4 +595,59 @@ export function getBreakerEnclosurePreset(ways?: number): BreakerEnclosurePreset
     BREAKER_ENCLOSURE_PRESETS.find((p) => p.ways === 12) ||
     BREAKER_ENCLOSURE_PRESETS[0]
   );
+}
+
+/**
+ * Sugere o menor quadro DIN comercial que comporta a quantidade total de módulos DIN ocupados.
+ */
+export function suggestBreakerEnclosureWays(requiredDinModules: number): number {
+  const needed = Math.max(1, requiredDinModules);
+  for (const preset of BREAKER_ENCLOSURE_PRESETS) {
+    if (preset.ways >= needed) return preset.ways;
+  }
+  return BREAKER_ENCLOSURE_PRESETS[BREAKER_ENCLOSURE_PRESETS.length - 1].ways;
+}
+
+export interface BreakerDimensionsSpec {
+  width: number;
+  height: number;
+  depth: number;
+  dinModules: number;
+  seriesLabel: string;
+}
+
+/**
+ * Dimensões comerciais de disjuntores DIN DC por amperagem e polos (padrão de mercado):
+ * - ≤ 63A: 18 mm/polo (2P = 36 mm · Minidisjuntor DIN padrão)
+ * - 80A–125A: 27 mm/polo (2P = 54 mm · DIN Alta Corrente C120/DZ47-125)
+ * - ≥ 150A: 36 mm/polo (2P = 72 mm · Caixa Moldada / Alta Corrente)
+ */
+export function getBreakerDimensionsMm(amps?: number, poles: 1 | 2 = 2): BreakerDimensionsSpec {
+  const a = amps && amps > 0 ? amps : 63;
+  const p = poles === 1 ? 1 : 2;
+  if (a <= 63) {
+    return {
+      width: 18 * p,
+      height: 80,
+      depth: 68,
+      dinModules: p,
+      seriesLabel: 'DIN 63A (18mm/polo)',
+    };
+  }
+  if (a <= 125) {
+    return {
+      width: 27 * p,
+      height: 82,
+      depth: 73,
+      dinModules: p * 1.5,
+      seriesLabel: 'DIN Alta Corrente 80–125A (27mm/polo)',
+    };
+  }
+  return {
+    width: 36 * p,
+    height: 100,
+    depth: 82,
+    dinModules: p * 2,
+    seriesLabel: 'Alta Corrente 150A+ (36mm/polo)',
+  };
 }

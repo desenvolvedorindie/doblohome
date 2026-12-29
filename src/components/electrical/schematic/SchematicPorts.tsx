@@ -301,6 +301,7 @@ export const SchematicBusbarPorts: React.FC<{
   highlightColor?: string;
   onPortHover?: (portId: string | null) => void;
 }> = ({ ports, highlightedPortIds, highlightColor, onPortHover }) => {
+  const isLight = useIsLightTheme();
   if (ports.length === 0) return null;
 
   return (
@@ -372,7 +373,7 @@ export const SchematicBusbarPorts: React.FC<{
             <span
               style={{
                 ...getHighlightedLabelStyle(
-                  port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder,
+                  getPortLabelColor(port.polarity, port.polarity === 'neg' ? '#cbd5e1' : meta.handleBorder, isLight),
                   portHighlight,
                   '9.5px',
                   600

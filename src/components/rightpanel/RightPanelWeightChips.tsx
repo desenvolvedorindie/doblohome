@@ -48,7 +48,7 @@ export const RightPanelWeightChips: React.FC<RightPanelWeightChipsProps> = ({
           <span style={{ fontSize: '9px', color: '#94a3b8' }}>
             {rackWeightStats.isSteel ? `🔩 Metalon Aço (${rackWeightStats.t40.toFixed(1)}mm) + Trilhos:` : rackWeightStats.isAluTube ? `🔲 Metalon Alumínio (${rackWeightStats.t40.toFixed(1)}mm) + Trilhos:` : '🔩 Alumínio T-Slot + Trilhos:'}
           </span>
-          <span style={{ fontSize: '11px', fontWeight: 800, color: '#f8fafc', fontFamily: 'var(--font-mono)' }}>
+          <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>
             {rackWeightStats.structureWeight} kg
           </span>
         </div>
@@ -68,7 +68,7 @@ export const RightPanelWeightChips: React.FC<RightPanelWeightChipsProps> = ({
           <span style={{ fontSize: '9px', color: '#94a3b8' }}>
             ☀️ {rackWeightStats.panelCount}× Painéis Flexíveis:
           </span>
-          <span style={{ fontSize: '11px', fontWeight: 800, color: '#f8fafc', fontFamily: 'var(--font-mono)' }}>
+          <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>
             {rackWeightStats.panelsWeight} kg
           </span>
         </div>
@@ -170,7 +170,7 @@ export const RightPanelWeightChips: React.FC<RightPanelWeightChipsProps> = ({
           <span style={{ fontSize: '9px', color: '#94a3b8' }}>
             🔩 Pistões & Parafusos Inox:
           </span>
-          <span style={{ fontSize: '11px', fontWeight: 800, color: '#f8fafc', fontFamily: 'var(--font-mono)' }}>
+          <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>
             {rackWeightStats.hardwareWeight} kg
           </span>
         </div>
@@ -217,7 +217,7 @@ export const RightPanelWeightChips: React.FC<RightPanelWeightChipsProps> = ({
             }}
           >
             <div>
-              <strong style={{ color: '#f8fafc' }}>⚖️ Resumo Estrutural:</strong> Peso seco sem água:{' '}
+              <strong style={{ color: 'var(--text-main)' }}>⚖️ Resumo Estrutural:</strong> Peso seco sem água:{' '}
               <strong style={{ color: '#38bdf8' }}>{rackWeightStats.totalDry} kg</strong> • Comprimento: {rackLengthStats ? `${rackLengthStats.effectiveLengthMm} mm` : '—'} • Largura: {rackWidthStats ? `${rackWidthStats.effectiveWidthMm} mm` : '—'} • Altura do rack:{' '}
               <strong style={{ color: '#f59e0b' }}>{rackHeightStats.totalRackHeightCm} cm</strong>
             </div>

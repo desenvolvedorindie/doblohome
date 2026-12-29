@@ -272,7 +272,7 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
             style={{
               background: 'rgba(239, 68, 68, 0.18)',
               border: '1px solid rgba(239, 68, 68, 0.45)',
-              color: '#fca5a5',
+              color: '#ef4444',
               borderRadius: '5px',
               padding: '3px 7px',
               fontSize: '10px',
@@ -627,15 +627,15 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
               marginTop: '2px',
               padding: '5px 7px',
               borderRadius: '5px',
-              background: 'rgba(2, 6, 23, 0.85)',
-              border: '1px solid rgba(148, 163, 184, 0.25)',
-              color: '#fff',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-color)',
+              color: 'var(--text-main)',
               fontSize: '11px'
             }}
           />
         </label>
 
-        <label style={{ fontSize: '10px', color: '#94a3b8' }}>
+        <label style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
           Subtítulo / Observação
           <input
             type="text"
@@ -651,16 +651,16 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
               marginTop: '2px',
               padding: '5px 7px',
               borderRadius: '5px',
-              background: 'rgba(2, 6, 23, 0.85)',
-              border: '1px solid rgba(148, 163, 184, 0.25)',
-              color: '#fff',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-color)',
+              color: 'var(--text-main)',
               fontSize: '11px'
             }}
           />
         </label>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '5px' }}>
-          <label style={{ fontSize: '9.5px', color: '#94a3b8' }}>
+          <label style={{ fontSize: '9.5px', color: 'var(--text-muted)' }}>
             Tensão (V)
             <input
               type="number"
@@ -682,15 +682,17 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                 marginTop: '2px',
                 padding: '4px 5px',
                 borderRadius: '5px',
-                background: 'rgba(2, 6, 23, 0.85)',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
-                color: '#fff',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-main)',
                 fontSize: '11px'
               }}
             />
           </label>
-          <label style={{ fontSize: '9.5px', color: '#94a3b8' }}>
-            Potência (W)
+          <label style={{ fontSize: '9.5px', color: 'var(--text-muted)' }}>
+            {selectedNode.data.catalogId === 'outlet_12v_usb' || selectedNode.data.catalogId === 'outlet_usb'
+              ? 'Potência Máx. (W)'
+              : 'Potência (W)'}
             <input
               type="number"
               step="1"
@@ -711,15 +713,17 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                 marginTop: '2px',
                 padding: '4px 5px',
                 borderRadius: '5px',
-                background: 'rgba(2, 6, 23, 0.85)',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
-                color: '#fff',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-main)',
                 fontSize: '11px'
               }}
             />
           </label>
-          <label style={{ fontSize: '9.5px', color: '#94a3b8' }}>
-            Corr. (A)
+          <label style={{ fontSize: '9.5px', color: 'var(--text-muted)' }}>
+            {selectedNode.data.catalogId === 'outlet_12v_usb' || selectedNode.data.catalogId === 'outlet_usb'
+              ? 'Corr. Máx. (A)'
+              : 'Corr. (A)'}
             <input
               type="number"
               step="0.1"
@@ -740,9 +744,9 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                 marginTop: '2px',
                 padding: '4px 5px',
                 borderRadius: '5px',
-                background: 'rgba(2, 6, 23, 0.85)',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
-                color: '#fff',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-main)',
                 fontSize: '11px'
               }}
             />
@@ -761,7 +765,7 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
             style={{
               padding: '8px',
               borderRadius: '6px',
-              background: 'rgba(2, 6, 23, 0.55)',
+              background: 'var(--bg-surface)',
               border: '1px solid rgba(56, 189, 248, 0.22)',
               display: 'flex',
               flexDirection: 'column',
@@ -809,7 +813,7 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                           style={{
                             fontSize: '10px',
                             fontWeight: 700,
-                            color: '#f8fafc',
+                            color: 'var(--text-main)',
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis'
@@ -828,7 +832,7 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                             style={{
                               background: 'rgba(56, 189, 248, 0.15)',
                               border: '1px solid rgba(56, 189, 248, 0.35)',
-                              color: '#38bdf8',
+                              color: '#0284c7',
                               borderRadius: '4px',
                               padding: '1px 5px',
                               fontSize: '9px',
@@ -881,7 +885,7 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                     {/* Edição rápida de Bitola, Comprimento, Tensão e Polaridade direto no Componente */}
                     {onUpdateEdgeData && (
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
-                        <label style={{ fontSize: '8.5px', color: '#94a3b8' }}>
+                        <label style={{ fontSize: '8.5px', color: 'var(--text-muted)' }}>
                           Bitola (mm²)
                           <select
                             value={edge.data?.gaugeMm2 ?? 2.5}
@@ -898,9 +902,9 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                               marginTop: '1px',
                               padding: '2px 3px',
                               borderRadius: '4px',
-                              background: 'rgba(2, 6, 23, 0.9)',
-                              border: '1px solid rgba(148, 163, 184, 0.25)',
-                              color: '#38bdf8',
+                              background: 'var(--bg-surface)',
+                              border: '1px solid var(--border-color)',
+                              color: 'var(--text-main)',
                               fontSize: '9.5px',
                               fontWeight: 700
                             }}
@@ -913,7 +917,7 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                           </select>
                         </label>
 
-                        <label style={{ fontSize: '8.5px', color: '#94a3b8' }}>
+                        <label style={{ fontSize: '8.5px', color: 'var(--text-muted)' }}>
                           Comp. (m)
                           <input
                             type="number"
@@ -933,15 +937,15 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                               marginTop: '1px',
                               padding: '2px 4px',
                               borderRadius: '4px',
-                              background: 'rgba(2, 6, 23, 0.9)',
-                              border: '1px solid rgba(148, 163, 184, 0.25)',
-                              color: '#fff',
+                              background: 'var(--bg-surface)',
+                              border: '1px solid var(--border-color)',
+                              color: 'var(--text-main)',
                               fontSize: '9.5px'
                             }}
                           />
                         </label>
 
-                        <label style={{ fontSize: '8.5px', color: '#94a3b8' }}>
+                        <label style={{ fontSize: '8.5px', color: 'var(--text-muted)' }}>
                           Tensão (V)
                           <select
                             value={edge.data?.isManualVoltage ? String(edge.data.voltage) : 'auto'}
@@ -966,9 +970,9 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                               marginTop: '1px',
                               padding: '2px 3px',
                               borderRadius: '4px',
-                              background: 'rgba(2, 6, 23, 0.9)',
-                              border: `1px solid ${edge.data?.hasVoltageMismatch ? 'rgba(239, 68, 68, 0.7)' : 'rgba(148, 163, 184, 0.25)'}`,
-                              color: edge.data?.hasVoltageMismatch ? '#fca5a5' : '#fbbf24',
+                              background: 'var(--bg-surface)',
+                              border: `1px solid ${edge.data?.hasVoltageMismatch ? 'rgba(239, 68, 68, 0.7)' : 'var(--border-color)'}`,
+                              color: edge.data?.hasVoltageMismatch ? '#ef4444' : 'var(--text-main)',
                               fontSize: '9.5px',
                               fontWeight: 700
                             }}
@@ -982,7 +986,7 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                           </select>
                         </label>
 
-                        <label style={{ fontSize: '8.5px', color: '#94a3b8' }}>
+                        <label style={{ fontSize: '8.5px', color: 'var(--text-muted)' }}>
                           Linha
                           <select
                             value={edge.data?.polarity || 'pos'}
@@ -999,9 +1003,9 @@ export const NodeInspectorSection: React.FC<NodeInspectorSectionProps> = ({
                               marginTop: '1px',
                               padding: '2px 3px',
                               borderRadius: '4px',
-                              background: 'rgba(2, 6, 23, 0.9)',
-                              border: '1px solid rgba(148, 163, 184, 0.25)',
-                              color: '#fff',
+                              background: 'var(--bg-surface)',
+                              border: '1px solid var(--border-color)',
+                              color: 'var(--text-main)',
                               fontSize: '9.5px'
                             }}
                           >

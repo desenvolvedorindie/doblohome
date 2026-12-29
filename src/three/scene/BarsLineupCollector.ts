@@ -87,6 +87,7 @@ export class BarsLineupCollector {
       if (!obj.isMesh || !obj.userData || (!isWood && !isUpholstery)) return;
       if (obj.userData.isInternalBoxHitbox) return;
       if (obj.userData.isFoldedSofaVisual) return;
+      if (obj.userData.partType === 'cutting_board') return;
 
       if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
       const bb = obj.geometry.boundingBox;

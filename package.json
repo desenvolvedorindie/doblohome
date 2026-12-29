@@ -6,9 +6,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "typecheck": "tsc --noEmit",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:core": "vitest run tests/paintAreaAndWoodUtils.test.ts tests/cuttingOptimizer.test.ts tests/autoWireRouter.test.ts tests/furnitureWeightCalculator.test.ts tests/rackWeightCalculator.test.ts",
     "test:unit": "vitest run",
     "test:cutting": "vitest run tests/cuttingOptimizer.test.ts",
     "test:cutting:script": "npx vite-node tmp/scripts/test_cutting_plan_automated.ts",

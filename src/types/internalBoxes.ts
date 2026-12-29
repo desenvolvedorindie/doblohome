@@ -14,6 +14,7 @@ export type ChestHingeDirection = 'front' | 'rear' | 'left' | 'right';
 export type SlatBedDirection = 'left' | 'right' | 'front' | 'rear';
 export type BoxSlideDirection = 'rear' | 'front' | 'left' | 'right';
 export type FloorMountType = 'corner_bracket' | 'clamps'; // Fixação do módulo no piso: 'corner_bracket' (Cantoneira L) ou 'clamps' (Grampos)
+export type ToggleClampSideMode = 'inside' | 'outside' | 'both' | 'none'; // Posição do grampo em cada lado: por dentro, por fora, ambos ou sem grampo
 
 export interface BoxSlideDirectionOption {
   direction: BoxSlideDirection;
@@ -525,6 +526,14 @@ export interface InternalBoxItem {
   mattressFoam?: MattressFoamDensity; // Densidade/tipo da espuma do colchão ('D28', 'D33', 'D45', 'AG80', 'D33_SOFT')
   mattressThicknessMm?: number;       // Espessura da espuma em mm (50mm a 120mm, padrão 80mm)
   topPerforated?: boolean;       // Tampo/Tampa superior vazado para alívio de peso e aeração do colchão
+  perforatedSides?: {            // Lados individuais com furação CNC passante (ventilação / alívio de peso)
+    top?: boolean;
+    bottom?: boolean;
+    left?: boolean;
+    right?: boolean;
+    front?: boolean;
+    rear?: boolean;
+  };
   perforationHoleDiameterMm?: number; // Diâmetro dos furos passantes CNC em mm (ex: 15mm a 80mm, padrão ~40mm)
   perforationSpacingMm?: number;      // Espaçamento entre centros dos furos em mm (ex: 50mm a 150mm, padrão ~85mm)
   rearFoldShelf?: boolean;       // Decoração em madeira na face traseira que abre para cima como prateleira/mesa rebatível
@@ -569,6 +578,10 @@ export interface InternalBoxItem {
   liftPayloadKg?: number;        // Carga útil extra sobre a bancada elevatória (kg) para cálculo de força em Newtons (padrão: 5 kg)
   drawerMode?: DrawerMode;       // Alternância entre 'drawer' (gaveteiro alto fechado) ou 'slide_tray' (bandeja corrediça rasa)
   slideTrayHeightMm?: number;    // Altura das abas laterais da bandeja rasa em mm (padrão: 45mm)
+  slideTrayRunner?: 'telescopic' | 'wheels'; // Legado: sistema único de deslizamento
+  slideTrayHasSlides?: boolean;  // Habilita par de corrediças telescópicas na bandeja rasa (padrão true)
+  slideTrayHasWheels?: boolean;  // Habilita mini rodinhas de apoio/deslizamento (13mm) na bandeja rasa
+  slideTrayWheelsPerSide?: number; // Quantidade de mini rodinhas por lado (2 a 4, padrão 2)
   slideTrayTopHinged?: boolean;  // Habilita dobradiça no tampo superior da bandeja rasa para abrir para cima
   slideTrayHingeDirection?: ChestHingeDirection; // Direção da dobradiça do tampo da bandeja rasa
   isSlideTrayLidOpen?: boolean;  // Estado aberto/fechado do tampo basculante da bandeja rasa
@@ -579,6 +592,7 @@ export interface InternalBoxItem {
   isBedOpen?: boolean;           // Estado aberto/estendido individual da cama acoplada (independente da gaveta/bandeja)
   isSlatLiftOpen?: boolean;      // Estado basculado/levantado do estrado de ripas nas dobradiças traseiras
   bedMode?: BedMode;             // Modo da cama: 'slat' (retrátil com ripas) ou 'hinged' (articulada com dobradiça)
+  slatBedSupportMode?: 'hooks' | 'leg_panel'; // Apoio da ponta das ripas: 'hooks' (ganchinhos macho-fêmea inox) ou 'leg_panel' (painel frontal + pés)
   hingedBedSurface?: 'panel' | 'slatted'; // Superfície da cama dobradiça: 'panel' (tampo inteiriço) ou 'slatted' (estrado ripado ventilado)
   slatMaterial?: InternalBoxMaterial; // Madeira/material das ripas (ou tampo/folha da cama dobrável). Padrão: material do módulo
   bedLegMaterial?: InternalBoxMaterial; // Madeira/material dos pés da cama. Padrão: material do módulo
@@ -644,6 +658,12 @@ export interface InternalBoxItem {
   waterJugHasCap?: boolean;      // Exibe tampa/lacre azul na boca do garrafão (padrão true)
   isOpen?: boolean;
   floorMountType?: FloorMountType; // Forma de fixação do módulo no assoalho ('corner_bracket' | 'clamps')
+  toggleClampSides?: {
+    left?: ToggleClampSideMode;
+    right?: ToggleClampSideMode;
+    front?: ToggleClampSideMode;
+    rear?: ToggleClampSideMode;
+  };
   panels?: BoxPanelsConfig;
   thicknessMm?: number;          // Espessura padrão das chapas de madeira do módulo em mm (padrão: 15mm)
   panelThickness?: BoxPanelThicknessConfig; // Espessura individual por face/parte do módulo
@@ -664,6 +684,7 @@ export interface InternalGridConfig {
   floorThicknessMm?: number; // Espessura da chapa do assoalho base em mm (padrão 15mm)
   hasFloor?: boolean;        // Se false: desativa e omite a chapa do assoalho base (tampo de baixo)
   floorVisibleIn3D?: boolean; // Se false: oculta a chapa do assoalho base no 3D
+  wiresVisibleIn3D?: boolean; // Se false: oculta todos os fios/cabos dos módulos e armários aéreos no 3D
   ledVisibleIn3D?: boolean;  // Se false: oculta toda a iluminação LED (teto, módulos e rodapé) no 3D
   colsX: number;    // Divisórias na largura (X: 1 a 6)
   rowsZ: number;    // Divisórias no comprimento (Z: 1 a 8)

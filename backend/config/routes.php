@@ -28,5 +28,7 @@ return [
     'GET cutting/pdf' => 'api/cutting/pdf',
     'POST cutting/pdf' => 'api/cutting/pdf',
 
+    'POST tts' => 'api/tts/speak',
+
     'OPTIONS <path:.*>' => 'api/health/options',
 ];

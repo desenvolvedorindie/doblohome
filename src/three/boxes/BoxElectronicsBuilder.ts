@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { InternalBoxItem, InstalledElectronicItem, InstalledWireRoute } from '../../types';
 import { FLOOR_Y, PLYWOOD_THICKNESS, getBoxThickness, createBoxMaterial, getWoodMaterialName } from './BoxGeometryHelpers';
-import { ELECTRONIC_COMPONENTS_CATALOG, getBreakerEnclosurePreset } from '../../types/electronics';
+import { ELECTRONIC_COMPONENTS_CATALOG, getBreakerDimensionsMm, getBreakerEnclosurePreset } from '../../types/electronics';
 import { PowerStorageBuilder } from '../PowerStorage';
 import { DcdcConverterBuilder } from '../power/DcdcConverterBuilder';
 import { getRealWireRadiusMm } from '../../utils/autoWireRouter';
@@ -20,8 +20,12 @@ import { loadInverterPresets, loadActiveInverterPresetId } from '../../data/inve
 import { loadFridgePresets, DEFAULT_FRIDGE_PRESETS } from '../../data/fridgePresets';
 
 export class BoxElectronicsBuilder {
-  private createBreakerMesh(): THREE.Group {
+  private createBreakerMesh(amps?: number, poles: 1 | 2 = 2): THREE.Group {
+    const outer = new THREE.Group();
     const g = new THREE.Group();
+    const dim = getBreakerDimensionsMm(amps, poles);
+    g.scale.set(dim.width / 36, dim.height / 80, dim.depth / 68);
+    outer.add(g);
     const housingMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.42, metalness: 0.06 });
     const recessMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.55, metalness: 0.08 });
     const toggleMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.32, metalness: 0.12 });
@@ -222,7 +226,7 @@ export class BoxElectronicsBuilder {
     clearCap.position.set(0, -0.016, 0.0365);
     g.add(clearCap);
 
-    return g;
+    return outer;
   }
 
   private createBreakerEnclosureMesh(ways?: number, lidOpen = true): THREE.Group {
@@ -842,7 +846,11 @@ export class BoxElectronicsBuilder {
         compD = fbPreset.dimensionsMm.depth / 1000;
         mesh = FuseBoxBuilder.createFuseBoxMesh(fbPreset.id);
       } else if (item.id === 'breaker') {
-        mesh = this.createBreakerMesh();
+        const bDim = getBreakerDimensionsMm(item.breakerAmps, item.breakerPoles);
+        compW = bDim.width / 1000;
+        compH = bDim.height / 1000;
+        compD = bDim.depth / 1000;
+        mesh = this.createBreakerMesh(item.breakerAmps, item.breakerPoles);
       } else if (item.id === 'breaker_enclosure') {
         const encPreset = getBreakerEnclosurePreset(item.enclosureWays);
         compW = encPreset.dimensionsMm.width / 1000;
@@ -922,11 +930,17 @@ export class BoxElectronicsBuilder {
               studSize: item.busbarStudSize,
             })
           : undefined;
+      const encPresetMeta =
+        item.id === 'breaker_enclosure'
+          ? getBreakerEnclosurePreset(item.enclosureWays)
+          : undefined;
       const customSuffix = bbPresetMeta
         ? ` (${bbPresetMeta.shortName} · ${bbPresetMeta.dimensionsMm.width}×${bbPresetMeta.dimensionsMm.height}mm)`
         : fbPresetMeta
           ? ` (${fbPresetMeta.wayCount} Vias · ${fbPresetMeta.dimensionsMm.width}×${fbPresetMeta.dimensionsMm.height}mm)`
-          : '';
+          : encPresetMeta
+            ? ` (${encPresetMeta.ways} Módulos DIN · ${encPresetMeta.dimensionsMm.width}×${encPresetMeta.dimensionsMm.height}mm)`
+            : '';
       const displayTitle = `${item.label || fbPresetMeta?.name || bbPresetMeta?.name || catalogMeta.name}${customSuffix}`;
       const baseHoverMeta = alreadyHasElectricalMeta
         ? mesh.userData
@@ -947,7 +961,9 @@ export class BoxElectronicsBuilder {
                 : '30A por Via · 40A Grupo'
               : bbPresetMeta
                 ? `${bbPresetMeta.maxAmps}A Contínuos`
-                : catalogMeta.current,
+                : encPresetMeta
+                  ? `${encPresetMeta.ways} Módulos DIN (${encPresetMeta.dimensionsMm.width}×${encPresetMeta.dimensionsMm.height}×${encPresetMeta.dimensionsMm.depth}mm)`
+                  : catalogMeta.current,
             power: catalogMeta.power,
             capacity: catalogMeta.capacity,
             description: `${fbPresetMeta?.description || bbPresetMeta?.description || catalogMeta.description} (Módulo: ${box.name} · Lado: ${item.mountSide === 'outer' ? 'Por fora' : 'Por dentro'})`,

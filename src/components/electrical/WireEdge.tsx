@@ -249,7 +249,7 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
             y={sourceY}
             position={sourcePosition}
             connectorType={sourceConn}
-            gaugeMm2={gaugeMm2}
+            gaugeMm2={data?.sourceConnectorGaugeMm2 ?? gaugeMm2}
             accentColor={displayStroke}
           />
         )}
@@ -259,7 +259,7 @@ export const WireEdge: React.FC<EdgeProps<WireEdgeType>> = ({
             y={targetY}
             position={targetPosition}
             connectorType={targetConn}
-            gaugeMm2={gaugeMm2}
+            gaugeMm2={data?.targetConnectorGaugeMm2 ?? gaugeMm2}
             accentColor={displayStroke}
           />
         )}

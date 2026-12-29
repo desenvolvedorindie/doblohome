@@ -28,6 +28,74 @@ interface FreeRect {
 /**
  * Algoritmo 2D Guillotine Bin Packing com Best-Fit e rotação 90°
  */
+interface FreeRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+type SplitRule = 'max_area' | 'horizontal' | 'vertical';
+type SortRule = 'area_desc' | 'max_side_desc' | 'height_desc' | 'width_desc';
+
+function splitGuillotineFreeRect(
+  freeRects: FreeRect[],
+  rect: FreeRect,
+  px: number,
+  py: number,
+  pieceW: number,
+  pieceH: number,
+  kerfMm: number,
+  splitRule: SplitRule
+) {
+  const remW = rect.w - pieceW - kerfMm;
+  const remH = rect.h - pieceH - kerfMm;
+
+  let useHorizontal = false;
+  if (splitRule === 'horizontal') {
+    useHorizontal = true;
+  } else if (splitRule === 'max_area') {
+    const vertMax = Math.max(Math.max(0, remW) * rect.h, pieceW * Math.max(0, remH));
+    const horizMax = Math.max(Math.max(0, remW) * pieceH, rect.w * Math.max(0, remH));
+    useHorizontal = horizMax > vertMax;
+  }
+
+  if (useHorizontal) {
+    if (remW > 15 && pieceH > 15) {
+      freeRects.push({ x: px + pieceW + kerfMm, y: py, w: remW, h: pieceH });
+    }
+    if (remH > 15 && rect.w > 15) {
+      freeRects.push({ x: px, y: py + pieceH + kerfMm, w: rect.w, h: remH });
+    }
+  } else {
+    if (remW > 15 && rect.h > 15) {
+      freeRects.push({ x: px + pieceW + kerfMm, y: py, w: remW, h: rect.h });
+    }
+    if (remH > 15 && pieceW > 15) {
+      freeRects.push({ x: px, y: py + pieceH + kerfMm, w: pieceW, h: remH });
+    }
+  }
+}
+
+function sortItemsForPacking(items: CutPieceInput[], rule: SortRule): CutPieceInput[] {
+  return [...items].sort((a, b) => {
+    if (rule === 'max_side_desc') {
+      const diff = Math.max(b.lengthMm, b.widthMm) - Math.max(a.lengthMm, a.widthMm);
+      if (diff !== 0) return diff;
+    } else if (rule === 'height_desc') {
+      const diff = Math.min(b.lengthMm, b.widthMm) - Math.min(a.lengthMm, a.widthMm);
+      if (diff !== 0) return diff;
+    } else if (rule === 'width_desc') {
+      const diff = b.lengthMm - a.lengthMm;
+      if (diff !== 0) return diff;
+    }
+    const areaA = a.lengthMm * a.widthMm;
+    const areaB = b.lengthMm * b.widthMm;
+    if (Math.abs(areaB - areaA) > 100) return areaB - areaA;
+    return Math.max(b.lengthMm, b.widthMm) - Math.max(a.lengthMm, a.widthMm);
+  });
+}
+
 export function optimizeCuttingPlan(
   pieces: CutPieceInput[],
   materialKey: string,
@@ -179,187 +247,245 @@ export function optimizeCuttingPlan(
   }
 
   for (const item of itemsToPack) {
-    let placed = false;
+    // Caso especial já resolvido acima para tecido/lona; se ainda houver itens, usa otimização multi-estratégia
+    void item;
+    break;
+  }
 
-    // Dimensões candidatas: normal vs girada 90°
-    const dim1 = { w: item.lengthMm, h: item.widthMm, rot: false };
-    const dim2 = { w: item.widthMm, h: item.lengthMm, rot: true };
-    const orientations = allowRotation && item.canRotate !== false ? [dim1, dim2] : [dim1];
+  if (itemsToPack.length > 0) {
+    interface SheetPackState {
+      plan: SheetPlan;
+      freeRects: FreeRect[];
+    }
 
-    // Tenta alocar em uma das folhas existentes
-    for (const state of sheetStates) {
-      let bestRectIdx = -1;
-      let bestOrientation: { w: number; h: number; rot: boolean } | null = null;
-      let minLeftoverArea = Infinity;
+    const runStrategy = (sortRule: SortRule, splitRule: SplitRule) => {
+      const ordered = sortItemsForPacking(itemsToPack, sortRule);
+      const strategySheets: SheetPackState[] = sheetStates.map((s) => ({
+        plan: { ...s.plan, placedPieces: [...s.plan.placedPieces] },
+        freeRects: s.freeRects.map((r) => ({ ...r }))
+      }));
+      const strategyUnplaced: CutPieceInput[] = [];
 
-      for (let rIdx = 0; rIdx < state.freeRects.length; rIdx++) {
-        const rect = state.freeRects[rIdx];
-
-        for (const orient of orientations) {
-          if (orient.w <= rect.w && orient.h <= rect.h) {
-            const leftover = rect.w * rect.h - orient.w * orient.h;
-            if (leftover < minLeftoverArea) {
-              minLeftoverArea = leftover;
-              bestRectIdx = rIdx;
-              bestOrientation = orient;
+      const createStrategySheet = (): SheetPackState => {
+        const s: SheetPackState = {
+          plan: createNewSheet(strategySheets.length + 1),
+          freeRects: [
+            {
+              x: marginMm,
+              y: marginMm,
+              w: sheetWidthMm - 2 * marginMm,
+              h: sheetHeightMm - 2 * marginMm
             }
+          ]
+        };
+        strategySheets.push(s);
+        return s;
+      };
+
+      for (const item of ordered) {
+        let placed = false;
+        const isDedicatedFloorSheet = item.partType === 'floor';
+
+        const dim1 = { w: item.lengthMm, h: item.widthMm, rot: false };
+        const dim2 = { w: item.widthMm, h: item.lengthMm, rot: true };
+        const orientations = allowRotation && item.canRotate !== false ? [dim1, dim2] : [dim1];
+
+        for (const state of strategySheets) {
+          if (state.plan.placedPieces.some((p) => p.partType === 'floor')) continue;
+          if (isDedicatedFloorSheet && state.plan.placedPieces.length > 0) continue;
+
+          let bestRectIdx = -1;
+          let bestOrientation: { w: number; h: number; rot: boolean } | null = null;
+          let minLeftoverArea = Infinity;
+
+          for (let rIdx = 0; rIdx < state.freeRects.length; rIdx++) {
+            const rect = state.freeRects[rIdx];
+            for (const orient of orientations) {
+              if (orient.w <= rect.w && orient.h <= rect.h) {
+                const leftover = rect.w * rect.h - orient.w * orient.h;
+                if (leftover < minLeftoverArea) {
+                  minLeftoverArea = leftover;
+                  bestRectIdx = rIdx;
+                  bestOrientation = orient;
+                }
+              }
+            }
+          }
+
+          if (bestRectIdx >= 0 && bestOrientation) {
+            const targetRect = state.freeRects[bestRectIdx];
+            state.freeRects.splice(bestRectIdx, 1);
+
+            const pieceW = bestOrientation.w;
+            const pieceH = bestOrientation.h;
+            const px = targetRect.x;
+            const py = targetRect.y;
+
+            const holes = item.isPerforated
+              ? computePerforationHoles(pieceW, pieceH, {
+                  holeDiameterMm: item.holeDiameterMm,
+                  spacingMm: item.spacingMm,
+                  exclusionZones: item.exclusionZones
+                })
+              : undefined;
+
+            state.plan.placedPieces.push({
+              id: `p-${item.id}-${Math.random().toString(36).substring(2, 7)}`,
+              pieceId: item.id,
+              label: item.label,
+              moduleName: item.moduleName,
+              x: px,
+              y: py,
+              w: pieceW,
+              h: pieceH,
+              originalLength: item.lengthMm,
+              originalWidth: item.widthMm,
+              thicknessMm: item.thicknessMm,
+              rotated: bestOrientation.rot,
+              material: item.material,
+              woodMaterial: item.woodMaterial || woodMaterial,
+              isPerforated: item.isPerforated,
+              holeDiameterMm: item.holeDiameterMm,
+              spacingMm: item.spacingMm,
+              exclusionZones: item.exclusionZones,
+              holes,
+              partType: item.partType,
+              isUpholstery: item.isUpholstery,
+              hasCabinetCutout: item.hasCabinetCutout,
+              cutOutlineNorm: item.cutOutlineNorm
+            });
+
+            if (isDedicatedFloorSheet) {
+              state.freeRects.length = 0;
+            } else {
+              splitGuillotineFreeRect(
+                state.freeRects,
+                targetRect,
+                px,
+                py,
+                pieceW,
+                pieceH,
+                kerfMm,
+                splitRule
+              );
+            }
+            placed = true;
+            break;
+          }
+        }
+
+        if (!placed) {
+          const maxW = sheetWidthMm - 2 * marginMm;
+          const maxH = sheetHeightMm - 2 * marginMm;
+          let pickedOrient: { w: number; h: number; rot: boolean } | null = null;
+          for (const orient of orientations) {
+            if (orient.w <= maxW && orient.h <= maxH) {
+              pickedOrient = orient;
+              break;
+            }
+          }
+
+          if (pickedOrient) {
+            const newState = createStrategySheet();
+            const rect = newState.freeRects[0];
+            newState.freeRects.shift();
+            const pieceW = pickedOrient.w;
+            const pieceH = pickedOrient.h;
+            const px = rect.x;
+            const py = rect.y;
+
+            const holes = item.isPerforated
+              ? computePerforationHoles(pieceW, pieceH, {
+                  holeDiameterMm: item.holeDiameterMm,
+                  spacingMm: item.spacingMm,
+                  exclusionZones: item.exclusionZones
+                })
+              : undefined;
+
+            newState.plan.placedPieces.push({
+              id: `p-${item.id}-${Math.random().toString(36).substring(2, 7)}`,
+              pieceId: item.id,
+              label: item.label,
+              moduleName: item.moduleName,
+              x: px,
+              y: py,
+              w: pieceW,
+              h: pieceH,
+              originalLength: item.lengthMm,
+              originalWidth: item.widthMm,
+              thicknessMm: item.thicknessMm,
+              rotated: pickedOrient.rot,
+              material: item.material,
+              woodMaterial: item.woodMaterial || woodMaterial,
+              isPerforated: item.isPerforated,
+              holeDiameterMm: item.holeDiameterMm,
+              spacingMm: item.spacingMm,
+              exclusionZones: item.exclusionZones,
+              holes,
+              partType: item.partType,
+              isUpholstery: item.isUpholstery,
+              hasCabinetCutout: item.hasCabinetCutout,
+              cutOutlineNorm: item.cutOutlineNorm
+            });
+
+            if (isDedicatedFloorSheet) {
+              newState.freeRects.length = 0;
+            } else {
+              splitGuillotineFreeRect(
+                newState.freeRects,
+                rect,
+                px,
+                py,
+                pieceW,
+                pieceH,
+                kerfMm,
+                splitRule
+              );
+            }
+          } else {
+            strategyUnplaced.push(item);
           }
         }
       }
 
-      if (bestRectIdx >= 0 && bestOrientation) {
-        // Encontrou um local ótimo nesta folha!
-        const targetRect = state.freeRects[bestRectIdx];
-        state.freeRects.splice(bestRectIdx, 1);
+      const lastSheet = strategySheets[strategySheets.length - 1];
+      const lastSheetUsedArea = lastSheet
+        ? lastSheet.plan.placedPieces.reduce((acc, p) => acc + p.w * p.h, 0)
+        : 0;
 
-        const pieceW = bestOrientation.w;
-        const pieceH = bestOrientation.h;
-        const px = targetRect.x;
-        const py = targetRect.y;
+      return {
+        sheets: strategySheets,
+        unplaced: strategyUnplaced,
+        lastSheetUsedArea
+      };
+    };
 
-        // Calcula furos se vazado
-        const holes = item.isPerforated
-          ? computePerforationHoles(pieceW, pieceH, {
-            holeDiameterMm: item.holeDiameterMm,
-            spacingMm: item.spacingMm,
-            exclusionZones: item.exclusionZones
-          })
-          : undefined;
+    const candidates: Array<[SortRule, SplitRule]> = [
+      ['area_desc', 'max_area'],
+      ['area_desc', 'horizontal'],
+      ['area_desc', 'vertical'],
+      ['max_side_desc', 'max_area'],
+      ['height_desc', 'horizontal'],
+      ['width_desc', 'vertical']
+    ];
 
-        const placedObj: PlacedPiece = {
-          id: `p-${item.id}-${Math.random().toString(36).substring(2, 7)}`,
-          pieceId: item.id,
-          label: item.label,
-          moduleName: item.moduleName,
-          x: px,
-          y: py,
-          w: pieceW,
-          h: pieceH,
-          originalLength: item.lengthMm,
-          originalWidth: item.widthMm,
-          thicknessMm: item.thicknessMm,
-          rotated: bestOrientation.rot,
-          material: item.material,
-          woodMaterial: item.woodMaterial || woodMaterial,
-          isPerforated: item.isPerforated,
-          holeDiameterMm: item.holeDiameterMm,
-          spacingMm: item.spacingMm,
-          exclusionZones: item.exclusionZones,
-          holes,
-          partType: item.partType,
-          isUpholstery: item.isUpholstery,
-          hasCabinetCutout: item.hasCabinetCutout,
-          cutOutlineNorm: item.cutOutlineNorm
-        };
-
-        state.plan.placedPieces.push(placedObj);
-
-        // Divisão Guilhotina do retângulo livre restante (Right e Bottom)
-        const remW = targetRect.w - pieceW - kerfMm;
-        const remH = targetRect.h - pieceH - kerfMm;
-
-        if (remW > 15 && targetRect.h > 15) {
-          state.freeRects.push({
-            x: px + pieceW + kerfMm,
-            y: py,
-            w: remW,
-            h: targetRect.h
-          });
-        }
-
-        if (remH > 15 && pieceW > 15) {
-          state.freeRects.push({
-            x: px,
-            y: py + pieceH + kerfMm,
-            w: pieceW,
-            h: remH
-          });
-        }
-
-        placed = true;
-        break;
+    let best = runStrategy(candidates[0][0], candidates[0][1]);
+    for (let i = 1; i < candidates.length; i++) {
+      const candidate = runStrategy(candidates[i][0], candidates[i][1]);
+      if (
+        candidate.unplaced.length < best.unplaced.length ||
+        (candidate.unplaced.length === best.unplaced.length &&
+          (candidate.sheets.length < best.sheets.length ||
+            (candidate.sheets.length === best.sheets.length &&
+              candidate.lastSheetUsedArea < best.lastSheetUsedArea)))
+      ) {
+        best = candidate;
       }
     }
 
-    // Se não coube em nenhuma folha aberta, verifica se cabe em uma folha vazia antes de criar uma nova
-    if (!placed) {
-      const maxW = sheetWidthMm - 2 * marginMm;
-      const maxH = sheetHeightMm - 2 * marginMm;
-      let pickedOrient: { w: number; h: number; rot: boolean } | null = null;
-      for (const orient of orientations) {
-        if (orient.w <= maxW && orient.h <= maxH) {
-          pickedOrient = orient;
-          break;
-        }
-      }
-
-      if (pickedOrient) {
-        const newState = addSheet();
-        const rect = newState.freeRects[0];
-        newState.freeRects.shift();
-        const pieceW = pickedOrient.w;
-        const pieceH = pickedOrient.h;
-        const px = rect.x;
-        const py = rect.y;
-
-        const holes = item.isPerforated
-          ? computePerforationHoles(pieceW, pieceH, {
-            holeDiameterMm: item.holeDiameterMm,
-            spacingMm: item.spacingMm,
-            exclusionZones: item.exclusionZones
-          })
-          : undefined;
-
-        newState.plan.placedPieces.push({
-          id: `p-${item.id}-${Math.random().toString(36).substring(2, 7)}`,
-          pieceId: item.id,
-          label: item.label,
-          moduleName: item.moduleName,
-          x: px,
-          y: py,
-          w: pieceW,
-          h: pieceH,
-          originalLength: item.lengthMm,
-          originalWidth: item.widthMm,
-          thicknessMm: item.thicknessMm,
-          rotated: pickedOrient.rot,
-          material: item.material,
-          woodMaterial: item.woodMaterial || woodMaterial,
-          isPerforated: item.isPerforated,
-          holeDiameterMm: item.holeDiameterMm,
-          spacingMm: item.spacingMm,
-          exclusionZones: item.exclusionZones,
-          holes,
-          partType: item.partType,
-          isUpholstery: item.isUpholstery,
-          hasCabinetCutout: item.hasCabinetCutout,
-          cutOutlineNorm: item.cutOutlineNorm
-        });
-
-        const remW = rect.w - pieceW - kerfMm;
-        const remH = rect.h - pieceH - kerfMm;
-
-        if (remW > 15 && rect.h > 15) {
-          newState.freeRects.push({
-            x: px + pieceW + kerfMm,
-            y: py,
-            w: remW,
-            h: rect.h
-          });
-        }
-        if (remH > 15 && pieceW > 15) {
-          newState.freeRects.push({
-            x: px,
-            y: py + pieceH + kerfMm,
-            w: pieceW,
-            h: remH
-          });
-        }
-      } else {
-        // A peça é maior do que a própria chapa inteira!
-        unplaced.push(item);
-      }
-    }
+    sheetStates.length = 0;
+    sheetStates.push(...best.sheets);
+    unplaced.push(...best.unplaced);
   }
 
   // Calcula estatísticas finais de cada folha

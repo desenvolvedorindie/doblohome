@@ -536,11 +536,11 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
           <span style={{ fontSize: '11px', color: '#f59e0b', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             📐 Tamponamento das Faces (15mm)
           </span>
-          <span style={{ fontSize: '9px', color: '#94a3b8' }}>
+          <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>
             Ativar / Omitir Chapas
           </span>
         </div>
-        <p style={{ fontSize: '9.5px', color: '#94a3b8', margin: '0 0 8px 0', lineHeight: 1.35 }}>
+        <p style={{ fontSize: '9.5px', color: 'var(--text-muted)', margin: '0 0 8px 0', lineHeight: 1.35 }}>
           Omita chapas em módulos contíguos para evitar paredes duplas (30mm) ou abrir comunicação entre caixas:
         </p>
 
@@ -619,7 +619,7 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '10px', fontWeight: 700, color: isActive ? '#f8fafc' : '#94a3b8' }}>
+                  <span style={{ fontSize: '10px', fontWeight: 700, color: isActive ? 'var(--text-main)' : 'var(--text-muted)' }}>
                     {panel.label}
                   </span>
                   <span
@@ -831,7 +831,7 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                 }}
                 title={`Clique para cortar a borda: ${lbl.full}`}
               >
-                <span style={{ fontSize: '9px', fontWeight: 800, color: isSelEdge ? '#fef08a' : '#cbd5e1', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: '9px', fontWeight: 800, color: isSelEdge ? 'var(--text-main)' : 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                   {lbl.short}
                 </span>
                 <span
@@ -839,8 +839,8 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                     fontSize: '9.5px',
                     fontWeight: 800,
                     fontFamily: 'var(--font-mono)',
-                    color: v > 0 ? '#fca5a5' : '#64748b',
-                    background: v > 0 ? 'rgba(239, 68, 68, 0.22)' : 'rgba(15, 23, 42, 0.55)',
+                    color: v > 0 ? '#dc2626' : 'var(--text-muted)',
+                    background: v > 0 ? 'rgba(239, 68, 68, 0.22)' : 'var(--bg-surface)',
                     padding: '1px 5px',
                     borderRadius: '4px'
                   }}
@@ -870,10 +870,10 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
               {/* Cabeçalho */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                 <div>
-                  <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#fbbf24' }}>
+                  <div style={{ fontSize: '10.5px', fontWeight: 800, color: 'var(--accent-solar)' }}>
                     ✂️ Tirar Pedaço de um Tampo / Parede
                   </div>
-                  <div style={{ fontSize: '8.5px', color: '#94a3b8', marginTop: '1px' }}>
+                  <div style={{ fontSize: '8.5px', color: 'var(--text-muted)', marginTop: '1px' }}>
                     1. Escolha a chapa (brilha no 3D) • 2. Clique na borda e corte
                   </div>
                 </div>
@@ -882,7 +882,7 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                     type="button"
                     className="btn-compact"
                     onClick={() => updateInternalBox(selectedBox.id, { panelTrims: {} })}
-                    style={{ fontSize: '8.8px', padding: '2px 7px', color: '#f87171', borderColor: 'rgba(239,68,68,0.35)' }}
+                    style={{ fontSize: '8.8px', padding: '2px 7px', color: '#dc2626', borderColor: 'rgba(239,68,68,0.35)' }}
                     title="Remover todos os recortes de todas as faces deste módulo"
                   >
                     ↺ Zerar Tudo
@@ -937,20 +937,20 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                             : isInactive
                               ? '1px dashed rgba(148, 163, 184, 0.28)'
                               : '1px solid rgba(148, 163, 184, 0.28)',
-                        color: isSel ? '#fde68a' : fModified ? '#fbbf24' : '#cbd5e1',
+                        color: isSel ? 'var(--text-main)' : fModified ? 'var(--accent-solar)' : 'var(--text-muted)',
                         transition: 'all 0.12s ease'
                       }}
                       title={avail.reason || `Selecionar ${f.fullLabel} (destaca no 3D)`}
                     >
                       <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
                         <span>{f.shortLabel}</span>
-                        {fModified && <span style={{ fontSize: '7.5px', color: '#f87171' }}>✂️</span>}
+                        {fModified && <span style={{ fontSize: '7.5px', color: '#dc2626' }}>✂️</span>}
                       </span>
                       <span
                         style={{
                           fontSize: '7.5px',
                           fontWeight: 800,
-                          color: avail.status === 'active' ? '#34d399' : avail.status === 'omitted' ? '#f87171' : '#94a3b8'
+                          color: avail.status === 'active' ? '#059669' : avail.status === 'omitted' ? '#dc2626' : 'var(--text-muted)'
                         }}
                       >
                         {avail.status === 'active' ? '✓ ativa' : avail.status === 'omitted' ? '✗ sem chapa' : '⊘ vazada'}
@@ -1008,8 +1008,8 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                   {/* Passo 2: Diagrama Visual 2D da Chapa com as 4 Bordas Clicáveis ao Redor */}
                   <div
                     style={{
-                      background: 'rgba(2, 6, 23, 0.65)',
-                      border: '1px solid rgba(148, 163, 184, 0.2)',
+                      background: 'var(--bg-surface)',
+                      border: '1px solid var(--border-color)',
                       borderRadius: '8px',
                       padding: '8px 6px',
                       display: 'flex',
@@ -1112,8 +1112,8 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontSize: '10px', fontWeight: 800, color: '#fde68a' }}>
-                        ✂️ Tirar de: <span style={{ color: '#38bdf8' }}>{activeEdgeLabel.full}</span>
+                      <span style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-main)' }}>
+                        ✂️ Tirar de: <span style={{ color: '#0284c7' }}>{activeEdgeLabel.full}</span>
                       </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
                         <button
@@ -1123,9 +1123,9 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                             width: '22px',
                             height: '22px',
                             borderRadius: '4px',
-                            border: '1px solid rgba(148, 163, 184, 0.35)',
-                            background: 'rgba(30, 41, 59, 0.9)',
-                            color: '#e2e8f0',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-surface)',
+                            color: 'var(--text-main)',
                             fontWeight: 900,
                             cursor: 'pointer',
                             fontSize: '12px',
@@ -1149,13 +1149,13 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                             fontWeight: 800,
                             fontFamily: 'var(--font-mono)',
                             textAlign: 'right',
-                            background: 'rgba(2, 6, 23, 0.85)',
+                            background: 'var(--bg-surface)',
                             border: '1px solid rgba(245, 158, 11, 0.45)',
                             borderRadius: '4px',
-                            color: activeEdgeVal > 0 ? '#fbbf24' : '#e2e8f0'
+                            color: activeEdgeVal > 0 ? 'var(--accent-solar)' : 'var(--text-main)'
                           }}
                         />
-                        <span style={{ fontSize: '9px', color: '#94a3b8' }}>mm</span>
+                        <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>mm</span>
                         <button
                           type="button"
                           onClick={() => setFaceTrim(activeTrimFace, activeTrimEdge, Math.min(activeEdgeMax, activeEdgeVal + 10))}
@@ -1163,9 +1163,9 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                             width: '22px',
                             height: '22px',
                             borderRadius: '4px',
-                            border: '1px solid rgba(148, 163, 184, 0.35)',
-                            background: 'rgba(30, 41, 59, 0.9)',
-                            color: '#e2e8f0',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-surface)',
+                            color: 'var(--text-main)',
                             fontWeight: 900,
                             cursor: 'pointer',
                             fontSize: '12px',
@@ -1206,8 +1206,8 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                                 borderRadius: '4px',
                                 cursor: 'pointer',
                                 background: isCur ? 'rgba(245, 158, 11, 0.3)' : 'rgba(30, 41, 59, 0.75)',
-                                border: isCur ? '1px solid #fbbf24' : '1px solid rgba(148, 163, 184, 0.25)',
-                                color: isCur ? '#fde68a' : '#cbd5e1'
+                                border: isCur ? '1px solid #f59e0b' : '1px solid rgba(148, 163, 184, 0.25)',
+                                color: isCur ? 'var(--text-main)' : 'var(--text-muted)'
                               }}
                             >
                               {mm === 0 ? '0 (Inteiro)' : `-${mm}mm`}
@@ -1220,7 +1220,7 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                           type="button"
                           className="btn-compact"
                           onClick={() => resetFaceTrim(activeTrimFace)}
-                          style={{ fontSize: '8.5px', padding: '2px 7px', color: '#fca5a5', borderColor: 'rgba(248,113,113,0.35)' }}
+                          style={{ fontSize: '8.5px', padding: '2px 7px', color: '#dc2626', borderColor: 'rgba(248,113,113,0.35)' }}
                         >
                           ↺ Zerar Face
                         </button>
@@ -1235,7 +1235,7 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                       justifyContent: 'space-between',
                       alignItems: 'center',
                       fontSize: '9px',
-                      color: faceHasTrim ? '#fde68a' : '#94a3b8',
+                      color: faceHasTrim ? 'var(--text-main)' : 'var(--text-muted)',
                       padding: '0 2px'
                     }}
                   >
@@ -1243,7 +1243,7 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
                       Original: <strong style={{ fontFamily: 'var(--font-mono)' }}>{activeMeta.origHorizMm}×{activeMeta.origVertMm} mm</strong>
                     </span>
                     <span>
-                      Final: <strong style={{ fontFamily: 'var(--font-mono)', color: faceHasTrim ? '#34d399' : '#e2e8f0' }}>{finalHorizMm}×{finalVertMm} mm</strong>
+                      Final: <strong style={{ fontFamily: 'var(--font-mono)', color: faceHasTrim ? '#059669' : 'var(--text-main)' }}>{finalHorizMm}×{finalVertMm} mm</strong>
                     </span>
                   </div>
                 </>
@@ -1385,68 +1385,248 @@ export const PlannerBoxPanelsSection: React.FC<PlannerBoxPanelsSectionProps> = (
         </div>
       </div>
 
-      {/* Opção de Perfurar a Madeira do Tampo de Cima (Alívio de Peso e Aeração do Colchão) */}
-      {(selectedBox.type !== 'slat_bed' || (selectedBox.bedMode === 'hinged' && selectedBox.hingedBedSurface !== 'slatted')) && (
-        <div
-          style={{
-            marginTop: '12px',
-            padding: '10px 12px',
-            background: selectedBox.topPerforated
-              ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(5, 150, 105, 0.08))'
-              : 'rgba(30, 41, 59, 0.45)',
-            border: selectedBox.topPerforated
-              ? '1px solid rgba(16, 185, 129, 0.5)'
-              : '1px solid rgba(148, 163, 184, 0.2)',
-            borderRadius: '8px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '12px',
-            transition: 'all 0.2s ease'
-          }}
-        >
-          <div style={{ flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 800, color: selectedBox.topPerforated ? '#34d399' : '#e2e8f0' }}>
-                🕳️ Perfurar Tampo de Cima (Usinagem CNC)
-              </span>
-              <span
-                style={{
-                  fontSize: '8.5px',
-                  fontWeight: 800,
-                  color: selectedBox.topPerforated ? '#10b981' : '#94a3b8',
-                  background: selectedBox.topPerforated ? 'rgba(16, 185, 129, 0.2)' : 'rgba(148, 163, 184, 0.15)',
-                  padding: '1px 6px',
-                  borderRadius: '4px'
-                }}
-              >
-                {selectedBox.topPerforated ? '🍃 VAZADO ATIVO (-35% peso)' : 'SÓLIDO (Padrão)'}
-              </span>
-            </div>
-            <div style={{ fontSize: '9.5px', color: '#94a3b8', lineHeight: 1.35 }}>
-              Grade de furos passantes para <strong>alívio de peso da madeira (~35% mais leve)</strong> e <strong>aeração contínua sob o colchão</strong> (evita mofo e condensação em viagens).
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => updateInternalBox(selectedBox.id, { topPerforated: !selectedBox.topPerforated })}
-            className="btn-compact"
+      {/* Opção de Furos CNC / Vazados em qualquer lado do módulo (Alívio de Peso e Ventilação) */}
+      {(() => {
+        const isSlattedTop =
+          selectedBox.type === 'slat_bed' &&
+          (selectedBox.bedMode !== 'hinged' || selectedBox.hingedBedSurface === 'slatted');
+        const currentSides = {
+          top: !isSlattedTop && Boolean(selectedBox.perforatedSides?.top ?? selectedBox.topPerforated),
+          bottom: Boolean(selectedBox.perforatedSides?.bottom),
+          left: Boolean(selectedBox.perforatedSides?.left),
+          right: Boolean(selectedBox.perforatedSides?.right),
+          front: Boolean(selectedBox.perforatedSides?.front),
+          rear: Boolean(selectedBox.perforatedSides?.rear),
+        };
+        const activeCount = Object.values(currentSides).filter(Boolean).length;
+        const hasAnyPerforated = activeCount > 0;
+        const sideOptions: Array<{ key: 'top' | 'bottom' | 'left' | 'right' | 'front' | 'rear'; label: string }> = [
+          ...(!isSlattedTop ? [{ key: 'top' as const, label: '⬆️ Topo' }] : []),
+          { key: 'left', label: '⬅️ Lat. Esq.' },
+          { key: 'right', label: '➡️ Lat. Dir.' },
+          { key: 'front', label: '🔼 Frente' },
+          { key: 'rear', label: '🔽 Traseira' },
+          { key: 'bottom', label: '⬇️ Fundo' },
+        ];
+        const toggleSide = (sideKey: 'top' | 'bottom' | 'left' | 'right' | 'front' | 'rear') => {
+          const nextSides = { ...currentSides, [sideKey]: !currentSides[sideKey] };
+          updateInternalBox(selectedBox.id, {
+            perforatedSides: nextSides,
+            ...(sideKey === 'top' ? { topPerforated: nextSides.top } : {}),
+          });
+        };
+        const setAllSides = (enabled: boolean) => {
+          const nextSides = {
+            top: !isSlattedTop && enabled,
+            bottom: enabled,
+            left: enabled,
+            right: enabled,
+            front: enabled,
+            rear: enabled,
+          };
+          updateInternalBox(selectedBox.id, {
+            perforatedSides: nextSides,
+            topPerforated: nextSides.top,
+          });
+        };
+
+        return (
+          <div
             style={{
-              fontSize: '11px',
-              fontWeight: 700,
-              padding: '6px 12px',
-              whiteSpace: 'nowrap',
-              background: selectedBox.topPerforated
-                ? 'linear-gradient(135deg, #10b981, #059669)'
-                : 'rgba(51, 65, 85, 0.8)',
-              borderColor: selectedBox.topPerforated ? '#34d399' : 'rgba(148, 163, 184, 0.4)',
-              color: '#ffffff'
+              marginTop: '12px',
+              padding: '10px 12px',
+              background: hasAnyPerforated
+                ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(5, 150, 105, 0.08))'
+                : 'rgba(30, 41, 59, 0.45)',
+              border: hasAnyPerforated
+                ? '1px solid rgba(16, 185, 129, 0.5)'
+                : '1px solid rgba(148, 163, 184, 0.2)',
+              borderRadius: '8px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              transition: 'all 0.2s ease'
             }}
           >
-            {selectedBox.topPerforated ? '✓ Vazado Ativo' : 'Tornar Vazado'}
-          </button>
-        </div>
-      )}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontSize: '12px', fontWeight: 800, color: hasAnyPerforated ? '#059669' : 'var(--text-main)' }}>
+                  🕳️ Furos CNC / Ventilação (Usinagem)
+                </span>
+                <span
+                  style={{
+                    fontSize: '8.5px',
+                    fontWeight: 800,
+                    color: hasAnyPerforated ? '#059669' : 'var(--text-muted)',
+                    background: hasAnyPerforated ? 'rgba(16, 185, 129, 0.2)' : 'rgba(148, 163, 184, 0.15)',
+                    padding: '1px 6px',
+                    borderRadius: '4px'
+                  }}
+                >
+                  {hasAnyPerforated ? `🍃 ${activeCount} ${activeCount === 1 ? 'LADO VAZADO' : 'LADOS VAZADOS'}` : 'SÓLIDO (Padrão)'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: '4px' }}>
+                <button
+                  type="button"
+                  onClick={() => setAllSides(true)}
+                  className="btn-compact"
+                  style={{ fontSize: '10px', fontWeight: 700, padding: '3px 8px' }}
+                >
+                  Todos os Lados
+                </button>
+                {hasAnyPerforated && (
+                  <button
+                    type="button"
+                    onClick={() => setAllSides(false)}
+                    className="btn-compact"
+                    style={{ fontSize: '10px', fontWeight: 700, padding: '3px 8px' }}
+                  >
+                    Limpar
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div style={{ fontSize: '9.5px', color: 'var(--text-muted)', lineHeight: 1.35 }}>
+              Escolha os lados com grade de furos passantes para <strong>alívio de peso (~35%)</strong> e <strong>ventilação</strong> (elétrica, baterias, colchão e armários).
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '5px' }}>
+              {sideOptions.map((s) => {
+                const isOn = currentSides[s.key];
+                return (
+                  <button
+                    key={s.key}
+                    type="button"
+                    onClick={() => toggleSide(s.key)}
+                    style={{
+                      padding: '5px 6px',
+                      borderRadius: '6px',
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: isOn ? '1.5px solid #34d399' : '1px solid rgba(148, 163, 184, 0.25)',
+                      background: isOn ? 'rgba(16, 185, 129, 0.22)' : 'rgba(15, 23, 42, 0.6)',
+                      color: isOn ? '#34d399' : '#94a3b8',
+                    }}
+                  >
+                    {isOn ? '✓ ' : ''}{s.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {(() => {
+              const holeDiam = Math.max(15, Math.min(85, selectedBox.perforationHoleDiameterMm ?? 40));
+              const minSpacing = Math.min(180, holeDiam + 12);
+              const holeSpacing = Math.max(minSpacing, Math.min(180, selectedBox.perforationSpacingMm ?? 85));
+              return (
+                <div
+                  style={{
+                    marginTop: '2px',
+                    paddingTop: '8px',
+                    borderTop: '1px solid rgba(148, 163, 184, 0.18)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-main)' }}>
+                      ⭕ Diâmetro do Furo (Serra Copo / CNC):
+                    </span>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <input
+                        type="number"
+                        min={15}
+                        max={85}
+                        value={holeDiam}
+                        onChange={(e) => {
+                          const nextD = Math.max(15, Math.min(85, Number(e.target.value) || 40));
+                          const nextSp = Math.max(nextD + 12, holeSpacing);
+                          updateInternalBox(selectedBox.id, {
+                            perforationHoleDiameterMm: nextD,
+                            perforationSpacingMm: nextSp,
+                          });
+                        }}
+                        style={{
+                          width: '54px',
+                          padding: '2px 5px',
+                          borderRadius: '4px',
+                          border: '1px solid rgba(148, 163, 184, 0.35)',
+                          background: 'rgba(15, 23, 42, 0.8)',
+                          color: '#34d399',
+                          fontSize: '10.5px',
+                          fontWeight: 700,
+                          textAlign: 'right',
+                        }}
+                      />
+                      <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>mm</span>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                    {[25, 35, 40, 50, 60, 75].map((dVal) => {
+                      const activeD = holeDiam === dVal;
+                      return (
+                        <button
+                          key={dVal}
+                          type="button"
+                          onClick={() => {
+                            const nextSp = Math.max(dVal + 12, holeSpacing);
+                            updateInternalBox(selectedBox.id, {
+                              perforationHoleDiameterMm: dVal,
+                              perforationSpacingMm: nextSp,
+                            });
+                          }}
+                          style={{
+                            flex: 1,
+                            minWidth: '38px',
+                            padding: '3px 4px',
+                            borderRadius: '4px',
+                            fontSize: '9.5px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            border: activeD ? '1px solid #34d399' : '1px solid rgba(148, 163, 184, 0.25)',
+                            background: activeD ? 'rgba(16, 185, 129, 0.22)' : 'rgba(15, 23, 42, 0.6)',
+                            color: activeD ? '#34d399' : '#94a3b8',
+                          }}
+                        >
+                          Ø{dVal}mm
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--text-main)' }}>
+                      ↔️ Espaçamento entre Centros:
+                    </span>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flex: 1, maxWidth: '185px' }}>
+                      <input
+                        type="range"
+                        min={minSpacing}
+                        max={180}
+                        value={holeSpacing}
+                        onChange={(e) =>
+                          updateInternalBox(selectedBox.id, {
+                            perforationSpacingMm: Math.max(minSpacing, Math.min(180, Number(e.target.value) || 85)),
+                          })
+                        }
+                        style={{ flex: 1 }}
+                      />
+                      <span style={{ fontSize: '10px', fontWeight: 700, color: '#38bdf8', minWidth: '40px', textAlign: 'right' }}>
+                        {holeSpacing} mm
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        );
+      })()}
     </>
   );
 };

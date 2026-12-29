@@ -6,7 +6,8 @@ import {
   INFRASTRUCTURE_CATALOG,
   buildFuseBoxPorts,
   buildBusbarPorts,
-  getFuseColorSpec
+  getFuseColorSpec,
+  suggestBladeFuseAmps
 } from '../src/types/electricalPlanar';
 import {
   arePolaritiesCompatible,
@@ -980,6 +981,9 @@ describe('Planejador Elétrico Planar (2D)', () => {
     const syncedMc4Pos = syncedNodes.find((n) => n.id === 'n_mc4_pos')!;
     const syncedBrk = syncedNodes.find((n) => n.id === 'n_brk_pv')!;
     expect(syncedMc4Pos.data.voltage).toBe(20.1);
+    expect(syncedMc4Pos.data.measuredAmps).toBe(37.5);
+    expect(syncedMc4Pos.data.amps).toBe(30);
+    expect(updatedEdges.find((e) => e.id === 'e_mc4_brk_pos')?.data?.isOverloaded).toBe(true);
     expect(syncedBrk.data.voltage).toBe(20.1);
     expect(syncedBrk.data.measuredAmps).toBe(37.5);
     expect(syncedBrk.data.breakerAmps).toBe(50);
@@ -1147,5 +1151,374 @@ describe('Planejador Elétrico Planar (2D)', () => {
       expect(p.watts).toBe(200);
       expect(p.amps).toBe(10);
     }
+  });
+
+  it('coordena bitola do cabo com disjuntor conectado (60A + disjuntor 80A -> 16mm² e alerta em 10mm² manual)', () => {
+    const autoWire = calculateWireSpecs({
+      currentAmps: 60,
+      voltage: 12.8,
+      lengthMeters: 1,
+      polarity: 'pos',
+      connectedProtectionAmps: 80
+    });
+    expect(autoWire.suggestedGaugeMm2).toBe(16);
+    expect(autoWire.gaugeMm2).toBe(16);
+    expect(autoWire.isOverloaded).toBe(false);
+
+    const manualUndersizedWire = calculateWireSpecs({
+      currentAmps: 60,
+      voltage: 12.8,
+      lengthMeters: 1,
+      polarity: 'pos',
+      isManualGauge: true,
+      manualGaugeMm2: 10,
+      connectedProtectionAmps: 80
+    });
+    expect(manualUndersizedWire.isOverloaded).toBe(true);
+    expect(manualUndersizedWire.overloadWarning).toContain('Disjuntor/fusível (80A)');
+    expect(manualUndersizedWire.overloadWarning).toContain('10mm² (62A)');
+
+    // Circuito fotovoltaico (Placa -> MC4) exige mínimo solar de 4mm² para vedação MC4 e cabo UV
+    const solarBranch = calculateWireSpecs({
+      currentAmps: 8.9,
+      voltage: 18,
+      lengthMeters: 1.5,
+      polarity: 'pos',
+      minGaugeMm2: 4
+    });
+    expect(solarBranch.suggestedGaugeMm2).toBe(4);
+    expect(solarBranch.gaugeMm2).toBe(4);
+    expect(solarBranch.isOverloaded).toBe(false);
+  });
+
+  it('propaga consumo real do equipamento na saída de Tomadas 12V e mantém carga nominal na entrada/fusível', () => {
+    const fuseBoxTpl = INFRASTRUCTURE_CATALOG.find((t) => t.catalogId === 'fuse_box_6')!;
+    const outletTpl = INFRASTRUCTURE_CATALOG.find((t) => t.catalogId === 'outlet_12v_usb')!;
+    const starlinkTpl = buildApplianceTemplate({
+      id: 'app_starlink',
+      name: 'Starlink Mini (DC 12V)',
+      subtitle: 'Internet Satélite',
+      voltage: 12.8,
+      watts: 25,
+      hoursPerDay: 6,
+      category: 'appliances'
+    });
+    const nodes = [
+      { id: 'n_fuse', type: 'schematic', position: { x: -300, y: 0 }, data: templateToNodeData(fuseBoxTpl) },
+      { id: 'n_outlet', type: 'schematic', position: { x: 0, y: 0 }, data: templateToNodeData(outletTpl) },
+      { id: 'n_starlink', type: 'schematic', position: { x: 300, y: 0 }, data: templateToNodeData(starlinkTpl) }
+    ];
+    const makeLocalEdge = (
+      id: string,
+      source: string,
+      sourceHandle: string,
+      target: string,
+      targetHandle: string,
+      polarity: 'pos' | 'neg'
+    ): Edge<ElectricalEdgeData> => ({
+      id,
+      source,
+      target,
+      sourceHandle,
+      targetHandle,
+      type: 'wire',
+      data: {
+        polarity,
+        color: polarity === 'pos' ? '#ef4444' : '#1e293b',
+        lengthMeters: 1.5,
+        currentAmps: 0,
+        voltage: 12.8,
+        suggestedGaugeMm2: 2.5,
+        gaugeMm2: 2.5,
+        suggestedProtectionAmps: 5,
+        voltageDropVolts: 0,
+        voltageDropPercent: 0,
+        isOverloaded: false
+      }
+    });
+    const edges = [
+      makeLocalEdge('e_fuse_in_pos', 'n_fuse', 'fuse_1', 'n_outlet', 'in_pos', 'pos'),
+      makeLocalEdge('e_fuse_in_neg', 'n_fuse', 'neg_1', 'n_outlet', 'in_neg', 'neg'),
+      makeLocalEdge('e_out_pos', 'n_outlet', 'out_pos', 'n_starlink', 'in_pos', 'pos'),
+      makeLocalEdge('e_out_neg', 'n_outlet', 'out_neg', 'n_starlink', 'in_neg', 'neg')
+    ];
+
+    const updated = recalculateDiagramEdges(nodes, edges);
+    const syncedFuse = syncFuseBoxNodePorts(nodes, updated).find((n) => n.id === 'n_fuse')!;
+    const inPosEdge = updated.find((e) => e.id === 'e_fuse_in_pos')!;
+    const posEdge = updated.find((e) => e.id === 'e_out_pos')!;
+    const negEdge = updated.find((e) => e.id === 'e_out_neg')!;
+
+    expect(inPosEdge.data?.currentAmps).toBe(9.4);
+    expect(syncedFuse.data.ports.find((p) => p.id === 'fuse_1')?.fuseAmps).toBe(10);
+    expect(suggestBladeFuseAmps(18.8)).toBe(20);
+    expect(posEdge.data?.currentAmps).toBe(2);
+    expect(negEdge.data?.currentAmps).toBe(2);
+    expect(posEdge.data?.isOverloaded).toBe(false);
+    expect(negEdge.data?.isOverloaded).toBe(false);
+  });
+
+  it('dimensiona cabo de entrada da Caixa de Fusíveis pelo limite de 100A (25mm²) sem erro nos cabos', () => {
+    const calc = calculateWireSpecs({
+      currentAmps: 100.8,
+      voltage: 12.8,
+      lengthMeters: 1,
+      polarity: 'pos',
+      connectedMaxAmps: 100,
+      connectedProtectionAmps: 100,
+      endpointLimitAmps: 100
+    });
+    expect(calc.suggestedGaugeMm2).toBe(25);
+    expect(calc.gaugeMm2).toBe(25);
+    expect(calc.isOverloaded).toBe(false);
+  });
+
+  it('limita Disjuntor DC ligado à Caixa de Fusíveis ao máximo de 100A da caixa', () => {
+    const fuseBoxTpl = INFRASTRUCTURE_CATALOG.find((t) => t.catalogId === 'fuse_box_12')!;
+    const breakerDcTpl = INFRASTRUCTURE_CATALOG.find((t) => t.catalogId === 'breaker_box_dc')!;
+    const heavyLoadTpl = buildApplianceTemplate({
+      id: 'app_heavy_110a',
+      name: 'Carga Teste 1400W',
+      subtitle: 'Teste',
+      voltage: 12.8,
+      watts: 1408,
+      hoursPerDay: 1,
+      category: 'appliances'
+    });
+    const nodes = [
+      { id: 'n_brk', type: 'schematic', position: { x: 0, y: 0 }, data: templateToNodeData(breakerDcTpl) },
+      { id: 'n_fuse', type: 'schematic', position: { x: 300, y: 0 }, data: templateToNodeData(fuseBoxTpl) },
+      { id: 'n_load', type: 'schematic', position: { x: 600, y: 0 }, data: templateToNodeData(heavyLoadTpl) }
+    ];
+    const makeLocalEdge = (
+      id: string,
+      source: string,
+      sourceHandle: string,
+      target: string,
+      targetHandle: string,
+      polarity: 'pos' | 'neg'
+    ): Edge<ElectricalEdgeData> => ({
+      id,
+      source,
+      target,
+      sourceHandle,
+      targetHandle,
+      type: 'wire',
+      data: {
+        polarity,
+        color: polarity === 'pos' ? '#ef4444' : '#1e293b',
+        lengthMeters: 1,
+        currentAmps: 0,
+        voltage: 12.8,
+        suggestedGaugeMm2: 2.5,
+        gaugeMm2: 2.5,
+        suggestedProtectionAmps: 5,
+        voltageDropVolts: 0,
+        voltageDropPercent: 0,
+        isOverloaded: false
+      }
+    });
+    const edges = [
+      makeLocalEdge('e_brk_fuse_p', 'n_brk', 'out_pos', 'n_fuse', 'in_pos', 'pos'),
+      makeLocalEdge('e_brk_fuse_n', 'n_brk', 'out_neg', 'n_fuse', 'in_neg', 'neg'),
+      makeLocalEdge('e_fuse_load_p', 'n_fuse', 'fuse_1', 'n_load', 'in_pos', 'pos'),
+      makeLocalEdge('e_fuse_load_n', 'n_fuse', 'neg_1', 'n_load', 'in_neg', 'neg')
+    ];
+
+    const updated = recalculateDiagramEdges(nodes, edges);
+    const synced = syncSwitchAndBreakerNodes(nodes, updated);
+    const brkNode = synced.find((n) => n.id === 'n_brk')!;
+    expect(brkNode.data.measuredAmps).toBe(110);
+    expect(brkNode.data.breakerAmps).toBe(100);
+  });
+
+  it('soma 100% das strings no Barramento Solar até o MPPT sem desconto de simultaneidade (44.5A -> 10mm²)', () => {
+    const solarborn150 = DEFAULT_SOLAR_PANEL_PRESETS.find((p) => p.id === 'solarborn-150w-slb72m9')!;
+    const sysTemplates = buildSystemFixedTemplates(
+      {
+        nominalPowerW: 750,
+        effectiveWatts: 650,
+        dailyKWh: 3.0,
+        panelCount: 5,
+        efficiencyPercent: 86,
+        systemVoltage: 12.8,
+        mpptCurrentAmps: 60,
+        voc: '21.1',
+        level1Panels: 5,
+        level2Panels: 0,
+        stackLevels: 1
+      },
+      {
+        enabled: true,
+        isEngineRunning: false,
+        engineHoursPerDay: 1,
+        chargingAmps: 30,
+        voltageIn: 14.2,
+        voltageOut: 14.4,
+        watts: 390,
+        bluetoothConnected: false
+      },
+      {
+        enabled: true,
+        isConnectedAC: false,
+        modelRating: 120,
+        chargingAmps: 120,
+        voltageOut: 14.4,
+        watts: 1728,
+        acVoltage: 220,
+        smartConnectActive: true
+      },
+      undefined,
+      undefined,
+      undefined,
+      solarborn150
+    );
+    const solarTpl = sysTemplates.find((t) => t.catalogId === 'sys_solar_panels')!;
+    const mpptTpl = sysTemplates.find((t) => t.catalogId === 'sys_mppt')!;
+    const mc4Tpl = INFRASTRUCTURE_CATALOG.find((t) => t.catalogId === 'mc4_splitter')!;
+    const busbarPosTpl = INFRASTRUCTURE_CATALOG.find((t) => t.catalogId === 'busbar_pos')!;
+    const solarBusData = {
+      ...templateToNodeData(busbarPosTpl),
+      label: 'Barramento Solar (+)'
+    };
+
+    const nodes = [
+      { id: 'n_solar', type: 'schematic', position: { x: 0, y: 0 }, data: templateToNodeData(solarTpl) },
+      { id: 'n_mc4_a', type: 'schematic', position: { x: 0, y: 120 }, data: templateToNodeData(mc4Tpl) },
+      { id: 'n_mc4_b', type: 'schematic', position: { x: 200, y: 120 }, data: templateToNodeData(mc4Tpl) },
+      { id: 'n_solar_bus', type: 'schematic', position: { x: 100, y: 240 }, data: solarBusData },
+      { id: 'n_mppt', type: 'schematic', position: { x: 100, y: 360 }, data: templateToNodeData(mpptTpl) }
+    ];
+    const makeLocalEdge = (
+      id: string,
+      source: string,
+      sourceHandle: string,
+      target: string,
+      targetHandle: string,
+      polarity: 'pos' | 'neg'
+    ): Edge<ElectricalEdgeData> => ({
+      id,
+      source,
+      target,
+      sourceHandle,
+      targetHandle,
+      type: 'wire',
+      data: {
+        polarity,
+        color: polarity === 'pos' ? '#ef4444' : '#1e293b',
+        lengthMeters: 1.5,
+        currentAmps: 0,
+        voltage: 12.8,
+        suggestedGaugeMm2: 2.5,
+        gaugeMm2: 2.5,
+        suggestedProtectionAmps: 5,
+        voltageDropVolts: 0,
+        voltageDropPercent: 0,
+        isOverloaded: false
+      }
+    });
+    const edges = [
+      makeLocalEdge('ep1', 'n_solar', 'pv_pos_1', 'n_mc4_a', 'in_1', 'pos'),
+      makeLocalEdge('ep2', 'n_solar', 'pv_pos_2', 'n_mc4_a', 'in_2', 'pos'),
+      makeLocalEdge('ep3', 'n_solar', 'pv_pos_3', 'n_mc4_a', 'in_3', 'pos'),
+      makeLocalEdge('ep4', 'n_solar', 'pv_pos_4', 'n_mc4_b', 'in_1', 'pos'),
+      makeLocalEdge('ep5', 'n_solar', 'pv_pos_5', 'n_mc4_b', 'in_2', 'pos'),
+      makeLocalEdge('e_a_bus', 'n_mc4_a', 'out_main', 'n_solar_bus', 't_1', 'pos'),
+      makeLocalEdge('e_b_bus', 'n_mc4_b', 'out_main', 'n_solar_bus', 't_2', 'pos'),
+      makeLocalEdge('e_bus_mppt', 'n_solar_bus', 't_3', 'n_mppt', 'pv_pos', 'pos')
+    ];
+
+    const updated = recalculateDiagramEdges(nodes, edges);
+    const busMpptEdge = updated.find((e) => e.id === 'e_bus_mppt')!;
+    expect(busMpptEdge.data?.currentAmps).toBe(37.5);
+    expect(busMpptEdge.data?.gaugeMm2).toBe(6);
+  });
+
+  it('promove 2 ilhós no mesmo borne do MPPT para Ilhós Duplo (ferrule_twin) e consolida 1 unidade no BOM', () => {
+    const solarborn150 = DEFAULT_SOLAR_PANEL_PRESETS.find((p) => p.id === 'solarborn-150w-slb72m9')!;
+    const sysTemplates = buildSystemFixedTemplates(
+      {
+        nominalPowerW: 750,
+        effectiveWatts: 650,
+        dailyKWh: 3.0,
+        panelCount: 5,
+        efficiencyPercent: 86,
+        systemVoltage: 12.8,
+        mpptCurrentAmps: 60,
+        voc: '21.1',
+        level1Panels: 5,
+        level2Panels: 0,
+        stackLevels: 1
+      },
+      {
+        enabled: true,
+        isEngineRunning: false,
+        engineHoursPerDay: 1,
+        chargingAmps: 30,
+        voltageIn: 14.2,
+        voltageOut: 14.4,
+        watts: 390,
+        bluetoothConnected: false
+      },
+      {
+        enabled: true,
+        isConnectedAC: false,
+        modelRating: 120,
+        chargingAmps: 120,
+        voltageOut: 14.4,
+        watts: 1728,
+        acVoltage: 220,
+        smartConnectActive: true
+      },
+      undefined,
+      undefined,
+      undefined,
+      solarborn150
+    );
+    const mpptTpl = sysTemplates.find((t) => t.catalogId === 'sys_mppt')!;
+    const brkTpl = INFRASTRUCTURE_CATALOG.find((t) => t.catalogId === 'breaker_box_dc')!;
+    const nodes = [
+      { id: 'n_brk_1', type: 'schematic', position: { x: 0, y: 0 }, data: templateToNodeData(brkTpl) },
+      { id: 'n_brk_2', type: 'schematic', position: { x: 200, y: 0 }, data: templateToNodeData(brkTpl) },
+      { id: 'n_mppt', type: 'schematic', position: { x: 100, y: 200 }, data: templateToNodeData(mpptTpl) }
+    ];
+    const makeLocalEdge = (id: string, src: string, sh: string, tgt: string, th: string, amps: number): Edge<ElectricalEdgeData> => ({
+      id,
+      source: src,
+      target: tgt,
+      sourceHandle: sh,
+      targetHandle: th,
+      type: 'wire',
+      data: {
+        polarity: 'pos',
+        color: '#ef4444',
+        lengthMeters: 1.5,
+        currentAmps: amps,
+        voltage: 18,
+        suggestedGaugeMm2: 4,
+        gaugeMm2: 4,
+        suggestedProtectionAmps: 25,
+        voltageDropVolts: 0,
+        voltageDropPercent: 0,
+        isOverloaded: false,
+        isManualAmps: true
+      }
+    });
+    const edges = [
+      makeLocalEdge('e1', 'n_brk_1', 'out_pos', 'n_mppt', 'pv_pos', 27),
+      makeLocalEdge('e2', 'n_brk_2', 'out_pos', 'n_mppt', 'pv_pos', 18)
+    ];
+
+    const updated = recalculateDiagramEdges(nodes, edges);
+    expect(updated.find((e) => e.id === 'e1')?.data?.targetConnector).toBe('ferrule_twin');
+    expect(updated.find((e) => e.id === 'e2')?.data?.targetConnector).toBe('ferrule_twin');
+    expect(updated.find((e) => e.id === 'e1')?.data?.targetConnectorGaugeMm2).toBe(6);
+    expect(updated.find((e) => e.id === 'e2')?.data?.targetConnectorGaugeMm2).toBe(6);
+
+    const bom = calculateElectricalBom(nodes, updated);
+    const twinItem = bom.connectors.find((c) => c.connectorType === 'ferrule_twin');
+    expect(twinItem).toBeDefined();
+    expect(twinItem?.qty).toBe(1);
+    expect(twinItem?.gaugeMm2).toBe(6);
   });
 });

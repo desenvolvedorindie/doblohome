@@ -331,55 +331,96 @@ export class BoxToggleClampBuilder {
 
     const clampConfigs: ClampPlacement[] = [];
 
+    const sideMode = (side: 'left' | 'right' | 'front' | 'rear') =>
+      box.toggleClampSides?.[side] ?? 'inside';
+
+    const pushWallFaces = (mode: string): Array<'inside' | 'outside'> => {
+      if (mode === 'none') return [];
+      if (mode === 'both') return ['inside', 'outside'];
+      return [mode === 'outside' ? 'outside' : 'inside'];
+    };
+
     // 1. Parede Lateral Esquerda (+X)
-    if (hasLeft) {
+    const leftFaces = hasLeft ? pushWallFaces(sideMode('left')) : [];
+    if (leftFaces.length > 0) {
       const b = getWallBoundsZ('left', tConfig.left);
       const spanZ = b.maxZ - b.minZ;
       if (b.touchesFloor && spanZ >= 0.06) {
         const mZ = Math.min(0.080, Math.max(0.030, spanZ * 0.14));
-        clampConfigs.push(
-          { x: innerXLeft - 0.002, y: clampY, z: b.maxZ - mZ, rotY: -Math.PI / 2, cornerLabel: 'Lateral Esquerda • Quina Dianteira' },
-          { x: innerXLeft - 0.002, y: clampY, z: b.minZ + mZ, rotY: -Math.PI / 2, cornerLabel: 'Lateral Esquerda • Quina Traseira' }
-        );
+        leftFaces.forEach((faceKind) => {
+          const isOut = faceKind === 'outside';
+          const xPos = isOut ? (w / 2 + 0.002) : (innerXLeft - 0.002);
+          const yPos = isOut ? (-h / 2) : clampY;
+          const rotY = isOut ? Math.PI / 2 : -Math.PI / 2;
+          const posLabel = isOut ? 'Por Fora' : 'Por Dentro';
+          clampConfigs.push(
+            { x: xPos, y: yPos, z: b.maxZ - mZ, rotY, cornerLabel: `Lateral Esquerda (${posLabel}) • Quina Dianteira` },
+            { x: xPos, y: yPos, z: b.minZ + mZ, rotY, cornerLabel: `Lateral Esquerda (${posLabel}) • Quina Traseira` }
+          );
+        });
       }
     }
 
     // 2. Parede Lateral Direita (-X)
-    if (hasRight) {
+    const rightFaces = hasRight ? pushWallFaces(sideMode('right')) : [];
+    if (rightFaces.length > 0) {
       const b = getWallBoundsZ('right', tConfig.right);
       const spanZ = b.maxZ - b.minZ;
       if (b.touchesFloor && spanZ >= 0.06) {
         const mZ = Math.min(0.080, Math.max(0.030, spanZ * 0.14));
-        clampConfigs.push(
-          { x: innerXRight + 0.002, y: clampY, z: b.maxZ - mZ, rotY: Math.PI / 2, cornerLabel: 'Lateral Direita • Quina Dianteira' },
-          { x: innerXRight + 0.002, y: clampY, z: b.minZ + mZ, rotY: Math.PI / 2, cornerLabel: 'Lateral Direita • Quina Traseira' }
-        );
+        rightFaces.forEach((faceKind) => {
+          const isOut = faceKind === 'outside';
+          const xPos = isOut ? (-w / 2 - 0.002) : (innerXRight + 0.002);
+          const yPos = isOut ? (-h / 2) : clampY;
+          const rotY = isOut ? -Math.PI / 2 : Math.PI / 2;
+          const posLabel = isOut ? 'Por Fora' : 'Por Dentro';
+          clampConfigs.push(
+            { x: xPos, y: yPos, z: b.maxZ - mZ, rotY, cornerLabel: `Lateral Direita (${posLabel}) • Quina Dianteira` },
+            { x: xPos, y: yPos, z: b.minZ + mZ, rotY, cornerLabel: `Lateral Direita (${posLabel}) • Quina Traseira` }
+          );
+        });
       }
     }
 
     // 3. Parede Frontal (+Z)
-    if (hasFront) {
+    const frontFaces = hasFront ? pushWallFaces(sideMode('front')) : [];
+    if (frontFaces.length > 0) {
       const b = getWallBoundsX('front', tConfig.front);
       const spanX = b.maxX - b.minX;
       if (b.touchesFloor && spanX >= 0.06) {
         const mX = Math.min(0.065, Math.max(0.025, spanX * 0.18));
-        clampConfigs.push(
-          { x: b.maxX - mX, y: clampY, z: innerZFront - 0.002, rotY: Math.PI, cornerLabel: 'Parede Frontal • Quina Esquerda' },
-          { x: b.minX + mX, y: clampY, z: innerZFront - 0.002, rotY: Math.PI, cornerLabel: 'Parede Frontal • Quina Direita' }
-        );
+        frontFaces.forEach((faceKind) => {
+          const isOut = faceKind === 'outside';
+          const zPos = isOut ? (l / 2 + 0.002) : (innerZFront - 0.002);
+          const yPos = isOut ? (-h / 2) : clampY;
+          const rotY = isOut ? 0 : Math.PI;
+          const posLabel = isOut ? 'Por Fora' : 'Por Dentro';
+          clampConfigs.push(
+            { x: b.maxX - mX, y: yPos, z: zPos, rotY, cornerLabel: `Parede Frontal (${posLabel}) • Quina Esquerda` },
+            { x: b.minX + mX, y: yPos, z: zPos, rotY, cornerLabel: `Parede Frontal (${posLabel}) • Quina Direita` }
+          );
+        });
       }
     }
 
     // 4. Parede Traseira (-Z)
-    if (hasRear) {
+    const rearFaces = hasRear ? pushWallFaces(sideMode('rear')) : [];
+    if (rearFaces.length > 0) {
       const b = getWallBoundsX('rear', tConfig.rear);
       const spanX = b.maxX - b.minX;
       if (b.touchesFloor && spanX >= 0.06) {
         const mX = Math.min(0.065, Math.max(0.025, spanX * 0.18));
-        clampConfigs.push(
-          { x: b.maxX - mX, y: clampY, z: innerZRear + 0.002, rotY: 0, cornerLabel: 'Parede Traseira • Quina Esquerda' },
-          { x: b.minX + mX, y: clampY, z: innerZRear + 0.002, rotY: 0, cornerLabel: 'Parede Traseira • Quina Direita' }
-        );
+        rearFaces.forEach((faceKind) => {
+          const isOut = faceKind === 'outside';
+          const zPos = isOut ? (-l / 2 - 0.002) : (innerZRear + 0.002);
+          const yPos = isOut ? (-h / 2) : clampY;
+          const rotY = isOut ? Math.PI : 0;
+          const posLabel = isOut ? 'Por Fora' : 'Por Dentro';
+          clampConfigs.push(
+            { x: b.maxX - mX, y: yPos, z: zPos, rotY, cornerLabel: `Parede Traseira (${posLabel}) • Quina Esquerda` },
+            { x: b.minX + mX, y: yPos, z: zPos, rotY, cornerLabel: `Parede Traseira (${posLabel}) • Quina Direita` }
+          );
+        });
       }
     }
 

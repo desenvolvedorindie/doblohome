@@ -29,6 +29,7 @@ import {
   isConverterNode,
   suggestInlineFuseRating,
   isPassThroughNode,
+  getConnectedFuseBoxLimitAmps,
   isSwitchNode,
   isTransferSwitchNode,
   suggestConnectorForPort
@@ -414,6 +415,8 @@ export function recalculateDiagramEdges(
       ) {
         const isTransfer = isTransferSwitchNode(node.data);
         const isSwitch = isSwitchNode(node.data);
+        const isOutlet =
+          node.data.catalogId === 'outlet_12v_usb' || node.data.catalogId === 'outlet_usb';
         const groups = new Map<string, Edge<ElectricalEdgeData>[]>();
         connectedEdges.forEach((e) => {
           const handleId = e.source === node.id ? e.sourceHandle : e.targetHandle;
@@ -426,6 +429,31 @@ export function recalculateDiagramEdges(
         });
 
         groups.forEach((grpEdges) => {
+          // Tomada 12V/USB sem carga conectada na saída usa sua própria potência nominal na entrada
+          if (isOutlet) {
+            const inEdges = grpEdges.filter((e) => {
+              const p = getPortOnNode(node, e.source === node.id ? e.sourceHandle : e.targetHandle);
+              return p?.direction === 'in';
+            });
+            const outEdges = grpEdges.filter((e) => {
+              const p = getPortOnNode(node, e.source === node.id ? e.sourceHandle : e.targetHandle);
+              return p?.direction === 'out';
+            });
+            const sumOut = outEdges.reduce((s, e) => s + (edgeCurrentMap.get(e.id) || 0), 0);
+            const fallbackAmps =
+              node.data.voltage > 0 && node.data.watts > 0
+                ? +(node.data.watts / node.data.voltage).toFixed(1)
+                : node.data.amps || 0;
+            const targetInAmps = +Math.max(fallbackAmps, sumOut).toFixed(1);
+            if (targetInAmps > 0) {
+              inEdges.forEach((e) => {
+                if (!e.data?.isManualAmps && (edgeCurrentMap.get(e.id) || 0) < targetInAmps) {
+                  edgeCurrentMap.set(e.id, targetInAmps);
+                }
+              });
+            }
+            return;
+          }
           if (grpEdges.length < 2) return;
           // Identifica lados in vs out pela porta
           const inEdges = grpEdges.filter((e) => {
@@ -540,6 +568,12 @@ export function recalculateDiagramEdges(
             grpEdges.find((e) => {
               const other = nodeMap.get(e.source === node.id ? e.target : e.source);
               return other?.data.systemKey === 'battery';
+            }) ||
+            grpEdges.find((e) => {
+              const otherId = e.source === node.id ? e.target : e.source;
+              const otherHandle = e.source === node.id ? e.targetHandle : e.sourceHandle;
+              const other = nodeMap.get(otherId);
+              return other?.data.systemKey === 'mppt' && otherHandle?.startsWith('pv_');
             });
 
           if (trunkEdge && !trunkEdge.data?.isManualAmps) {
@@ -576,6 +610,9 @@ export function recalculateDiagramEdges(
                 const { cur, fromEdgeId, depth } = queue.shift()!;
                 if (visited.has(cur.id) || depth >= 5) continue;
                 visited.add(cur.id);
+                if (cur.data.catalogId?.startsWith('mc4_splitter')) {
+                  return 'solar_b2b';
+                }
                 if (
                   !isPassThroughNode(cur) ||
                   cur.data.kind === 'busbar' ||
@@ -586,15 +623,15 @@ export function recalculateDiagramEdges(
                 const otherEdges = edges.filter(
                   (oe) => oe.id !== fromEdgeId && (oe.source === cur.id || oe.target === cur.id)
                 );
-                if (otherEdges.length !== 1) continue;
-                const nextId =
-                  otherEdges[0].source === cur.id ? otherEdges[0].target : otherEdges[0].source;
-                const nextNode = nodeMap.get(nextId);
-                if (!nextNode) continue;
-                if (isSourceNode(nextNode)) {
-                  return classifySource(nextNode);
+                for (const oe of otherEdges) {
+                  const nextId = oe.source === cur.id ? oe.target : oe.source;
+                  const nextNode = nodeMap.get(nextId);
+                  if (!nextNode) continue;
+                  if (isSourceNode(nextNode)) {
+                    return classifySource(nextNode);
+                  }
+                  queue.push({ cur: nextNode, fromEdgeId: oe.id, depth: depth + 1 });
                 }
-                queue.push({ cur: nextNode, fromEdgeId: otherEdges[0].id, depth: depth + 1 });
               }
               return 'load';
             };
@@ -738,11 +775,11 @@ export function recalculateDiagramEdges(
   const resolvePortLimits = (
     node: Node<ElectricalNodeData> | undefined,
     port: ElectricalPort | undefined
-  ): { fuseAmps?: number; maxAmps?: number } => {
+  ): { fuseAmps?: number; maxAmps?: number; protectionAmps?: number } => {
     if (!node || !port) return {};
     if (node.data.kind === 'fuse_box' && port.id.startsWith('fuse_')) {
       if (port.isManualFuse && port.fuseAmps) {
-        return { fuseAmps: port.fuseAmps, maxAmps: port.fuseAmps };
+        return { fuseAmps: port.fuseAmps, maxAmps: port.fuseAmps, protectionAmps: port.fuseAmps };
       }
       const wayAmps = edges
         .filter(
@@ -752,7 +789,17 @@ export function recalculateDiagramEdges(
         )
         .reduce((sum, e) => sum + (edgeCurrentMap.get(e.id) ?? 0), 0);
       const autoFuse = suggestBladeFuseAmps(wayAmps);
-      return { fuseAmps: autoFuse, maxAmps: autoFuse };
+      return { fuseAmps: autoFuse, maxAmps: autoFuse, protectionAmps: autoFuse };
+    }
+    if (node.data.catalogId === 'outlet_12v_usb' || node.data.catalogId === 'outlet_usb') {
+      const outletMaxAmps =
+        node.data.voltage > 0 && node.data.watts > 0
+          ? +(node.data.watts / node.data.voltage).toFixed(1)
+          : node.data.amps || 0;
+      return {
+        fuseAmps: port.fuseAmps,
+        maxAmps: Math.max(port.maxAmps || 20, outletMaxAmps)
+      };
     }
     if (isSwitchNode(node.data)) {
       if (port.id === 'led_neg' || port.polarity === 'signal') return {};
@@ -788,7 +835,7 @@ export function recalculateDiagramEdges(
     }
     if (isInlineFuseNode(node.data)) {
       if (node.data.isManualBreaker && node.data.breakerAmps && node.data.breakerAmps > 0) {
-        return { maxAmps: node.data.breakerAmps };
+        return { maxAmps: node.data.breakerAmps, protectionAmps: node.data.breakerAmps };
       }
       const circuitAmps = computeSwitchOrBreakerCurrent(
         node,
@@ -798,19 +845,18 @@ export function recalculateDiagramEdges(
       );
       if (circuitAmps > 0) {
         const wireAmpacities = edges
-          .filter((e) => e.source === node.id || e.target === node.id)
+          .filter((e) => (e.source === node.id || e.target === node.id) && e.data?.isManualGauge)
           .map((e) => e.data?.gaugeMm2)
           .filter((g): g is number => typeof g === 'number' && g > 0)
           .map((g) => getWireMaxAmps(g));
         const maxWireAmpacity =
           wireAmpacities.length > 0 ? Math.min(...wireAmpacities) : undefined;
-        return {
-          maxAmps: suggestInlineFuseRating(
-            circuitAmps,
-            node.data.inlineFuseType || 'midi',
-            maxWireAmpacity
-          )
-        };
+        const fuseRating = suggestInlineFuseRating(
+          circuitAmps,
+          node.data.inlineFuseType || 'midi',
+          maxWireAmpacity
+        );
+        return { maxAmps: fuseRating, protectionAmps: fuseRating };
       }
       return {};
     }
@@ -819,7 +865,8 @@ export function recalculateDiagramEdges(
         node.data.catalogId === 'breaker_ac' ||
         node.data.ports.some((p) => isAcPolarity(p.polarity));
       if (node.data.isManualBreaker && node.data.breakerAmps && node.data.breakerAmps > 0) {
-        return { maxAmps: normalizeBreakerRating(node.data.breakerAmps, isAc) };
+        const normalized = normalizeBreakerRating(node.data.breakerAmps, isAc);
+        return { maxAmps: normalized, protectionAmps: normalized };
       }
       const circuitAmps = computeSwitchOrBreakerCurrent(
         node,
@@ -829,13 +876,17 @@ export function recalculateDiagramEdges(
       );
       if (circuitAmps > 0) {
         const wireAmpacities = edges
-          .filter((e) => e.source === node.id || e.target === node.id)
+          .filter((e) => (e.source === node.id || e.target === node.id) && e.data?.isManualGauge)
           .map((e) => e.data?.gaugeMm2)
           .filter((g): g is number => typeof g === 'number' && g > 0)
           .map((g) => getWireMaxAmps(g));
         const maxWireAmpacity =
           wireAmpacities.length > 0 ? Math.min(...wireAmpacities) : undefined;
-        return { maxAmps: suggestBreakerRating(circuitAmps, isAc, maxWireAmpacity) };
+        const rawRating = suggestBreakerRating(circuitAmps, isAc, maxWireAmpacity);
+        const fuseBoxLimit = getConnectedFuseBoxLimitAmps(node.id, edges, nodeMap);
+        const breakerRating =
+          fuseBoxLimit !== undefined ? Math.min(rawRating, fuseBoxLimit) : rawRating;
+        return { maxAmps: breakerRating, protectionAmps: breakerRating };
       }
       return {};
     }
@@ -843,7 +894,7 @@ export function recalculateDiagramEdges(
   };
 
   // Passo 3: Monta os dados finais calculados de cada Edge
-  return edges.map((edge) => {
+  const computedEdges = edges.map((edge) => {
     const sNode = nodeMap.get(edge.source);
     const tNode = nodeMap.get(edge.target);
     const sPort = getPortOnNode(sNode, edge.sourceHandle);
@@ -863,10 +914,58 @@ export function recalculateDiagramEdges(
     const sLimits = resolvePortLimits(sNode, sPort);
     const tLimits = resolvePortLimits(tNode, tPort);
     const connectedFuseAmps = sLimits.fuseAmps ?? tLimits.fuseAmps;
+    const protAmps = [sLimits.protectionAmps, tLimits.protectionAmps].filter(
+      (v): v is number => typeof v === 'number' && v > 0
+    );
+    const connectedProtectionAmps = protAmps.length > 0 ? Math.min(...protAmps) : undefined;
     const portMax = [sLimits.maxAmps, tLimits.maxAmps].filter(
       (v): v is number => typeof v === 'number' && v > 0
     );
     const connectedMaxAmps = portMax.length > 0 ? Math.min(...portMax) : undefined;
+
+    const isSolarPvEndpoint = (
+      node: Node<ElectricalNodeData> | undefined,
+      port: ElectricalPort | undefined
+    ): boolean => {
+      if (!node) return false;
+      if (node.data.systemKey === 'solar_panels' || node.data.catalogId === 'sys_solar_panels') {
+        return true;
+      }
+      if (node.data.catalogId?.startsWith('mc4_')) {
+        return true;
+      }
+      if (
+        (node.data.systemKey === 'mppt' || node.data.catalogId === 'sys_mppt') &&
+        port?.id.startsWith('pv_')
+      ) {
+        return true;
+      }
+      if (node.data.kind === 'busbar' && /solar/i.test(node.data.label || '')) {
+        return true;
+      }
+      return false;
+    };
+    const minGaugeMm2 =
+      isSolarPvEndpoint(sNode, sPort) || isSolarPvEndpoint(tNode, tPort) ? 4 : undefined;
+
+    const fuseBoxLimitAmps = (() => {
+      const limits: number[] = [];
+      if (sNode?.data.kind === 'fuse_box' && !sPort?.id.startsWith('fuse_') && sPort?.maxAmps) {
+        limits.push(sPort.maxAmps);
+      }
+      if (tNode?.data.kind === 'fuse_box' && !tPort?.id.startsWith('fuse_') && tPort?.maxAmps) {
+        limits.push(tPort.maxAmps);
+      }
+      if (sNode && isBreakerNode(sNode.data)) {
+        const bLim = getConnectedFuseBoxLimitAmps(sNode.id, edges, nodeMap);
+        if (bLim) limits.push(bLim);
+      }
+      if (tNode && isBreakerNode(tNode.data)) {
+        const bLim = getConnectedFuseBoxLimitAmps(tNode.id, edges, nodeMap);
+        if (bLim) limits.push(bLim);
+      }
+      return limits.length > 0 ? Math.min(...limits) : undefined;
+    })();
 
     const calc = calculateWireSpecs({
       currentAmps,
@@ -876,7 +975,10 @@ export function recalculateDiagramEdges(
       manualGaugeMm2: edge.data?.gaugeMm2,
       isManualGauge: edge.data?.isManualGauge,
       connectedFuseAmps,
-      connectedMaxAmps
+      connectedMaxAmps,
+      connectedProtectionAmps,
+      minGaugeMm2,
+      endpointLimitAmps: fuseBoxLimitAmps
     });
 
     const voltageCheck = detectEdgeVoltageMismatch({
@@ -944,6 +1046,60 @@ export function recalculateDiagramEdges(
     return {
       ...edge,
       data: newData
+    };
+  });
+
+  // Passo 4: Quando 2+ cabos com ilhós convergem no mesmo borne (nodeId::handleId), promove para Ilhós Duplo (ferrule_twin)
+  const ferrulePortCount = new Map<string, number>();
+  const ferrulePortMaxGauge = new Map<string, number>();
+  for (const edge of computedEdges) {
+    const d = edge.data;
+    if (!d) continue;
+    if (d.sourceConnector === 'ferrule' && edge.sourceHandle) {
+      const k = `${edge.source}::${edge.sourceHandle}`;
+      ferrulePortCount.set(k, (ferrulePortCount.get(k) || 0) + 1);
+      ferrulePortMaxGauge.set(k, Math.max(ferrulePortMaxGauge.get(k) || 0, d.gaugeMm2));
+    }
+    if (d.targetConnector === 'ferrule' && edge.targetHandle) {
+      const k = `${edge.target}::${edge.targetHandle}`;
+      ferrulePortCount.set(k, (ferrulePortCount.get(k) || 0) + 1);
+      ferrulePortMaxGauge.set(k, Math.max(ferrulePortMaxGauge.get(k) || 0, d.gaugeMm2));
+    }
+  }
+
+  return computedEdges.map((edge) => {
+    const d = edge.data;
+    if (!d) return edge;
+    const srcKey = edge.sourceHandle ? `${edge.source}::${edge.sourceHandle}` : '';
+    const tgtKey = edge.targetHandle ? `${edge.target}::${edge.targetHandle}` : '';
+    const srcTwin =
+      !d.isManualSourceConnector &&
+      d.sourceConnector === 'ferrule' &&
+      Boolean(srcKey) &&
+      (ferrulePortCount.get(srcKey) || 0) >= 2;
+    const tgtTwin =
+      !d.isManualTargetConnector &&
+      d.targetConnector === 'ferrule' &&
+      Boolean(tgtKey) &&
+      (ferrulePortCount.get(tgtKey) || 0) >= 2;
+    if (!srcTwin && !tgtTwin) return edge;
+    return {
+      ...edge,
+      data: {
+        ...d,
+        ...(srcTwin
+          ? {
+              sourceConnector: 'ferrule_twin' as const,
+              sourceConnectorGaugeMm2: ferrulePortMaxGauge.get(srcKey) || d.gaugeMm2
+            }
+          : {}),
+        ...(tgtTwin
+          ? {
+              targetConnector: 'ferrule_twin' as const,
+              targetConnectorGaugeMm2: ferrulePortMaxGauge.get(tgtKey) || d.gaugeMm2
+            }
+          : {})
+      }
     };
   });
 }

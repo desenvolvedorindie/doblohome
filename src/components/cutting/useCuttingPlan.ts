@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo, useEffect } from 'react';
+import { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
   CutPieceInput,
   PlacedPiece,
@@ -9,8 +9,48 @@ import {
   checkPiecePlacement,
   computePerforationHoles
 } from '../../utils/cuttingOptimizer';
+import { dbGet, dbSet } from '../../data/db';
 import { SheetStandard, WoodCutGroupInput, MaterialGroup } from './types';
-import { isSolidWoodMaterial } from '../../utils/woodUtils';
+import type { CuttingElementCategory } from './CuttingElementLegend';
+import { buildMaterialGroups, resolveSheetDimensions } from './cuttingPlanHelpers';
+
+type VisibleElementsMap = Record<CuttingElementCategory, boolean>;
+
+const DEFAULT_VISIBLE_ELEMENTS: VisibleElementsMap = {
+  perforated: true,
+  holes: true,
+  exclusion: true,
+  upholstery: true,
+  awning: true,
+  rounding: true,
+  floor_curves: true,
+};
+
+interface GroupCuttingSettings {
+  sheetStandard: SheetStandard;
+  customSheetW: number;
+  customSheetH: number;
+  kerfMm: number;
+  marginMm: number;
+  allowRotation: boolean;
+  showMachining?: boolean;
+  showCutLines?: boolean;
+  visibleElements?: VisibleElementsMap;
+  activeSheetIdx?: number;
+}
+
+const CUTTING_SETTINGS_KEY = 'doblo_cutting_group_settings';
+
+function readCachedGroupSettings(): Record<string, GroupCuttingSettings> {
+  try {
+    const raw = localStorage.getItem(CUTTING_SETTINGS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch { }
+  return {};
+}
 
 export function useCuttingPlan(
   woodCutGroups: WoodCutGroupInput[],
@@ -19,110 +59,40 @@ export function useCuttingPlan(
   externalActiveGroupKey?: string,
   onExternalSelectGroupKey?: (key: string) => void
 ) {
-  // Configurações padrão da chapa
-  const [sheetStandard, setSheetStandard] = useState<SheetStandard>('plywood_2440');
-  const [customSheetW, setCustomSheetW] = useState<number>(2440);
-  const [customSheetH, setCustomSheetH] = useState<number>(1220);
-  const [kerfMm, setKerfMm] = useState<number>(3); // 3mm serra
-  const [marginMm, setMarginMm] = useState<number>(10); // 10mm refilo
-  const [allowRotation, setAllowRotation] = useState<boolean>(true);
+  const settingsByGroupRef = useRef<Record<string, GroupCuttingSettings>>(readCachedGroupSettings());
+  const [settingsVersion, setSettingsVersion] = useState(0);
 
-  const sheetWidthMm =
-    sheetStandard === 'plywood_2440'
-      ? 2440
-      : sheetStandard === 'mdf_2750'
-        ? 2750
-        : sheetStandard === 'foam_1900'
-          ? 1900
-          : sheetStandard === 'foam_2000'
-            ? 2000
-            : sheetStandard === 'fabric_roll'
-              ? 5000
-              : sheetStandard === 'barrote_3000'
-                ? 3000
-                : sheetStandard === 'barrote_2500'
-                  ? 2500
-                  : sheetStandard === 'barrote_2000'
-                    ? 2000
-                    : customSheetW;
-
-  const sheetHeightMm =
-    sheetStandard === 'plywood_2440'
-      ? 1220
-      : sheetStandard === 'mdf_2750'
-        ? 1830
-        : sheetStandard === 'foam_1900'
-          ? 1400
-          : sheetStandard === 'foam_2000'
-            ? 1400
-            : sheetStandard === 'fabric_roll'
-              ? 2200
-              : customSheetH;
-
-  // 1. Agrupamento de peças por [Material + Espessura]
-  const materialGroups = useMemo<MaterialGroup[]>(() => {
-    const map = new Map<string, MaterialGroup>();
-
-    woodCutGroups.forEach((g) => {
-      const woodMat =
-        g.woodMaterial ||
-        (g.material.includes('MDF')
-          ? 'MDF Branco Ultra'
-          : g.material.includes('Maciça')
-            ? 'Madeira Nobre Maciça'
-            : 'Compensado Naval');
-      const thick = g.thicknessMm || 15;
-      const isSolidWood = isSolidWoodMaterial(woodMat);
-      const sectionWidthMm = isSolidWood ? Math.round(Math.min(g.lengthMm, g.widthMm)) : undefined;
-      const cutLengthMm = isSolidWood ? Math.round(Math.max(g.lengthMm, g.widthMm)) : 0;
-      const key = isSolidWood ? `${woodMat}__${sectionWidthMm}x${thick}` : `${woodMat}__${thick}`;
-      const isUpholstery = Boolean(g.isUpholstery || g.woodMaterial?.includes('Espuma'));
-
-      if (!map.has(key)) {
-        map.set(key, {
-          key,
-          woodMaterial: woodMat,
-          thicknessMm: thick,
-          pieces: [],
-          totalPieces: 0,
-          isUpholstery,
-          isSolidWood,
-          barWidthMm: sectionWidthMm,
-          totalLinearM: 0
-        });
-      }
-
-      const group = map.get(key)!;
-      for (let i = 0; i < g.qty; i++) {
-        group.pieces.push({
-          id: `${g.key}_${i}`,
-          pieceId: g.key,
-          label: g.label,
-          moduleName: g.moduleName,
-          lengthMm: g.lengthMm,
-          widthMm: g.widthMm,
-          thicknessMm: thick,
-          material: g.material,
-          woodMaterial: woodMat,
-          isPerforated: g.isPerforated,
-          holeDiameterMm: g.holeDiameterMm,
-          spacingMm: g.spacingMm,
-          exclusionZones: g.exclusionZones,
-          partType: g.partType,
-          isUpholstery: g.isUpholstery,
-          hasCabinetCutout: g.hasCabinetCutout,
-          cutOutlineNorm: g.cutOutlineNorm,
-          canRotate: !isSolidWood
-        });
-        group.totalPieces += 1;
-        if (isSolidWood) {
-          group.totalLinearM = +((group.totalLinearM || 0) + cutLengthMm / 1000).toFixed(3);
-        }
+  useEffect(() => {
+    dbGet<Record<string, GroupCuttingSettings>>(CUTTING_SETTINGS_KEY).then((saved) => {
+      if (saved && typeof saved === 'object') {
+        settingsByGroupRef.current = { ...saved, ...settingsByGroupRef.current };
+        setSettingsVersion((v) => v + 1);
       }
     });
+  }, []);
 
-    return Array.from(map.values());
-  }, [woodCutGroups]);
+  // Configurações padrão da chapa
+  const [sheetStandard, _setSheetStandard] = useState<SheetStandard>('plywood_2440');
+  const [customSheetW, _setCustomSheetW] = useState<number>(2440);
+  const [customSheetH, _setCustomSheetH] = useState<number>(1220);
+  const [kerfMm, _setKerfMm] = useState<number>(3); // 3mm serra
+  const [marginMm, _setMarginMm] = useState<number>(10); // 10mm refilo
+  const [allowRotation, _setAllowRotation] = useState<boolean>(true);
+  const [showMachining, _setShowMachining] = useState<boolean>(true);
+  const [showCutLines, _setShowCutLines] = useState<boolean>(true);
+  const [visibleElements, _setVisibleElements] = useState<VisibleElementsMap>(DEFAULT_VISIBLE_ELEMENTS);
+
+  const { sheetWidthMm, sheetHeightMm } = resolveSheetDimensions(
+    sheetStandard,
+    customSheetW,
+    customSheetH
+  );
+
+  // 1. Agrupamento de peças por [Material + Espessura]
+  const materialGroups = useMemo<MaterialGroup[]>(
+    () => buildMaterialGroups(woodCutGroups),
+    [woodCutGroups]
+  );
 
   // Grupo ativo
   const [activeGroupKey, setActiveGroupKey] = useState<string>(externalActiveGroupKey || '');
@@ -160,54 +130,161 @@ export function useCuttingPlan(
     return materialGroups.find((g) => g.key === activeGroupKey) || materialGroups[0];
   }, [materialGroups, activeGroupKey]);
 
-  // Auto-ajusta padrão de chapa e kerf ao alternar entre madeira, espuma e tecido
+  // Auto-ajusta ou restaura padrão de chapa e kerf por material/grupo
   useEffect(() => {
     if (!activeGroup) return;
+    const saved = settingsByGroupRef.current[activeGroup.key];
+    if (saved) {
+      _setSheetStandard(saved.sheetStandard);
+      _setCustomSheetW(saved.customSheetW);
+      _setCustomSheetH(saved.customSheetH);
+      _setKerfMm(saved.kerfMm);
+      _setMarginMm(saved.marginMm);
+      _setAllowRotation(saved.allowRotation);
+      _setShowMachining(saved.showMachining ?? true);
+      _setShowCutLines(saved.showCutLines ?? true);
+      _setVisibleElements(saved.visibleElements ? { ...DEFAULT_VISIBLE_ELEMENTS, ...saved.visibleElements } : DEFAULT_VISIBLE_ELEMENTS);
+      if (typeof saved.activeSheetIdx === 'number' && saved.activeSheetIdx >= 0) {
+        _setActiveSheetIdx(saved.activeSheetIdx);
+      }
+      return;
+    }
+
     const isFabric = Boolean(
       activeGroup.woodMaterial?.includes('Tecido') ||
       activeGroup.pieces.some((p) => p.partType === 'awning_fabric')
     );
     const isFoam = Boolean(activeGroup.isUpholstery || activeGroup.woodMaterial?.includes('Espuma'));
+    const isMetal = Boolean(activeGroup.isMetalBar);
     const isSolid = Boolean(activeGroup.isSolidWood);
 
     if (isFabric) {
-      if (sheetStandard !== 'fabric_roll') {
-        setSheetStandard('fabric_roll');
-        setKerfMm(1);
-      }
+      _setSheetStandard('fabric_roll');
+      _setKerfMm(1);
     } else if (isFoam) {
-      if (sheetStandard !== 'foam_1900' && sheetStandard !== 'foam_2000') {
-        setSheetStandard('foam_1900');
-        setKerfMm(2);
-      }
+      _setSheetStandard('foam_1900');
+      _setKerfMm(2);
+    } else if (isMetal) {
+      _setSheetStandard('barrote_6000');
+      _setKerfMm(2);
     } else if (isSolid) {
-      if (
-        sheetStandard !== 'barrote_3000' &&
-        sheetStandard !== 'barrote_2500' &&
-        sheetStandard !== 'barrote_2000'
-      ) {
-        setSheetStandard('barrote_3000');
-        setKerfMm(3);
-      }
+      _setSheetStandard('barrote_3000');
+      _setKerfMm(3);
     } else {
-      if (
-        sheetStandard === 'foam_1900' ||
-        sheetStandard === 'foam_2000' ||
-        sheetStandard === 'fabric_roll' ||
-        sheetStandard === 'barrote_3000' ||
-        sheetStandard === 'barrote_2500' ||
-        sheetStandard === 'barrote_2000'
-      ) {
-        setSheetStandard('plywood_2440');
-        setKerfMm(3);
-      }
+      _setSheetStandard('plywood_2440');
+      _setKerfMm(3);
     }
-  }, [activeGroupKey, activeGroup]);
+    _setCustomSheetW(2440);
+    _setCustomSheetH(1220);
+    _setMarginMm(10);
+    _setAllowRotation(true);
+    _setShowMachining(true);
+    _setShowCutLines(true);
+    _setVisibleElements(DEFAULT_VISIBLE_ELEMENTS);
+  }, [activeGroupKey, activeGroup, settingsVersion]);
+
+  const persistCurrentGroup = useCallback(
+    (patch: Partial<GroupCuttingSettings>) => {
+      if (!activeGroup?.key) return;
+      const prev = settingsByGroupRef.current[activeGroup.key] ?? {
+        sheetStandard,
+        customSheetW,
+        customSheetH,
+        kerfMm,
+        marginMm,
+        allowRotation,
+        showMachining,
+        showCutLines,
+        visibleElements,
+      };
+      const next = { ...prev, ...patch };
+      const updatedMap = { ...settingsByGroupRef.current, [activeGroup.key]: next };
+      settingsByGroupRef.current = updatedMap;
+      void dbSet(CUTTING_SETTINGS_KEY, updatedMap);
+      try {
+        localStorage.setItem(CUTTING_SETTINGS_KEY, JSON.stringify(updatedMap));
+      } catch { }
+    },
+    [activeGroup?.key, sheetStandard, customSheetW, customSheetH, kerfMm, marginMm, allowRotation, showMachining, showCutLines, visibleElements]
+  );
+
+  const setSheetStandard = useCallback(
+    (val: SheetStandard) => {
+      _setSheetStandard(val);
+      persistCurrentGroup({ sheetStandard: val });
+    },
+    [persistCurrentGroup]
+  );
+  const setCustomSheetW = useCallback(
+    (val: number) => {
+      _setCustomSheetW(val);
+      persistCurrentGroup({ customSheetW: val });
+    },
+    [persistCurrentGroup]
+  );
+  const setCustomSheetH = useCallback(
+    (val: number) => {
+      _setCustomSheetH(val);
+      persistCurrentGroup({ customSheetH: val });
+    },
+    [persistCurrentGroup]
+  );
+  const setKerfMm = useCallback(
+    (val: number) => {
+      _setKerfMm(val);
+      persistCurrentGroup({ kerfMm: val });
+    },
+    [persistCurrentGroup]
+  );
+  const setMarginMm = useCallback(
+    (val: number) => {
+      _setMarginMm(val);
+      persistCurrentGroup({ marginMm: val });
+    },
+    [persistCurrentGroup]
+  );
+  const setAllowRotation = useCallback(
+    (val: boolean) => {
+      _setAllowRotation(val);
+      persistCurrentGroup({ allowRotation: val });
+    },
+    [persistCurrentGroup]
+  );
+  const setShowMachining = useCallback(
+    (val: boolean) => {
+      _setShowMachining(val);
+      persistCurrentGroup({ showMachining: val });
+    },
+    [persistCurrentGroup]
+  );
+  const setShowCutLines = useCallback(
+    (val: boolean) => {
+      _setShowCutLines(val);
+      persistCurrentGroup({ showCutLines: val });
+    },
+    [persistCurrentGroup]
+  );
+  const toggleElement = useCallback(
+    (cat: CuttingElementCategory) => {
+      const next = { ...visibleElements, [cat]: !visibleElements[cat] };
+      _setVisibleElements(next);
+      persistCurrentGroup({ visibleElements: next });
+    },
+    [visibleElements, persistCurrentGroup]
+  );
 
   // 2. Planos de corte otimizados
   const [cuttingPlans, setCuttingPlans] = useState<Record<string, CuttingResult>>({});
-  const [activeSheetIdx, setActiveSheetIdx] = useState<number>(0);
+  const [activeSheetIdx, _setActiveSheetIdx] = useState<number>(0);
   const [selectedPlacedPieceId, setSelectedPlacedPieceId] = useState<string | null>(null);
+
+  const setActiveSheetIdx = useCallback(
+    (idx: number) => {
+      _setActiveSheetIdx(idx);
+      persistCurrentGroup({ activeSheetIdx: idx });
+    },
+    [persistCurrentGroup]
+  );
 
   // Executa o otimizador quando o grupo ou peças mudam
   useEffect(() => {
@@ -524,6 +601,12 @@ export function useCuttingPlan(
     setMarginMm,
     allowRotation,
     setAllowRotation,
+    showMachining,
+    setShowMachining,
+    showCutLines,
+    setShowCutLines,
+    visibleElements,
+    toggleElement,
     materialGroups,
     activeGroupKey,
     setActiveGroupKey: setGroupKey,

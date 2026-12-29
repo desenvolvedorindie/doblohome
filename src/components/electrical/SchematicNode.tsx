@@ -92,10 +92,14 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
   const isTransfer = isTransferSwitchNode(data);
   const isBreaker = isBreakerNode(data);
   const isInlineFuse = isInlineFuseNode(data);
+  const isMc4Splitter = Boolean(data.catalogId?.startsWith('mc4_splitter'));
   const measuredAmps = data.measuredAmps ?? 0;
   const ratedAmps = isBreaker || isInlineFuse ? data.breakerAmps : isSwitch || isTransfer ? data.switchAmps : undefined;
   const isManualRating = isBreaker || isInlineFuse ? Boolean(data.isManualBreaker) : Boolean(data.isManualSwitchAmps);
-  const isRatingOverloaded = Boolean(ratedAmps && ratedAmps > 0 && measuredAmps > ratedAmps);
+  const isRatingOverloaded = Boolean(
+    (ratedAmps && ratedAmps > 0 && measuredAmps > ratedAmps && !data.isFuseBoxLimited) ||
+      (isMc4Splitter && computedAmps > 0 && measuredAmps > computedAmps)
+  );
   const isDisabled = data.isEnabled === false;
   const minWidth = getSchematicNodeMinWidth(data, topPorts.length, bottomPorts.length);
 
@@ -424,7 +428,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
               {computedAmps}A
             </span>
           )}
-          {(isSwitch || isTransfer || isBreaker) && measuredAmps > 0 && (
+          {(isSwitch || isTransfer || isBreaker || isMc4Splitter) && measuredAmps > 0 && (
             <span
               style={{
                 fontSize: '9.5px',
@@ -440,6 +444,13 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
                 padding: '1px 5px',
                 borderRadius: '4px'
               }}
+              title={
+                isMc4Splitter
+                  ? isRatingOverloaded
+                    ? `Sobrecarga: corrente real (${measuredAmps}A) excede limite nominal do conector MC4 (${computedAmps}A)`
+                    : `Corrente real que passa por este conector MC4 (${measuredAmps}A de ${computedAmps}A máx)`
+                  : undefined
+              }
             >
               Carga: {measuredAmps}A
             </span>
@@ -507,7 +518,7 @@ export const SchematicNode: React.FC<NodeProps<SchematicNodeType>> = ({
               style={{
                 textAlign: 'center',
                 fontSize: '9.5px',
-                color: '#94a3b8',
+                color: isLight ? '#475569' : '#94a3b8',
                 padding: '0 10px 6px 10px',
                 whiteSpace: 'nowrap'
               }}

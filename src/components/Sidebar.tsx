@@ -63,7 +63,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
   const [assembledTab, setAssembledTab] = useState<AssembledLeftTab>('all');
   const [cuttingTab, setCuttingTab] = useState<CuttingTabId>('cutting_plan');
 
-  if (viewMode === 'project_config' || viewMode === 'electrical_planar' || viewMode === 'module_wiring' || viewMode === 'hydraulic_planar' || viewMode === 'weights' || viewMode === 'purchases' || viewMode === 'technical_drawing' || viewMode === 'execution_plan') {
+  if (viewMode === 'project_config' || viewMode === 'bars_lineup' || viewMode === 'cutting_plan' || viewMode === 'electrical_planar' || viewMode === 'module_wiring' || viewMode === 'hydraulic_planar' || viewMode === 'weights' || viewMode === 'purchases' || viewMode === 'technical_drawing' || viewMode === 'execution_plan') {
     return null;
   }
 
@@ -206,67 +206,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
             </button>
           </>
         )}
-
-        {viewMode === 'bars_lineup' && (
-          <>
-            <button
-              type="button"
-              onClick={() => handleTabClick('cutting_plan', cuttingTab, setCuttingTab)}
-              className={`ide-activity-btn left ${isVisible && cuttingTab === 'cutting_plan' ? 'active' : ''}`}
-              title="Otimizador de Plano de Corte 2D"
-            >
-              <ScissorsIcon />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTabClick('wood_pieces', cuttingTab, setCuttingTab)}
-              className={`ide-activity-btn left ${isVisible && cuttingTab === 'wood_pieces' ? 'active' : ''}`}
-              title="Peças de Madeira & Marcenaria"
-            >
-              <LayersIcon />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTabClick('upholstery_pieces', cuttingTab, setCuttingTab)}
-              className={`ide-activity-btn left ${isVisible && cuttingTab === 'upholstery_pieces' ? 'active' : ''}`}
-              title="Estofaria & Espuma D33"
-            >
-              <BedIcon />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTabClick('metal_bars', cuttingTab, setCuttingTab)}
-              className={`ide-activity-btn left ${isVisible && cuttingTab === 'metal_bars' ? 'active' : ''}`}
-              title="Perfis do Rack"
-            >
-              <StructureFrameIcon />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTabClick('pvc_pipes', cuttingTab, setCuttingTab)}
-              className={`ide-activity-btn left ${isVisible && cuttingTab === 'pvc_pipes' ? 'active' : ''}`}
-              title="Tubulação PVC (Caixa d'Água)"
-            >
-              <DropletIcon />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTabClick('awning_hardware', cuttingTab, setCuttingTab)}
-              className={`ide-activity-btn left ${isVisible && cuttingTab === 'awning_hardware' ? 'active' : ''}`}
-              title="Ferragens & Perfis do Toldo"
-            >
-              <span style={{ fontSize: '15px' }}>⛺</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTabClick('trailer_pieces', cuttingTab, setCuttingTab)}
-              className={`ide-activity-btn left ${isVisible && cuttingTab === 'trailer_pieces' ? 'active' : ''}`}
-              title="Peças & Estrutura do Reboque 1 Moto"
-            >
-              <span style={{ fontSize: '15px' }}>🏍️</span>
-            </button>
-          </>
-        )}
       </div>
 
       {/* ── Conteúdo Docked Redimensionável ── */}
@@ -279,16 +218,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
             <span className="ide-sidebar-title">{renderPanelHeaderTitle(viewMode)}</span>
           </div>
 
-          {viewMode === 'bars_lineup' ? (
-            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-              <CuttingPlanSidePanel
-                docked
-                activeTab={cuttingTab}
-                onTabChange={setCuttingTab}
-              />
-            </div>
-          ) : (
-            <div className="ide-sidebar-content sidebar-panel">
+          <div className="ide-sidebar-content sidebar-panel">
               {viewMode === 'internal_boxes' && (
                 <InternalBoxesPlanner activeTab={boxesTab} />
               )}
@@ -336,8 +266,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isVisible, onToggleVisible }) 
                   )}
                 </>
               )}
-            </div>
-          )}
+          </div>
 
           <SidebarResizer
             side="left"

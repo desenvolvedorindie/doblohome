@@ -19,6 +19,7 @@ export type ElectricalConnectorType =
   | 'spade'
   | 'faston'
   | 'ferrule'
+  | 'ferrule_twin'
   | 'mc4'
   | 'wago'
   | 'anderson'
@@ -75,6 +76,13 @@ export const CONNECTOR_META: Record<ElectricalConnectorType, ConnectorMeta> = {
     label: 'Terminal Tubular (Ilhós)',
     shortLabel: 'Ilhós',
     description: 'Disjuntores DIN, MPPT, B2B, Usina e bornes a parafuso',
+    usesGauge: true
+  },
+  ferrule_twin: {
+    id: 'ferrule_twin',
+    label: 'Terminal Tubular Duplo (Ilhós Duplo)',
+    shortLabel: 'Ilhós Duplo',
+    description: 'Ilhós duplo (twin) para crimpar 2 fios juntos no mesmo borne a parafuso',
     usesGauge: true
   },
   mc4: {
@@ -237,6 +245,7 @@ export interface ElectricalNodeData {
   breakerAmps?: number;
   breakerPoles?: 1 | 2;
   isManualBreaker?: boolean;
+  isFuseBoxLimited?: boolean;
   inlineFuseType?: InlineFuseType;
   switchAmps?: number;
   isManualSwitchAmps?: boolean;
@@ -275,6 +284,8 @@ export interface ElectricalEdgeData {
   customLabel?: string;
   sourceConnector?: ElectricalConnectorType;
   targetConnector?: ElectricalConnectorType;
+  sourceConnectorGaugeMm2?: number;
+  targetConnectorGaugeMm2?: number;
   isManualSourceConnector?: boolean;
   isManualTargetConnector?: boolean;
   excludeFromBom?: boolean;
@@ -364,10 +375,10 @@ export function getFuseColorSpec(amps: number): FuseRatingSpec {
 }
 
 /**
- * Sugere o fusível lâmina comercial (5A a 40A) com folga de segurança de 25% para a corrente da via.
+ * Sugere o fusível lâmina comercial (5A a 40A) com folga térmica leve (~6%) para a corrente da via.
  */
 export function suggestBladeFuseAmps(currentAmps: number): number {
-  const target = Math.max(currentAmps, 0.1) * 1.25;
+  const target = Math.max(currentAmps, 0.1) * 1.06;
   for (const spec of FUSE_COLOR_TABLE) {
     if (spec.amps >= target) return spec.amps;
   }
@@ -397,6 +408,7 @@ export interface ElectricalCatalogTemplate {
   breakerAmps?: number;
   breakerPoles?: 1 | 2;
   isManualBreaker?: boolean;
+  isFuseBoxLimited?: boolean;
   inlineFuseType?: InlineFuseType;
   switchAmps?: number;
   isManualSwitchAmps?: boolean;

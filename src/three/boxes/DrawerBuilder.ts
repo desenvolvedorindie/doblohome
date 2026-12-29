@@ -534,7 +534,66 @@ export class DrawerBuilder {
       const railHeight = 0.045; // 45mm de altura (perfil H45)
       const railY = trayY + lipH / 2;
 
-      if (!isTransverse) {
+      const hasSlides = !isSlideTray || (box.slideTrayHasSlides ?? (box.slideTrayRunner !== 'wheels'));
+      const hasWheels = isSlideTray && (box.slideTrayHasWheels ?? (box.slideTrayRunner === 'wheels'));
+      const renderSideSlides = hasSlides || hasWheels;
+
+      if (hasWheels) {
+        // Mini rodinhas (roda Ø12,7mm / altura de montagem 13mm) sempre POR BAIXO da bandeja para aliviar a corrediça lateral
+        const wheelsPerSide = Math.max(2, Math.min(4, Math.round(box.slideTrayWheelsPerSide ?? 2)));
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.7, metalness: 0.0 });
+        const bracketMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.3 });
+        const plateT = 0.0012;
+        const wheelR = 0.00635; // Ø12,7mm (1/2")
+        const wheelW = 0.0088;
+        const centerX = 0.013 - wheelR; // borda da roda a 13mm
+        const spanLen = isTransverse ? dW : dL;
+        const trayBottomY = trayY - tTray / 2;
+
+        [-1, 1].forEach((dir) => {
+          for (let i = 0; i < wheelsPerSide; i++) {
+            const along = wheelsPerSide === 1 ? 0 : (i / (wheelsPerSide - 1) - 0.5) * (spanLen - 0.07);
+            const wheelGroup = new THREE.Group();
+            wheelGroup.name = `MiniWheel_${dir}_${i}`;
+
+            // Base chapa 28 × 12,5 mm fixada na face inferior da bandeja
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(plateT, 0.0125, 0.028), bracketMat);
+            plate.position.set(plateT / 2, 0, 0);
+            wheelGroup.add(plate);
+            // Abas do garfo (superior e inferior)
+            [-1, 1].forEach((s) => {
+              const flange = new THREE.Mesh(new THREE.BoxGeometry(centerX + 0.002, plateT, 0.011), bracketMat);
+              flange.position.set((centerX + 0.002) / 2, s * (wheelW / 2 + plateT / 2 + 0.0004), 0);
+              wheelGroup.add(flange);
+            });
+            // Roda de borracha/nylon laranja
+            const wheel = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, wheelW, 20), wheelMat);
+            wheel.position.set(centerX, 0, 0);
+            wheelGroup.add(wheel);
+            // Eixo/rebite
+            const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.0125, 10), bracketMat);
+            axle.position.set(centerX, 0, 0);
+            wheelGroup.add(axle);
+
+            // Monta sempre por baixo da bandeja (eixo vertical -Y), próximo às bordas laterais
+            wheelGroup.rotation.z = -Math.PI / 2;
+            if (!isTransverse) {
+              wheelGroup.position.set(dir * (dW / 2 - 0.022), trayBottomY, along);
+            } else {
+              wheelGroup.rotation.y = Math.PI / 2;
+              wheelGroup.position.set(along, trayBottomY, dir * (dL / 2 - 0.022));
+            }
+            wheelGroup.userData = {
+              isHardware: true,
+              partLabel: 'Mini Rodinha de Aço c/ Roda Ø12,7mm (em baixo da bandeja, altura 13mm)',
+              category: '🔩 Ferragens de Gaveteiros e Bandejas'
+            };
+            drawerBodyGroup.add(wheelGroup);
+          }
+        });
+      }
+
+      if (renderSideSlides && !isTransverse) {
         // Deslizamento Longitudinal: corrediças nas laterais esquerda e direita alojadas no vão de 13mm
         [-1, 1].forEach((dir, idx) => {
           const railGroup = new THREE.Group();
@@ -568,7 +627,7 @@ export class DrawerBuilder {
           };
           drawerBodyGroup.add(railGroup);
         });
-      } else {
+      } else if (renderSideSlides) {
         // Deslizamento Transversal: corrediças na frente e atrás alojadas no vão de 13mm
         [-1, 1].forEach((dir, idx) => {
           const railGroup = new THREE.Group();

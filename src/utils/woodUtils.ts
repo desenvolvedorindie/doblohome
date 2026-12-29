@@ -210,6 +210,7 @@ export function extractWoodCutGroups(sceneManager: any): {
       if (!obj.isMesh || !obj.userData || (!isWood && !isUpholstery)) return;
       if (obj.userData.isInternalBoxHitbox) return;
       if (obj.userData.isFoldedSofaVisual) return;
+      if (obj.userData.partType === 'cutting_board') return;
 
       if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
       const bb = obj.geometry.boundingBox;
@@ -1097,10 +1098,16 @@ export function extractModuleSummaries(
     const isSlideTray = box.type === 'slide_tray' || box.drawerMode === 'slide_tray';
     let floorAnchorQty = 0;
     if (!isSlideTray) {
-      if (hasLeft) floorAnchorQty += 2;
-      if (hasRight) floorAnchorQty += 2;
-      if (hasFront) floorAnchorQty += 2;
-      if (hasRear) floorAnchorQty += 2;
+      const countForSide = (present: boolean, mode?: string) => {
+        if (!present) return 0;
+        if (floorMountType !== 'clamps') return 2;
+        const m = mode ?? 'inside';
+        return m === 'none' ? 0 : m === 'both' ? 4 : 2;
+      };
+      floorAnchorQty += countForSide(hasLeft, box.toggleClampSides?.left);
+      floorAnchorQty += countForSide(hasRight, box.toggleClampSides?.right);
+      floorAnchorQty += countForSide(hasFront, box.toggleClampSides?.front);
+      floorAnchorQty += countForSide(hasRear, box.toggleClampSides?.rear);
     }
 
     if (!isSlideTray && floorMountType === 'corner_bracket' && floorAnchorQty > 0) {
@@ -1234,6 +1241,22 @@ export function extractModuleSummaries(
     // C. Módulo Gavetão / Bandeja Corrediça (drawer / slide_tray)
     if (box.type === 'drawer' || box.type === 'slide_tray' || box.drawerMode === 'slide_tray') {
       const isTray = box.type === 'slide_tray' || box.drawerMode === 'slide_tray';
+      const hasSlides = !isTray || (box.slideTrayHasSlides ?? (box.slideTrayRunner !== 'wheels'));
+      const hasWheels = isTray && (box.slideTrayHasWheels ?? (box.slideTrayRunner === 'wheels'));
+      if (hasWheels) {
+        const perSide = Math.max(2, Math.min(4, Math.round(box.slideTrayWheelsPerSide ?? 2)));
+        hardware.push({
+          key: `${box.id}_slide_mini_wheels`,
+          label: 'Mini Rodinha de Aço c/ Roda Ø12,7mm (Bandeja Corrediça)',
+          category: '🔩 Corrediças & Trilhos',
+          spec: 'Suporte aço zincado 28 × 12,5 mm (furos Ø3,2mm) • Roda Ø12,7mm (1/2") • Altura de montagem 13 mm (0,52")',
+          qty: perSide * 2,
+          icon: '🛞',
+          purpose: 'Apoio e deslizamento suave da bandeja com mini rodinhas de 13 mm',
+          notes: `${perSide} por lado (${perSide * 2} no total)`
+        });
+      }
+      if (hasSlides)
       hardware.push({
         key: `${box.id}_telescopic_slides`,
         label: `Par de Corrediças Telescópicas Reforçadas Extração Total (${isTray ? 'Bandeja' : 'Gavetão'})`,
@@ -1369,9 +1392,21 @@ export function extractModuleSummaries(
           icon: '🛏️',
           purpose: 'Alinhamento preciso das ripas do pente móvel durante o puxamento'
         });
+        if ((box.slatBedSupportMode ?? 'hooks') === 'hooks') {
+          hardware.push({
+            key: `${box.id}_slat_interlocking_hooks`,
+            label: 'Gancho de Encaixe Inox Macho-Fêmea para Ripas (Suporte Embutido Z)',
+            category: '🔩 Ferragens de Sustentação & Articulação',
+            spec: 'Aço Inox 304 (par macho + fêmea com parafusos escareados — 1 conjunto por ripa móvel)',
+            qty: 6,
+            icon: '🪝',
+            purpose: 'Engate rápido e sustentação direta da ponta de cada ripa móvel no módulo oposto, dispensando painel frontal e pés'
+          });
+        }
       }
 
-      const hasBedHandle = box.bedHandle !== undefined ? box.bedHandle : (box.drawerHandle ?? true);
+      const useLegPanel = box.bedMode === 'hinged' || box.slatBedSupportMode === 'leg_panel';
+      const hasBedHandle = useLegPanel && (box.bedHandle !== undefined ? box.bedHandle : (box.drawerHandle ?? true));
       if (hasBedHandle) {
         hardware.push({
           key: `${box.id}_bed_pull_handle`,

@@ -66,7 +66,7 @@ export const RightPanelAccessorySection: React.FC = () => {
                   className="status-badge"
                   style={{
                     background: cargoBox.tiltAngle > 0 ? 'rgba(245, 158, 11, 0.25)' : 'rgba(100, 116, 139, 0.25)',
-                    color: cargoBox.tiltAngle > 0 ? '#fbbf24' : '#94a3b8',
+                    color: cargoBox.tiltAngle > 0 ? 'var(--accent-solar)' : 'var(--text-muted)',
                     border: cargoBox.tiltAngle > 0 ? '1px solid rgba(245, 158, 11, 0.5)' : '1px solid rgba(100, 116, 139, 0.3)',
                     fontSize: '10px'
                   }}
@@ -92,8 +92,8 @@ export const RightPanelAccessorySection: React.FC = () => {
                     <span>🎒</span>
                     <span>Carga Cadastrada no Baú:</span>
                   </span>
-                  <span style={{ fontSize: '11px', fontWeight: 900, color: isCargoOverloaded ? '#f87171' : '#f8fafc', fontFamily: 'var(--font-mono)' }}>
-                    {totalCargoItemsWeight.toFixed(1)} kg <small style={{ color: '#94a3b8', fontSize: '9.5px' }}>/ {maxCargoLoadKg} kg</small>
+                  <span style={{ fontSize: '11px', fontWeight: 900, color: isCargoOverloaded ? '#f87171' : 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>
+                    {totalCargoItemsWeight.toFixed(1)} kg <small style={{ color: 'var(--text-muted)', fontSize: '9.5px' }}>/ {maxCargoLoadKg} kg</small>
                   </span>
                 </div>
 
@@ -111,7 +111,7 @@ export const RightPanelAccessorySection: React.FC = () => {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '10px', color: '#94a3b8' }}>
+                  <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
                     {cargoItems.length} {cargoItems.length === 1 ? 'item cadastrado' : 'itens cadastrados'}
                   </span>
                   <button
@@ -339,14 +339,14 @@ export const RightPanelAccessorySection: React.FC = () => {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
-              <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
+              <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>
                 🚪 Porta Direita Traseira
               </span>
               <span
                 style={{
                   fontFamily: 'var(--font-mono)',
                   fontWeight: 800,
-                  color: (airConditioner.doorOpenAngleDeg || 0) > 0 ? '#fbbf24' : '#94a3b8',
+                  color: (airConditioner.doorOpenAngleDeg || 0) > 0 ? 'var(--accent-solar)' : 'var(--text-muted)',
                 }}
               >
                 {Math.round(airConditioner.doorOpenAngleDeg || 0)}°
@@ -402,14 +402,14 @@ export const RightPanelAccessorySection: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
-            <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
+            <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>
               🛞 Porta Esquerda (60%) &amp; Estepe
             </span>
             <span
               style={{
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 800,
-                color: (airConditioner.leftDoorOpenAngleDeg || 0) > 0 ? '#fbbf24' : '#94a3b8',
+                color: (airConditioner.leftDoorOpenAngleDeg || 0) > 0 ? 'var(--accent-solar)' : 'var(--text-muted)',
               }}
             >
               {Math.round(airConditioner.leftDoorOpenAngleDeg || 0)}°
@@ -417,7 +417,7 @@ export const RightPanelAccessorySection: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: '#cbd5e1', cursor: 'pointer' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: 'var(--text-main)', cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={airConditioner.spareTireEnabled !== false}
@@ -427,7 +427,7 @@ export const RightPanelAccessorySection: React.FC = () => {
               <span>Estepe ({airConditioner.spareTireWeightKg || 18.5} kg)</span>
             </label>
             {airConditioner.spareTireEnabled !== false && (
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: '#cbd5e1', cursor: 'pointer' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: 'var(--text-main)', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={Boolean(airConditioner.spareTireHasCover)}
@@ -536,14 +536,14 @@ export const RightPanelAccessorySection: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
-            <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
+            <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>
               🚪 Porta Lateral Esquerda (Motorista)
             </span>
             <span
               style={{
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 800,
-                color: !isSlidingDoorsVisible ? '#64748b' : isLeftSlidingDoorOpen ? '#fbbf24' : '#94a3b8',
+                color: !isSlidingDoorsVisible ? 'var(--text-muted)' : isLeftSlidingDoorOpen ? 'var(--accent-solar)' : 'var(--text-muted)',
               }}
             >
               {!isSlidingDoorsVisible ? 'Oculta' : isLeftSlidingDoorOpen ? 'Aberta' : 'Fechada'}
@@ -581,14 +581,14 @@ export const RightPanelAccessorySection: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
-            <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
+            <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>
               🚪 Porta Lateral Direita (Passageiro)
             </span>
             <span
               style={{
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 800,
-                color: !isSlidingDoorsVisible ? '#64748b' : isRightSlidingDoorOpen ? '#fbbf24' : '#94a3b8',
+                color: !isSlidingDoorsVisible ? 'var(--text-muted)' : isRightSlidingDoorOpen ? 'var(--accent-solar)' : 'var(--text-muted)',
               }}
             >
               {!isSlidingDoorsVisible ? 'Oculta' : isRightSlidingDoorOpen ? 'Aberta' : 'Fechada'}
@@ -673,14 +673,14 @@ export const RightPanelAccessorySection: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
-            <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
+            <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>
               🚪 Porta Dianteira Esquerda (Motorista)
             </span>
             <span
               style={{
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 800,
-                color: isLeftFrontDoorOpen ? '#fbbf24' : '#94a3b8',
+                color: isLeftFrontDoorOpen ? 'var(--accent-solar)' : 'var(--text-muted)',
               }}
             >
               {isLeftFrontDoorOpen ? 'Aberta' : 'Fechada'}
@@ -718,14 +718,14 @@ export const RightPanelAccessorySection: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10.5px' }}>
-            <span style={{ color: '#e2e8f0', fontWeight: 700 }}>
+            <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>
               🚪 Porta Dianteira Direita (Passageiro)
             </span>
             <span
               style={{
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 800,
-                color: isRightFrontDoorOpen ? '#fbbf24' : '#94a3b8',
+                color: isRightFrontDoorOpen ? 'var(--accent-solar)' : 'var(--text-muted)',
               }}
             >
               {isRightFrontDoorOpen ? 'Aberta' : 'Fechada'}
@@ -799,7 +799,7 @@ export const RightPanelAccessorySection: React.FC = () => {
               fontFamily: 'var(--font-mono)',
               fontWeight: 800,
               fontSize: '10.5px',
-              color: passengerSeatAngleDeg > 0 ? '#fbbf24' : '#94a3b8',
+              color: passengerSeatAngleDeg > 0 ? 'var(--accent-solar)' : 'var(--text-muted)',
             }}
           >
             {Math.round(passengerSeatAngleDeg)}°

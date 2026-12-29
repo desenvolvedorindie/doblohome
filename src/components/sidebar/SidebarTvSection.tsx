@@ -92,7 +92,7 @@ export const SidebarTvSection: React.FC = () => {
           style={{ width: '15px', height: '15px', cursor: 'pointer', accentColor: 'var(--primary)' }}
         />
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: '12px', fontWeight: 700, color: tvMonitor.enabled ? '#f8fafc' : '#cbd5e1' }}>
+          <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>
             Ativar TV / Monitor 3D ({preset.model})
           </span>
           <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
@@ -105,7 +105,7 @@ export const SidebarTvSection: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
           {/* Seleção de Modelo (incluindo LG 24MS500-B) */}
           <div>
-            <span style={{ fontSize: '10.5px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
+            <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
               Modelo da TV / Monitor
             </span>
             <select
@@ -115,9 +115,9 @@ export const SidebarTvSection: React.FC = () => {
                 width: '100%',
                 padding: '6px 8px',
                 borderRadius: '6px',
-                background: 'rgba(15, 23, 42, 0.85)',
+                background: 'var(--bg-surface)',
                 border: '1px solid rgba(56, 189, 248, 0.35)',
-                color: '#f8fafc',
+                color: 'var(--text-main)',
                 fontSize: '11px',
                 fontWeight: 600,
               }}
@@ -144,18 +144,18 @@ export const SidebarTvSection: React.FC = () => {
             }}
           >
             <div>
-              <span style={{ color: '#94a3b8', display: 'block', fontSize: '9.5px' }}>Consumo Típico</span>
-              <strong style={{ color: '#fbbf24' }}>{tvMonitor.powerWatts}W ({nominalAmps}A @ {preset.voltage}V)</strong>
+              <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '9.5px' }}>Consumo Típico</span>
+              <strong style={{ color: 'var(--accent-solar)' }}>{tvMonitor.powerWatts}W ({nominalAmps}A @ {preset.voltage}V)</strong>
             </div>
             <div>
-              <span style={{ color: '#94a3b8', display: 'block', fontSize: '9.5px' }}>Gasto Diário</span>
-              <strong style={{ color: '#38bdf8' }}>{dailyWh} Wh/dia ({tvMonitor.dailyHours}h)</strong>
+              <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '9.5px' }}>Gasto Diário</span>
+              <strong style={{ color: '#0284c7' }}>{dailyWh} Wh/dia ({tvMonitor.dailyHours}h)</strong>
             </div>
           </div>
 
           {/* Posição de Montagem */}
           <div>
-            <span style={{ fontSize: '10.5px', color: '#94a3b8', display: 'block', marginBottom: '4px' }}>
+            <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
               Posição do Suporte VESA na Doblò
             </span>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '4px' }}>
@@ -181,7 +181,7 @@ export const SidebarTvSection: React.FC = () => {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
             <div>
-              <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block', marginBottom: '2px' }}>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
                 Altura: {tvMonitor.offsetYMm} mm
               </span>
               <input
@@ -195,7 +195,7 @@ export const SidebarTvSection: React.FC = () => {
               />
             </div>
             <div>
-              <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block', marginBottom: '2px' }}>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
                 Frente/Trás: {tvMonitor.offsetZMm} mm
               </span>
               <input
@@ -212,7 +212,7 @@ export const SidebarTvSection: React.FC = () => {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
             <div>
-              <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block', marginBottom: '2px' }}>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
                 Giro Braço: {tvMonitor.swivelDeg}°
               </span>
               <input
@@ -226,7 +226,7 @@ export const SidebarTvSection: React.FC = () => {
               />
             </div>
             <div>
-              <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block', marginBottom: '2px' }}>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
                 Uso Diário: {tvMonitor.dailyHours}h/dia
               </span>
               <input

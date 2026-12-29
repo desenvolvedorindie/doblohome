@@ -133,7 +133,11 @@ export function getBoxVerticalWallPresence(box?: InternalBoxItem): {
     else if (slideDir === 'front') hasFront = false;
     else if (slideDir === 'left') hasLeft = false;
     else if (slideDir === 'right') hasRight = false;
-  } else if (box.type === 'slat_bed') {
+  } else if (
+    box.type === 'slat_bed' &&
+    box.bedMode !== 'hinged' &&
+    box.slatBedSupportMode === 'leg_panel'
+  ) {
     const dir = box.slatBedDirection || 'left';
     if (dir === 'left') hasLeft = false;
     else if (dir === 'right') hasRight = false;
@@ -425,13 +429,29 @@ export function addPerforatedPanel(
   box?: InternalBoxItem,
   extraUserData?: Record<string, any>
 ): THREE.Mesh {
-  const exclusionZones = box ? getUpperCabinetExclusionZones(box, w, l) : [];
+  const isVerticalX = w <= h && w <= l;
+  const isVerticalZ = !isVerticalX && l <= w && l <= h;
+  const isHorizontalTop = !isVerticalX && !isVerticalZ && extraUserData?.partType !== 'bottom';
+
+  const exclusionZones = box && isHorizontalTop ? getUpperCabinetExclusionZones(box, w, l) : [];
   const hasCabinetExclusion = exclusionZones.length > 0;
-  const geo = createPerforatedGeometry(w, h, l, {
-    holeDiameterMm: box?.perforationHoleDiameterMm,
-    spacingMm: box?.perforationSpacingMm,
-    exclusionZones
-  });
+  const geo = isVerticalX
+    ? createPerforatedGeometry(h, w, l, {
+        holeDiameterMm: box?.perforationHoleDiameterMm,
+        spacingMm: box?.perforationSpacingMm,
+      })
+    : isVerticalZ
+      ? createPerforatedGeometry(w, l, h, {
+          holeDiameterMm: box?.perforationHoleDiameterMm,
+          spacingMm: box?.perforationSpacingMm,
+        })
+      : createPerforatedGeometry(w, h, l, {
+          holeDiameterMm: box?.perforationHoleDiameterMm,
+          spacingMm: box?.perforationSpacingMm,
+          exclusionZones,
+        });
+  if (isVerticalX) geo.rotateZ(Math.PI / 2);
+  else if (isVerticalZ) geo.rotateX(Math.PI / 2);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(posX, posY, posZ);
   mesh.castShadow = true;
@@ -811,9 +831,11 @@ export function buildHollowBox(
     const bottomW = isSidesOutside ? innerW : w;
     const bottomX = isSidesOutside ? centerInnerX : 0;
     const bt = applyPanelEdgeTrim('bottom', bottomW, tBottom, usableL, bottomX, -h / 2 + tBottom / 2, zCenterOffset, box?.panelTrims);
-    addPanel(
+    const fn = box?.perforatedSides?.bottom ? addPerforatedPanel : addPanel;
+    fn(
       parent, bt.w, bt.h, bt.l, bt.posX, bt.posY, bt.posZ, mat, edgeMat, boxId, boxRoot,
       `${prefix}Fundo Base (${Math.round(bt.w * 1000)}×${Math.round(bt.l * 1000)}×${tBMm}mm)`,
+      ...(box?.perforatedSides?.bottom ? [box] as const : [] as const),
       { thicknessMm: tBMm, woodMaterial: woodMat, moduleName: boxName, partType: 'bottom', material: `${woodMat} ${tBMm}mm Impermeabilizado` }
     );
   }
@@ -822,9 +844,11 @@ export function buildHollowBox(
   if (hasLeft) {
     const tLMm = Math.round(tLeft * 1000);
     const lt = applyPanelEdgeTrim('left', tLeft, wallH, usableL, w / 2 - tLeft / 2, wallY, zCenterOffset, box?.panelTrims);
-    addPanel(
+    const fn = box?.perforatedSides?.left ? addPerforatedPanel : addPanel;
+    fn(
       parent, lt.w, lt.h, lt.l, lt.posX, lt.posY, lt.posZ, mat, edgeMat, boxId, boxRoot,
       `${prefix}Lateral Esquerda (${Math.round(lt.l * 1000)}×${Math.round(lt.h * 1000)}×${tLMm}mm)`,
+      ...(box?.perforatedSides?.left ? [box] as const : [] as const),
       { thicknessMm: tLMm, woodMaterial: woodMat, moduleName: boxName, partType: 'left', material: `${woodMat} ${tLMm}mm Impermeabilizado` }
     );
   }
@@ -833,9 +857,11 @@ export function buildHollowBox(
   if (hasRight) {
     const tRMm = Math.round(tRight * 1000);
     const rt = applyPanelEdgeTrim('right', tRight, wallH, usableL, -w / 2 + tRight / 2, wallY, zCenterOffset, box?.panelTrims);
-    addPanel(
+    const fn = box?.perforatedSides?.right ? addPerforatedPanel : addPanel;
+    fn(
       parent, rt.w, rt.h, rt.l, rt.posX, rt.posY, rt.posZ, mat, edgeMat, boxId, boxRoot,
       `${prefix}Lateral Direita (${Math.round(rt.l * 1000)}×${Math.round(rt.h * 1000)}×${tRMm}mm)`,
+      ...(box?.perforatedSides?.right ? [box] as const : [] as const),
       { thicknessMm: tRMm, woodMaterial: woodMat, moduleName: boxName, partType: 'right', material: `${woodMat} ${tRMm}mm Impermeabilizado` }
     );
   }
@@ -848,9 +874,11 @@ export function buildHollowBox(
   if (hasFront) {
     const tFMm = Math.round(tFront * 1000);
     const ft = applyPanelEdgeTrim('front', innerW, frontRearH, tFront, centerInnerX, frontRearY, l / 2 - tFront / 2, box?.panelTrims);
-    addPanel(
+    const fn = box?.perforatedSides?.front ? addPerforatedPanel : addPanel;
+    fn(
       parent, ft.w, ft.h, ft.l, ft.posX, ft.posY, ft.posZ, mat, edgeMat, boxId, boxRoot,
       `${prefix}Parede Frontal (${Math.round(ft.w * 1000)}×${Math.round(ft.h * 1000)}×${tFMm}mm)`,
+      ...(box?.perforatedSides?.front ? [box] as const : [] as const),
       { thicknessMm: tFMm, woodMaterial: woodMat, moduleName: boxName, partType: 'front', material: `${woodMat} ${tFMm}mm Impermeabilizado` }
     );
   }
@@ -866,9 +894,11 @@ export function buildHollowBox(
     const rearLabel = isBackOverlay
       ? `${prefix}Tampo Traseiro Total (Fecha 5 Partes • ${Math.round(rtr.w * 1000)}×${Math.round(rtr.h * 1000)}×${tRMm}mm)`
       : `${prefix}Fundo Traseiro Embutido (4 Partes em Volta • ${Math.round(rtr.w * 1000)}×${Math.round(rtr.h * 1000)}×${tRMm}mm)`;
-    addPanel(
+    const fn = box?.perforatedSides?.rear ? addPerforatedPanel : addPanel;
+    fn(
       parent, rtr.w, rtr.h, rtr.l, rtr.posX, rtr.posY, rtr.posZ, mat, edgeMat, boxId, boxRoot,
       rearLabel,
+      ...(box?.perforatedSides?.rear ? [box] as const : [] as const),
       { thicknessMm: tRMm, woodMaterial: woodMat, moduleName: boxName, partType: 'rear', material: `${woodMat} ${tRMm}mm Impermeabilizado` }
     );
   }

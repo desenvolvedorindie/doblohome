@@ -1,22 +1,27 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useSolar } from '../../context/SolarContext';
 import { useRackWeightAndHeight } from '../rightpanel/useRackWeightAndHeight';
 import { SyncBadge } from '../auth/SyncBadge';
 import { ViewMode } from '../../types';
+import { extractWoodCutGroups } from '../../utils/woodUtils';
+import { computeDobloExposedPaintAreaM2 } from '../../utils/paintAreaUtils';
 
 const WORKSPACE_NAMES: Record<ViewMode, string> = {
   project_config: '1. Configuração',
   internal_boxes: '2. Módulos',
   assembled: '3. Doblò',
-  bars_lineup: '4. Peças & Corte',
-  technical_drawing: '5. Prancha Técnica',
-  electrical_planar: '6. Elétrica',
-  consumption: '7. Consumo',
-  hydraulic_planar: '8. Hidráulica',
-  module_wiring: '9. Montagem',
-  weights: '10. Pesos & Cargas',
-  purchases: '11. Compras',
-  execution_plan: '12. Plano de Execução',
+  bars_lineup: '4. Peças 3D',
+  cutting_plan: '5. Plano de Corte',
+  technical_drawing: '6. Prancha Técnica',
+  electrical_planar: '7. Elétrica',
+  consumption: '8. Consumo',
+  hydraulic_planar: '9. Hidráulica',
+  module_wiring: '10. Montagem',
+  weights: '11. Pesos & Cargas',
+  purchases: '12. Compras',
+  execution_plan: '13. Plano de Execução',
+  tools: '14. Ferramentas',
+  guide_3d: '15. Guia 3D',
 };
 
 export const StatusBar: React.FC = () => {
@@ -41,9 +46,20 @@ export const StatusBar: React.FC = () => {
     airConditioner,
     setAirConditioner,
     toggleAirConditionerRunning,
+    sceneManager,
   } = useSolar();
 
   const { rackWeightStats } = useRackWeightAndHeight();
+
+  const paintArea = useMemo(() => {
+    if (!sceneManager) return { totalM2: 0, sheetM2: 0, lumberM2: 0 };
+    try {
+      const { cutGroups } = extractWoodCutGroups(sceneManager);
+      return computeDobloExposedPaintAreaM2(cutGroups);
+    } catch {
+      return { totalM2: 0, sheetM2: 0, lumberM2: 0 };
+    }
+  }, [sceneManager, internalBoxes, structureMaterial]);
 
   const selectedBox = selectedBoxId
     ? internalBoxes.find((b) => b.id === selectedBoxId) || null
@@ -355,6 +371,17 @@ export const StatusBar: React.FC = () => {
         >
           <span>⚖️ Rack {rackWeightStats.activeTotal}kg ({rackWeightStats.pctDynamic}%)</span>
         </div>
+
+        <div className="ide-statusbar-divider" />
+
+        <button
+          type="button"
+          className="ide-statusbar-btn"
+          onClick={() => setViewMode('cutting_plan')}
+          title={`Área total exposta para pintura/verniz — Chapas: ${paintArea.sheetM2.toFixed(2)} m² • Maciça: ${paintArea.lumberM2.toFixed(2)} m²`}
+        >
+          <span>🎨 Pintura: {paintArea.totalM2.toFixed(2)} m²</span>
+        </button>
 
         <div className="ide-statusbar-divider" />
 

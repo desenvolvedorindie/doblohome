@@ -2,10 +2,16 @@ import { CutPieceInput, PlacedPiece, SheetPlan, CuttingResult } from '../../util
 
 export type SheetStandard =
   | 'plywood_2440'
+  | 'plywood_2200_1600'
+  | 'plywood_2200_1100'
+  | 'plywood_2500_1250'
+  | 'plywood_1600_1100'
+  | 'plywood_1220_1220'
   | 'mdf_2750'
   | 'foam_1900'
   | 'foam_2000'
   | 'fabric_roll'
+  | 'barrote_6000'
   | 'barrote_3000'
   | 'barrote_2500'
   | 'barrote_2000'
@@ -47,6 +53,7 @@ export interface MaterialGroup {
   totalPieces: number;
   isUpholstery?: boolean;
   isSolidWood?: boolean;
+  isMetalBar?: boolean;
   barWidthMm?: number;
   totalLinearM?: number;
 }

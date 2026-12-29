@@ -30,21 +30,10 @@ export const RightPanelWeightSection: React.FC = () => {
     <>
           {/* ⚖️ ESTIMATIVA DE PESO & GABARITO DO RACK (TETO DA FIAT DOBLÒ) */}
           <div
-            className="cargo-box-panel"
             style={{
-              background: 'rgba(15, 23, 42, 0.8)',
-              border: `1px solid ${rackWeightStats.pctDynamic > 100
-                ? 'rgba(239, 68, 68, 0.55)'
-                : rackHeightStats.isAboveLimit || rackWeightStats.pctDynamic > 80
-                  ? 'rgba(245, 158, 11, 0.45)'
-                  : 'rgba(56, 189, 248, 0.4)'
-                }`,
-              borderRadius: '8px',
-              padding: '11px',
               display: 'flex',
               flexDirection: 'column',
               gap: '8px',
-              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35)'
             }}
           >
             {/* Cabeçalho do Card: Sem estourar, flexWrap e badge compacta */}
@@ -283,7 +272,7 @@ export const RightPanelWeightSection: React.FC = () => {
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: '#94a3b8', marginBottom: '3px' }}>
                 <span>Carga no Teto (Limite Rodovia):</span>
-                <span style={{ fontWeight: 700, color: rackWeightStats.pctDynamic > 100 ? '#f87171' : '#f8fafc', fontFamily: 'var(--font-mono)' }}>
+                <span style={{ fontWeight: 700, color: rackWeightStats.pctDynamic > 100 ? '#ef4444' : 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>
                   {rackWeightStats.activeTotal} kg / 100 kg
                 </span>
               </div>

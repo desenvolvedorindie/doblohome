@@ -58,7 +58,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   });
   const [assembledTab, setAssembledTab] = useState<AssembledRightTab>('all');
 
-  if (viewMode === 'project_config' || viewMode === 'electrical_planar' || viewMode === 'module_wiring' || viewMode === 'hydraulic_planar' || viewMode === 'weights' || viewMode === 'purchases' || viewMode === 'technical_drawing' || viewMode === 'execution_plan') {
+  if (viewMode === 'project_config' || viewMode === 'bars_lineup' || viewMode === 'cutting_plan' || viewMode === 'electrical_planar' || viewMode === 'module_wiring' || viewMode === 'hydraulic_planar' || viewMode === 'weights' || viewMode === 'purchases' || viewMode === 'technical_drawing' || viewMode === 'execution_plan') {
     return null;
   }
 
@@ -88,7 +88,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({
 
   const renderPanelTitle = () => {
     if (viewMode === 'internal_boxes') return 'INSPETOR DE CAIXA / MÓDULO';
-    if (viewMode === 'bars_lineup') return 'ENGENHARIA & PESO DO RACK';
     if (assembledTab === 'human') return 'BONECO DE REFERÊNCIA (ESCALA)';
     if (assembledTab === 'expansion') return 'EXPANSÃO & INSPEÇÃO';
     if (assembledTab === 'accessories') return 'ACESSÓRIOS & INTERNO';
@@ -123,20 +122,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             id={viewMode === 'internal_boxes' ? 'right-panel-boxes' : 'right-panel'}
           >
             {viewMode === 'internal_boxes' && <PlannerBoxPropertiesPanel />}
-
-            {viewMode === 'bars_lineup' && (
-              <>
-                <CollapsiblePanel id="right-lineup-human" title="🧍 BONECO DE REFERÊNCIA">
-                  <RightPanelHumanSection />
-                </CollapsiblePanel>
-                <CollapsiblePanel id="right-lineup-weight" title="⚖️ PESO & ALTURA DO RACK">
-                  <RightPanelWeightSection />
-                </CollapsiblePanel>
-                <CollapsiblePanel id="right-lineup-env" title="☀️ SOL, CLIMA & CÂMERAS">
-                  <RightPanelEnvironmentSection />
-                </CollapsiblePanel>
-              </>
-            )}
 
             {viewMode === 'assembled' && (
               <>
@@ -220,17 +205,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             title="Propriedades da Caixa Selecionada"
           >
             <Box3DIcon />
-          </button>
-        )}
-
-        {viewMode === 'bars_lineup' && (
-          <button
-            type="button"
-            onClick={onToggleVisible}
-            className={`ide-activity-btn right ${isVisible ? 'active' : ''}`}
-            title="Peso & Ambiente"
-          >
-            <ScaleIcon />
           </button>
         )}
 

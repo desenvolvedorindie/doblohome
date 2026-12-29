@@ -451,7 +451,7 @@ export class InternalBoxesBuilder {
 
       // --- COMPONENTES ELÉTRICOS, BARRAMENTOS, SAÍDAS E FIOS 3D ---
       if ((box.electronics && box.electronics.length > 0) || (box.wireRoutes && box.wireRoutes.length > 0) || box.hasBattery) {
-        const effectiveBox = box.hasBattery && (!box.electronics || !box.electronics.some((e) => e.id === 'battery'))
+        const boxWithBattery = box.hasBattery && (!box.electronics || !box.electronics.some((e) => e.id === 'battery'))
           ? {
             ...box,
             electronics: [
@@ -466,6 +466,9 @@ export class InternalBoxesBuilder {
             ]
           }
           : box;
+        const effectiveBox = grid.wiresVisibleIn3D === false
+          ? { ...boxWithBattery, wireRoutes: [] }
+          : boxWithBattery;
         this.electronicsBuilder.buildBoxElectronics(boxContainer, boxWM, boxLM, boxHM, effectiveBox, isSelected);
       }
 

@@ -297,6 +297,48 @@ export class BarsLineupBuilder {
       ];
     }
 
+    const availableRows: Array<{ key: string; title: string; count: number }> = [];
+    if (woodGroupMode === 'module') {
+      const groupedByType = new Map<string, { title: string; count: number }>();
+      activeRows.forEach((r) => {
+        if (r.type === 'metal' || r.type === 'cork') {
+          const prev = groupedByType.get('rack_full');
+          groupedByType.set('rack_full', {
+            title: '🔩 Rack Solar (Perfis, Ferragens & Cortiça)',
+            count: (prev?.count || 0) + r.items.length
+          });
+        } else {
+          availableRows.push({ key: r.key, title: r.title, count: r.items.length });
+        }
+      });
+      const rackSummary = groupedByType.get('rack_full');
+      if (rackSummary) {
+        availableRows.push({
+          key: '__group_type__rack_full',
+          title: rackSummary.title,
+          count: rackSummary.count
+        });
+      }
+    } else {
+      activeRows.forEach((r) => {
+        availableRows.push({ key: r.key, title: r.title, count: r.items.length });
+      });
+    }
+    barsLineupGroup.userData.availableRows = availableRows;
+
+    const moduleFilterKey: string | null = caller?.barsModuleFilter ?? null;
+    if (moduleFilterKey) {
+      const filtered =
+        moduleFilterKey === '__group_type__rack_full'
+          ? activeRows.filter((r) => r.type === 'metal' || r.type === 'cork')
+          : moduleFilterKey.startsWith('__group_type__')
+            ? activeRows.filter((r) => r.type === moduleFilterKey.replace('__group_type__', ''))
+            : activeRows.filter((r) => r.key === moduleFilterKey);
+      if (filtered.length > 0) {
+        activeRows = filtered;
+      }
+    }
+
     const gapX = 0.05;
     const rowGapZ = 0.55;
     let currentZ = 0;

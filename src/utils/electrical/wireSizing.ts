@@ -136,6 +136,9 @@ export interface WireCalculationInput {
   isManualGauge?: boolean;
   connectedMaxAmps?: number;
   connectedFuseAmps?: number;
+  connectedProtectionAmps?: number;
+  minGaugeMm2?: number;
+  endpointLimitAmps?: number;
 }
 
 export interface WireCalculationResult {
@@ -171,16 +174,27 @@ export function calculateWireSpecs(input: WireCalculationInput): WireCalculation
 
   // Queda de tensão considerando circuito ida e volta (2 * L) para dimensionamento seguro
   const maxAllowedDropPct = voltage >= 100 ? 4.0 : 3.0;
+  // O cabo deve suportar a corrente nominal E a corrente do dispositivo de proteção (disjuntor/fusível),
+  // limitado pela capacidade máxima do borne da caixa de distribuição quando aplicável (ex: Caixa de Fusíveis 100A)
+  const rawRequiredAmpacity =
+    input.connectedProtectionAmps && input.connectedProtectionAmps > amps
+      ? input.connectedProtectionAmps
+      : amps;
+  const requiredAmpacity =
+    input.endpointLimitAmps && input.endpointLimitAmps > 0
+      ? Math.min(rawRequiredAmpacity, input.endpointLimitAmps)
+      : rawRequiredAmpacity;
+  const minGaugeMm2 = input.minGaugeMm2 && input.minGaugeMm2 > 0 ? input.minGaugeMm2 : 0;
 
   let suggestedGaugeMm2 = COPPER_WIRE_TABLE[0].mm2;
   for (const spec of COPPER_WIRE_TABLE) {
     if (amps <= 0.01) {
-      suggestedGaugeMm2 = 2.5;
+      suggestedGaugeMm2 = Math.max(2.5, minGaugeMm2);
       break;
     }
     const dropVolts = (2 * COPPER_RESISTIVITY * length * amps) / spec.mm2;
     const dropPct = (dropVolts / voltage) * 100;
-    if (spec.maxAmps >= amps && dropPct <= maxAllowedDropPct) {
+    if (spec.mm2 >= minGaugeMm2 && spec.maxAmps >= requiredAmpacity && dropPct <= maxAllowedDropPct) {
       suggestedGaugeMm2 = spec.mm2;
       break;
     }
@@ -197,19 +211,37 @@ export function calculateWireSpecs(input: WireCalculationInput): WireCalculation
   const suggestedProtectionAmps = suggestProtectionRating(amps);
 
   const wireMaxAmps = getWireMaxAmps(gaugeMm2);
+  const effectiveAmps =
+    input.endpointLimitAmps && input.endpointLimitAmps > 0
+      ? Math.min(amps, input.endpointLimitAmps)
+      : amps;
   const warnings: string[] = [];
 
-  if (amps > wireMaxAmps) {
-    warnings.push(`Corrente (${amps.toFixed(1)}A) excede limite do cabo ${gaugeMm2}mm² (${wireMaxAmps}A)`);
+  if (effectiveAmps > wireMaxAmps) {
+    warnings.push(`Corrente (${effectiveAmps.toFixed(1)}A) excede limite do cabo ${gaugeMm2}mm² (${wireMaxAmps}A)`);
   }
   if (voltageDropPercent > 5.0 && amps > 0.5) {
     warnings.push(`Queda de tensão alta (${voltageDropPercent}% > 5%)`);
   }
-  if (input.connectedFuseAmps !== undefined && amps > input.connectedFuseAmps) {
-    warnings.push(`Carga (${amps.toFixed(1)}A) excede fusível de ${input.connectedFuseAmps}A`);
+  if (input.connectedFuseAmps !== undefined && effectiveAmps > input.connectedFuseAmps) {
+    warnings.push(`Carga (${effectiveAmps.toFixed(1)}A) excede fusível de ${input.connectedFuseAmps}A`);
   }
-  if (input.connectedMaxAmps !== undefined && amps > input.connectedMaxAmps) {
-    warnings.push(`Corrente (${amps.toFixed(1)}A) excede capacidade da porta/chave/disjuntor (${input.connectedMaxAmps}A)`);
+  if (
+    input.connectedProtectionAmps !== undefined &&
+    input.connectedProtectionAmps > wireMaxAmps &&
+    !(input.endpointLimitAmps && wireMaxAmps >= input.endpointLimitAmps)
+  ) {
+    warnings.push(
+      `Disjuntor/fusível (${input.connectedProtectionAmps}A) excede ampacidade do cabo ${gaugeMm2}mm² (${wireMaxAmps}A)`
+    );
+  }
+  if (minGaugeMm2 > 0 && gaugeMm2 < minGaugeMm2) {
+    warnings.push(
+      `Bitola (${gaugeMm2}mm²) abaixo do mínimo solar recomendado (${minGaugeMm2}mm² para MC4/UV)`
+    );
+  }
+  if (input.connectedMaxAmps !== undefined && effectiveAmps > input.connectedMaxAmps) {
+    warnings.push(`Corrente (${effectiveAmps.toFixed(1)}A) excede capacidade da porta/chave/disjuntor (${input.connectedMaxAmps}A)`);
   }
 
   return {

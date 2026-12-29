@@ -385,7 +385,10 @@ const ElectricalPlanarWorkspace: React.FC<PlanarSidebarControlProps> = ({
                   setSelectedNodeId(null);
                   setSelectedEdgeId(null);
                 }}
+                minZoom={0.08}
+                maxZoom={2.5}
                 fitView
+                fitViewOptions={{ padding: 0.22, minZoom: 0.08 }}
               >
                 <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} color={isLight ? '#cbd5e1' : '#1e293b'} />
                 <Controls />

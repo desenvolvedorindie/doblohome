@@ -149,14 +149,14 @@ export const PlannerInverterSection: React.FC<PlannerInverterSectionProps> = ({
       >
         <div style={{ flex: 1, minWidth: '210px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '3px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '12px', fontWeight: 800, color: isInverterActive ? '#4ade80' : '#e2e8f0' }}>
+            <span style={{ fontSize: '12px', fontWeight: 800, color: isInverterActive ? '#16a34a' : 'var(--text-main)' }}>
               ⚡ Inversor ({selectedPreset.continuousWatts}W · {selectedPreset.acVoltage}V)
             </span>
             <span
               style={{
                 fontSize: '8.5px',
                 fontWeight: 800,
-                color: isInverterActive ? '#86efac' : '#94a3b8',
+                color: isInverterActive ? '#16a34a' : 'var(--text-muted)',
                 background: isInverterActive ? 'rgba(34, 197, 94, 0.22)' : 'rgba(148, 163, 184, 0.15)',
                 padding: '1px 6px',
                 borderRadius: '4px'
@@ -165,7 +165,7 @@ export const PlannerInverterSection: React.FC<PlannerInverterSectionProps> = ({
               {isInverterActive ? '✓ INSTALADO' : otherBoxWithInverter ? `EM: ${otherBoxWithInverter.name}` : 'NÃO INSTALADO'}
             </span>
           </div>
-          <div style={{ fontSize: '9.5px', color: '#94a3b8', lineHeight: 1.35 }}>
+          <div style={{ fontSize: '9.5px', color: 'var(--text-muted)', lineHeight: 1.35 }}>
             <strong>{selectedPreset.model}</strong> · {selectedPreset.continuousWatts}W (Pico {selectedPreset.peakWatts}W) · Máx {selectedPreset.maxInputAmps}A DC · {rawD}×{rawW}×{rawH} mm · {selectedPreset.weightKg} kg
           </div>
         </div>

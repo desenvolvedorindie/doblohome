@@ -460,7 +460,12 @@ export function calculateFurnitureWeightItems(
         2 * Math.max(0.02, dW - 2 * t.tray) * lipH * t.tray;
 
       internalSubWoodKg += (trayBaseVol + trayLipsVol) * density;
-      hardwareKg += 2.2 + (box.drawerHandle !== false ? 0.2 : 0); // Corrediças H45 + puxador
+      const hasSlides = box.slideTrayHasSlides ?? (box.slideTrayRunner !== 'wheels');
+      const hasWheels = box.slideTrayHasWheels ?? (box.slideTrayRunner === 'wheels');
+      const runnerKg =
+        (hasSlides ? 2.2 : 0) +
+        (hasWheels ? 0.012 * 2 * Math.max(2, Math.min(4, Math.round(box.slideTrayWheelsPerSide ?? 2))) : 0);
+      hardwareKg += runnerKg + (box.drawerHandle !== false ? 0.2 : 0); // + puxador
       detailParts.push(`Bandeja rasa ${t.trayMm}mm`);
     }
 

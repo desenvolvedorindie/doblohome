@@ -13,6 +13,7 @@ import {
 } from '../../types/electricalPlanar';
 import {
   computeSwitchOrBreakerCurrent,
+  getConnectedFuseBoxLimitAmps,
   isBatteryDisconnectNode,
   isBreakerNode,
   isInlineFuseNode,
@@ -189,13 +190,45 @@ export function syncSwitchAndBreakerNodes(
         .map((e) => e.data?.voltage)
         .filter((v): v is number => typeof v === 'number' && v > 0);
       const nextVoltage = connectedVoltages.length > 0 ? +connectedVoltages[0].toFixed(1) : 0;
-      if (d.voltage === nextVoltage) return node;
+
+      const outAmps = connected
+        .filter(
+          (e) =>
+            (e.source === node.id && e.sourceHandle === 'out_main') ||
+            (e.target === node.id && e.targetHandle === 'out_main')
+        )
+        .reduce((max, e) => Math.max(max, e.data?.currentAmps || 0), 0);
+      const inSumAmps = connected
+        .filter(
+          (e) =>
+            (e.source === node.id && e.sourceHandle !== 'out_main') ||
+            (e.target === node.id && e.targetHandle !== 'out_main')
+        )
+        .reduce((sum, e) => sum + (e.data?.currentAmps || 0), 0);
+      const nextMeasuredAmps = +Math.max(outAmps, inSumAmps).toFixed(1);
+      const is8Way = d.catalogId === 'mc4_splitter_8';
+      const nextAmps = !is8Way && d.amps === 35 ? 30 : d.amps;
+      const needsPortFix = !is8Way && d.ports.some((p) => p.id === 'out_main' && p.maxAmps === 35);
+
+      if (
+        d.voltage === nextVoltage &&
+        d.measuredAmps === nextMeasuredAmps &&
+        d.amps === nextAmps &&
+        !needsPortFix
+      ) {
+        return node;
+      }
       anyNodeChanged = true;
       return {
         ...node,
         data: {
           ...d,
-          voltage: nextVoltage
+          voltage: nextVoltage,
+          measuredAmps: nextMeasuredAmps,
+          amps: nextAmps,
+          ports: needsPortFix
+            ? d.ports.map((p) => (p.id === 'out_main' && p.maxAmps === 35 ? { ...p, maxAmps: 30 } : p))
+            : d.ports
         }
       };
     }
@@ -281,6 +314,7 @@ export function syncSwitchAndBreakerNodes(
       const fuseMeta = INLINE_FUSE_META[fuseType] || INLINE_FUSE_META.midi;
       const isManual = Boolean(d.isManualBreaker && d.breakerAmps && d.breakerAmps > 0);
       const wireAmpacities = connectedCircuitEdges
+        .filter((e) => e.data?.isManualGauge)
         .map((e) => e.data?.gaugeMm2)
         .filter((g): g is number => typeof g === 'number' && g > 0)
         .map((g) => getWireMaxAmps(g));
@@ -334,15 +368,20 @@ export function syncSwitchAndBreakerNodes(
       d.ports.some((p) => p.polarity === 'ac_phase' || p.polarity === 'ac_neutral');
     const isManual = Boolean(d.isManualBreaker && d.breakerAmps && d.breakerAmps > 0);
     const breakerWireAmpacities = connectedCircuitEdges
+      .filter((e) => e.data?.isManualGauge)
       .map((e) => e.data?.gaugeMm2)
       .filter((g): g is number => typeof g === 'number' && g > 0)
       .map((g) => getWireMaxAmps(g));
     const maxBreakerWireAmpacity =
       breakerWireAmpacities.length > 0 ? Math.min(...breakerWireAmpacities) : undefined;
+    const fuseBoxLimit = getConnectedFuseBoxLimitAmps(node.id, edges, nodeMap);
     const targetAmps = isManual
       ? normalizeBreakerRating(d.breakerAmps!, isAc)
       : measuredAmps > 0
-        ? suggestBreakerRating(measuredAmps, isAc, maxBreakerWireAmpacity)
+        ? (() => {
+            const raw = suggestBreakerRating(measuredAmps, isAc, maxBreakerWireAmpacity);
+            return fuseBoxLimit !== undefined ? Math.min(raw, fuseBoxLimit) : raw;
+          })()
         : undefined;
     const targetVoltage =
       !isAc && circuitVoltage && circuitVoltage > 0
@@ -350,6 +389,8 @@ export function syncSwitchAndBreakerNodes(
         : isAc && circuitVoltage && circuitVoltage >= 100
           ? +circuitVoltage.toFixed(1)
           : d.voltage;
+
+    const isFuseBoxLimited = Boolean(!isManual && fuseBoxLimit !== undefined);
 
     let portsChanged = false;
     const nextPorts = d.ports.map((p) => {
@@ -363,6 +404,7 @@ export function syncSwitchAndBreakerNodes(
       d.measuredAmps === measuredAmps &&
       d.breakerAmps === targetAmps &&
       Boolean(d.isManualBreaker) === isManual &&
+      Boolean(d.isFuseBoxLimited) === isFuseBoxLimited &&
       d.voltage === targetVoltage
     ) {
       return node;
@@ -377,6 +419,7 @@ export function syncSwitchAndBreakerNodes(
         measuredAmps,
         breakerAmps: targetAmps,
         isManualBreaker: isManual,
+        isFuseBoxLimited,
         ports: portsChanged ? nextPorts : d.ports
       }
     };
@@ -518,6 +561,8 @@ export function calculateElectricalBom(
     }
   };
 
+  const twinPortGroups = new Map<string, { count: number; maxGauge: number }>();
+
   for (const edge of edges) {
     const d = edge.data;
     if (!d) continue;
@@ -542,9 +587,42 @@ export function calculateElectricalBom(
       });
     }
 
-    registerConnector(d.sourceConnector, d.gaugeMm2);
-    registerConnector(d.targetConnector, d.gaugeMm2);
+    const isMc4SplitterEndpoint = (nodeId: string) =>
+      Boolean(nodeMap.get(nodeId)?.data.catalogId?.startsWith('mc4_splitter'));
+
+    if (d.sourceConnector === 'ferrule_twin' && edge.sourceHandle) {
+      const pk = `${edge.source}::${edge.sourceHandle}`;
+      const prev = twinPortGroups.get(pk);
+      twinPortGroups.set(pk, {
+        count: (prev?.count || 0) + 1,
+        maxGauge: Math.max(prev?.maxGauge || 0, d.gaugeMm2)
+      });
+    } else if (
+      !(d.sourceConnector === 'mc4' && !d.isManualSourceConnector && isMc4SplitterEndpoint(edge.source))
+    ) {
+      registerConnector(d.sourceConnector, d.gaugeMm2);
+    }
+
+    if (d.targetConnector === 'ferrule_twin' && edge.targetHandle) {
+      const pk = `${edge.target}::${edge.targetHandle}`;
+      const prev = twinPortGroups.get(pk);
+      twinPortGroups.set(pk, {
+        count: (prev?.count || 0) + 1,
+        maxGauge: Math.max(prev?.maxGauge || 0, d.gaugeMm2)
+      });
+    } else if (
+      !(d.targetConnector === 'mc4' && !d.isManualTargetConnector && isMc4SplitterEndpoint(edge.target))
+    ) {
+      registerConnector(d.targetConnector, d.gaugeMm2);
+    }
   }
+
+  twinPortGroups.forEach(({ count, maxGauge }) => {
+    const qty = Math.max(1, Math.ceil(count / 2));
+    for (let i = 0; i < qty; i++) {
+      registerConnector('ferrule_twin', maxGauge);
+    }
+  });
 
   // Fusíveis usados nas caixas de fusíveis
   const fuseMap = new Map<number, FuseBomItem>();
@@ -684,8 +762,27 @@ export function calculateElectricalBom(
       }
     }
 
-    const detail =
-      d.kind === 'fuse_box'
+    const isMc4Node =
+      d.catalogId === 'mc4_splitter' ||
+      d.catalogId === 'mc4_splitter_8' ||
+      Boolean(d.catalogId?.startsWith('mc4_splitter'));
+    const mc4Ways = isMc4Node
+      ? Math.max(2, d.ports.filter((p) => p.id !== 'out_main' && p.direction !== 'out').length)
+      : 0;
+    const mc4IsNeg =
+      isMc4Node &&
+      (/negativ/i.test(d.subtitle || '') ||
+        /negativ/i.test(d.label || '') ||
+        d.ports.some((p) => p.polarity === 'neg'));
+    const mc4PolText = mc4IsNeg ? 'Negativo -' : 'Positivo +';
+
+    const eqLabel = isMc4Node
+      ? `Conector MC4 Ramo Y (${mc4Ways} Vias · ${mc4PolText})`
+      : d.label;
+
+    const detail = isMc4Node
+      ? `${mc4Ways} Vias · ${mc4PolText}`
+      : d.kind === 'fuse_box'
         ? `${d.fuseWayCount || 12} Vias`
         : d.kind === 'busbar'
           ? d.busbarPresetId
@@ -707,14 +804,14 @@ export function calculateElectricalBom(
                   ? `${d.watts}W @ ${d.voltage}V`
                   : `${d.voltage}V`;
 
-    const eqKey = `${d.catalogId}_${d.label}_${detail}`;
+    const eqKey = `${d.catalogId}_${eqLabel}_${detail}`;
     const existingEq = equipMap.get(eqKey);
     if (existingEq) {
       existingEq.qty += 1;
     } else {
       equipMap.set(eqKey, {
         key: eqKey,
-        label: d.label,
+        label: eqLabel,
         icon: d.icon,
         detail,
         qty: 1

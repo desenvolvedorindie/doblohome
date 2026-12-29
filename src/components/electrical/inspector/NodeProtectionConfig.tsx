@@ -1002,14 +1002,14 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
           style={{
             padding: '7px',
             borderRadius: '6px',
-            background: 'rgba(2, 6, 23, 0.5)',
-            border: '1px solid rgba(251, 191, 36, 0.35)',
+            background: 'var(--bg-surface)',
+            border: '1px solid rgba(245, 158, 11, 0.45)',
             display: 'flex',
             flexDirection: 'column',
             gap: '6px'
           }}
         >
-          <div style={{ fontSize: '10px', fontWeight: 800, color: '#fbbf24' }}>
+          <div style={{ fontSize: '10px', fontWeight: 800, color: '#d97706' }}>
             🧰 Modelo da Caixa de Fusíveis ({activePreset.wayCount} Vias)
           </div>
 
@@ -1040,12 +1040,12 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
                     fontWeight: 800,
                     textAlign: 'center',
                     background: isAct
-                      ? 'rgba(251, 191, 36, 0.22)'
-                      : 'rgba(15, 23, 42, 0.85)',
+                      ? 'rgba(245, 158, 11, 0.22)'
+                      : 'var(--bg-surface)',
                     border: isAct
-                      ? '1.5px solid #fbbf24'
-                      : '1px solid rgba(148, 163, 184, 0.25)',
-                    color: isAct ? '#fef08a' : '#cbd5e1',
+                      ? '1.5px solid #f59e0b'
+                      : '1px solid var(--border-color)',
+                    color: isAct ? 'var(--text-main)' : 'var(--text-muted)',
                     lineHeight: 1.25
                   }}
                 >
@@ -1062,9 +1062,10 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
             style={{
               padding: '5px 6px',
               borderRadius: '4px',
-              background: 'rgba(15, 23, 42, 0.72)',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-color)',
               fontSize: '9px',
-              color: '#94a3b8',
+              color: 'var(--text-muted)',
               lineHeight: 1.35
             }}
           >
@@ -1108,13 +1109,13 @@ export const NodeProtectionConfig: React.FC<NodeProtectionConfigProps> = ({
                       fontSize: '10px'
                     }}
                   >
-                    <span style={{ color: '#cbd5e1', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                    <span style={{ color: 'var(--text-main)', fontWeight: 700, whiteSpace: 'nowrap' }}>
                       Via {fp.wayIndex}{' '}
                       <span
                         style={{
                           fontSize: '9px',
                           fontWeight: 500,
-                          color: spec ? '#94a3b8' : '#64748b'
+                          color: 'var(--text-muted)'
                         }}
                       >
                         {spec ? `${spec.amps}A (${spec.colorName})` : 'Livre'}

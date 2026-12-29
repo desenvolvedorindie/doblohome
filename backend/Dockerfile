@@ -1,5 +1,6 @@
 FROM php:8.4-apache
-RUN apt-get update && apt-get install -y libzip-dev unzip git && docker-php-ext-install pdo_mysql zip \
+RUN apt-get update && apt-get install -y libzip-dev unzip git python3 python3-pip && docker-php-ext-install pdo_mysql zip \
+    && pip3 install --no-cache-dir --break-system-packages edge-tts \
     && a2enmod rewrite headers && rm -rf /var/lib/apt/lists/*
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/web
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \

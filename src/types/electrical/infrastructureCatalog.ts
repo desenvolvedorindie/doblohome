@@ -33,7 +33,7 @@ export function buildMc4SplitterPorts(
     side: 'top',
     direction: 'out',
     connectorType: 'mc4',
-    maxAmps: ways >= 8 ? 60 : 35
+    maxAmps: ways >= 8 ? 60 : 30
   });
   return ports;
 }
@@ -41,7 +41,7 @@ export function buildMc4SplitterPorts(
 export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
   {
     catalogId: 'breaker_box_dc',
-    label: 'Caixa de Disjuntor DC',
+    label: 'Disjuntor DC',
     subtitle: 'Proteção Unipolar / Bipolar DC',
     category: 'distribution_protection',
     kind: 'breaker',
@@ -56,7 +56,7 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
   },
   {
     catalogId: 'breaker_ac',
-    label: 'Caixa de Disjuntor AC',
+    label: 'Disjuntor AC',
     subtitle: 'Proteção Rede 110V/220V DIN',
     category: 'distribution_protection',
     kind: 'breaker',
@@ -272,7 +272,7 @@ export const INFRASTRUCTURE_CATALOG: ElectricalCatalogTemplate[] = [
     icon: '🔀',
     voltage: 0,
     watts: 0,
-    amps: 35,
+    amps: 30,
     ports: buildMc4SplitterPorts(4, 'pos')
   },
   {

@@ -180,7 +180,7 @@ export class UpperCabinetBuilder {
           hasBattery: false,
           hasFridge: false,
           electronics: box.upperCabinetElectronics || [],
-          wireRoutes: box.upperCabinetWireRoutes || [],
+          wireRoutes: grid?.wiresVisibleIn3D === false ? [] : (box.upperCabinetWireRoutes || []),
           panels: {
             bottom: hasBasePanel,
             top: true,

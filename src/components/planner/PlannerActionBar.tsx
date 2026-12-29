@@ -51,6 +51,7 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
 
   const isolatedBox = internalBoxes.find(b => b.id === isolatedBoxId);
   const isLedVisible = internalGrid.ledVisibleIn3D !== false;
+  const isWiresVisible = internalGrid.wiresVisibleIn3D !== false;
 
   const getToggleButtonStyle = (isActive: boolean): React.CSSProperties => ({
     width: '100%',
@@ -104,6 +105,18 @@ export const PlannerActionBar: React.FC<PlannerActionBarProps> = ({
           >
             <span>{isLedVisible ? '💡' : '🙈'}</span>
             <span>LEDs (Geral): {isLedVisible ? 'Visível' : 'Oculto'}</span>
+          </button>
+
+          {/* Fios / Cabos 3D */}
+          <button
+            type="button"
+            onClick={() => setInternalGrid(prev => ({ ...prev, wiresVisibleIn3D: !(prev.wiresVisibleIn3D !== false) }))}
+            className="btn-compact"
+            style={getToggleButtonStyle(isWiresVisible)}
+            title="Ocultar ou apresentar todos os fios/cabos dos módulos e armários aéreos no 3D"
+          >
+            <span>{isWiresVisible ? '🔌' : '🙈'}</span>
+            <span>Fios: {isWiresVisible ? 'Visíveis' : 'Ocultos'}</span>
           </button>
 
           {/* Botão Mestre: Expandir Tudo / Recolher Tudo */}

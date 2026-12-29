@@ -101,7 +101,7 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
             style={{
               background: 'rgba(239, 68, 68, 0.18)',
               border: '1px solid rgba(239, 68, 68, 0.45)',
-              color: '#fca5a5',
+              color: '#ef4444',
               borderRadius: '5px',
               padding: '3px 7px',
               fontSize: '10px',
@@ -113,7 +113,7 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
           </button>
         </div>
 
-        <label style={{ fontSize: '10px', color: '#94a3b8' }}>
+        <label style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
           Nome
           <input
             type="text"
@@ -129,15 +129,15 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
               marginTop: '2px',
               padding: '5px 7px',
               borderRadius: '5px',
-              background: 'rgba(2, 6, 23, 0.85)',
-              border: '1px solid rgba(148, 163, 184, 0.25)',
-              color: '#fff',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-color)',
+              color: 'var(--text-main)',
               fontSize: '11px'
             }}
           />
         </label>
 
-        <label style={{ fontSize: '10px', color: '#94a3b8' }}>
+        <label style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
           Subtítulo / Especificação
           <input
             type="text"
@@ -153,16 +153,16 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
               marginTop: '2px',
               padding: '5px 7px',
               borderRadius: '5px',
-              background: 'rgba(2, 6, 23, 0.85)',
-              border: '1px solid rgba(148, 163, 184, 0.25)',
-              color: '#fff',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-color)',
+              color: 'var(--text-main)',
               fontSize: '11px'
             }}
           />
         </label>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '5px' }}>
-          <label style={{ fontSize: '9.5px', color: '#94a3b8' }}>
+          <label style={{ fontSize: '9.5px', color: 'var(--text-muted)' }}>
             Cap. (L)
             <input
               type="number"
@@ -179,14 +179,14 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
                 marginTop: '2px',
                 padding: '4px 5px',
                 borderRadius: '5px',
-                background: 'rgba(2, 6, 23, 0.85)',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
-                color: '#fff',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-main)',
                 fontSize: '11px'
               }}
             />
           </label>
-          <label style={{ fontSize: '9.5px', color: '#94a3b8' }}>
+          <label style={{ fontSize: '9.5px', color: 'var(--text-muted)' }}>
             Vazão (L/m)
             <input
               type="number"
@@ -203,14 +203,14 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
                 marginTop: '2px',
                 padding: '4px 5px',
                 borderRadius: '5px',
-                background: 'rgba(2, 6, 23, 0.85)',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
-                color: '#fff',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-main)',
                 fontSize: '11px'
               }}
             />
           </label>
-          <label style={{ fontSize: '9.5px', color: '#94a3b8' }}>
+          <label style={{ fontSize: '9.5px', color: 'var(--text-muted)' }}>
             Press. (PSI)
             <input
               type="number"
@@ -227,9 +227,9 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
                 marginTop: '2px',
                 padding: '4px 5px',
                 borderRadius: '5px',
-                background: 'rgba(2, 6, 23, 0.85)',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
-                color: '#fff',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-color)',
+                color: 'var(--text-main)',
                 fontSize: '11px'
               }}
             />
@@ -324,7 +324,7 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
                           style={{
                             fontSize: '10px',
                             fontWeight: 700,
-                            color: '#f8fafc',
+                            color: 'var(--text-main)',
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis'
@@ -343,7 +343,7 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
                             style={{
                               background: 'rgba(56, 189, 248, 0.15)',
                               border: '1px solid rgba(56, 189, 248, 0.35)',
-                              color: '#38bdf8',
+                              color: '#0284c7',
                               borderRadius: '4px',
                               padding: '1px 5px',
                               fontSize: '9px',
@@ -379,7 +379,7 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
                     {/* Edição rápida de Bitola, Comprimento e Fluido direto no Componente */}
                     {onUpdateEdgeData && (
                       <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.9fr 1fr', gap: '4px' }}>
-                        <label style={{ fontSize: '8.5px', color: '#94a3b8' }}>
+                        <label style={{ fontSize: '8.5px', color: 'var(--text-muted)' }}>
                           Bitola (mm)
                           <select
                             value={edge.data?.diameterMm ?? 12}
@@ -396,9 +396,9 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
                               marginTop: '1px',
                               padding: '2px 3px',
                               borderRadius: '4px',
-                              background: 'rgba(2, 6, 23, 0.9)',
-                              border: '1px solid rgba(148, 163, 184, 0.25)',
-                              color: '#38bdf8',
+                              background: 'var(--bg-surface)',
+                              border: '1px solid var(--border-color)',
+                              color: 'var(--text-main)',
                               fontSize: '9.5px',
                               fontWeight: 700
                             }}
@@ -411,7 +411,7 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
                           </select>
                         </label>
 
-                        <label style={{ fontSize: '8.5px', color: '#94a3b8' }}>
+                        <label style={{ fontSize: '8.5px', color: 'var(--text-muted)' }}>
                           Comp. (m)
                           <input
                             type="number"
@@ -431,15 +431,15 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
                               marginTop: '1px',
                               padding: '2px 4px',
                               borderRadius: '4px',
-                              background: 'rgba(2, 6, 23, 0.9)',
-                              border: '1px solid rgba(148, 163, 184, 0.25)',
-                              color: '#fff',
+                              background: 'var(--bg-surface)',
+                              border: '1px solid var(--border-color)',
+                              color: 'var(--text-main)',
                               fontSize: '9.5px'
                             }}
                           />
                         </label>
 
-                        <label style={{ fontSize: '8.5px', color: '#94a3b8' }}>
+                        <label style={{ fontSize: '8.5px', color: 'var(--text-muted)' }}>
                           Fluido
                           <select
                             value={edge.data?.fluidType || 'cold'}
@@ -457,9 +457,9 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
                               marginTop: '1px',
                               padding: '2px 3px',
                               borderRadius: '4px',
-                              background: 'rgba(2, 6, 23, 0.9)',
-                              border: '1px solid rgba(148, 163, 184, 0.25)',
-                              color: '#fff',
+                              background: 'var(--bg-surface)',
+                              border: '1px solid var(--border-color)',
+                              color: 'var(--text-main)',
                               fontSize: '9.5px'
                             }}
                           >
@@ -491,10 +491,10 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '10px', fontWeight: 800, color: '#cbd5e1' }}>
+            <span style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-main)' }}>
               🔗 Conexões / Vias ({selectedNode.data.ports.length})
             </span>
-            <span style={{ fontSize: '8.5px', color: '#64748b' }}>
+            <span style={{ fontSize: '8.5px', color: 'var(--text-muted)' }}>
               Clique em ✏️ para editar via
             </span>
           </div>
@@ -532,8 +532,8 @@ export const HydraulicNodeInspectorForm: React.FC<HydraulicNodeInspectorFormProp
                           flexShrink: 0
                         }}
                       />
-                      <span style={{ color: '#e2e8f0', fontWeight: isEditing ? 700 : 500 }}>{port.label}</span>
-                      <span style={{ color: '#64748b', fontSize: '9px' }}>
+                      <span style={{ color: 'var(--text-main)', fontWeight: isEditing ? 700 : 500 }}>{port.label}</span>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '9px' }}>
                         ({port.side} · {port.direction === 'in' ? 'IN' : port.direction === 'out' ? 'OUT' : 'Bi'})
                       </span>
                     </div>

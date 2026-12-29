@@ -228,15 +228,32 @@ export function normalizeSwitchNode(
     d.catalogId === 'mc4_splitter_8' ||
     d.catalogId?.startsWith('mc4_splitter')
   ) {
-    if (d.voltage === 44.5) {
+    const is8Way = d.catalogId === 'mc4_splitter_8';
+    const needsAmpsFix = !is8Way && d.amps === 35;
+    const needsPortFix =
+      !is8Way && d.ports.some((p) => p.id === 'out_main' && p.maxAmps === 35);
+    const needsVoltageFix = d.voltage === 44.5;
+
+    if (needsAmpsFix || needsPortFix || needsVoltageFix) {
       return {
         ...node,
         data: {
           ...d,
-          voltage: 0
+          voltage: needsVoltageFix ? 0 : d.voltage,
+          amps: needsAmpsFix ? 30 : d.amps,
+          ports: needsPortFix
+            ? d.ports.map((p) => (p.id === 'out_main' && p.maxAmps === 35 ? { ...p, maxAmps: 30 } : p))
+            : d.ports
         }
       };
     }
+  }
+
+  if (d.catalogId === 'breaker_box_dc' && d.label === 'Caixa de Disjuntor DC') {
+    return { ...node, data: { ...d, label: 'Disjuntor DC' } };
+  }
+  if (d.catalogId === 'breaker_ac' && d.label === 'Caixa de Disjuntor AC') {
+    return { ...node, data: { ...d, label: 'Disjuntor AC' } };
   }
 
   return node;

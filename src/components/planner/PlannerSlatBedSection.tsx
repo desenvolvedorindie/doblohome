@@ -187,6 +187,48 @@ export const PlannerSlatBedSection: React.FC<PlannerSlatBedProps> = ({ selectedB
           </div>
         )}
 
+        {!isHinged && (
+          <div>
+            <label style={{ fontSize: '10px', color: '#38bdf8', fontWeight: 800, display: 'block', marginBottom: '4px' }}>
+              🪝 Apoio da Extremidade Aberta das Ripas:
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={() => updateInternalBox(selectedBox.id, { slatBedSupportMode: 'hooks' })}
+                style={{
+                  padding: '6px 8px',
+                  borderRadius: '6px',
+                  border: (selectedBox.slatBedSupportMode ?? 'hooks') === 'hooks' ? '1.5px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
+                  background: (selectedBox.slatBedSupportMode ?? 'hooks') === 'hooks' ? 'rgba(56, 189, 248, 0.25)' : 'rgba(30, 41, 59, 0.7)',
+                  color: (selectedBox.slatBedSupportMode ?? 'hooks') === 'hooks' ? '#38bdf8' : '#94a3b8',
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                🪝 Ganchinhos nas Ripas
+              </button>
+              <button
+                type="button"
+                onClick={() => updateInternalBox(selectedBox.id, { slatBedSupportMode: 'leg_panel' })}
+                style={{
+                  padding: '6px 8px',
+                  borderRadius: '6px',
+                  border: selectedBox.slatBedSupportMode === 'leg_panel' ? '1.5px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
+                  background: selectedBox.slatBedSupportMode === 'leg_panel' ? 'rgba(56, 189, 248, 0.25)' : 'rgba(30, 41, 59, 0.7)',
+                  color: selectedBox.slatBedSupportMode === 'leg_panel' ? '#38bdf8' : '#94a3b8',
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                🪵 Painel Frontal + Pés
+              </button>
+            </div>
+          </div>
+        )}
+
         <div>
           <label style={{ fontSize: '10px', color: '#38bdf8', fontWeight: 800, display: 'block', marginBottom: '4px' }}>
             {isHinged ? '🧭 Direção de Articulação da Dobradiça:' : '🧭 Direção de Abertura / Deslizamento das Ripas:'}
@@ -218,6 +260,84 @@ export const PlannerSlatBedSection: React.FC<PlannerSlatBedProps> = ({ selectedB
             <option value="front">▲ Dianteira (Abre p/ Bancos da Frente)</option>
           </select>
         </div>
+
+        {(!isHinged || selectedBox.hingedBedSurface === 'slatted') && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '8px', background: 'rgba(15, 23, 42, 0.5)', border: '1px solid rgba(56, 189, 248, 0.25)', borderRadius: '6px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '10px', fontWeight: 800, color: '#38bdf8' }}>
+                🪵 Largura de Cada Ripa:
+              </span>
+              <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#e2e8f0' }}>
+                {Math.round(selectedBox.slatWidthMm ?? 70)} mm
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+              {[60, 70, 85, 100, 120, 140].map((wVal) => {
+                const isActive = Math.round(selectedBox.slatWidthMm ?? 70) === wVal;
+                return (
+                  <button
+                    key={wVal}
+                    type="button"
+                    onClick={() => updateInternalBox(selectedBox.id, { slatWidthMm: wVal })}
+                    style={{
+                      flex: 1,
+                      minWidth: '40px',
+                      padding: '4px 5px',
+                      borderRadius: '4px',
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: isActive ? '1.5px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
+                      background: isActive ? 'rgba(56, 189, 248, 0.22)' : 'rgba(30, 41, 59, 0.7)',
+                      color: isActive ? '#38bdf8' : '#94a3b8',
+                    }}
+                  >
+                    {wVal}mm
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
+              <span style={{ fontSize: '10px', fontWeight: 800, color: '#38bdf8' }}>
+                📏 Espessura das Ripas:
+              </span>
+              <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#e2e8f0' }}>
+                {selectedBox.panelThickness?.slat ?? selectedBox.thicknessMm ?? 15} mm
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '4px' }}>
+              {[12, 15, 18, 20].map((tVal) => {
+                const curT = selectedBox.panelThickness?.slat ?? selectedBox.thicknessMm ?? 15;
+                const isActive = curT === tVal;
+                return (
+                  <button
+                    key={tVal}
+                    type="button"
+                    onClick={() =>
+                      updateInternalBox(selectedBox.id, {
+                        panelThickness: { ...(selectedBox.panelThickness || {}), slat: tVal },
+                      })
+                    }
+                    style={{
+                      flex: 1,
+                      padding: '4px 6px',
+                      borderRadius: '4px',
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: isActive ? '1.5px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.25)',
+                      background: isActive ? 'rgba(56, 189, 248, 0.22)' : 'rgba(30, 41, 59, 0.7)',
+                      color: isActive ? '#38bdf8' : '#94a3b8',
+                    }}
+                  >
+                    {tVal}mm
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {!isHinged && isLateral && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '6px 8px', background: selectedBox.isSlatLiftOpen ? 'rgba(245, 158, 11, 0.14)' : 'rgba(30, 41, 59, 0.7)', border: `1px solid ${selectedBox.isSlatLiftOpen ? 'rgba(245, 158, 11, 0.45)' : 'rgba(148, 163, 184, 0.25)'}`, borderRadius: '6px' }}>
