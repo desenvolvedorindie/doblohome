@@ -492,15 +492,15 @@ export function calculateFurnitureWeightItems(
       internalSubWoodKg += battensVol * density;
 
       const isDiagonal = box.liftMechanism === 'telescopic';
-      const mechKg = isDiagonal ? 1.6 : 3.6; // 2 colunas guia telescópicas em diagonal vs pantográfico em X
+      const mechKg = isDiagonal ? 0.3 : 3.6; // Suportes dos 2 pistões/atuadores em diagonal vs pantográfico em X
       const actQty = isDiagonal ? 2 : 1;
       const actKg = actQty * (box.liftActuatorType === 'linear_actuator' ? 1.6 : 0.45);
       hardwareKg += mechKg + actKg;
 
       detailParts.push(
         box.liftActuatorType === 'linear_actuator'
-          ? `${actQty}× Atuador Linear 12V${isDiagonal ? ' + 2 guias diagonais' : ''} + sarrafos`
-          : `${actQty}× Pistão a Gás${isDiagonal ? ' + 2 guias diagonais' : ''} + sarrafos`
+          ? `${actQty}× Atuador Linear 12V + sarrafos`
+          : `${actQty}× Pistão a Gás + sarrafos`
       );
     }
 

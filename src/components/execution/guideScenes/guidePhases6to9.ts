@@ -10,6 +10,49 @@ export function buildGuidePhase6to9(ctx: GuideSceneContext, stepId: string): THR
   const { vanW, woodMat, darkWoodMat, steelMat, accentMat, amberMat, greenMat, redMat, rubberMat, waterMat } = ctx;
 
   // FASE 6: Marcenaria & Módulos Internos
+  if (stepId.startsWith('p6-mod-')) {
+    const modId = stepId.slice('p6-mod-'.length);
+    const boxes = ctx.snapshot.internalBoxes ?? [];
+    const targetIdx = Math.max(0, boxes.findIndex((b) => b.id === modId));
+    const targetBox = boxes[targetIdx];
+    const g = new THREE.Group();
+    g.add(buildDobloShell(ctx, true));
+
+    const cols = 3;
+    const rows = 2;
+    const cargoW = 1.26;
+    const cargoL = 1.76;
+    const cellW = cargoW / cols;
+    const cellL = cargoL / rows;
+
+    boxes.forEach((b, idx) => {
+      const isTarget = b.id === modId || (!targetBox && idx === 0);
+      const col = typeof b.colStart === 'number' ? b.colStart : idx % cols;
+      const row = typeof b.rowStart === 'number' ? b.rowStart : Math.floor(idx / cols) % rows;
+      const colSpan = Math.max(1, b.colSpan ?? 1);
+      const rowSpan = Math.max(1, b.rowSpan ?? 1);
+
+      const boxW = Math.min(cargoW, colSpan * cellW);
+      const boxL = Math.min(cargoL, rowSpan * cellL);
+      const boxH = Math.max(0.24, Math.min(0.75, (b.heightMm ?? 420) / 1000));
+
+      const x = cargoW / 2 - (col + colSpan / 2) * cellW + (b.offsetXMm ?? 0) / 1000;
+      const z = 0.52 - (row + rowSpan / 2) * cellL + (b.offsetZMm ?? 0) / 1000;
+      const y = -0.38 + boxH / 2;
+
+      const mat = isTarget ? accentMat : ctx.glassBodyMat;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(boxW, boxH, boxL), mat);
+      mesh.position.set(x, y, z);
+      if (isTarget) {
+        mesh.userData.animType = 'float';
+        mesh.userData.baseY = y;
+        mesh.userData.floatIdx = 0;
+      }
+      g.add(mesh);
+    });
+    return g;
+  }
+
   if (stepId === 'phase-6-carpentry-intro' || stepId === 'p6-assemble-boxes') {
     const g = new THREE.Group();
     g.add(buildDobloShell(ctx, true));
@@ -127,13 +170,92 @@ export function buildGuidePhase6to9(ctx: GuideSceneContext, stepId: string): THR
   if (stepId === 'phase-8-hydraulic-intro' || stepId === 'p8-pump-tanks') {
     const g = new THREE.Group();
     g.add(buildDobloShell(ctx, true));
-    const tank = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.32, 0.72), waterMat);
-    tank.position.set(-0.38, -0.1, -1.15);
-    const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.22, 16), accentMat);
-    pump.rotation.z = Math.PI / 2;
-    pump.position.set(0.15, -0.18, -1.15);
-    pump.userData.animType = 'pulse';
-    g.add(tank, pump);
+
+    const boxes = ctx.snapshot.internalBoxes ?? [];
+    const cols = 3;
+    const rows = 2;
+    const cargoW = 1.26;
+    const cargoL = 1.76;
+    const cellW = cargoW / cols;
+    const cellL = cargoL / rows;
+
+    const getBoxCenter = (b: (typeof boxes)[number], idx: number) => {
+      const col = typeof b.colStart === 'number' ? b.colStart : idx % cols;
+      const row = typeof b.rowStart === 'number' ? b.rowStart : Math.floor(idx / cols) % rows;
+      const colSpan = Math.max(1, b.colSpan ?? 1);
+      const rowSpan = Math.max(1, b.rowSpan ?? 1);
+      const boxW = Math.min(cargoW, colSpan * cellW);
+      const boxL = Math.min(cargoL, rowSpan * cellL);
+      const boxH = Math.max(0.24, Math.min(0.75, (b.heightMm ?? 420) / 1000));
+      const x = cargoW / 2 - (col + colSpan / 2) * cellW + (b.offsetXMm ?? 0) / 1000;
+      const z = 0.52 - (row + rowSpan / 2) * cellL + (b.offsetZMm ?? 0) / 1000;
+      const y = -0.38 + boxH / 2;
+      return { x, y, z, boxW, boxH, boxL };
+    };
+
+    let placedPump = false;
+    let placedWaterTank = false;
+
+    boxes.forEach((b, idx) => {
+      const pos = getBoxCenter(b, idx);
+      const hasPump = (b.electronics ?? []).some((e) => e.id === 'seaflo_pump');
+      const hasJug = Boolean(b.hasWaterJug);
+
+      const boxGhost = new THREE.Mesh(
+        new THREE.BoxGeometry(pos.boxW, pos.boxH, pos.boxL),
+        ctx.glassBodyMat
+      );
+      boxGhost.position.set(pos.x, pos.y, pos.z);
+      g.add(boxGhost);
+
+      if (hasPump) {
+        placedPump = true;
+        const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 16), accentMat);
+        pump.rotation.z = Math.PI / 2;
+        pump.position.set(pos.x, pos.y - pos.boxH * 0.15, pos.z);
+        pump.userData.animType = 'pulse';
+        g.add(pump);
+      }
+
+      if (hasJug) {
+        placedWaterTank = true;
+        const jug = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.36, 16), waterMat);
+        jug.position.set(pos.x, pos.y, pos.z);
+        g.add(jug);
+      }
+    });
+
+    if (ctx.snapshot.underbodyWaterEnabled) {
+      placedWaterTank = true;
+      const underTank = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.72), waterMat);
+      underTank.position.set(0, -0.52, -0.55);
+      g.add(underTank);
+    }
+
+    if (ctx.snapshot.waterTankEnabled) {
+      placedWaterTank = true;
+      const roofTank = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.35, 14), waterMat);
+      roofTank.rotation.x = Math.PI / 2;
+      roofTank.position.set(-0.45, 0.98, -0.55);
+      g.add(roofTank);
+    }
+
+    if (!placedWaterTank) {
+      const tank = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.28, 0.55), waterMat);
+      tank.position.set(-0.35, -0.18, -0.95);
+      g.add(tank);
+    }
+
+    if (!placedPump) {
+      const sinkIdx = boxes.findIndex((b) => b.hasSink);
+      const fallbackPos = sinkIdx >= 0 ? getBoxCenter(boxes[sinkIdx], sinkIdx) : { x: 0.35, y: -0.22, z: -0.65, boxH: 0.4 };
+      const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 16), accentMat);
+      pump.rotation.z = Math.PI / 2;
+      pump.position.set(fallbackPos.x, fallbackPos.y, fallbackPos.z);
+      pump.userData.animType = 'pulse';
+      g.add(pump);
+    }
+
     return g;
   }
 

@@ -930,36 +930,44 @@ export class SlatBedBuilder {
           `${box.name} • Ripa Móvel #${slatNum} (${Math.round(mobileSlatW * 1000)}×${Math.round(slatDimZ * 1000)}×${slatTMm}mm)`,
           { thicknessMm: slatTMm, woodMaterial: slatWoodMat, moduleName: box.name, partType: 'slat', material: `${slatWoodMat} ${slatTMm}mm` }
         );
-        if (useHooksSupport) {
-          const tipX = direction === 'left'
-            ? (mobileSlatX + mobileSlatW / 2)
-            : (mobileSlatX - mobileSlatW / 2);
-          const blockCenterX = direction === 'left'
-            ? (tipX - hookBlockLen / 2)
-            : (tipX + hookBlockLen / 2);
-          const blockCenterY = ySlat - slatT / 2 - hookBlockH / 2;
+      }
 
-          // Pedacinho de madeira (taco) em baixo da ponta da ripa — mesma madeira e espessura das ripas
-          addPanel(
-            mobileGroup,
-            hookBlockLen,
-            hookBlockH,
-            slatDimZ,
-            blockCenterX,
-            blockCenterY,
-            zPos,
-            slatMat,
-            mobileEdgeMat,
-            box.id,
-            container,
-            `${box.name} • Taco de Apoio do Gancho #${slatNum} (${Math.round(slatDimZ * 1000)}×${Math.round(hookBlockH * 1000)}×${slatTMm}mm)`,
-            { thicknessMm: slatTMm, woodMaterial: slatWoodMat, moduleName: box.name, partType: 'slat', material: `${slatWoodMat} ${slatTMm}mm` }
-          );
+      if (useHooksSupport) {
+        const tipX = direction === 'left'
+          ? (mobileSlatX + mobileSlatW / 2)
+          : (mobileSlatX - mobileSlatW / 2);
+        const blockCenterX = direction === 'left'
+          ? (tipX - hookBlockLen / 2)
+          : (tipX + hookBlockLen / 2);
+        const blockCenterY = ySlat - slatT / 2 - hookBlockH / 2;
 
-          const blockInnerX = direction === 'left'
-            ? (tipX - hookBlockLen)
-            : (tipX + hookBlockLen);
+        // Ripa inteiriça embaixo das pontas de todas as ripas móveis (une o pente e aloja os ganchos)
+        addPanel(
+          mobileGroup,
+          hookBlockLen,
+          hookBlockH,
+          l,
+          blockCenterX,
+          blockCenterY,
+          0,
+          slatMat,
+          mobileEdgeMat,
+          box.id,
+          container,
+          `${box.name} • Ripa de Apoio dos Ganchos (${Math.round(l * 1000)}×${Math.round(hookBlockH * 1000)}×${slatTMm}mm)`,
+          { thicknessMm: slatTMm, woodMaterial: slatWoodMat, moduleName: box.name, partType: 'slat', material: `${slatWoodMat} ${slatTMm}mm` }
+        );
 
+        const blockInnerX = direction === 'left'
+          ? (tipX - hookBlockLen)
+          : (tipX + hookBlockLen);
+        const hookZPositions = [
+          -l / 2 + 1.5 * pitch,
+          -l / 2 + (numSlats - 1.5) * pitch
+        ];
+
+        hookZPositions.forEach((zPos, hIdx) => {
+          const hookNum = hIdx + 1;
           this.addSlatInterlockingHook(
             mobileGroup,
             tipX,
@@ -969,9 +977,9 @@ export class SlatBedBuilder {
             box.id,
             container,
             box.name,
-            slatNum
+            hookNum
           );
-          // Gancho também na face interna do taco (voltada para o corredor)
+          // Gancho também na face interna da ripa inteiriça (voltada para o corredor)
           this.addSlatInterlockingHook(
             mobileGroup,
             blockInnerX,
@@ -981,7 +989,7 @@ export class SlatBedBuilder {
             box.id,
             container,
             box.name,
-            slatNum
+            hookNum
           );
           if (Number.isFinite(freeSpanX) && freeSpanX > 0.02) {
             const receptorX = direction === 'left'
@@ -996,10 +1004,10 @@ export class SlatBedBuilder {
               box.id,
               container,
               box.name,
-              slatNum
+              hookNum
             );
           }
-          // Receptor na própria parede do módulo (para enganchar o gancho interno do taco quando a cama está fechada)
+          // Receptor na própria parede do módulo (para enganchar o gancho interno quando a cama está fechada)
           this.addSlatReceptorHook(
             bedTarget,
             direction === 'left' ? (w / 2) : (-w / 2),
@@ -1009,9 +1017,9 @@ export class SlatBedBuilder {
             box.id,
             container,
             box.name,
-            slatNum
+            hookNum
           );
-        }
+        });
       }
 
       // Perna vertical do L de cabeça para baixo + pés de apoio (somente se não usar ganchinhos nas ripas)
@@ -1230,35 +1238,44 @@ export class SlatBedBuilder {
           `${box.name} • Ripa Móvel #${slatNum} (${Math.round(slatDimX * 1000)}×${Math.round(mobileSlatL * 1000)}mm)`,
           { thicknessMm: slatTMm, woodMaterial: slatWoodMat, moduleName: box.name, partType: 'slat', material: `${slatWoodMat} ${slatTMm}mm` }
         );
-        if (useHooksSupport) {
-          const tipZ = direction === 'front'
-            ? (mobileSlatZ + mobileSlatL / 2)
-            : (mobileSlatZ - mobileSlatL / 2);
-          const blockCenterZ = direction === 'front'
-            ? (tipZ - hookBlockLen / 2)
-            : (tipZ + hookBlockLen / 2);
-          const blockCenterY = ySlat - slatT / 2 - hookBlockH / 2;
+      }
 
-          addPanel(
-            mobileGroup,
-            slatDimX,
-            hookBlockH,
-            hookBlockLen,
-            xPos,
-            blockCenterY,
-            blockCenterZ,
-            slatMat,
-            mobileEdgeMat,
-            box.id,
-            container,
-            `${box.name} • Taco de Apoio do Gancho #${slatNum} (${Math.round(slatDimX * 1000)}×${Math.round(hookBlockH * 1000)}×${slatTMm}mm)`,
-            { thicknessMm: slatTMm, woodMaterial: slatWoodMat, moduleName: box.name, partType: 'slat', material: `${slatWoodMat} ${slatTMm}mm` }
-          );
+      if (useHooksSupport) {
+        const tipZ = direction === 'front'
+          ? (mobileSlatZ + mobileSlatL / 2)
+          : (mobileSlatZ - mobileSlatL / 2);
+        const blockCenterZ = direction === 'front'
+          ? (tipZ - hookBlockLen / 2)
+          : (tipZ + hookBlockLen / 2);
+        const blockCenterY = ySlat - slatT / 2 - hookBlockH / 2;
 
-          const blockInnerZ = direction === 'front'
-            ? (tipZ - hookBlockLen)
-            : (tipZ + hookBlockLen);
+        // Ripa inteiriça embaixo das pontas de todas as ripas móveis (une o pente e aloja os ganchos)
+        addPanel(
+          mobileGroup,
+          w,
+          hookBlockH,
+          hookBlockLen,
+          0,
+          blockCenterY,
+          blockCenterZ,
+          slatMat,
+          mobileEdgeMat,
+          box.id,
+          container,
+          `${box.name} • Ripa de Apoio dos Ganchos (${Math.round(w * 1000)}×${Math.round(hookBlockH * 1000)}×${slatTMm}mm)`,
+          { thicknessMm: slatTMm, woodMaterial: slatWoodMat, moduleName: box.name, partType: 'slat', material: `${slatWoodMat} ${slatTMm}mm` }
+        );
 
+        const blockInnerZ = direction === 'front'
+          ? (tipZ - hookBlockLen)
+          : (tipZ + hookBlockLen);
+        const hookXPositions = [
+          w / 2 - 1.5 * pitch,
+          w / 2 - (numSlats - 1.5) * pitch
+        ];
+
+        hookXPositions.forEach((xPos, hIdx) => {
+          const hookNum = hIdx + 1;
           this.addSlatInterlockingHook(
             mobileGroup,
             xPos,
@@ -1268,9 +1285,9 @@ export class SlatBedBuilder {
             box.id,
             container,
             box.name,
-            slatNum
+            hookNum
           );
-          // Gancho também na face interna do taco (voltada para o corredor)
+          // Gancho também na face interna da ripa inteiriça (voltada para o corredor)
           this.addSlatInterlockingHook(
             mobileGroup,
             xPos,
@@ -1280,7 +1297,7 @@ export class SlatBedBuilder {
             box.id,
             container,
             box.name,
-            slatNum
+            hookNum
           );
           if (Number.isFinite(freeSpanZ) && freeSpanZ > 0.02) {
             const receptorZ = direction === 'front'
@@ -1295,10 +1312,10 @@ export class SlatBedBuilder {
               box.id,
               container,
               box.name,
-              slatNum
+              hookNum
             );
           }
-          // Receptor na própria parede do módulo (para enganchar o gancho interno do taco quando a cama está fechada)
+          // Receptor na própria parede do módulo (para enganchar o gancho interno quando a cama está fechada)
           this.addSlatReceptorHook(
             bedTarget,
             xPos,
@@ -1308,9 +1325,9 @@ export class SlatBedBuilder {
             box.id,
             container,
             box.name,
-            slatNum
+            hookNum
           );
-        }
+        });
       }
 
       // Perna vertical frontal/traseira do L invertido + pés (somente se não usar ganchinhos nas ripas)

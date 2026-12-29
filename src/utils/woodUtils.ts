@@ -1397,8 +1397,8 @@ export function extractModuleSummaries(
             key: `${box.id}_slat_interlocking_hooks`,
             label: 'Gancho de Encaixe Inox Macho-Fêmea para Ripas (Suporte Embutido Z)',
             category: '🔩 Ferragens de Sustentação & Articulação',
-            spec: 'Aço Inox 304 (par macho + fêmea com parafusos escareados — 1 conjunto por ripa móvel)',
-            qty: 6,
+            spec: 'Aço Inox 304 (par macho + fêmea com parafusos escareados — 4 conjuntos: 2 na frente + 2 atrás na ripa inteiriça)',
+            qty: 4,
             icon: '🪝',
             purpose: 'Engate rápido e sustentação direta da ponta de cada ripa móvel no módulo oposto, dispensando painel frontal e pés'
           });

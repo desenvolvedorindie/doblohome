@@ -10,16 +10,18 @@ export function useExecutionGuideTtsPlayer(
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [speechRate, setSpeechRate] = useState(1.0);
-  const [preloadState, setPreloadState] = useState<{ ready: boolean; loaded: number; total: number }>({
-    ready: false,
-    loaded: 0,
-    total: 0,
+  const [preloadState, setPreloadState] = useState<{ ready: boolean; loaded: number; total: number; progress: number }>({
+    ready: true,
+    loaded: 1,
+    total: 1,
+    progress: 100,
   });
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const fallbackTimerRef = useRef<number | null>(null);
   const audioCacheRef = useRef<Map<string, Promise<string | null>>>(new Map());
+  const resolvedNarrationsRef = useRef<Set<string>>(new Set());
   const pendingSlideIdxRef = useRef<number>(0);
   const loadedNarrationRef = useRef<string | null>(null);
 
@@ -54,6 +56,7 @@ export function useExecutionGuideTtsPlayer(
     const existing = audioCacheRef.current.get(narration);
     if (existing) return existing;
     const p = fetchNeuralTtsBlobUrl(narration).then((url) => {
+      resolvedNarrationsRef.current.add(narration);
       if (!url) {
         audioCacheRef.current.delete(narration);
       }
@@ -73,7 +76,7 @@ export function useExecutionGuideTtsPlayer(
     if (rawPending > 0) {
       setIsPlaying(true);
     }
-    setPreloadState({ ready: true, loaded: 1, total: 1 });
+    setPreloadState({ ready: true, loaded: 1, total: 1, progress: 100 });
   }, [activePhase, slides]);
 
   useEffect(() => {
@@ -112,10 +115,19 @@ export function useExecutionGuideTtsPlayer(
 
     clearTimer();
     stopAudio();
+    setPreloadState({ ready: true, loaded: 1, total: 1, progress: 100 });
 
-    if (!activePhase || !preloadState.ready || slides.length === 0) return;
+    if (!activePhase || slides.length === 0) return;
     const current = slides[slideIdx];
     if (!current) return;
+
+    let progressTimer: number | null = null;
+    const clearProgressTimer = () => {
+      if (progressTimer !== null) {
+        window.clearInterval(progressTimer);
+        progressTimer = null;
+      }
+    };
 
     const advance = () => {
       if (disposed || !isPlayingRef.current) return;
@@ -129,8 +141,23 @@ export function useExecutionGuideTtsPlayer(
     const startCurrentSlide = () => {
       if (disposed || slideLoadStartedRef.current) return;
       slideLoadStartedRef.current = true;
+      if (!resolvedNarrationsRef.current.has(current.narration)) {
+        const startTime = Date.now();
+        const estimatedMs = Math.max(1800, Math.min(7000, current.narration.length * 22));
+        setPreloadState({ ready: false, loaded: 0, total: 1, progress: 10 });
+        clearProgressTimer();
+        progressTimer = window.setInterval(() => {
+          if (disposed) return;
+          const elapsed = Date.now() - startTime;
+          const ratio = 1 - Math.exp((-2.2 * elapsed) / estimatedMs);
+          const pct = Math.min(92, Math.max(10, Math.round(10 + ratio * 82)));
+          setPreloadState({ ready: false, loaded: 0, total: 1, progress: pct });
+        }, 120);
+      }
       void getCachedTtsUrl(current.narration).then((blobUrl) => {
+        clearProgressTimer();
         if (disposed) return;
+        setPreloadState({ ready: true, loaded: 1, total: 1, progress: 100 });
 
       const startFallback = () => {
         clearTimer();
@@ -216,10 +243,11 @@ export function useExecutionGuideTtsPlayer(
 
     return () => {
       disposed = true;
+      clearProgressTimer();
       clearTimer();
       stopAudio();
     };
-  }, [activePhase, slides, slideIdx, preloadState.ready]);
+  }, [activePhase, slides, slideIdx]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

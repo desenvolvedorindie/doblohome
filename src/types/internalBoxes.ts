@@ -320,15 +320,14 @@ export function calculateVerticalLiftForce(
   const lidWoodKg = +((hasTop ? lidAreaM2 * lidUnitKgM2 + apronWoodKg : 0)).toFixed(2);
 
   // Peso efetivo da parte móvel do mecanismo metálico:
-  // - 'telescopic' (2 pistões em diagonal + 2 barras telescópicas encaixadas na diagonal oposta)
+  // - 'telescopic' (2 pistões/atuadores em diagonal, sem barras de ferro nos cantos): apenas suportes superiores
   // - 'pantograph' (tesoura em X): metade dos 2 pares pantográficos 25x6mm
   const mechanism: LiftMechanismType =
     box.liftMechanism === 'telescopic' ? 'telescopic' : 'pantograph';
   const actuatorQty: 1 | 2 = mechanism === 'telescopic' ? 2 : 1;
-  const sleeveH = Math.max(0.05, (safeH - topThickMm - 12) / 1000);
   const movingHardwareKg =
     mechanism === 'telescopic'
-      ? +(2 * sleeveH * 1.12 + 0.5).toFixed(2) // 2 tubos 25x25mm em diagonal + flanges/sapatas
+      ? 0.3 // Suportes superiores dos 2 pistões/atuadores em diagonal
       : +(2 * Math.max(0.25, safeL / 1000) * 1.18 + 0.6).toFixed(2); // 2 pares pantográficos 25x6mm (CG em 0.5x curso)
 
   // Equipamentos instalados diretamente sobre o tampo móvel

@@ -117,119 +117,15 @@ export class VerticalLiftBuilder {
     metalMechanismGroup.name = 'VerticalLiftIronBarsMechanism';
     container.add(metalMechanismGroup);
 
-    // Grupo Superior Elevatório Móvel (acompanha o deslocamento vertical +Y do mecanismo telescópico)
+    // Grupo Superior Elevatório Móvel (acompanha o deslocamento vertical +Y do mecanismo)
     const lidGroup = new THREE.Group();
     lidGroup.name = 'VerticalLiftLidGroup';
     const lidCenterY = h / 2 - (hasTop ? tTop / 2 : 0) + liftDist;
     lidGroup.position.set(0, lidCenterY, 0);
     container.add(lidGroup);
 
-    // 3. Mecanismo 'telescopic': 2× Colunas Guia Telescópicas de Ferro (tubo 25x25 encaixando sobre haste 18x18)
-    // posicionadas em 2 quinas opostas em diagonal, combinadas com 2× Pistões/Atuadores na diagonal oposta
-    // (garante sustentação rígida sem jogo lateral e mantém o centro da caixa livre para cuba/tubulação)
-    if (mechanism === 'telescopic') {
-      const sleeveW = 0.024; // Barra de ferro tubular externa 25x25mm (desce presa ao tampo)
-      const sleeveH = Math.max(0.05, baseInsideHeight - 0.012);
-      const rodW = 0.018;    // Barra/haste interna telescópica 18x18mm (sobe ancorada na base, encaixada dentro da externa)
-      const cornerClearance = 0.0015;
-
-      const barX = Math.max(0.02, innerW / 2 - sleeveW / 2 - cornerClearance);
-      const barZ = Math.max(0.02, innerL / 2 - sleeveW / 2 - cornerClearance);
-
-      // Diagonal oposta à dos 2 pistões ((-x,-z) e (+x,+z)):
-      const guideCorners = [
-        { cx: -barX, cz: barZ, cornerName: 'Quina Frente Direita' },
-        { cx: barX, cz: -barZ, cornerName: 'Quina Traseira Esquerda' }
-      ];
-
-      guideCorners.forEach(({ cx, cz, cornerName }) => {
-        const bracketThick = 0.002;
-        const bracketH = Math.min(0.04, sleeveH * 0.25);
-        const bracketW = sleeveW + 0.008;
-        const signZ = cz > 0 ? 1 : -1;
-        const signX = cx > 0 ? 1 : -1;
-
-        // A) Barra Externa (Tubo Quadrado 25x25mm) montada sob o tampo móvel (desliza encaixada sobre a barra interna)
-        const sleeveGeo = new THREE.BoxGeometry(sleeveW, sleeveH, sleeveW);
-        const sleeveMesh = new THREE.Mesh(sleeveGeo, ironMat);
-        const topOffset = hasTop ? tTop / 2 : 0;
-        const sleeveYInLid = -topOffset - sleeveH / 2;
-        sleeveMesh.position.set(cx, sleeveYInLid, cz);
-        sleeveMesh.castShadow = true;
-        sleeveMesh.receiveShadow = true;
-        sleeveMesh.userData = {
-          isHardware: true,
-          isBar: true,
-          barLabel: `${box.name} • Torre Fixa de Sustentação / Coluna Guia de Ferro 25x25mm (${cornerName})`,
-          material: 'Aço Carbono / Ferro Tubo Quadrado 25×25mm Estrutural (Encaixe Telescópico Superior)',
-          moduleName: box.name
-        };
-        lidGroup.add(sleeveMesh);
-
-        // Flange superior sob o tampo móvel
-        const topFlangeMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(sleeveW + 0.008, 0.004, sleeveW + 0.008),
-          boltMat
-        );
-        topFlangeMesh.position.set(cx, -topOffset - 0.002, cz);
-        lidGroup.add(topFlangeMesh);
-
-        // Cantoneiras superiores de amarração na quina sob o tampo móvel
-        const topBracketZ = new THREE.Mesh(
-          new THREE.BoxGeometry(bracketW, bracketH, bracketThick),
-          ironHighlightMat
-        );
-        topBracketZ.position.set(cx, -topOffset - bracketH / 2 - 0.002, cz + signZ * (sleeveW / 2 + bracketThick / 2));
-        lidGroup.add(topBracketZ);
-
-        const topBracketX = new THREE.Mesh(
-          new THREE.BoxGeometry(bracketThick, bracketH, bracketW),
-          ironHighlightMat
-        );
-        topBracketX.position.set(cx + signX * (sleeveW / 2 + bracketThick / 2), -topOffset - bracketH / 2 - 0.002, cz);
-        lidGroup.add(topBracketX);
-
-        // B) Barra Interna Guia de Ancoragem (18x18mm) presa na base da caixa (encaixada dentro do tubo 25x25mm)
-        const rodGeo = new THREE.BoxGeometry(rodW, sleeveH, rodW);
-        const rodMesh = new THREE.Mesh(rodGeo, chromeRodMat);
-        const rodY = innerBottomY + sleeveH / 2 + 0.004;
-        rodMesh.position.set(cx, rodY, cz);
-        rodMesh.castShadow = true;
-        rodMesh.receiveShadow = true;
-        rodMesh.userData = {
-          isHardware: true,
-          isBar: true,
-          isBaseAnchor: true,
-          barLabel: `${box.name} • Barra de Ferro Guia de Ancoragem de Base (${cornerName})`,
-          material: 'Aço Galvanizado 18×18mm c/ Bucha Guia Inferior (Encaixe Telescópico)',
-          moduleName: box.name
-        };
-        metalMechanismGroup.add(rodMesh);
-
-        // Sapata inferior horizontal de ancoragem metálica presa na base
-        const flangeMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(sleeveW + 0.008, 0.004, sleeveW + 0.008),
-          ironHighlightMat
-        );
-        flangeMesh.position.set(cx, innerBottomY + 0.002, cz);
-        metalMechanismGroup.add(flangeMesh);
-
-        // Cantoneiras 90° de fixação na quina da base
-        const bracketZMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(bracketW, bracketH, bracketThick),
-          ironHighlightMat
-        );
-        bracketZMesh.position.set(cx, innerBottomY + bracketH / 2 + 0.003, cz + signZ * (sleeveW / 2 + bracketThick / 2));
-        metalMechanismGroup.add(bracketZMesh);
-
-        const bracketXMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(bracketThick, bracketH, bracketW),
-          ironHighlightMat
-        );
-        bracketXMesh.position.set(cx + signX * (sleeveW / 2 + bracketThick / 2), innerBottomY + bracketH / 2 + 0.003, cz);
-        metalMechanismGroup.add(bracketXMesh);
-      });
-    }
+    // No modo 'telescopic', a sustentação é feita diretamente pelos 2× Pistões/Atuadores em diagonal (sem barras de ferro nos cantos).
+    // No modo 'pantograph', há o mecanismo pantográfico de barras de ferro em X abaixo.
 
     // 4. Mecanismo Pantográfico de Barras de Ferro em X (somente no modo 'pantograph')
     if (mechanism === 'pantograph') {

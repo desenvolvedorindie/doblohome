@@ -63,6 +63,7 @@ export const ExecutionGuideWorkspace: React.FC = () => {
       airConditionerEnabled: Boolean(airConditioner?.enabled),
       internalBoxCount: internalBoxes.length,
       internalBoxNames: internalBoxes.map((b) => b.name || 'Módulo'),
+      internalBoxes,
       batteryName: activeBatteryPreset?.name || 'Bateria Estacionária',
       mpptName: activeMpptPreset?.name || 'Controlador MPPT',
       b2bEnabled: Boolean(b2bCharger?.enabled),
@@ -180,7 +181,7 @@ export const ExecutionGuideWorkspace: React.FC = () => {
               }}
             >
               <div style={{ fontSize: 15, fontWeight: 700, color: '#f8fafc' }}>
-                Gerando narração com os dados do projeto...
+                Gerando narração deste conteúdo...
               </div>
               <div
                 style={{
@@ -193,19 +194,15 @@ export const ExecutionGuideWorkspace: React.FC = () => {
               >
                 <div
                   style={{
-                    width: `${
-                      preloadState.total > 0
-                        ? Math.round((preloadState.loaded / preloadState.total) * 100)
-                        : 0
-                    }%`,
+                    width: `${preloadState.progress}%`,
                     height: '100%',
                     background: 'linear-gradient(90deg, #0284c7, #38bdf8)',
-                    transition: 'width 0.2s',
+                    transition: 'width 0.2s ease-out',
                   }}
                 />
               </div>
               <div style={{ fontSize: 12, color: '#94a3b8' }}>
-                {preloadState.loaded} de {preloadState.total} áudios prontos
+                Preparando áudio... {preloadState.progress}%
               </div>
             </div>
           )}

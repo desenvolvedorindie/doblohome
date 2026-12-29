@@ -119,6 +119,7 @@ export const ExecutionPlanView: React.FC = () => {
         airConditionerEnabled: Boolean(airConditioner?.enabled),
         internalBoxCount: internalBoxes.length,
         internalBoxNames: internalBoxes.map((b) => b.name),
+        internalBoxes,
         batteryName: activeBatteryPreset?.name || 'Bateria Estacionária',
         mpptName: activeMpptPreset?.name || 'Controlador MPPT',
         b2bEnabled: Boolean(b2bCharger?.enabled),

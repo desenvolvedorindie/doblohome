@@ -1,4 +1,5 @@
 import type { ExecutionPhaseDefinition, ExecutionPlanProjectSnapshot } from './executionPlanData';
+import { buildModuleAssemblyStep } from './executionPlanModuleSteps';
 
 export function buildExecutionPlanPhasesPart2(
   snap: ExecutionPlanProjectSnapshot,
@@ -26,27 +27,31 @@ export function buildExecutionPlanPhasesPart2(
           relatedViewLabel: 'Abrir Peças & Corte',
           isApplicable: true,
         },
-        {
-          id: 'p6-assemble-boxes',
-          phaseId: 'phase-6-carpentry',
-          title: 'Montar os gabinetes (cozinha, armários, tulhas e aéreos)',
-          description:
-            'Montar cada módulo fora do carro (no esquadro) com cola PVA D3 + parafusos/pocket-holes, instalar dobradiças com trava push-lock e corrediças telescópicas.',
-          tools: ['Parafusadeira', 'Sargentos / grampos', 'Cola madeira D3', 'Fechos push-lock'],
-          estimatedHours: 14,
-          safetyTip: 'Todas as portas e gavetas de motorhome DEVEM ter fecho mecânico (push-lock ou trinco) para não abrirem em curvas.',
-          isApplicable: true,
-        },
-        {
-          id: 'p6-bed-slats',
-          phaseId: 'phase-6-carpentry',
-          title: 'Montar estrutura da cama extensível / ripada e estofamento',
-          description:
-            'Instalar o estrado ripado deslizante (garantindo ventilação sob o colchão contra mofo), testar a transição dia/noite e confeccionar as espumas D33 com capa removível.',
-          tools: ['Serra / tico-tico', 'Parafusos', 'Espuma D33 + tecido impermeável'],
-          estimatedHours: 8,
-          isApplicable: true,
-        },
+        ...(snap.internalBoxes && snap.internalBoxes.length > 0
+          ? snap.internalBoxes.map((box) => buildModuleAssemblyStep(box))
+          : [
+              {
+                id: 'p6-assemble-boxes',
+                phaseId: 'phase-6-carpentry',
+                title: 'Montar os gabinetes (cozinha, armários, tulhas e aéreos)',
+                description:
+                  'Montar cada módulo fora do carro (no esquadro) com cola PVA D3 + parafusos/pocket-holes, instalar dobradiças com trava push-lock e corrediças telescópicas.',
+                tools: ['Parafusadeira', 'Sargentos / grampos', 'Cola madeira D3', 'Fechos push-lock'],
+                estimatedHours: 14,
+                safetyTip: 'Todas as portas e gavetas de motorhome DEVEM ter fecho mecânico (push-lock ou trinco) para não abrirem em curvas.',
+                isApplicable: true,
+              },
+              {
+                id: 'p6-bed-slats',
+                phaseId: 'phase-6-carpentry',
+                title: 'Montar estrutura da cama extensível / ripada e estofamento',
+                description:
+                  'Instalar o estrado ripado deslizante (garantindo ventilação sob o colchão contra mofo), testar a transição dia/noite e confeccionar as espumas D33 com capa removível.',
+                tools: ['Serra / tico-tico', 'Parafusos', 'Espuma D33 + tecido impermeável'],
+                estimatedHours: 8,
+                isApplicable: true,
+              },
+            ]),
         {
           id: 'p6-anchor-furniture',
           phaseId: 'phase-6-carpentry',

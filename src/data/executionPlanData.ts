@@ -1,4 +1,4 @@
-import { ViewMode } from '../types';
+import { InternalBoxItem, InternalGridConfig, ViewMode } from '../types';
 import { buildExecutionPlanPhasesPart1 } from './executionPlanPhasesPart1';
 import { buildExecutionPlanPhasesPart2 } from './executionPlanPhasesPart2';
 
@@ -62,6 +62,8 @@ export interface ExecutionPlanProjectSnapshot {
   airConditionerEnabled: boolean;
   internalBoxCount: number;
   internalBoxNames: string[];
+  internalBoxes?: InternalBoxItem[];
+  internalGrid?: InternalGridConfig;
   batteryName: string;
   mpptName: string;
   b2bEnabled: boolean;
