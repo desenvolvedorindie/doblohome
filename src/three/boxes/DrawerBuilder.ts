@@ -308,10 +308,27 @@ export class DrawerBuilder {
         });
       }
     }
+    const addCarcassPanel = (
+      side: 'bottom' | 'left' | 'right' | 'front' | 'rear',
+      pw: number,
+      ph: number,
+      pl: number,
+      px: number,
+      py: number,
+      pz: number,
+      label: string,
+      extraData: Record<string, unknown>
+    ) => {
+      if (box.perforatedSides?.[side]) {
+        return addPerforatedPanel(container, pw, ph, pl, px, py, pz, cabinetMat, edgeMat, box.id, container, label, box, extraData);
+      }
+      return addPanel(container, pw, ph, pl, px, py, pz, cabinetMat, edgeMat, box.id, container, label, extraData);
+    };
+
     // Fundo inferior próprio da carcaça
     if (hasBottom) {
       const bt = applyPanelEdgeTrim('bottom', topBottomW, tBottom, panelLengthZ, topBottomX, -h / 2 + tBottom / 2, backOffsetZ, box.panelTrims);
-      addPanel(container, bt.w, bt.h, bt.l, bt.posX, bt.posY, bt.posZ, cabinetMat, edgeMat, box.id, container, `${box.name} • Base Carcaça (${Math.round(bt.w * 1000)}×${Math.round(bt.l * 1000)}×${tBottomMm}mm)`, {
+      addCarcassPanel('bottom', bt.w, bt.h, bt.l, bt.posX, bt.posY, bt.posZ, `${box.name} • Base Carcaça (${Math.round(bt.w * 1000)}×${Math.round(bt.l * 1000)}×${tBottomMm}mm)`, {
         thicknessMm: tBottomMm, woodMaterial: woodMat, moduleName: box.name, partType: 'bottom', material: `${woodMat} ${tBottomMm}mm Impermeabilizado`
       });
     }
@@ -329,14 +346,14 @@ export class DrawerBuilder {
     if (hasLeft) {
       const lt = applyPanelEdgeTrim('left', tLeft, sideH, panelLengthZ, w / 2 - tLeft / 2, sideY, backOffsetZ, box.panelTrims);
       leftBottomY = lt.posY - lt.h / 2;
-      addPanel(container, lt.w, lt.h, lt.l, lt.posX, lt.posY, lt.posZ, cabinetMat, edgeMat, box.id, container, `${box.name} • Lateral Esq. Carcaça (${Math.round(lt.l * 1000)}×${Math.round(lt.h * 1000)}×${tLeftMm}mm)`, {
+      addCarcassPanel('left', lt.w, lt.h, lt.l, lt.posX, lt.posY, lt.posZ, `${box.name} • Lateral Esq. Carcaça (${Math.round(lt.l * 1000)}×${Math.round(lt.h * 1000)}×${tLeftMm}mm)`, {
         thicknessMm: tLeftMm, woodMaterial: woodMat, moduleName: box.name, partType: 'left', material: `${woodMat} ${tLeftMm}mm Impermeabilizado`
       });
     }
     if (hasRight) {
       const rt = applyPanelEdgeTrim('right', tRight, sideH, panelLengthZ, -w / 2 + tRight / 2, sideY, backOffsetZ, box.panelTrims);
       rightBottomY = rt.posY - rt.h / 2;
-      addPanel(container, rt.w, rt.h, rt.l, rt.posX, rt.posY, rt.posZ, cabinetMat, edgeMat, box.id, container, `${box.name} • Lateral Dir. Carcaça (${Math.round(rt.l * 1000)}×${Math.round(rt.h * 1000)}×${tRightMm}mm)`, {
+      addCarcassPanel('right', rt.w, rt.h, rt.l, rt.posX, rt.posY, rt.posZ, `${box.name} • Lateral Dir. Carcaça (${Math.round(rt.l * 1000)}×${Math.round(rt.h * 1000)}×${tRightMm}mm)`, {
         thicknessMm: tRightMm, woodMaterial: woodMat, moduleName: box.name, partType: 'right', material: `${woodMat} ${tRightMm}mm Impermeabilizado`
       });
     }
@@ -351,7 +368,7 @@ export class DrawerBuilder {
       const fLabel = (isFrontServingAsBack && isBackOverlay)
         ? `${box.name} • Tampo de Fundo Carcaça (Fecha 5 Partes • ${Math.round(ft.w * 1000)}×${Math.round(ft.h * 1000)}×${tFrontMm}mm)`
         : `${box.name} • Fundo Frontal Carcaça (${Math.round(ft.w * 1000)}×${Math.round(ft.h * 1000)}×${tFrontMm}mm)`;
-      addPanel(container, ft.w, ft.h, ft.l, ft.posX, ft.posY, ft.posZ, cabinetMat, edgeMat, box.id, container, fLabel, {
+      addCarcassPanel('front', ft.w, ft.h, ft.l, ft.posX, ft.posY, ft.posZ, fLabel, {
         thicknessMm: tFrontMm, woodMaterial: woodMat, moduleName: box.name, partType: 'front', material: `${woodMat} ${tFrontMm}mm Impermeabilizado`
       });
     }
@@ -366,7 +383,7 @@ export class DrawerBuilder {
       const rLabel = isBackOverlay
         ? `${box.name} • Tampo Traseiro Carcaça (Fecha 5 Partes • ${Math.round(rtr.w * 1000)}×${Math.round(rtr.h * 1000)}×${tRearMm}mm)`
         : `${box.name} • Fechamento Traseiro Carcaça (4 Partes • ${Math.round(rtr.w * 1000)}×${Math.round(rtr.h * 1000)}×${tRearMm}mm)`;
-      addPanel(container, rtr.w, rtr.h, rtr.l, rtr.posX, rtr.posY, rtr.posZ, cabinetMat, edgeMat, box.id, container, rLabel, {
+      addCarcassPanel('rear', rtr.w, rtr.h, rtr.l, rtr.posX, rtr.posY, rtr.posZ, rLabel, {
         thicknessMm: tRearMm, woodMaterial: woodMat, moduleName: box.name, partType: 'rear', material: `${woodMat} ${tRearMm}mm Impermeabilizado`
       });
     }
